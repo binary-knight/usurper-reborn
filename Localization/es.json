@@ -6654,6 +6654,7 @@
   "combat.deaths_remaining_many": "Has muerto {0} de {1} veces. Quedan {2} muertes antes del borrado.",
   "combat.deaths_used": "({0}/{1} muertes usadas en esta partida)",
   "combat.deaths_this_playthrough": "({0} muertes en esta partida)",
+  "combat.deaths_this_playthrough_one": "(1 muerte en esta partida)",
   "combat.berserker_rage_title": "¡ENTRAS EN FURIA BERSERKER!",
   "combat.rage_round": "RONDA DE FURIA {0}",
   "rage.world_holds_breath": "El mundo contiene el aliento.",

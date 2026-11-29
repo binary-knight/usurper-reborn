@@ -6654,6 +6654,7 @@
   "combat.deaths_remaining_many": "Sei morto {0} volte su {1}. Restano {2} morti prima della cancellazione.",
   "combat.deaths_used": "({0}/{1} morti usate in questa partita)",
   "combat.deaths_this_playthrough": "({0} morti in questa partita)",
+  "combat.deaths_this_playthrough_one": "(1 morte in questa partita)",
   "combat.berserker_rage_title": "ENTRI IN FURIA BERSERKER!",
   "combat.rage_round": "TURNO DI FURIA {0}",
   "rage.world_holds_breath": "Il mondo trattiene il respiro.",

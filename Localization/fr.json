@@ -6654,6 +6654,7 @@
   "combat.deaths_remaining_many": "Vous êtes mort {0} fois sur {1}. Il reste {2} morts avant l'effacement.",
   "combat.deaths_used": "({0}/{1} morts utilisées dans cette partie)",
   "combat.deaths_this_playthrough": "({0} morts dans cette partie)",
+  "combat.deaths_this_playthrough_one": "(1 mort dans cette partie)",
   "combat.berserker_rage_title": "VOUS ENTREZ EN RAGE BERSERKER !",
   "combat.rage_round": "TOUR DE RAGE {0}",
   "rage.world_holds_breath": "Le monde retient son souffle.",

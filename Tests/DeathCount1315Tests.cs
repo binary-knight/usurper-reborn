@@ -70,7 +70,10 @@ public class DeathCount1315Tests
                 foreach (int deaths in new[] { 0, 1, max - 2, max - 1, max, max + 3 })
                 {
                     string text = MenuCountLine(deaths);
-                    text.Should().Contain(Loc.Get("combat.deaths_this_playthrough", deaths), $"{lang} at {deaths}");
+                    string count = deaths == 1
+                        ? Loc.Get("combat.deaths_this_playthrough_one")
+                        : Loc.Get("combat.deaths_this_playthrough", deaths);
+                    text.Should().Contain(count, $"{lang} at {deaths}");
                     text.Should().NotContain(Loc.Get("combat.final_death_warning"))
                         .And.NotContain(Loc.Get("combat.final_death_times", deaths))
                         .And.NotContain(Loc.Get("combat.deaths_remaining_one", deaths, max, 1))
