@@ -8483,6 +8483,13 @@ public partial class GameEngine
         terminal.SetColor("bright_green");
         terminal.WriteLine("uorealms.com (web)");
 
+        terminal.SetColor("bright_white");
+        terminal.Write("  Sea Breeze Gaming Network      ");
+        terminal.SetColor("gray");
+        terminal.Write("MajorBBS   ");
+        terminal.SetColor("bright_green");
+        terminal.WriteLine("seabreeze.servegame.com:23");
+
         // --- End BBS Entries ---
 
         terminal.WriteLine("");
