@@ -425,7 +425,7 @@ public class CharacterCreationSystem
         terminal.SetColor("bright_green");
         terminal.WriteLine($"  {Loc.Get("creation.qs_summary", character.Name2, GameConfig.GetLocalizedRaceName(character.Race), character.ClassName)}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {Loc.Get("creation.qs_defaults_hint")}");
+        UIHelper.WriteWrapped(terminal, Loc.Get("creation.qs_defaults_hint"), "  "); // 1.3.16: was one 127 column line
         terminal.WriteLine("");
         await terminal.PressAnyKey(Loc.Get("creation.qs_begin"));
         return true;
