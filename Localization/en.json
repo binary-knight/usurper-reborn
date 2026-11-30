@@ -6897,6 +6897,7 @@
   "combat.deaths_remaining_many": "You have died {0} of {1} times. {2} deaths remain before erasure.",
   "combat.deaths_used": "({0}/{1} deaths used this playthrough)",
   "combat.deaths_this_playthrough": "({0} deaths this playthrough)",
+  "combat.deaths_this_playthrough_one": "(1 death this playthrough)",
   "combat.berserker_rage_title": "YOU ENTER A BERSERKER RAGE!",
   "combat.rage_round": "RAGE ROUND {0}",
   "rage.world_holds_breath": "The world holds its breath.",

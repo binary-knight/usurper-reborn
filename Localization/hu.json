@@ -6662,6 +6662,7 @@
   "combat.deaths_remaining_many": "{0} / {1} alkalommal haltál meg. Még {2} halál maradt a törlésig.",
   "combat.deaths_used": "({0}/{1} halál felhasználva ebben a játékban)",
   "combat.deaths_this_playthrough": "({0} halál ebben a játékmenetben)",
+  "combat.deaths_this_playthrough_one": "(1 halál ebben a játékmenetben)",
   "combat.berserker_rage_title": "BERSERKER DÜHBE GURULSZ!",
   "combat.rage_round": "DÜHKÖR {0}",
   "rage.world_holds_breath": "A világ visszafojtja a lélegzetét.",

@@ -25067,9 +25067,15 @@ public partial class CombatEngine
     private void ShowDeathCountWarning(Character player)
     {
         terminal.SetColor("dark_gray");
-        terminal.WriteLine($"  {Loc.Get("combat.deaths_this_playthrough", player.PlaythroughDeaths)}");
+        terminal.WriteLine($"  {DeathCountText(player.PlaythroughDeaths)}");
         terminal.WriteLine("");
     }
+
+    /// <summary>1.3.16: one death reads in the singular ("1 death"), any other count in the plural.</summary>
+    internal static string DeathCountText(int deaths) =>
+        deaths == 1
+            ? Loc.Get("combat.deaths_this_playthrough_one")
+            : Loc.Get("combat.deaths_this_playthrough", deaths);
 
     private async Task<ResurrectionResult> PresentResurrectionChoices(CombatResult result)
     {
