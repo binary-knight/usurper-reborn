@@ -2347,6 +2347,7 @@ public partial class TerminalEmulator
 
         var buffer = new System.Text.StringBuilder();
         var charBuf = new char[1];
+        char pendingHigh = '\0'; // 1.3.16: first half of a surrogate pair (emoji), echoed with its second half
         int escState = 0; // 0 = normal, 1 = after ESC, 2 = inside CSI (ESC [)
         var lastKeystrokeTime = DateTime.MinValue; // track typing activity
 
@@ -2448,24 +2449,47 @@ public partial class TerminalEmulator
             else if (c == (char)0x7F || c == (char)0x08) // DEL or BS
             {
                 _prevInputWasCR = false;
+                pendingHigh = '\0';
                 if (buffer.Length > 0)
                 {
-                    buffer.Remove(buffer.Length - 1, 1);
+                    // 1.3.16: drop the whole last character (an emoji's two halves, a letter with its
+                    // accent) and erase as many columns as it took on screen.
+                    string removed = RemoveLastTextElement(buffer);
                     if (ServerEchoes)
                     {
-                        lock (_streamWriterLock) { _streamWriter.Write("\b \b"); _streamWriter.Flush(); }
+                        int cols = Math.Max(1, UsurperRemake.UI.TextWidth.Width(removed));
+                        string back = new string('\b', cols);
+                        lock (_streamWriterLock) { _streamWriter.Write(back + new string(' ', cols) + back); _streamWriter.Flush(); }
                     }
                 }
                 lastKeystrokeTime = DateTime.Now;
                 UpdateMudIdleTimeout(); // any keystroke resets idle (throttled)
             }
-            else if (c >= ' ') // printable ASCII
+            else if (char.IsHighSurrogate(c))
+            {
+                // 1.3.16: an emoji arrives as two halves. Echoing and flushing each half alone sent
+                // each one out as a replacement character; hold the first until the second comes.
+                _prevInputWasCR = false;
+                pendingHigh = c;
+            }
+            else if (c >= ' ') // printable
             {
                 _prevInputWasCR = false;
-                buffer.Append(c);
+                string typed;
+                if (char.IsLowSurrogate(c))
+                {
+                    if (pendingHigh == '\0') { readTask = _streamReader.ReadAsync(charBuf, 0, 1); continue; } // a lone half is dropped
+                    typed = new string(new[] { pendingHigh, c });
+                }
+                else
+                {
+                    typed = c.ToString();
+                }
+                pendingHigh = '\0';
+                buffer.Append(typed);
                 if (ServerEchoes)
                 {
-                    lock (_streamWriterLock) { _streamWriter.Write(c); _streamWriter.Flush(); }
+                    lock (_streamWriterLock) { _streamWriter.Write(typed); _streamWriter.Flush(); }
                 }
                 lastKeystrokeTime = DateTime.Now;
                 UpdateMudIdleTimeout(); // any keystroke resets idle (throttled)
@@ -2474,6 +2498,18 @@ public partial class TerminalEmulator
 
             readTask = _streamReader.ReadAsync(charBuf, 0, 1);
         }
+    }
+
+    /// <summary>1.3.16: removes the last user-perceived character (text element) from the buffer and returns it.</summary>
+    internal static string RemoveLastTextElement(System.Text.StringBuilder buffer)
+    {
+        if (buffer.Length == 0) return string.Empty;
+        string text = buffer.ToString();
+        int[] starts = System.Globalization.StringInfo.ParseCombiningCharacters(text);
+        int start = starts.Length > 0 ? starts[^1] : text.Length - 1;
+        string removed = text.Substring(start);
+        buffer.Remove(start, buffer.Length - start);
+        return removed;
     }
 
     /// <summary>
