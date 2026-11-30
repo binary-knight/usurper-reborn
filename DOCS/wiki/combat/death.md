@@ -1,8 +1,9 @@
 ---
 title: Death and resurrection
 path: /wiki/en/combat/death/
-checked: 1.3.15
+checked: 1.3.16
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+history: 1.3.16 | After a first death the death menu says 1 death this playthrough, not 1 deaths.
 history: 1.3.15 | The death menu shows how many times you have died this playthrough, with no limit: nothing on that menu erases a character.
 history: 1.3.14 | none
 history: 1.3.13 | none
