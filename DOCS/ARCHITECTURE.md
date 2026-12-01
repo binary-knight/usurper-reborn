@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.15; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, .github/workflows/ci-cd.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.16; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, .github/workflows/ci-cd.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.15. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.16. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -1426,7 +1426,7 @@ Output modes (auto-detected):
 
 **Spectator forwarding**: `_spectatorStreams` set; output methods call `ForwardToSpectators(text)`. Markup is rendered to a string before duplication.
 
-**ServerEchoes flag**: controls whether the server owns the input line in ReadLineInteractiveAsync (echoes keystrokes, and erases-and-redraws the line when a message lands mid-typing). v1.0.6: true for direct raw TCP MUD clients (Mudlet, TinTin++, VIP Mud), the web terminal (`X-Client:Web`; xterm.js streams keystrokes and never echoes locally), and the SSH relay when it has put its PTY in raw mode (AUTH type `SSH;echo=1`, see `TerminalRawMode`). False for the desktop/Steam, BBS door, and Electron clients, which keep their own line editor; for those the server never erases the line and delivers messages on a fresh line followed by the redrawn prompt. The prompt redrawn is the tracked output line (`OutputLineTracker`), not GetInput's prompt argument. Reproduction harness: `Tests/Harness/input-stomping/`.
+**ServerEchoes flag**: controls whether the server owns the input line in ReadLineInteractiveAsync (echoes keystrokes, and erases-and-redraws the line when a message lands mid-typing). v1.0.6: true for direct raw TCP MUD clients (Mudlet, TinTin++, VIP Mud), the web terminal (`X-Client:Web`; xterm.js streams keystrokes and never echoes locally), and the SSH relay when it has put its PTY in raw mode (AUTH type `SSH;echo=1`, see `TerminalRawMode`). False for the desktop/Steam, BBS door, and Electron clients, which keep their own line editor; for those the server never erases the line and delivers messages on a fresh line followed by the redrawn prompt. The prompt redrawn is the tracked output line (`OutputLineTracker`), not GetInput's prompt argument. Reproduction harness: `Tests/Harness/input-stomping/`. 1.3.16: the line read takes one UTF-16 unit at a time, so the first half of a surrogate pair (an emoji) waits for its second half and the two are echoed together; backspace removes the last whole text element (an emoji, or a letter with its combining accent) and erases its width in columns.
 
 ### UIHelper
 **File**: `Scripts/UI/UIHelper.cs`
@@ -1762,7 +1762,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.15"
+Version = "1.3.16"
 VersionName = "Reckoning"
 ```
 

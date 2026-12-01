@@ -1,8 +1,9 @@
 ---
 title: The Music Shop
 path: /wiki/en/world/music-shop/
-checked: 1.3.15
+checked: 1.3.16
 sources: Scripts/Locations/MusicShopLocation.cs, Scripts/Data/EquipmentData.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
 history: 1.3.13 | none

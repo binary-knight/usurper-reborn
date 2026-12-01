@@ -1,0 +1,18 @@
+[h1]Usurper Reborn 1.3.16[/h1]
+
+[h2]Changelist[/h2]
+[h3]Town and places[/h3]
+[list]
+[*]Added Sea Breeze Gaming Network to the BBS list on the website and in the game (#266)
+[/list]
+[h3]Combat[/h3]
+[list]
+[*]Fixed the death count line above the resurrection menu reading 1 deaths; one death now reads 1 death (#267)
+[/list]
+[h3]Interface[/h3]
+[list]
+[*]Fixed a typed emoji showing as two broken characters on the web and in MUD clients; backspace now removes it whole (#268)
+[*]Fixed the Quick Start settings note and overheard town talk running past 79 columns, and the fastfinge credits line sitting one column out of line (#269)
+[/list]
+
+Full notes: DOCS/release-notes/RELEASE_NOTES_1.3.16.md
