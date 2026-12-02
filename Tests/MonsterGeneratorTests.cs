@@ -14,22 +14,14 @@ public class MonsterGeneratorTests
     [Fact]
     public void MonsterPhrases_UseTheCurrentLanguage()
     {
-        var previous = GameConfig.Language;
-        GameConfig.Language = "zh";
-        try
-        {
-            var undead = MonsterFamilies.GetBuiltInFamilies().First(f => f.FamilyName == "Undead");
-            var normal = MonsterGenerator.GenerateMonster(5, forced: (undead, undead.Tiers[0]));
-            var champion = MonsterGenerator.GenerateMonster(5, isMiniBoss: true, forced: (undead, undead.Tiers[0]));
+        using var _ = UsurperRemake.Systems.Loc.RenderLanguage("zh");
+        var undead = MonsterFamilies.GetBuiltInFamilies().First(f => f.FamilyName == "Undead");
+        var normal = MonsterGenerator.GenerateMonster(5, forced: (undead, undead.Tiers[0]));
+        var champion = MonsterGenerator.GenerateMonster(5, isMiniBoss: true, forced: (undead, undead.Tiers[0]));
 
-            normal.Phrase.Should().Be(UsurperRemake.Systems.Loc.Get("monster.phrase.undead"));
-            champion.Phrase.Should().Be(UsurperRemake.Systems.Loc.Get("monster.champion_phrase.undead"));
-            normal.Phrase.Should().Contain("生者终将加入死者");
-        }
-        finally
-        {
-            GameConfig.Language = previous;
-        }
+        normal.Phrase.Should().Be(UsurperRemake.Systems.Loc.Get("monster.phrase.undead"));
+        champion.Phrase.Should().Be(UsurperRemake.Systems.Loc.Get("monster.champion_phrase.undead"));
+        normal.Phrase.Should().Contain("生者终将加入死者");
     }
 
     [Fact]
