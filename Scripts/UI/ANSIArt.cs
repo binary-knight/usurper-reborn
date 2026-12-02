@@ -50,6 +50,52 @@ namespace UsurperRemake.UI
         };
 
         /// <summary>
+        /// Entering the dungeon, with the title and warning in the reader's language.
+        /// The static <see cref="DungeonEntrance"/> stays for callers that want the
+        /// English source art; the game uses this so Chinese and other wide scripts
+        /// stay centred inside the 38-column plaque.
+        /// </summary>
+        public static string[] DungeonEntranceFor(string title, string subtitle)
+        {
+            const int inner = 38;
+            static string Plaque(string text, string color, bool connectors)
+            {
+                text = TextWidth.Truncate((text ?? "").Trim(), inner);
+                int width = TextWidth.Width(text);
+                int left = (inner - width) / 2;
+                int right = inner - width - left;
+                string open = connectors
+                    ? "[yellow]██═════════════════[darkgray]╣[/]"
+                    : "[yellow]██[/]                 [darkgray]║[/]";
+                string close = connectors
+                    ? "[darkgray]╠[yellow]═════════════════██"
+                    : "[darkgray]║[/]                 [yellow]██";
+                string body = text.Length == 0
+                    ? ""
+                    : $"[{color}]{text}[/]";
+                return open + new string(' ', left) + body
+                       + new string(' ', right) + close;
+            }
+            return new[]
+            {
+                "[/]",
+                "[bright_yellow]▓▓[/]                                                                          [bright_yellow]▓▓",
+                "[yellow]██[/]                                                                          [yellow]██",
+                "[yellow]██[/]                 [darkgray]╔══════════════════════════════════════╗[/]                 [yellow]██",
+                "[yellow]██[/]                 [darkgray]║[/]                                      [darkgray]║[/]                 [yellow]██",
+                Plaque(title, "bright_red", connectors: false),
+                Plaque("", "", connectors: true),
+                Plaque(subtitle, "red", connectors: false),
+                "[yellow]██[/]                 [darkgray]║[/]                                      [darkgray]║[/]                 [yellow]██",
+                "[yellow]██[/]                 [darkgray]╚══════════════════════════════════════╝[/]                 [yellow]██",
+                "[yellow]██[/]                                                                          [yellow]██",
+                "[yellow]██[/]                                                                          [yellow]██",
+                "[darkgray]░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░",
+                "[/]"
+            };
+        }
+
+        /// <summary>
         /// Player death screen. 1.3.10 (C5): the spaced "Y O U   D I E D" inside block glyphs is gone (the web page and a
         /// screen reader read it as "YOUDIED"); the caller writes death.you_died above the art as plain text.
         /// </summary>

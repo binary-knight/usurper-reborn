@@ -13367,6 +13367,19 @@ public partial class CombatEngine
         terminal.WriteLine(BoxTitleLine(Loc.Get("combat.combat_status_header")));
         terminal.WriteLine("╠══════════════════════════════════════════════════════════╣");
 
+        // Finish a status row at the box's right edge. The box is 60 columns: one
+        // border, 58 inner columns and one border. Rows are built from coloured
+        // pieces, so the terminal's own display column is the only reliable
+        // measure of how much padding is left.
+        void EndRow()
+        {
+            int pad = 59 - terminal.Column;
+            if (pad > 0) terminal.Write(new string(' ', pad));
+            terminal.SetColor("bright_cyan");
+            terminal.Write("║");
+            terminal.WriteLine("");
+        }
+
         // Show all living monsters with status effects
         int monsterNum = 0;
         for (int i = 0; i < monsters.Count; i++)
@@ -13414,12 +13427,9 @@ public partial class CombatEngine
             if (!string.IsNullOrEmpty(monsterStatuses))
             {
                 terminal.SetColor("darkgray");
-                terminal.WriteLine($" {monsterStatuses}");
+                terminal.Write($" {monsterStatuses}");
             }
-            else
-            {
-                terminal.WriteLine("");
-            }
+            EndRow();
         }
 
         terminal.SetColor("bright_cyan");
@@ -13452,7 +13462,7 @@ public partial class CombatEngine
         terminal.Write($"{Loc.Get("combat.bar_hp")}:{playerHpBar} ");
         terminal.SetColor("white");
         terminal.Write($"{player.HP,5}/{player.MaxHP,-5}");
-        terminal.WriteLine("");
+        EndRow();
 
         // Mana/resources line (only for mana classes)
         if (player.IsManaClass)
@@ -13466,7 +13476,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{Loc.Get("combat.bar_potions")}: ");
             terminal.SetColor("white");
-            terminal.WriteLine($"{player.Healing}/{player.MaxPotions}");
+            terminal.Write($"{player.Healing}/{player.MaxPotions}");
+            EndRow();
         }
         else
         {
@@ -13476,7 +13487,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{Loc.Get("combat.bar_potions")}: ");
             terminal.SetColor("white");
-            terminal.WriteLine($"{player.Healing}/{player.MaxPotions}");
+            terminal.Write($"{player.Healing}/{player.MaxPotions}");
+            EndRow();
         }
 
         // Stamina bar for combat abilities
@@ -13491,7 +13503,8 @@ public partial class CombatEngine
         terminal.SetColor("bright_yellow");
         terminal.Write($"{Loc.Get("combat.bar_st")}:{staminaBar} ");
         terminal.SetColor("yellow");
-        terminal.WriteLine($"{player.CurrentCombatStamina,4}/{player.MaxCombatStamina,-4}");
+        terminal.Write($"{player.CurrentCombatStamina,4}/{player.MaxCombatStamina,-4}");
+        EndRow();
 
         // Status effects line for player (v1.1.13: turns, damage per turn, turns lost, and the rescues)
         if (BuildPlayerStatusEntries(player).Count > 0)
@@ -13501,7 +13514,7 @@ public partial class CombatEngine
             terminal.SetColor("gray");
             terminal.Write(Loc.Get("combat.status_prefix"));
             DisplayPlayerStatusEffects(player);
-            terminal.WriteLine("");
+            EndRow();
         }
 
         // v0.65.3: timed-buff line (Bard Inspiring Tune, songs, Well-Rested, food, etc.) that
@@ -13515,7 +13528,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_green");
             terminal.Write($"{Loc.Get("combat.buffs_label")} ");
             terminal.SetColor("green");
-            terminal.WriteLine(buffSummary);
+            terminal.Write(buffSummary);
+            EndRow();
         }
 
         // Combat stats line
@@ -13544,7 +13558,7 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{player.DamageAbsorptionPool}");
         }
-        terminal.WriteLine("");
+        EndRow();
 
         // Show teammate status if we have teammates
         if (currentTeammates != null && currentTeammates.Count > 0)
@@ -13566,7 +13580,8 @@ public partial class CombatEngine
                     if (TextWidth.Width(downName) > 30) downName = TextWidth.Truncate(downName, 30);
                     terminal.Write(TextWidth.PadRight(downName, 16) + " ");
                     terminal.SetColor("bright_red");
-                    terminal.WriteLine(Loc.Get("combat.box_down"));
+                    terminal.Write(Loc.Get("combat.box_down"));
+                    EndRow();
                     continue;
                 }
                 if (!teammate.IsAlive) continue;
@@ -13601,7 +13616,7 @@ public partial class CombatEngine
                     terminal.SetColor("magenta");
                     terminal.Write($"{Loc.Get("combat.bar_pot")}:{teammate.Healing}");
                 }
-                terminal.WriteLine("");
+                EndRow();
             }
         }
 
@@ -13771,7 +13786,7 @@ public partial class CombatEngine
                     string tmCol = tmPct > 0.5 ? "green" : tmPct > 0.25 ? "yellow" : "red";
                     if (i > 0) terminal.Write("  ");
                     terminal.SetColor("white");
-                    string tmName = tm.DisplayName.Length > 10 ? tm.DisplayName[..10] : tm.DisplayName;
+                    string tmName = TextWidth.Truncate(tm.DisplayName, 10);
                     terminal.Write($"{tmName} ");
                     terminal.SetColor(tmCol);
                     terminal.Write($"{tm.HP}/{tm.MaxHP}");
@@ -31847,7 +31862,7 @@ public partial class CombatEngine
                 terminal.Write("    ");
             }
             terminal.SetColor(available ? "yellow" : "darkgray");
-            terminal.Write($"{parts[i],-34}");
+            terminal.Write(TextWidth.PadRight(parts[i], 34));
             terminal.SetColor("green");
             terminal.WriteLine("║");
         }

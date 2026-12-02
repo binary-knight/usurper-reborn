@@ -239,7 +239,11 @@ public class DungeonLocation : BaseLocation
             }
             else
             {
-                await UsurperRemake.UI.ANSIArt.DisplayArtAnimated(term, UsurperRemake.UI.ANSIArt.DungeonEntrance, 40);
+                await UsurperRemake.UI.ANSIArt.DisplayArtAnimated(
+                    term,
+                    UsurperRemake.UI.ANSIArt.DungeonEntranceFor(
+                        Loc.Get("dungeon.sr_title"), Loc.Get("dungeon.sr_subtitle")),
+                    40);
                 term.WriteLine("");
             }
             term.SetColor("cyan");
@@ -1899,7 +1903,7 @@ public class DungeonLocation : BaseLocation
         else
         {
             term.WriteLine($"╔{'═'.ToString().PadRight(58, '═')}╗");
-            term.WriteLine($"║  {TextWidth.PadRight(title, 55)} ║");
+            term.WriteLine($"║  {TextWidth.PadRight(TextWidth.Truncate(title, 55), 55)} ║");
             term.WriteLine($"╚{'═'.ToString().PadRight(58, '═')}╝");
         }
         term.WriteLine("");
@@ -2753,7 +2757,7 @@ public class DungeonLocation : BaseLocation
         else
         {
             terminal.WriteLine($"╔{new string('═', 55)}╗");
-            terminal.WriteLine($"║  {TextWidth.PadRight(room.Name, 52)} ║");
+            terminal.WriteLine($"║  {TextWidth.PadRight(TextWidth.Truncate(room.Name, 52), 52)} ║");
             terminal.WriteLine($"╚{new string('═', 55)}╝");
         }
 
@@ -2848,7 +2852,7 @@ public class DungeonLocation : BaseLocation
         terminal.Write($" {themeName}");
         terminal.SetColor("gray");
         // v1.1.14: wrap the description at word boundaries after the theme prefix.
-        var descLines = UsurperRemake.UI.UIHelper.WordWrap(room.Description, UsurperRemake.UI.UIHelper.WrapWidth - 1, themeName.Length + 3);
+        var descLines = UsurperRemake.UI.UIHelper.WordWrap(room.Description, UsurperRemake.UI.UIHelper.WrapWidth - 1, TextWidth.Width(themeName) + 3);
         terminal.WriteLine($" | {descLines[0]}");
         foreach (var line in descLines.Skip(1))
             terminal.WriteLine($" {line}");
@@ -3568,7 +3572,7 @@ public class DungeonLocation : BaseLocation
         string hpLabel = $"{Loc.Get("status.hp")}: ";
         string hpValue = $" {player.HP}/{player.MaxHP}";
         int hpBarWidth = GameConfig.ScreenReaderMode ? 0 : 22; // "[" + 20 fill chars + "]"; DrawBar itself no-ops under screen reader
-        AppendSegment(hpLabel.Length + hpBarWidth + hpValue.Length, () =>
+        AppendSegment(TextWidth.Width(hpLabel) + hpBarWidth + TextWidth.Width(hpValue), () =>
         {
             terminal.SetColor("white");
             terminal.Write(hpLabel);
@@ -3579,7 +3583,7 @@ public class DungeonLocation : BaseLocation
 
         // Potions
         string potionsText = $"{Loc.Get("status.potions")}: {player.Healing}/{player.MaxPotions}";
-        AppendSegment(potionsText.Length, () =>
+        AppendSegment(TextWidth.Width(potionsText), () =>
         {
             terminal.SetColor("green");
             terminal.Write(potionsText);
@@ -3587,7 +3591,7 @@ public class DungeonLocation : BaseLocation
 
         // Gold
         string goldText = $"{Loc.Get("status.gold_label")}: {player.Gold:N0}";
-        AppendSegment(goldText.Length, () =>
+        AppendSegment(TextWidth.Width(goldText), () =>
         {
             terminal.SetColor("yellow");
             terminal.Write(goldText);
@@ -3598,7 +3602,7 @@ public class DungeonLocation : BaseLocation
         string xpText = player.Level < 100
             ? Loc.Get("status.xp_compact", player.Level, player.Experience, GameConfig.GetExperienceForLevel(player.Level + 1))
             : Loc.Get("status.xp_max", player.Level);
-        AppendSegment(xpText.Length, () =>
+        AppendSegment(TextWidth.Width(xpText), () =>
         {
             terminal.SetColor("bright_cyan");
             terminal.Write(xpText);
@@ -3608,7 +3612,7 @@ public class DungeonLocation : BaseLocation
         void AppendTag(string text, string color)
         {
             if (string.IsNullOrEmpty(text)) return;
-            AppendSegment(text.Length, () =>
+            AppendSegment(TextWidth.Width(text), () =>
             {
                 terminal.SetColor(color);
                 terminal.Write(text);
@@ -11753,16 +11757,18 @@ public class DungeonLocation : BaseLocation
         terminal.Write($"  [{n,2}] ");
         terminal.SetColor(off ? "darkgray" : "bright_green");
         string on = Loc.Get("dungeon.skill_on"), offTag = Loc.Get("dungeon.skill_off");
-        terminal.Write((off ? offTag : on).PadRight(Math.Max(6, Math.Max(on.Length, offTag.Length) + 1)));
+        int tagWidth = Math.Max(6, Math.Max(TextWidth.Width(on), TextWidth.Width(offTag)) + 1);
+        terminal.Write(TextWidth.PadRight(off ? offTag : on, tagWidth));
         terminal.SetColor(off ? "gray" : "white");
-        terminal.Write($"{name,-22}");
+        int nameWidth = Math.Max(22, TextWidth.Width(name));
+        terminal.Write(TextWidth.PadRight(name, nameWidth));
         terminal.SetColor("darkgray");
         string d = desc ?? "";
         // 1.2.4: the description gets what is left of 79 columns (34 at most), so a long
-        // translated name cannot push the row past 79.
-        int used = 7 + Math.Max(6, Math.Max(on.Length, offTag.Length) + 1) + Math.Max(22, name.Length) + 1;
+        // translated name cannot push the row past 79. Widths are display columns, not chars.
+        int used = 7 + tagWidth + nameWidth + 1;
         int room = Math.Max(0, Math.Min(34, UsurperRemake.UI.UIHelper.WrapWidth - used));
-        if (!IsScreenReader && d.Length > room) d = d.Substring(0, room);
+        if (!IsScreenReader) d = TextWidth.Truncate(d, room);
         terminal.WriteLine($" {d}");
     }
 
@@ -12016,13 +12022,15 @@ public class DungeonLocation : BaseLocation
             return;
         }
 
+        int slotWidth = Math.Max(12,
+            equippedSlots.Max(s => TextWidth.Width(s.slot.GetDisplayName())));
         for (int i = 0; i < equippedSlots.Count; i++)
         {
             var (slot, item) = equippedSlots[i];
             terminal.SetColor("bright_yellow");
             terminal.Write($"  {i + 1}. ");
             terminal.SetColor("gray");
-            terminal.Write($"{slot.GetDisplayName(),-12}: ");
+            terminal.Write(TextWidth.PadRight(slot.GetDisplayName(), slotWidth) + ": ");
             terminal.SetColor(item.GetRarityColor());
             terminal.Write(ItemNames.Display(item));
             WriteEquipmentStatSummary(item);
@@ -12629,12 +12637,14 @@ public class DungeonLocation : BaseLocation
             if (allPartyMembers.Count > 0)
             {
                 WriteSectionHeader(Loc.Get("dungeon.section_team_status"), "bright_cyan");
+                int partyNameWidth = Math.Max(18,
+                    allPartyMembers.Max(m => TextWidth.Width(m.DisplayName)));
                 foreach (var member in allPartyMembers)
                 {
                     int hpPercent = member.MaxHP > 0 ? (int)(100 * member.HP / member.MaxHP) : 100;
                     string hpColor = hpPercent < 25 ? "red" : hpPercent < 50 ? "yellow" : hpPercent < 100 ? "bright_green" : "green";
                     terminal.SetColor(hpColor);
-                    terminal.Write($"  {member.DisplayName,-18} ");
+                    terminal.Write("  " + TextWidth.PadRight(member.DisplayName, partyNameWidth) + " ");
                     DrawBar(member.HP, member.MaxHP, 15, hpColor, "darkgray");
                     string status = hpPercent >= 100 ? Loc.Get("combat.full_status") : "";
                     string hpText = $" {member.HP}/{member.MaxHP}{status}";
@@ -12645,8 +12655,8 @@ public class DungeonLocation : BaseLocation
                         terminal.SetColor("bright_cyan");
                         string mpText = $"  {Loc.Get("dungeon.mp_label")}:{member.Mana}/{member.MaxMana}";
                         // 1.2.3: a long name with six-digit HP and mana puts the mana on its own row, within 79 columns.
-                        int used = 2 + Math.Max(18, member.DisplayName.Length) + 1 + (GameConfig.ScreenReaderMode ? 0 : 17) + hpText.Length;
-                        if (used + mpText.Length > UsurperRemake.UI.UIHelper.WrapWidth)
+                        int used = 2 + partyNameWidth + 1 + (GameConfig.ScreenReaderMode ? 0 : 17) + TextWidth.Width(hpText);
+                        if (used + TextWidth.Width(mpText) > UsurperRemake.UI.UIHelper.WrapWidth)
                         {
                             terminal.WriteLine("");
                             mpText = "    " + mpText.TrimStart();
@@ -13041,13 +13051,14 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.give_mana_potions_to"));
         terminal.WriteLine("");
 
+        int manaNameWidth = Math.Max(18, manaTeammates.Max(m => TextWidth.Width(m.DisplayName)));
         for (int i = 0; i < manaTeammates.Count; i++)
         {
             var tm = manaTeammates[i];
             int mpPercent = tm.MaxMana > 0 ? (int)(100 * tm.Mana / tm.MaxMana) : 100;
             string mpColor = mpPercent < 25 ? "red" : mpPercent < 50 ? "yellow" : "bright_cyan";
             terminal.SetColor("white");
-            terminal.Write($"  [{i + 1}] {tm.DisplayName,-18} ");
+            terminal.Write($"  [{i + 1,2}] " + TextWidth.PadRight(tm.DisplayName, manaNameWidth) + " ");
             terminal.SetColor(mpColor);
             terminal.WriteLine($"{Loc.Get("dungeon.mp_label")}: {tm.Mana}/{tm.MaxMana}");
         }
@@ -13177,12 +13188,14 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("bright_cyan");
         terminal.WriteLine(Loc.Get("dungeon.issue_pick_teammate"));
         terminal.WriteLine("");
+        int issueNameWidth = Math.Max(20, candidates.Max(m => TextWidth.Width(m.DisplayName)));
         for (int i = 0; i < candidates.Count; i++)
         {
             var m = candidates[i];
             (int stash, int max) = GetStashState(m, givingMana);
             terminal.SetColor("white");
-            terminal.WriteLine($"  [{i + 1}] {m.DisplayName,-20} ({Loc.Get("dungeon.issue_stash_count", stash, max)})");
+            terminal.WriteLine($"  [{i + 1,2}] " + TextWidth.PadRight(m.DisplayName, issueNameWidth)
+                + $" ({Loc.Get("dungeon.issue_stash_count", stash, max)})");
         }
         terminal.SetColor("gray");
         terminal.WriteLine($"  [0] {Loc.Get("dungeon.cancel")}");
@@ -15663,9 +15676,10 @@ public class DungeonLocation : BaseLocation
             }
             else
             {
-                terminal.WriteLine($"╔{'═'.ToString().PadRight(settlement.Name.Length + 4, '═')}╗");
+                int settlementWidth = TextWidth.Width(settlement.Name) + 4;
+                terminal.WriteLine($"╔{new string('═', settlementWidth)}╗");
                 terminal.WriteLine($"║  {settlement.Name}  ║");
-                terminal.WriteLine($"╚{'═'.ToString().PadRight(settlement.Name.Length + 4, '═')}╝");
+                terminal.WriteLine($"╚{new string('═', settlementWidth)}╝");
             }
             terminal.WriteLine("");
 
@@ -19022,7 +19036,7 @@ public class DungeonLocation : BaseLocation
 
         // Room header
         sb.AppendLine($"{tc}  ╔{new string('═', 55)}╗\u001b[0m");
-        sb.AppendLine($"{tc}  ║  {room.Name,-52} ║\u001b[0m");
+        sb.AppendLine($"{tc}  ║  {TextWidth.PadRight(TextWidth.Truncate(room.Name, 52), 52)} ║\u001b[0m");
         sb.AppendLine($"{tc}  ╚{new string('═', 55)}╝\u001b[0m");
 
         // Floor/theme/danger/status line
@@ -19695,7 +19709,9 @@ public class DungeonLocation : BaseLocation
         static string FitRow(string shown, int used)
         {
             int room = UsurperRemake.UI.UIHelper.WrapWidth - used;
-            return shown.Length <= room ? shown : shown.Substring(0, room - 1).TrimEnd() + ".";
+            return TextWidth.Width(shown) <= room
+                ? shown
+                : TextWidth.Truncate(shown, room - 1).TrimEnd() + ".";
         }
 
         while (true)
@@ -19746,7 +19762,7 @@ public class DungeonLocation : BaseLocation
             else
             {
                 // Ten columns as before, wider where a slot name in this language is longer.
-                int slotWidth = Math.Max(10, slotNames.Max(s => s.name.Length) + 1);
+                int slotWidth = Math.Max(10, slotNames.Max(s => TextWidth.Width(s.name)) + 1);
                 foreach (var (slot, name, equip) in equippedList)
                 {
                     term.SetColor("gray");
@@ -19864,7 +19880,7 @@ public class DungeonLocation : BaseLocation
                     term.SetColor("yellow");
                     term.Write(slotLabel);
                     term.SetColor("cyan");
-                    term.WriteLine(FitRow(ItemNames.Display(equippedList[i].equip), number.Length + slotLabel.Length));
+                    term.WriteLine(FitRow(ItemNames.Display(equippedList[i].equip), TextWidth.Width(number) + TextWidth.Width(slotLabel)));
                 }
                 term.SetColor("gray");
                 term.Write($"  {Loc.Get("dungeon.follower_unequip_prompt")}");

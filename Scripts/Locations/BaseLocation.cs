@@ -5369,6 +5369,11 @@ public abstract class BaseLocation
         terminal.SetColor(color);
         terminal.WriteLine($"╔{new string('═', width)}╗");
         int titleWidth = TextWidth.Width(title);
+        if (titleWidth > width)
+        {
+            title = TextWidth.Truncate(title, width);
+            titleWidth = TextWidth.Width(title);
+        }
         int l = (width - titleWidth) / 2;
         int r = width - titleWidth - l;
         terminal.WriteLine($"║{new string(' ', l)}{title}{new string(' ', r)}║");

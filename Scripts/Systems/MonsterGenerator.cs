@@ -157,22 +157,22 @@ public static class MonsterGenerator
     {
         return family.FamilyName switch
         {
-            "Goblinoid" => "You dare challenge me? I am the strongest of my tribe!",
-            "Undead" => "Your soul shall join my legion of the damned...",
-            "Orcish" => "BLOOD AND GLORY! I will mount your skull on my pike!",
-            "Draconic" => "Foolish mortal! You face the might of dragonkind!",
-            "Demonic" => "Your pathetic soul is MINE!",
-            "Giant" => "I'll grind your bones to make my bread!",
-            "Beast" => "roars with primal fury, the ground trembling beneath its massive form.",
-            "Elemental" => "surges with unleashed elemental wrath.",
-            "Aberration" => "warps the air around it as reality itself screams.",
-            "Insectoid" => "fills the air with a deafening, mind-piercing chittering.",
-            "Construct" => "locks onto you with glowing eyes, gears grinding to full power.",
-            "Fey" => "You've wandered into my domain, little mortal...",
-            "Aquatic" => "unleashes a roar that sends shockwaves through the air.",
-            "Celestial" => "You have been judged UNWORTHY!",
-            "Shadow" => "Darkness shall consume all...",
-            _ => "You face a champion! Prepare yourself!"
+            "Goblinoid" => ChampionPhrase("goblinoid"),
+            "Undead" => ChampionPhrase("undead"),
+            "Orcish" => ChampionPhrase("orcish"),
+            "Draconic" => ChampionPhrase("draconic"),
+            "Demonic" => ChampionPhrase("demonic"),
+            "Giant" => ChampionPhrase("giant"),
+            "Beast" => ChampionPhrase("beast"),
+            "Elemental" => ChampionPhrase("elemental"),
+            "Aberration" => ChampionPhrase("aberration"),
+            "Insectoid" => ChampionPhrase("insectoid"),
+            "Construct" => ChampionPhrase("construct"),
+            "Fey" => ChampionPhrase("fey"),
+            "Aquatic" => ChampionPhrase("aquatic"),
+            "Celestial" => ChampionPhrase("celestial"),
+            "Shadow" => ChampionPhrase("shadow"),
+            _ => ChampionPhrase("default")
         };
     }
 
@@ -450,6 +450,10 @@ public static class MonsterGenerator
     /// <summary>
     /// Get flavor text phrase for monster
     /// </summary>
+    private static string Phrase(string key) => Loc.Get("monster.phrase." + key);
+
+    private static string ChampionPhrase(string key) => Loc.Get("monster.champion_phrase." + key);
+
     private static string GetMonsterPhrase(MonsterFamilies.MonsterFamily family, MonsterFamilies.MonsterTier tier)
     {
         // Family-specific battle cries and phrases
@@ -457,44 +461,44 @@ public static class MonsterGenerator
         {
             "Goblinoid" => tier.Name switch
             {
-                "Goblin" => "Grrr! Me smash you!",
-                "Hobgoblin" => "You die now, weakling!",
-                "Goblin Champion" => "For the tribe! Attack!",
-                "Goblin Warlord" => "I'll mount your head on my wall!",
-                "Goblin King" => "Kneel before your king, or perish!",
-                _ => "Prepare to die!"
+                "Goblin" => Phrase("goblinoid.goblin"),
+                "Hobgoblin" => Phrase("goblinoid.hobgoblin"),
+                "Goblin Champion" => Phrase("goblinoid.champion"),
+                "Goblin Warlord" => Phrase("goblinoid.warlord"),
+                "Goblin King" => Phrase("goblinoid.king"),
+                _ => Phrase("goblinoid.default")
             },
-            "Undead" => "The living shall join the dead...",
+            "Undead" => Phrase("undead"),
             "Orcish" => tier.Name switch
             {
-                "Orc" => "Blood and skulls!",
-                "Orc Warrior" => "Die, human scum!",
-                "Orc Berserker" => "BLOOD! BLOOD! BLOOD!",
-                "Orc Chieftain" => "I'll tear you limb from limb!",
-                "Orc Warlord" => "Your skull will join my throne!",
-                _ => "For the Horde!"
+                "Orc" => Phrase("orcish.orc"),
+                "Orc Warrior" => Phrase("orcish.warrior"),
+                "Orc Berserker" => Phrase("orcish.berserker"),
+                "Orc Chieftain" => Phrase("orcish.chieftain"),
+                "Orc Warlord" => Phrase("orcish.warlord"),
+                _ => Phrase("orcish.default")
             },
             "Draconic" => tier.Name switch
             {
-                "Kobold" => "You no scare kobold!",
-                "Drake" => "roars and breathes a gout of fire!",
-                "Wyvern" => "You shall burn!",
-                "Young Dragon" => "I am fire incarnate!",
-                "Ancient Dragon" => "Mortals... such fleeting things.",
-                _ => "roars menacingly!"
+                "Kobold" => Phrase("draconic.kobold"),
+                "Drake" => Phrase("draconic.drake"),
+                "Wyvern" => Phrase("draconic.wyvern"),
+                "Young Dragon" => Phrase("draconic.young_dragon"),
+                "Ancient Dragon" => Phrase("draconic.ancient_dragon"),
+                _ => Phrase("draconic.default")
             },
-            "Demonic" => "Your soul is mine!",
-            "Giant" => "Fe Fi Fo Fum!",
-            "Beast" => "snarls and growls menacingly.",
-            "Elemental" => "crackles with raw elemental fury.",
-            "Aberration" => "writhes and pulses with unnatural movement.",
-            "Insectoid" => "clicks and hisses aggressively.",
-            "Construct" => "grinds to life with a mechanical whir.",
-            "Fey" => "Let's play a game...",
-            "Aquatic" => "lets out a deep, gurgling roar.",
-            "Celestial" => "You have been judged and found wanting.",
-            "Shadow" => "Embrace the darkness...",
-            _ => "Prepare for battle!"
+            "Demonic" => Phrase("demonic"),
+            "Giant" => Phrase("giant"),
+            "Beast" => Phrase("beast"),
+            "Elemental" => Phrase("elemental"),
+            "Aberration" => Phrase("aberration"),
+            "Insectoid" => Phrase("insectoid"),
+            "Construct" => Phrase("construct"),
+            "Fey" => Phrase("fey"),
+            "Aquatic" => Phrase("aquatic"),
+            "Celestial" => Phrase("celestial"),
+            "Shadow" => Phrase("shadow"),
+            _ => Phrase("default")
         };
     }
 
