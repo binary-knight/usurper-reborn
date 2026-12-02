@@ -14,5 +14,9 @@
 [*]Fixed a typed emoji showing as two broken characters on the web and in MUD clients; backspace now removes it whole (#268)
 [*]Fixed the Quick Start settings note and overheard town talk running past 79 columns, and the fastfinge credits line sitting one column out of line (#269)
 [/list]
+[h3]Localization[/h3]
+[list]
+[*]Added a Simplified Chinese translation for the game, web client and Electron client. Missing keys fall back to English.
+[/list]
 
 Full notes: DOCS/release-notes/RELEASE_NOTES_1.3.16.md
