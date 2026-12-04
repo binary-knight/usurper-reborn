@@ -8490,6 +8490,13 @@ public partial class GameEngine
         terminal.SetColor("bright_green");
         terminal.WriteLine("seabreeze.servegame.com:23");
 
+        terminal.SetColor("bright_white");
+        terminal.Write("  Tentacle BBS                   ");
+        terminal.SetColor("gray");
+        terminal.Write("Custom     ");
+        terminal.SetColor("bright_green");
+        terminal.WriteLine("tentaclebbs.com (web)");
+
         // --- End BBS Entries ---
 
         terminal.WriteLine("");
