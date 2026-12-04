@@ -49,9 +49,10 @@ namespace UsurperRemake.Systems
 
         /// <summary>
         /// 1.3.17: true when a save on the MUD server would write a different character into the session's
-        /// save row. A character's Name1 is its save key (the account, or "account__alt" for an alt); a save
-        /// whose Name1 is another key is refused and logged, so no path can overwrite one character with
-        /// another. Case and surrounding spaces are ignored, and an empty Name1 passes. Off the MUD server
+        /// save row. A character's Name1 is its save key (the account, or "account__alt" for an alt); AutoSave,
+        /// SaveWithTeamVaultDeposit and SaveGame refuse and log a save whose Name1 is another key. Code that
+        /// writes player rows directly, outside these three, is not covered here. Case and surrounding spaces
+        /// are ignored, and an empty Name1 passes. Off the MUD server
         /// (single player, door mode, one process per player) there is no other character to write.
         /// </summary>
         internal static bool RefuseForeignSave(Character player, string? saveKey, string path)
