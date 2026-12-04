@@ -11176,10 +11176,13 @@ public partial class CombatEngine
 
                                     // v0.57.1 — await the save so companion loot pickup isn't lost if the
                                     // player disconnects before a fire-and-forget Task would complete.
+                                    // 1.3.17: save the player whose session this is. "player" here is the party
+                                    // member last selected with < and >, which can be an ally, and AutoSave writes
+                                    // under this session's save key.
                                     try
                                     {
                                         SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(player);
+                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
                                         if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
                                             await OnlineStateManager.Instance.SaveAllSharedState();
                                     }
@@ -11709,10 +11712,13 @@ public partial class CombatEngine
                                     itemTaken = true;
 
                                     // v0.57.1 — await the save (same fix as the other companion-pickup branch)
+                                    // 1.3.17: save the leader, whose ally took the item. "player" is the follower who
+                                    // passed, and AutoSave writes under this (the leader's) session's save key, so it
+                                    // wrote the follower's character into the leader's save row.
                                     try
                                     {
                                         SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(player);
+                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
                                         if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
                                             await OnlineStateManager.Instance.SaveAllSharedState();
                                     }
