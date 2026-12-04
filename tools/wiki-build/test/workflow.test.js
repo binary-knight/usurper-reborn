@@ -40,10 +40,10 @@ test("suggestion workflow is manual, owner-verified, off-server and draft-only",
   );
   const guard = load("wiki-suggestion-guard.yml");
   assert.deepEqual(
-    [...guard.on.pull_request_target.types].sort(),
+    [...guard.on.pull_request.types].sort(),
     ["opened", "ready_for_review", "reopened", "synchronize"],
   );
-  assert.deepEqual(Object.keys(guard.on), ["pull_request_target"]);
+  assert.deepEqual(Object.keys(guard.on), ["pull_request"]);
   assert.deepEqual(guard.permissions, {
     contents: "read",
     "pull-requests": "read",

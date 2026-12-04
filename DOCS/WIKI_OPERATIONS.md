@@ -552,9 +552,12 @@ that names a missing environment makes GitHub create it with no protection
 rules, so the first run would not wait for approval. Also allow GitHub Actions
 to create pull requests. Make the
 wiki build and suggestion path-guard checks required before merge. The path
-guard uses the base repository's workflow and the PR files API; it never
-checks out or executes the proposed code. PRs from `wiki/suggestion-*` branches
-are rejected if any path is outside `DOCS/wiki/**/*.md`.
+guard runs on `pull_request` with a read-only token and reads the PR files API;
+it never checks out or executes the proposed code. PRs from `wiki/suggestion-*`
+branches are rejected if any path is outside `DOCS/wiki/**/*.md`. Because a
+`pull_request` run uses the workflow file from the PR itself, a PR that edits
+`.github/workflows/` is not held by the guard; owner review before merge covers
+that case.
 
 ## Validation and boundaries
 
