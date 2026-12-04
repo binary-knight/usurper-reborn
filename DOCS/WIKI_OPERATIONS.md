@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.11; sources: tools/wiki-build, Scripts/Systems/WikiDataExporter.cs, web/wiki-bot.js, web/wiki-search.js, web/ssh-proxy.js, scripts-server/wiki-bot.env.example, scripts-server/usurper-web.service, .github/workflows/ci-cd.yml, .github/workflows/wiki-suggestion.yml, .github/workflows/wiki-suggestion-guard.yml -->
+<!-- doc: checked 1.3.17; sources: tools/wiki-build, Scripts/Systems/WikiDataExporter.cs, web/wiki-bot.js, web/wiki-search.js, web/ssh-proxy.js, scripts-server/wiki-bot.env.example, scripts-server/usurper-web.service, .github/workflows/ci-cd.yml, .github/workflows/wiki-suggestion.yml, .github/workflows/wiki-suggestion-guard.yml -->
 # Wiki build and review
 
 The launch wiki has English prose in `DOCS/wiki/`, generated references and a
@@ -33,6 +33,16 @@ a directory containing hand-written files. CI starts from a clean checkout;
 the release downloads its validated wiki artifact before packaging `web/`.
 Automated deployment removes only `/opt/usurper/web/wiki` before extraction so
 deleted pages cannot stay live. It refuses a symlink at that path.
+
+Since 1.3.17 the build also renders a Simplified Chinese wiki at `/wiki/zh/`
+from the guides in `DOCS/wiki/zh/`, which carry the same front matter with
+`path: /wiki/zh/...`. Each locale has its own section landing pages,
+breadcrumbs and `search-index.json` under `/wiki/<locale>/`, and each page
+header links to the same page in the other language (or to that language's
+home when there is none). Chinese pages take their labels from
+`web/lang/zh.json`, the generated reference text from
+`tools/wiki-build/wiki-zh-text.js` and `wiki-zh-generated.json`, and entity
+names from the exported `name.zh` values, falling back to English.
 
 ## Author a guide
 
@@ -240,7 +250,8 @@ reader preference, not access control.
 ## Drift check
 
 `tools/wiki-build/drift.js` checks that hand-written guides still match the
-game. The game version is `GameConfig.Version` in
+game. It reads the English guides only; the guides under `DOCS/wiki/zh/` are
+skipped (1.3.17). The game version is `GameConfig.Version` in
 `Scripts/Core/GameConfig.cs`; `--version X` overrides it. For each guide:
 
 - `checked` equal to the game version: current.

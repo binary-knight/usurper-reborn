@@ -1,8 +1,9 @@
 ---
 title: Getting started
 path: /wiki/en/getting-started/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Locations/CharacterCreationLocation.cs, DOCS/BBS_DOOR_SETUP.md
+history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.13 | none

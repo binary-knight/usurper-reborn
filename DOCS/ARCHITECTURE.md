@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.16; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, .github/workflows/ci-cd.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.17; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, .github/workflows/ci-cd.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.16. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.17. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -379,6 +379,7 @@ Divine armor (1.3.5): Aurelion, Terravok and Manwe cut every hit the player deal
 Special floors lock the player until cleared:
 - Old God floors require defeating / saving the Old God (not just any monster); `BossDefeated` flag tracks the actual boss
 - Seal floors require collecting the seal; collection adds floor to `player.ClearedSpecialFloors` AND `StoryProgressionSystem.CollectedSeals`
+- 1.3.17: entering an already explored room on a floor whose seal is not collected tries for the seal again under the first-entry rules (`DungeonLocation.SealRetryOnExploredRoom`), so a fully explored seal floor can still give its seal
 
 ### Teammate System
 Companions, spouses, lovers, and team NPCs join the dungeon party; live grouped players also join via the Group System. Team combat grants +15% XP/gold bonus. Party state is canonical in `GameEngine.DungeonPartyNPCIds` and `GameEngine.DungeonPartyPlayerNames`; `SyncNPCTeammatesToGameEngine()` rebuilds both from the live `teammates` collection. Removed echoes do not respawn on dungeon re-entry (v0.57.6). An ally told to wait in a cleared room (1.3.8) keeps its party slot but is in no fight: `Character.WaitingAt` (a `WaitMark` of floor and room, runtime only, never saved) is cleared when the player walks back, calls it back, changes floor or leaves the dungeon, and `CombatEngine.PlayerVsMonsters` drops waiting allies from the fight's list. When a monster finishes an ally, every other ally in the fight records a `SawDeath` memory on its live world twin (`CombatEngine.RecordFinishWitnesses`, `CombatEngine.Cascade.cs`); an NPC ally that saw the player fail to rescue it also records a `SawCombat` memory naming the player (impression -0.1), and a companion loses loyalty. No stance pulls an ally back from a fight.
@@ -663,6 +664,8 @@ Pluggable: the `ISaveBackend` interface, with two implementations:
 
 Selected at startup via `SaveSystem.InitializeWithBackend()`.
 
+Foreign save guard (1.3.17): on the MUD server `AutoSave`, `SaveWithTeamVaultDeposit` and `SaveGame` refuse a save whose character `Name1` differs from the key it would be written under (compared ignoring case and surrounding spaces; an empty `Name1` passes), log `SAVE_FOREIGN` and leave the row as it was (`SaveSystem.RefuseForeignSave`). Code that writes player rows directly, outside these three saves, is not covered. Off the MUD server nothing changes.
+
 ### Save Data
 ```csharp
 SaveGameData {
@@ -727,7 +730,7 @@ On any `DeleteGameData()`, the player_data JSON is archived for 7 days; the `pla
 
 Single-process multi-user game server. Listens on a configurable TCP port. Each accepted connection becomes a `PlayerSession` task running in parallel. Maintains:
 
-- `ActiveSessions` dictionary keyed by lowercase username
+- `ActiveSessions` dictionary keyed by lowercase username (the login account, for an alt too). 1.3.17: a loaded character marks its session as in the game through `GameEngine.ActiveSessionKey()`, the session's login name, not the save key, so an alt session can be invited to a group and gets broadcasts and notices
 - `IdleTimeout` (reads `DoorMode.IdleTimeoutMinutes` live since v0.60.7)
 - `IdleWatchdogAsync` -- 30s loop, kicks idle players, sends 2-min warning before disconnect
 - `BotDetectionSnapshotLoopAsync` -- 30s, dumps `BotDetectionSystem` snapshot to SQLite
@@ -1380,10 +1383,10 @@ Session summary on logout shows duration, combat stats, progress, economy, explo
 
 ## 30. Localization
 
-**Files**: `Scripts/Systems/LocalizationSystem.cs` (`Loc.Get` API), `Localization/{en,es,fr,hu,it}.json`
+**Files**: `Scripts/Systems/LocalizationSystem.cs` (`Loc.Get` API), `Localization/{en,es,fr,hu,it,zh}.json`
 
-### 5 Languages
-English (~31,000 keys, source of truth), Spanish, French, Hungarian, Italian. Each language file loaded lazily on first `Loc.Get` call (auto-detected from `Localization/` directory).
+### 6 Languages
+English (~31,000 keys, source of truth), Spanish, French, Hungarian, Italian, and since 1.3.17 Simplified Chinese (`zh`), a partial language: a key it does not carry falls back to English, and `LocalizationIntegrityTests` (`PartialLangs`) checks the keys it carries for placeholders, empty values and banned punctuation. Each language file loaded lazily on first `Loc.Get` call (auto-detected from `Localization/` directory).
 
 ### API
 ```csharp
@@ -1441,6 +1444,8 @@ Static utilities for 80-char box drawing. Widths are measured in terminal column
 ```
 
 Methods: `DrawBoxTop/Bottom/Line/Separator`, `DrawMenuOption`, `DrawStatBar`, `DrawBoxLabelValue`, `FormatNumber`, `FormatGold`, `WriteBoxHeader`, `WriteSectionHeader`. Compact-mode and SR-mode have their own simpler layouts.
+
+1.3.17: the combat screen measures its action menu, names, HP and status cells with `TextWidth` as well, and every row of the combat status box ends with a right border (`EndRow` in `CombatEngine`, padding to column 59).
 
 ### ANSI Art
 **File**: `Scripts/UI/ANSIArt.cs`, `Scripts/UI/RacePortraits.cs`
@@ -1540,7 +1545,7 @@ Optional Electron-based graphical client with Darkest Dungeon-inspired combat UI
 `electron-client/generate-sprites.js` calls PixelLab API (192px transparent backgrounds). Fallback chain: HD -> east-facing -> default -> placeholder. 17 classes + 15 monsters in `assets/classes-hd/` and `assets/monsters-hd/`. The terminal class portraits for 13 classes are converted from those class sprites.
 
 ### Localization
-`electron-client/src/i18n.js` with `window.i18n.t(key, ...args)` API. Embedded English baseline (~75 keys). Translations dropped into `electron-client/lang/{es,fr,hu,it}.json`.
+`electron-client/src/i18n.js` with `window.i18n.t(key, ...args)` API. Embedded English baseline (~75 keys). Translations dropped into `electron-client/lang/{es,fr,hu,it,zh}.json`.
 
 ### Status
 Beta. Text mode is the supported way to play; Electron is optional. Phase 9.5 polish landed in v0.60.0.
@@ -1762,7 +1767,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.16"
+Version = "1.3.17"
 VersionName = "Reckoning"
 ```
 
@@ -2094,7 +2099,7 @@ web/
 ├── wiki-bot.js                     Discord wiki Ask and Suggest
 ├── account/                        Forgotten password, reset and address pages (1.3.4)
 ├── package.json                    ws, ssh2, better-sqlite3, discord.js
-└── lang/{en,es,fr,hu,it}.json     Website localization
+└── lang/{en,es,fr,hu,it,zh}.json  Website localization
 
 electron-client/                    Optional graphical client (beta)
 ├── main.js                         Electron main process
@@ -2104,7 +2109,7 @@ electron-client/                    Optional graphical client (beta)
 │   ├── audio.js                    Web Audio receiver
 │   └── i18n.js                     JS-side localization
 ├── styles/gui.css                  All graphical styling
-├── lang/{es,fr,hu,it}.json         Translation drops
+├── lang/{es,fr,hu,it,zh}.json      Translation drops
 ├── assets/classes-hd/              17 HD class sprites
 └── assets/monsters-hd/             15 HD monster sprites
 
@@ -2113,7 +2118,8 @@ Localization/
 ├── es.json                         Spanish
 ├── fr.json                         French
 ├── hu.json                         Hungarian
-└── it.json                         Italian
+├── it.json                         Italian
+└── zh.json                         Simplified Chinese (partial, falls back to English)
 
 scripts-server/
 ├── nginx-usurper.conf              Nginx site config
@@ -2137,7 +2143,7 @@ DOCS/
 └── release-notes/                  Per-version changelogs (RELEASE_NOTES_*.md) and steam/ (BBCode copies)
 
 tools/
-├── wiki-build/                     Wiki build, drift check, documentation check
+├── wiki-build/                     Wiki build (English, and Simplified Chinese at /wiki/zh/ since 1.3.17), drift check, documentation check
 └── promptfoo/                      Council brief evals (not in the gate)
 
 launchers/

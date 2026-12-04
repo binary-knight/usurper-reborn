@@ -1,8 +1,9 @@
 ---
 title: Dungeon travel and outposts
 path: /wiki/en/world/dungeon/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.17 | Re-entering an explored room on a seal floor tries for the seal again, so a floor whose rooms are all explored still gives its seal.
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -104,5 +105,5 @@ Every floor ends in a boss room. Floor bosses are tougher than the monsters arou
 Seven seals are part of the story. They are not gates: you can pass a seal floor without its seal. Where they are and how a seal is found is in the spoiler.
 
 :::spoiler Spoiler: seal floors and how to find a seal
-The first seal is found in town at the Temple; the others lie on dungeon floors 15, 30, 45, 60, 80 and 99. Collecting them pays 1,000, 2,000, 3,000, 4,000, 5,000, 6,000 and 10,000 experience in that order. A seal floor has 3 extra rooms that can hold the seal. On a seal floor the seal is found for certain once 75% of the floor's rooms are explored. Before that it is found on entering a shrine, a lore library, a secret vault, a meditation chamber, the boss room or a room with a shrine event, or a plain chamber 20% of the time; from 50% explored any other room can hold it, with a chance of 15% rising toward 25%.
+The first seal is found in town at the Temple; the others lie on dungeon floors 15, 30, 45, 60, 80 and 99. Collecting them pays 1,000, 2,000, 3,000, 4,000, 5,000, 6,000 and 10,000 experience in that order. A seal floor has 3 extra rooms that can hold the seal. On a seal floor the seal is found for certain once 75% of the floor's rooms are explored. Before that it is found on entering a shrine, a lore library, a secret vault, a meditation chamber, the boss room or a room with a shrine event, or a plain chamber 20% of the time; from 50% explored any other room can hold it, with a chance of 15% rising toward 25%. Re-entering a room already explored tries again under the same rules, so a floor whose rooms are all explored still gives its seal.
 :::
