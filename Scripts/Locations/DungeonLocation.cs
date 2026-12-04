@@ -5028,6 +5028,17 @@ public class DungeonLocation : BaseLocation
         // Always push room view to followers (they need to see every room the leader enters)
         PushRoomToFollowers(targetRoom);
 
+        // 1.3.17: the seal check below runs only on a room's first entry, so a seal floor whose rooms
+        // were all explored (a seal missing from the story while the floor's explored rooms are kept, or a
+        // floor left before the seal turned up) could never give its seal. Re-entering an explored room
+        // tries again under the same rules (a sure find once 75 percent of the floor is explored).
+        if (targetRoom.IsExplored && SealRetryOnExploredRoom(currentFloor))
+        {
+            var sealPlayer = GetCurrentPlayer();
+            if (sealPlayer != null && await TryDiscoverSeal(sealPlayer, targetRoom))
+                await Pacing.Wait(500);
+        }
+
         if (!targetRoom.IsExplored)
         {
             targetRoom.IsExplored = true;
@@ -17093,6 +17104,10 @@ public class DungeonLocation : BaseLocation
         undead.Undead = 1;
         return undead;
     }
+
+    /// <summary>1.3.17: whether entering an already explored room should try the floor's seal again.</summary>
+    internal static bool SealRetryOnExploredRoom(DungeonFloor? floor) =>
+        floor != null && floor.HasUncollectedSeal && !floor.SealCollected && floor.SealType.HasValue;
 
     /// <summary>
     /// Try to discover a Seal when exploring a room on a floor that has one
