@@ -3116,7 +3116,7 @@ public partial class GameEngine
 
             // Mark session as in-game so broadcasts (gossip, shouts) are delivered
             var mudServer = UsurperRemake.Server.MudServer.Instance;
-            var sessionKey = UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? "";
+            var sessionKey = ActiveSessionKey(); // 1.3.17: the account, not the alt's save key
             UsurperRemake.Server.PlayerSession? playerSession = null;
             if (mudServer != null && sessionKey.Length > 0)
                 mudServer.ActiveSessions.TryGetValue(sessionKey, out playerSession);
@@ -5382,7 +5382,7 @@ public partial class GameEngine
 
             // Mark session as in-game
             var ngMudServer = UsurperRemake.Server.MudServer.Instance;
-            var ngSessionKey = UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? "";
+            var ngSessionKey = ActiveSessionKey(); // 1.3.17: the account, not the alt's save key
             UsurperRemake.Server.PlayerSession? ngPlayerSession = null;
             if (ngMudServer != null && ngSessionKey.Length > 0)
                 ngMudServer.ActiveSessions.TryGetValue(ngSessionKey, out ngPlayerSession);
@@ -8558,6 +8558,20 @@ public partial class GameEngine
         terminal.Write("] ");
         terminal.SetColor("bright_white");
         terminal.WriteLine(label);
+    }
+
+    /// <summary>
+    /// 1.3.17: the key MudServer.ActiveSessions files this session under. Sessions are filed by the
+    /// login account, so for an alt character this is the account and not the alt's save key
+    /// (GetPlayerName returns "account__alt" there). Looking the session up by the save key missed every
+    /// alt, which then never counted as in the game: a group invite said it was offline, and broadcasts,
+    /// notices and the spectate list skipped it. Outside a MUD session it falls back to GetPlayerName.
+    /// </summary>
+    internal static string ActiveSessionKey()
+    {
+        var ctx = UsurperRemake.Server.SessionContext.Current;
+        var key = !string.IsNullOrEmpty(ctx?.Username) ? ctx!.Username : UsurperRemake.BBS.DoorMode.GetPlayerName();
+        return key?.ToLowerInvariant() ?? "";
     }
 
     /// <summary>Switch session identity to an alt character key for save/load routing.</summary>
