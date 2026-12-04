@@ -79,7 +79,12 @@ function check(options = {}) {
   const version = options.version || gameVersion(root);
   const stale = [];
   const errors = [];
-  const guides = readPages(contentDir, { gameVersion: version }).map((p) => ({
+  // The translated guides mirror the English sources; checking both locales
+  // would report every stale source twice, so the drift gate reads English only.
+  const guides = readPages(contentDir, {
+    gameVersion: version,
+    skipDirs: ["zh"],
+  }).map((p) => ({
     ...p,
     file: path
       .relative(root, path.resolve(buildRoot, p.sourceFile))
