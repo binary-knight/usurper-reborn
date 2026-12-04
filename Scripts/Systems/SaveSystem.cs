@@ -48,6 +48,26 @@ namespace UsurperRemake.Systems
             (UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? player?.Name2 ?? player?.Name1 ?? "").ToLowerInvariant();
 
         /// <summary>
+        /// 1.3.17: true when a save on the MUD server would write a different character into the session's
+        /// save row. A character's Name1 is its save key (the account, or "account__alt" for an alt); AutoSave,
+        /// SaveWithTeamVaultDeposit and SaveGame refuse and log a save whose Name1 is another key. Code that
+        /// writes player rows directly, outside these three, is not covered here. Case and surrounding spaces
+        /// are ignored, and an empty Name1 passes. Off the MUD server
+        /// (single player, door mode, one process per player) there is no other character to write.
+        /// </summary>
+        internal static bool RefuseForeignSave(Character player, string? saveKey, string path)
+        {
+            if (!UsurperRemake.BBS.DoorMode.IsMudServerMode || UsurperRemake.Server.SessionContext.Current == null)
+                return false;
+            var name1 = player?.Name1?.Trim();
+            if (string.IsNullOrEmpty(name1)) return false;
+            if (string.Equals(name1, saveKey?.Trim(), StringComparison.OrdinalIgnoreCase)) return false;
+            DebugLogger.Instance.LogWarning("SAVE_FOREIGN",
+                $"refused {path}: key={saveKey} holds name1={name1} name2={player?.Name2}; the row is left as it was");
+            return true;
+        }
+
+        /// <summary>
         /// Reset the auto-save throttle for the current character so the next AutoSave() call
         /// saves immediately. Call after critical state changes (e.g. chest deposit/withdraw).
         /// </summary>
@@ -112,6 +132,9 @@ namespace UsurperRemake.Systems
                         $"from fallback singletons). On-disk save preserved.");
                     return false;
                 }
+
+                // 1.3.17: never write another character into this row
+                if (RefuseForeignSave(player, playerName, "save")) return false;
 
                 // 1.2.8: copy the dungeon floor the player stands on into DungeonFloorStates first
                 // (the disconnect save, a quit, any manual save taken mid-floor)
@@ -285,6 +308,9 @@ namespace UsurperRemake.Systems
                     return true; // Pretend success, save will happen soon
             }
 
+            // 1.3.17: never write another character into this session's row
+            if (RefuseForeignSave(player, AutoSaveKey(player), "autosave")) return false;
+
             // 1.2.8: copy the dungeon floor the player stands on into DungeonFloorStates first
             DungeonLocation.FlushActiveFloorForSave(player);
 
@@ -323,13 +349,16 @@ namespace UsurperRemake.Systems
             return success;
         }
 
+        /// <summary>The key AutoSave writes under. In online mode, the session's character key (handles alt characters correctly).</summary>
+        private static string AutoSaveKey(Character player) =>
+            UsurperRemake.BBS.DoorMode.IsOnlineMode
+                ? (UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? player.Name2 ?? player.Name1)
+                : (player.Name2 ?? player.Name1);
+
         /// <summary>v1.1.14: the save AutoSave writes, and the key it writes it under (the session's character key online).</summary>
         private async Task<(string Key, SaveGameData Data)> BuildAutoSaveData(Character player)
         {
-            // In online mode, use the session's character key (handles alt characters correctly)
-            var playerName = UsurperRemake.BBS.DoorMode.IsOnlineMode
-                ? (UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? player.Name2 ?? player.Name1)
-                : (player.Name2 ?? player.Name1);
+            var playerName = AutoSaveKey(player);
 
             // In online/MUD mode, use per-session day state to avoid shared singleton cross-contamination
             var engine2 = GameEngine.Instance;
@@ -359,6 +388,7 @@ namespace UsurperRemake.Systems
         public async Task<bool> SaveWithTeamVaultDeposit(Character player, string teamName, long amount)
         {
             if (player == null || backend is not SqlSaveBackend sql) return false;
+            if (RefuseForeignSave(player, AutoSaveKey(player), "vault deposit")) return false;   // 1.3.17: as AutoSave
             DungeonLocation.FlushActiveFloorForSave(player);   // 1.2.8: as AutoSave
             var (playerName, saveData) = await BuildAutoSaveData(player);
             bool success = await sql.WriteGameDataWithVaultDeposit(playerName, saveData, teamName, amount);
