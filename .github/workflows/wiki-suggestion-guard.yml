@@ -1,6 +1,8 @@
 name: Wiki suggestion path guard
 on:
-  pull_request_target:
+  # A plain pull_request trigger: the check needs only a read token and the PR files API, and GitHub
+  # restricts pull_request_target on public repositories by default.
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
 permissions:
