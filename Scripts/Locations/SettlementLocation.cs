@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.Systems;
 using UsurperRemake.BBS;
+using UsurperRemake.UI;
 
 /// <summary>
 /// The Outskirts — an NPC-built autonomous settlement beyond the city gates.
@@ -101,9 +102,9 @@ public class SettlementLocation : BaseLocation
 
             string active = isActive ? Loc.Get("settlement.building_active") : "";
             terminal.SetColor(color);
-            terminal.Write($"    {name,-16} ");
+            terminal.Write("    " + TextWidth.PadRight(TextWidth.Truncate(name, 16), 16) + " ");
             terminal.SetColor("white");
-            terminal.Write($"{tier,-12}");
+            terminal.Write(TextWidth.PadRight(TextWidth.Truncate(tier, 12), 12));
 
             // Show progress bar for active building
             if (state.ActiveBuilding == kvp.Key)
@@ -159,9 +160,9 @@ public class SettlementLocation : BaseLocation
                 };
                 string active = state.ActiveProposedBuildingId == kvp.Key ? Loc.Get("settlement.building_active") : "";
                 terminal.SetColor(color);
-                terminal.Write($"    {name,-16} ");
+                terminal.Write("    " + TextWidth.PadRight(TextWidth.Truncate(name, 16), 16) + " ");
                 terminal.SetColor("white");
-                terminal.Write($"{tier,-12}");
+                terminal.Write(TextWidth.PadRight(TextWidth.Truncate(tier, 12), 12));
                 if (state.ActiveProposedBuildingId == kvp.Key)
                 {
                     int nextTier = (int)kvp.Value.Tier + 1;
@@ -981,7 +982,7 @@ public class SettlementLocation : BaseLocation
                 string name = tmpl?.LocName ?? kvp.Key;
                 string tier = SettlementSystem.GetTierDisplayName(kvp.Value.Tier);
                 terminal.SetColor(kvp.Value.Tier >= BuildingTier.Built ? "bright_green" : "yellow");
-                terminal.WriteLine($"    {name,-20} {tier}");
+                terminal.WriteLine("    " + TextWidth.PadRight(TextWidth.Truncate(name, 20), 20) + " " + tier);
                 if (tmpl != null)
                 {
                     terminal.SetColor("gray");

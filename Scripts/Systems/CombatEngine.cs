@@ -3152,7 +3152,7 @@ public partial class CombatEngine
         terminal.WriteLine("╔═══════════════════════════════════════╗");
         terminal.Write("║");
         terminal.SetColor("bright_white");
-        { var ct = Loc.Get("combat.choose_action"); var pl = (39 + ct.Length) / 2; terminal.Write(TextWidth.PadLeft(ct, pl).PadRight(39)); }
+        { var ct = Loc.Get("combat.choose_action"); var pl = (39 + TextWidth.Width(ct)) / 2; terminal.Write(TextWidth.PadRight(TextWidth.PadLeft(ct, pl), 39)); }
         terminal.SetColor("green");
         terminal.WriteLine("║");
         terminal.WriteLine("╠═══════════════════════════════════════╣");
@@ -3169,7 +3169,8 @@ public partial class CombatEngine
         }
         terminal.Write("║ ");
         terminal.SetColor("cyan");
-        terminal.Write($"{hpStatus,-37}");
+        if (TextWidth.Width(hpStatus) > 37) hpStatus = TextWidth.Truncate(hpStatus, 34) + "...";
+        terminal.Write(TextWidth.PadRight(hpStatus, 37));
         terminal.SetColor("green");
         terminal.WriteLine(" ║");
 
@@ -3188,9 +3189,9 @@ public partial class CombatEngine
 
             terminal.Write("║ ");
             terminal.SetColor("yellow");
-            string statusStr = string.Join(", ", list);
-            if (statusStr.Length > 35) statusStr = statusStr.Substring(0, 32) + "...";
-            terminal.Write($"{Loc.Get("combat.status_prefix") + statusStr,-37}");
+            string statusText = Loc.Get("combat.status_prefix") + string.Join(", ", list);
+            if (TextWidth.Width(statusText) > 37) statusText = TextWidth.Truncate(statusText, 34) + "...";
+            terminal.Write(TextWidth.PadRight(statusText, 37));
             terminal.SetColor("green");
             terminal.WriteLine(" ║");
         }
@@ -3407,7 +3408,7 @@ public partial class CombatEngine
         terminal.WriteLine("╔═══════════════════════════════════════╗");
         terminal.Write("║");
         terminal.SetColor("bright_white");
-        { var ct = Loc.Get("combat.choose_action"); var pl = (39 + ct.Length) / 2; terminal.Write(TextWidth.PadLeft(ct, pl).PadRight(39)); }
+        { var ct = Loc.Get("combat.choose_action"); var pl = (39 + TextWidth.Width(ct)) / 2; terminal.Write(TextWidth.PadRight(TextWidth.PadLeft(ct, pl), 39)); }
         terminal.SetColor("green");
         terminal.WriteLine("║");
         terminal.WriteLine("╠═══════════════════════════════════════╣");
@@ -13372,6 +13373,19 @@ public partial class CombatEngine
         terminal.WriteLine(BoxTitleLine(Loc.Get("combat.combat_status_header")));
         terminal.WriteLine("╠══════════════════════════════════════════════════════════╣");
 
+        // Finish a status row at the box's right edge. The box is 60 columns: one
+        // border, 58 inner columns and one border. Rows are built from coloured
+        // pieces, so the terminal's own display column is the only reliable
+        // measure of how much padding is left.
+        void EndRow()
+        {
+            int pad = 59 - terminal.Column;
+            if (pad > 0) terminal.Write(new string(' ', pad));
+            terminal.SetColor("bright_cyan");
+            terminal.Write("║");
+            terminal.WriteLine("");
+        }
+
         // Show all living monsters with status effects
         int monsterNum = 0;
         for (int i = 0; i < monsters.Count; i++)
@@ -13392,16 +13406,16 @@ public partial class CombatEngine
             terminal.SetColor(monster.IsBoss ? "bright_red" : "white");
             // Truncate long names to fit the status box (18 chars)
             string displayName = MonsterNames.Display(monster);
-            if (displayName.Length > 18)
+            if (TextWidth.Width(displayName) > 18)
             {
                 // For bosses with titles like "Maelketh, The Broken Blade", use just the first name
                 int commaIdx = displayName.IndexOf(',');
-                if (commaIdx > 0 && commaIdx <= 18)
+                if (commaIdx > 0 && TextWidth.Width(displayName[..commaIdx]) <= 18)
                     displayName = displayName[..commaIdx];
                 else
-                    displayName = displayName[..18];
+                    displayName = TextWidth.Truncate(displayName, 18);
             }
-            terminal.Write($"{displayName,-18} ");
+            terminal.Write(TextWidth.PadRight(displayName, 18) + " ");
             terminal.SetColor(hpPercent > 0.5 ? "green" : hpPercent > 0.25 ? "yellow" : "red");
             terminal.Write($"{hpBar} ");
             terminal.SetColor("white");
@@ -13419,12 +13433,9 @@ public partial class CombatEngine
             if (!string.IsNullOrEmpty(monsterStatuses))
             {
                 terminal.SetColor("darkgray");
-                terminal.WriteLine($" {monsterStatuses}");
+                terminal.Write($" {monsterStatuses}");
             }
-            else
-            {
-                terminal.WriteLine("");
-            }
+            EndRow();
         }
 
         terminal.SetColor("bright_cyan");
@@ -13448,14 +13459,16 @@ public partial class CombatEngine
         terminal.SetColor("bright_cyan");
         terminal.Write($"║ ");
         terminal.SetColor("bright_white");
-        terminal.Write($"{(player.Name2 ?? player.Name1),-18} ");
+        string playerName = player.Name2 ?? player.Name1;
+        if (TextWidth.Width(playerName) > 30) playerName = TextWidth.Truncate(playerName, 30);
+        terminal.Write(TextWidth.PadRight(playerName, 18) + " ");
 
         // HP bar
         terminal.SetColor(playerHpPercent > 0.5 ? "bright_green" : playerHpPercent > 0.25 ? "yellow" : "bright_red");
         terminal.Write($"{Loc.Get("combat.bar_hp")}:{playerHpBar} ");
         terminal.SetColor("white");
         terminal.Write($"{player.HP,5}/{player.MaxHP,-5}");
-        terminal.WriteLine("");
+        EndRow();
 
         // Mana/resources line (only for mana classes)
         if (player.IsManaClass)
@@ -13469,7 +13482,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{Loc.Get("combat.bar_potions")}: ");
             terminal.SetColor("white");
-            terminal.WriteLine($"{player.Healing}/{player.MaxPotions}");
+            terminal.Write($"{player.Healing}/{player.MaxPotions}");
+            EndRow();
         }
         else
         {
@@ -13479,7 +13493,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{Loc.Get("combat.bar_potions")}: ");
             terminal.SetColor("white");
-            terminal.WriteLine($"{player.Healing}/{player.MaxPotions}");
+            terminal.Write($"{player.Healing}/{player.MaxPotions}");
+            EndRow();
         }
 
         // Stamina bar for combat abilities
@@ -13494,7 +13509,8 @@ public partial class CombatEngine
         terminal.SetColor("bright_yellow");
         terminal.Write($"{Loc.Get("combat.bar_st")}:{staminaBar} ");
         terminal.SetColor("yellow");
-        terminal.WriteLine($"{player.CurrentCombatStamina,4}/{player.MaxCombatStamina,-4}");
+        terminal.Write($"{player.CurrentCombatStamina,4}/{player.MaxCombatStamina,-4}");
+        EndRow();
 
         // Status effects line for player (v1.1.13: turns, damage per turn, turns lost, and the rescues)
         if (BuildPlayerStatusEntries(player).Count > 0)
@@ -13504,7 +13520,7 @@ public partial class CombatEngine
             terminal.SetColor("gray");
             terminal.Write(Loc.Get("combat.status_prefix"));
             DisplayPlayerStatusEffects(player);
-            terminal.WriteLine("");
+            EndRow();
         }
 
         // v0.65.3: timed-buff line (Bard Inspiring Tune, songs, Well-Rested, food, etc.) that
@@ -13518,7 +13534,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_green");
             terminal.Write($"{Loc.Get("combat.buffs_label")} ");
             terminal.SetColor("green");
-            terminal.WriteLine(buffSummary);
+            terminal.Write(buffSummary);
+            EndRow();
         }
 
         // Combat stats line
@@ -13547,7 +13564,7 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             terminal.Write($"{player.DamageAbsorptionPool}");
         }
-        terminal.WriteLine("");
+        EndRow();
 
         // Show teammate status if we have teammates
         if (currentTeammates != null && currentTeammates.Count > 0)
@@ -13565,9 +13582,12 @@ public partial class CombatEngine
                     terminal.SetColor("bright_cyan");
                     terminal.Write($"║ ");
                     terminal.SetColor("white");
-                    terminal.Write($"{teammate.DisplayName,-16} ");
+                    string downName = teammate.DisplayName;
+                    if (TextWidth.Width(downName) > 30) downName = TextWidth.Truncate(downName, 30);
+                    terminal.Write(TextWidth.PadRight(downName, 16) + " ");
                     terminal.SetColor("bright_red");
-                    terminal.WriteLine(Loc.Get("combat.box_down"));
+                    terminal.Write(Loc.Get("combat.box_down"));
+                    EndRow();
                     continue;
                 }
                 if (!teammate.IsAlive) continue;
@@ -13582,7 +13602,9 @@ public partial class CombatEngine
                 terminal.SetColor("bright_cyan");
                 terminal.Write($"║ ");
                 terminal.SetColor("white");
-                terminal.Write($"{teammate.DisplayName,-16} ");
+                string allyName = teammate.DisplayName;
+                if (TextWidth.Width(allyName) > 30) allyName = TextWidth.Truncate(allyName, 30);
+                terminal.Write(TextWidth.PadRight(allyName, 16) + " ");
                 terminal.SetColor(tmHpPercent > 0.5 ? "green" : tmHpPercent > 0.25 ? "yellow" : "red");
                 terminal.Write($"{Loc.Get("combat.bar_hp")}:{tmHpBar} ");
                 terminal.SetColor("white");
@@ -13600,7 +13622,7 @@ public partial class CombatEngine
                     terminal.SetColor("magenta");
                     terminal.Write($"{Loc.Get("combat.bar_pot")}:{teammate.Healing}");
                 }
-                terminal.WriteLine("");
+                EndRow();
             }
         }
 
@@ -13638,8 +13660,8 @@ public partial class CombatEngine
             terminal.SetColor("yellow");
             terminal.Write($" [{monsters.IndexOf(m1) + 1}]");
             terminal.SetColor("white");
-            string name1 = m1.Name.Length > 14 ? m1.Name[..14] : m1.Name;
-            terminal.Write($"{name1,-14} ");
+            string name1 = TextWidth.Truncate(m1.Name, 14);
+            terminal.Write(TextWidth.PadRight(name1, 14) + " ");
             terminal.SetColor(col1);
             terminal.Write($"{bar1} ");
             terminal.SetColor("white");
@@ -13657,8 +13679,8 @@ public partial class CombatEngine
                 terminal.SetColor("yellow");
                 terminal.Write($"[{monsters.IndexOf(m2) + 1}]");
                 terminal.SetColor("white");
-                string name2 = m2.Name.Length > 14 ? m2.Name[..14] : m2.Name;
-                terminal.Write($"{name2,-14} ");
+                string name2 = TextWidth.Truncate(m2.Name, 14);
+                terminal.Write(TextWidth.PadRight(name2, 14) + " ");
                 terminal.SetColor(col2);
                 terminal.Write($"{bar2} ");
                 terminal.SetColor("white");
@@ -13770,7 +13792,7 @@ public partial class CombatEngine
                     string tmCol = tmPct > 0.5 ? "green" : tmPct > 0.25 ? "yellow" : "red";
                     if (i > 0) terminal.Write("  ");
                     terminal.SetColor("white");
-                    string tmName = tm.DisplayName.Length > 10 ? tm.DisplayName[..10] : tm.DisplayName;
+                    string tmName = TextWidth.Truncate(tm.DisplayName, 10);
                     terminal.Write($"{tmName} ");
                     terminal.SetColor(tmCol);
                     terminal.Write($"{tm.HP}/{tm.MaxHP}");
@@ -31846,7 +31868,7 @@ public partial class CombatEngine
                 terminal.Write("    ");
             }
             terminal.SetColor(available ? "yellow" : "darkgray");
-            terminal.Write($"{parts[i],-34}");
+            terminal.Write(TextWidth.PadRight(parts[i], 34));
             terminal.SetColor("green");
             terminal.WriteLine("║");
         }

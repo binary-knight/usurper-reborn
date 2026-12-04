@@ -4009,7 +4009,8 @@ public abstract class BaseLocation
                 var langNames = new Dictionary<string, string>
                 {
                     { "en", "English" }, { "es", "Español" }, { "fr", "Français" },
-                    { "hu", "Magyar" }, { "it", "Italiano" }, { "ar", "العربية" }
+                    { "hu", "Magyar" }, { "it", "Italiano" }, { "zh", "中文" },
+                    { "ar", "العربية" }
                 };
                 foreach (var f in System.IO.Directory.EnumerateFiles(locDir, "*.json"))
                 {
@@ -5368,6 +5369,11 @@ public abstract class BaseLocation
         terminal.SetColor(color);
         terminal.WriteLine($"╔{new string('═', width)}╗");
         int titleWidth = TextWidth.Width(title);
+        if (titleWidth > width)
+        {
+            title = TextWidth.Truncate(title, width);
+            titleWidth = TextWidth.Width(title);
+        }
         int l = (width - titleWidth) / 2;
         int r = width - titleWidth - l;
         terminal.WriteLine($"║{new string(' ', l)}{title}{new string(' ', r)}║");

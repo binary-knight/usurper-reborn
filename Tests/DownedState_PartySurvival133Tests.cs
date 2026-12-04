@@ -502,7 +502,7 @@ public class DownedState_PartySurvival133Tests
             var rows = Plain(System.Text.Encoding.UTF8.GetString(r.Output.ToArray()[at..])).Split('\n');
             string marker = Loc.Get("combat.box_down");
             var downRow = rows.Single(l => l.Contains("Mira"));
-            downRow.TrimEnd().Should().EndWith(marker, "the marker stands in place of the HP");
+            downRow.TrimEnd().TrimEnd('║').TrimEnd().Should().EndWith(marker, "the marker stands in place of the HP");
             downRow.Should().NotContain(Loc.Get("combat.bar_hp") + ":");
             downRow.TrimEnd('\r').Length.Should().BeLessThanOrEqualTo(79);
             ("║ " + new string('W', 20) + " " + marker).Length.Should().BeLessThanOrEqualTo(79, "a long name still fits");

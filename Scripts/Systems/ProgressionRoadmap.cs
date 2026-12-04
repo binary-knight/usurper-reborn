@@ -35,7 +35,7 @@ namespace UsurperRemake.Systems
             foreach (var a in ClassAbilitySystem.GetClassAbilities(c.Class))
             {
                 if (a == null || string.IsNullOrEmpty(a.Name)) continue;
-                list.Add(new Unlock(a.LevelRequired, a.Name, false));
+                list.Add(new Unlock(a.LevelRequired, a.DisplayName, false));
             }
 
             if (SpellSystem.HasSpells(c))

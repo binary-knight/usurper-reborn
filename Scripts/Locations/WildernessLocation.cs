@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.Systems;
 using UsurperRemake.BBS;
+using UsurperRemake.UI;
 
 /// <summary>
 /// The Wilderness — explore 4 themed regions beyond the city gates.
@@ -48,9 +49,10 @@ public class WildernessLocation : BaseLocation
             string lockIcon = canAccess ? "" : (IsScreenReader ? Loc.Get("wilderness.locked") : Loc.Get("wilderness.locked_bracket"));
             string regionName = WildernessData.GetRegionName(region);
             string regionDir = WildernessData.GetRegionDirection(region);
+            string regionColumn = TextWidth.PadRight(TextWidth.Truncate(regionName, 24), 24);
             terminal.WriteLine(IsScreenReader
-                ? $"  {region.DirectionKey}. {regionName,-24} - {regionDir}{levelReq}{lockIcon}"
-                : $"  [{region.DirectionKey}] {regionName,-24} - {regionDir}{levelReq}{lockIcon}");
+                ? $"  {region.DirectionKey}. {regionColumn} - {regionDir}{levelReq}{lockIcon}"
+                : $"  [{region.DirectionKey}] {regionColumn} - {regionDir}{levelReq}{lockIcon}");
         }
 
         terminal.WriteLine("");
@@ -426,17 +428,17 @@ public class WildernessLocation : BaseLocation
         // override, mirroring MonsterGenerator.GetMonsterPhrase's defaults.
         monster.Phrase = profile.Family switch
         {
-            "Beast" => "snarls and growls menacingly.",
-            "Humanoid" => "draws steel and prepares to fight.",
-            "Undead" => "The living shall join the dead...",
-            "Insectoid" => "clicks and hisses aggressively.",
-            "Construct" => "grinds to life with a mechanical whir.",
-            "Elemental" => "crackles with raw elemental fury.",
-            "Aquatic" => "lets out a deep, gurgling roar.",
-            "Draconic" => "roars menacingly!",
-            "Plant" => "rustles ominously, branches reaching toward you.",
-            "Fey" => "Let's play a game...",
-            "Giant" => "Fe Fi Fo Fum!",
+            "Beast" => Loc.Get("monster.phrase.beast"),
+            "Humanoid" => Loc.Get("monster.phrase.humanoid"),
+            "Undead" => Loc.Get("monster.phrase.undead"),
+            "Insectoid" => Loc.Get("monster.phrase.insectoid"),
+            "Construct" => Loc.Get("monster.phrase.construct"),
+            "Elemental" => Loc.Get("monster.phrase.elemental"),
+            "Aquatic" => Loc.Get("monster.phrase.aquatic"),
+            "Draconic" => Loc.Get("monster.phrase.draconic.default"),
+            "Plant" => Loc.Get("monster.phrase.plant"),
+            "Fey" => Loc.Get("monster.phrase.fey"),
+            "Giant" => Loc.Get("monster.phrase.giant"),
             _ => "" // unknown family -> silent intro
         };
 
@@ -1096,11 +1098,11 @@ public class WildernessLocation : BaseLocation
             terminal.ClearScreen();
             terminal.SetColor("bright_cyan");
             if (IsScreenReader)
-                terminal.WriteLine(discovery.Name);
+                terminal.WriteLine(WildernessData.GetDiscoveryName(discovery));
             else
-                terminal.WriteLine($"═══ {discovery.Name} ═══");
+                terminal.WriteLine($"═══ {WildernessData.GetDiscoveryName(discovery)} ═══");
             terminal.SetColor("gray");
-            terminal.WriteLine(discovery.Description);
+            terminal.WriteLine(WildernessData.GetDiscoveryDescription(discovery));
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
@@ -1151,12 +1153,12 @@ public class WildernessLocation : BaseLocation
             bool canAccess = player.Level >= region.MinLevel;
             menu.Add(new() {
                 Key = region.DirectionKey,
-                Label = $"{region.Name} ({region.Direction})" + (canAccess ? "" : $" [Lv.{region.MinLevel}]"),
+                Label = $"{WildernessData.GetRegionName(region)} ({WildernessData.GetRegionDirection(region)})" + (canAccess ? "" : $" [Lv.{region.MinLevel}]"),
                 Category = canAccess ? "explore" : "locked",
                 Icon = "wilderness"
             });
         }
-        menu.Add(new() { Key = "D", Label = "Visit Discovery", Category = "explore", Icon = "discovery" });
+        menu.Add(new() { Key = "D", Label = Loc.Get("wilderness.menu_visit_discovery"), Category = "explore", Icon = "discovery" });
         menu.Add(new() { Key = "R", Label = Loc.Get("ui.return"), Category = "navigate", Icon = "back" });
         ElectronBridge.EmitMenu(menu);
     }
