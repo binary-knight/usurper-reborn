@@ -57,6 +57,7 @@ UsurperReborn --doorsys <path>   # Explicitly load DOOR.SYS
 UsurperReborn --node <directory> # Search directory for drop files
 UsurperReborn --local            # Local testing mode (no BBS)
 UsurperReborn --stdio            # Force Standard I/O mode
+UsurperReborn --utf8             # Send UTF-8 instead of CP437 in Standard I/O mode
 UsurperReborn --screen-reader    # Plain-text accessible mode (no box-drawing/color menus)
 UsurperReborn --verbose, -v      # Enable detailed debug output
 UsurperReborn --sysop-level <n>  # Minimum security level for the SysOp Console (default 100)
@@ -69,6 +70,7 @@ UsurperReborn --help, -h         # Show help
 | Flag | Description |
 |------|-------------|
 | `--stdio` | Forces Standard I/O mode. Usually not needed - game auto-detects. |
+| `--utf8` | In Standard I/O mode, sends and reads UTF-8 instead of CP437. Only for a BBS whose terminal reads UTF-8. See below. |
 | `--screen-reader` | Forces plain-text accessible mode: strips box-drawing, decorative Unicode, and color-bracketed menus. On Windows console launches the game also auto-detects a running screen reader (NVDA/JAWS/Narrator); auto-detect is skipped in door modes, so BBS/door sysops offering an accessible entry should pass this flag explicitly. |
 | `--verbose` or `-v` | Enables detailed debug output. Keeps console window visible on Windows. |
 
@@ -77,6 +79,10 @@ UsurperReborn --help, -h         # Show help
 When BBS stdio mode is auto-detected, the game sets its console output encoding to CP437 so the
 box-drawing characters render correctly in SyncTERM / NetRunner and other CP437 terminals. Web
 terminal, SSH, and local modes are unaffected. No configuration needed.
+
+CP437 has no Chinese, and it lacks some accented letters (the Hungarian double acute, most accented
+capitals). If your callers connect with a terminal that reads UTF-8, add `--utf8` to the door command
+and every language shows as written. On a CP437 terminal the flag garbles box-drawing and accents.
 
 ### Online-Mode Flags (for sysops running or bridging to an online server)
 

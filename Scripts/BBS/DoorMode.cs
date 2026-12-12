@@ -14,6 +14,7 @@ namespace UsurperRemake.BBS
         private static SocketTerminal? _socketTerminal;
         private static BBSTerminalAdapter? _terminalAdapter;
         private static bool _forceStdio = false;
+        private static bool _utf8Output = false; // --utf8: the BBS terminal reads UTF-8, not CP437
         private static bool _verboseMode = false; // Verbose debug output for troubleshooting (also keeps console visible)
         private static bool _helpWasShown = false; // Flag to indicate --help was processed
 
@@ -85,6 +86,16 @@ namespace UsurperRemake.BBS
         public static BBSSessionInfo? SessionInfo => _sessionInfo;
         public static BBSTerminalAdapter? TerminalAdapter => _terminalAdapter;
         public static bool IsInDoorMode => _sessionInfo != null && _sessionInfo.SourceType != DropFileType.None;
+
+        /// <summary>
+        /// The encoding a stdio BBS door writes: CP437, or UTF-8 without a byte order mark for --utf8.
+        /// </summary>
+        internal static System.Text.Encoding StdioEncoding(bool utf8)
+        {
+            if (utf8) return new System.Text.UTF8Encoding(false);
+            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+            return System.Text.Encoding.GetEncoding(437);
+        }
 
         /// <summary>
         /// True when the door is using a directly-inherited TCP socket handle for I/O
@@ -291,6 +302,11 @@ namespace UsurperRemake.BBS
                 if (arg == "--stdio")
                 {
                     _forceStdio = true;
+                }
+                // --utf8 keeps stdio door output in UTF-8, for terminals that can show more than CP437
+                else if (arg == "--utf8")
+                {
+                    _utf8Output = true;
                 }
                 // --electron enables structured JSON event output for Electron graphical client
                 else if (arg == "--electron")
@@ -834,17 +850,19 @@ namespace UsurperRemake.BBS
                     // Set Console.OutputEncoding to CP437 so Unicode box-drawing chars are
                     // automatically converted to single-byte CP437 equivalents on output.
                     // Excludes MUD server/relay/worldsim which use stream-based I/O, not Console.
+                    // --utf8 is for a BBS whose terminal reads UTF-8 instead.
                     if (!_mudServerMode && !_mudRelayMode && !_worldSimMode)
                     {
                         try
                         {
-                            System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-                            Console.OutputEncoding = System.Text.Encoding.GetEncoding(437);
-                            UsurperRemake.Systems.DebugLogger.Instance.LogInfo("BBS", "Console output encoding set to CP437 for BBS terminal compatibility");
+                            Console.OutputEncoding = StdioEncoding(_utf8Output);
+                            if (_utf8Output)
+                                Console.InputEncoding = StdioEncoding(true);
+                            UsurperRemake.Systems.DebugLogger.Instance.LogInfo("BBS", $"Console output encoding set to {(_utf8Output ? "UTF-8 (--utf8)" : "CP437 for BBS terminal compatibility")}");
                         }
                         catch (Exception ex)
                         {
-                            UsurperRemake.Systems.DebugLogger.Instance.LogWarning("BBS", $"Could not set CP437 encoding: {ex.Message}");
+                            UsurperRemake.Systems.DebugLogger.Instance.LogWarning("BBS", $"Could not set console output encoding: {ex.Message}");
                         }
                     }
                 }
@@ -874,14 +892,13 @@ namespace UsurperRemake.BBS
                         UsurperRemake.Systems.DebugLogger.Instance.LogInfo("BBS",
                             "Socket handle invalid — falling back to Standard I/O mode (stdin/stdout)");
 
-                        // Set CP437 encoding for BBS terminal output
+                        // Set the BBS terminal encoding (CP437 unless --utf8)
                         if (!_mudServerMode && !_mudRelayMode && !_worldSimMode)
                         {
                             try
                             {
-                                System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-                                Console.OutputEncoding = System.Text.Encoding.GetEncoding(437);
-                                Console.InputEncoding = System.Text.Encoding.GetEncoding(437);
+                                Console.OutputEncoding = StdioEncoding(_utf8Output);
+                                Console.InputEncoding = StdioEncoding(_utf8Output);
                             }
                             catch { }
                         }
@@ -1019,6 +1036,7 @@ namespace UsurperRemake.BBS
             Console.WriteLine("  --node, -n <dir>     Search node directory for drop files");
             Console.WriteLine("  --local, -l          Run in local mode (no BBS connection)");
             Console.WriteLine("  --stdio              Force Standard I/O mode (usually auto-detected)");
+            Console.WriteLine("  --utf8               Send UTF-8 instead of CP437 in Standard I/O mode");
             Console.WriteLine("  --screen-reader      Enable screen reader mode (plain text, no box-drawing)");
             Console.WriteLine("  --verbose, -v        Enable detailed debug output (keeps console visible)");
             Console.WriteLine("  --sysop-level <num>  Set SysOp security level threshold (default: 100)");
