@@ -217,8 +217,7 @@ namespace UsurperRemake.Systems
                         if (player.Gold >= 50)
                         {
                             player.Gold -= 50;
-                            long heal = player.MaxHP / 3;
-                            player.HP = Math.Min(player.MaxHP, player.HP + heal);
+                            long heal = DungeonRecovery.Heal(player, player.MaxHP / 3);
                             terminal.SetColor("green");
                             terminal.WriteLine(Loc.Get("encounter.tavern.ale_heal", heal));
                             terminal.WriteLine($"{Loc.Get("combat.bar_hp")}: {player.HP}/{player.MaxHP}");

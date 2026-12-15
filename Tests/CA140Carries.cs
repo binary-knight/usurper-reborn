@@ -24,7 +24,7 @@ namespace UsurperReborn.Tests;
 /// LoadAllSharedState decides foundState as before, on a database that holds the key and on a fresh one.
 /// </summary>
 [Collection("SharedGameSingletons")]
-public class CA140Carries : IDisposable
+public partial class CA140Carries : IDisposable
 {
     private const BindingFlags SNP = BindingFlags.NonPublic | BindingFlags.Static;
     private const BindingFlags INP = BindingFlags.NonPublic | BindingFlags.Instance;

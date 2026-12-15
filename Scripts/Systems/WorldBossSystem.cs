@@ -17,8 +17,7 @@ namespace UsurperRemake.Systems
     /// </summary>
     public class WorldBossSystem
     {
-        private static WorldBossSystem? _instance;
-        public static WorldBossSystem Instance => _instance ??= new WorldBossSystem();
+        public static WorldBossSystem Instance { get; } = new();
 
         /// <summary>
         /// 1.2.0: a heal the player casts in a world boss fight (a spell or an ability) through the
@@ -72,12 +71,25 @@ namespace UsurperRemake.Systems
         // v1.1.4: cooldowns and re-entry live on the player's world_boss_damage row, never in memory.
 
         /// <summary>
-        /// The key every world boss row uses: the login name (Name1), lowercased, the same key the
-        /// session table, the mail, and the inheritance queue use. The display name changes with a
-        /// marriage and differs for alts; it is stored beside the row for showing, never for finding.
+        /// Boss rows and delivery use the character's save key, including the alt suffix.
+        /// Older characters without Name1 keep their Name2 fallback.
         /// </summary>
         internal static string RowKey(Character player) =>
             (string.IsNullOrEmpty(player.Name1) ? player.Name2 : player.Name1).ToLowerInvariant();
+
+        // Sessions are indexed by account. During character selection the chosen key can
+        // change before the new character loads, so check both before sending a private notice.
+        private static PlayerSession? OnlineFighter(MudServer server, string key)
+        {
+            string account = SqlSaveBackend.GetAccountUsername(key).ToLowerInvariant();
+            if (!server.ActiveSessions.TryGetValue(account, out var session) || !session.IsInGame)
+                return null;
+            var context = session.Context;
+            return context?.Engine?.CurrentPlayer is Character player
+                && string.Equals(context.CharacterKey, key, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(RowKey(player), key, StringComparison.OrdinalIgnoreCase)
+                ? session : null;
+        }
 
         /// <summary>The save that must follow a delivery; tests replace it to observe the call.</summary>
         internal Func<Character, Task<bool>> SaveHook = p => SaveSystem.Instance.AutoSave(p, force: true);
@@ -86,7 +98,14 @@ namespace UsurperRemake.Systems
         internal Func<SqlSaveBackend, string, string, string, bool> QueueHook = (db, key, source, json) => db.QueueInheritance(key, source, json);
 
         /// <summary>Last known active boss name for notification display. Set on spawn, cleared on death/despawn.</summary>
-        public volatile string? ActiveBossName;
+        public string? ActiveBossName
+        {
+            get
+            {
+                var snap = Snapshot;
+                return snap.IsLive(DateTime.UtcNow) ? snap.BossName : null;
+            }
+        }
 
         // ═══════════════════════════════════════════════════════════════════════════
         // The tick (v1.1.4): the boss's clock and the only writer of boss state.
@@ -112,6 +131,8 @@ namespace UsurperRemake.Systems
             public string NextBossTitle = "";
             public int NextLevel;
             public DateTime? NextSpawnUtc;
+
+            internal bool IsLive(DateTime now) => Active && (!ExpiresUtc.HasValue || ExpiresUtc > now);
         }
 
         public volatile WorldBossSnapshot Snapshot = new();
@@ -277,7 +298,6 @@ namespace UsurperRemake.Systems
 
             if (boss != null)
             {
-                ActiveBossName = bossDef.Name;
                 schedule.SpawnedBossId = boss.Id;
                 await SaveSchedule(backend, schedule);
             }
@@ -298,7 +318,6 @@ namespace UsurperRemake.Systems
             var bossDef = WorldBossDatabase.GetBossById(boss.DefinitionId);
             string name = bossDef?.Name ?? boss.BossName;
             int pct = (int)(100.0 * boss.CurrentHP / Math.Max(1, boss.MaxHP));
-            ActiveBossName = null;
             backend.LogWorldBossEvent(boss.Id, "withdraw", "", $"night={boss.Nights} hp={boss.CurrentHP} pct={pct}");
 
             bool leaves = boss.Nights >= GameConfig.WorldBossMaxNights;
@@ -442,8 +461,9 @@ namespace UsurperRemake.Systems
             if (server == null) return;
             foreach (var (key, _) in backend.GetWorldBossEngagedNames(bossId, GameConfig.WorldBossEngagedMinutes))
             {
-                if (key == exceptKey) continue;
-                if (!server.ActiveSessions.TryGetValue(key, out var session) || session == null) continue;
+                if (string.Equals(key, exceptKey, StringComparison.OrdinalIgnoreCase)) continue;
+                var session = OnlineFighter(server, key);
+                if (session == null) continue;
                 string lang = session.Context?.Language ?? "en";
                 session.EnqueueMessage($"  {line(lang)}");
             }
@@ -487,6 +507,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public async Task SettleKill(SqlSaveBackend backend, WorldBossInfo boss)
         {
+            ClearDefeatedBoss(boss.Id);
             var bossDef = WorldBossDatabase.GetBossById(boss.DefinitionId);
             string name = bossDef?.Name ?? boss.BossName;
             var board = (await backend.GetWorldBossDamageLeaderboard(boss.Id, 200)).Where(e => !e.IsNpc).ToList();
@@ -520,7 +541,7 @@ namespace UsurperRemake.Systems
                 // The realm celebrates: +10 percent XP for a day through the world-event bonus path.
                 try { WorldEventSystem.Instance.ForceEvent(WorldEventSystem.EventType.WorldBossVictory, DateTime.UtcNow.DayOfYear); }
                 catch (Exception ex) { DebugLogger.Instance.LogError("WORLD_BOSS", $"Victory event failed: {ex.Message}"); }
-                NotifyOnlineRewards(scored.Select(x => x.entry.PlayerName));
+                NotifyOnlineRewards(backend, boss, "kill", scored.Select(x => x.entry.PlayerName));
             }
         }
 
@@ -550,17 +571,28 @@ namespace UsurperRemake.Systems
             if (paid.Count > 0)
             {
                 backend.LogWorldBossEvent(boss.Id, "withdraw_pay", "", $"night={boss.Nights} paid={paid.Count}");
-                NotifyOnlineRewards(paid);
+                NotifyOnlineRewards(backend, boss, "withdraw", paid);
             }
         }
 
-        /// <summary>Tell online players rewards are waiting; their own session delivers them.</summary>
-        private static void NotifyOnlineRewards(IEnumerable<string> playerKeys)
+        internal bool ShouldNotifyReward(SqlSaveBackend backend, WorldBossInfo boss, string kind, string key)
         {
-            if (MudServer.Instance == null) return;
+            // The killer's session delivers immediately, even if the tick won settlement.
+            lock (_snapshotLock)
+                if (kind == "kill" && _immediateDelivery == (boss.Id, key)) return false;
+            return backend.GetUndeliveredWorldBossRewards(key)
+                .Any(r => r.BossId == boss.Id && r.Night == boss.Nights && r.Kind == kind);
+        }
+
+        /// <summary>Tell online players rewards are waiting; their own session delivers them.</summary>
+        private void NotifyOnlineRewards(SqlSaveBackend backend, WorldBossInfo boss, string kind, IEnumerable<string> playerKeys)
+        {
+            var server = MudServer.Instance;
+            if (server == null) return;
             foreach (var key in playerKeys)
             {
-                if (MudServer.Instance.ActiveSessions.TryGetValue(key.ToLowerInvariant(), out var session))
+                var session = OnlineFighter(server, key);
+                if (session != null && ShouldNotifyReward(backend, boss, kind, key))
                     session.EnqueueMessage($"\n  *** {Loc.GetIn(session.Context?.Language ?? "en", "world_boss.rewards_waiting")} ***");
             }
         }
@@ -594,7 +626,7 @@ namespace UsurperRemake.Systems
                 player.Gold += r.Gold;
                 player.Fame += r.Fame;
                 terminal.SetColor("white");
-                terminal.WriteLine(r.Kind == "kill"
+                UIHelper.WriteRow(terminal, r.Kind == "kill"
                     ? $"  {Loc.Get("world_boss.reward_kind_kill", r.BossName, r.Night, (int)(r.Score * 100), r.Mvp ? Loc.Get("world_boss.tier_mvp") : Loc.Get("world_boss.tier_contributor"))}"
                     : $"  {Loc.Get("world_boss.reward_kind_withdraw", r.BossName, r.Night)}");
                 terminal.WriteLine($"  {Loc.Get("world_boss.reward_xp", $"{xp:N0}")}  {Loc.Get("world_boss.reward_gold", $"{r.Gold:N0}")}  {Loc.Get("world_boss.reward_fame", r.Fame)}");
@@ -691,11 +723,6 @@ namespace UsurperRemake.Systems
                 snap.Engaged = backend.GetWorldBossEngagedCount(active.Id, GameConfig.WorldBossEngagedMinutes);
                 snap.Nights = active.Nights;
                 snap.ExpiresUtc = active.ExpiresAt;
-                ActiveBossName = snap.BossName;
-            }
-            else
-            {
-                ActiveBossName = null;
             }
             if (schedule.SpawnedBossId == 0)
             {
@@ -705,7 +732,27 @@ namespace UsurperRemake.Systems
                 snap.NextLevel = schedule.BossLevel;
                 snap.NextSpawnUtc = schedule.SpawnUtc;
             }
-            Snapshot = snap;
+            lock (_snapshotLock)
+            {
+                // A tick can still hold the active row it read before the killing blow.
+                if (!snap.Active || snap.BossId > _lastDefeatedId)
+                    Snapshot = snap;
+            }
+        }
+
+        private readonly object _snapshotLock = new();
+        private volatile int _lastDefeatedId;
+        private (int BossId, string Key)? _immediateDelivery;
+
+        private void ClearDefeatedBoss(int bossId, string? killer = null)
+        {
+            lock (_snapshotLock)
+            {
+                if (killer != null) _immediateDelivery = (bossId, killer);
+                _lastDefeatedId = Math.Max(_lastDefeatedId, bossId);
+                if (Snapshot.Active && Snapshot.BossId == bossId)
+                    Snapshot = new WorldBossSnapshot();
+            }
         }
 
         /// <summary>"2h 14m" or "14m", localized.</summary>
@@ -721,8 +768,8 @@ namespace UsurperRemake.Systems
         {
             var snap = Snapshot;
             var now = DateTime.UtcNow;
-            if (snap.Active)
-                return Loc.Get("world_boss.town_live", snap.BossName, (int)snap.HpPercent, snap.Engaged, FormatSpan((snap.ExpiresUtc ?? now) - now));
+            if (snap.IsLive(now))
+                return Loc.Get(snap.Engaged == 1 ? "world_boss.town_live_one" : "world_boss.town_live", snap.BossName, (int)snap.HpPercent, snap.Engaged, FormatSpan((snap.ExpiresUtc ?? now) - now));
             if (snap.NextSpawnUtc.HasValue && !string.IsNullOrEmpty(snap.NextBossName))
                 return Loc.Get("world_boss.town_countdown", snap.NextBossName, FormatSpan(snap.NextSpawnUtc.Value - now));
             return null;
@@ -833,7 +880,7 @@ namespace UsurperRemake.Systems
         {
             string themeColor = bossDef?.ThemeColor ?? "bright_red";
             string bossTitle = bossDef != null ? $"{bossDef.Name}, {bossDef.Title}" : boss.BossName;
-            int phase = bossData?.CurrentPhase ?? 1;
+            int phase = Math.Max(1, boss.Phase);
 
             UIHelper.WriteBoxHeader(terminal, Loc.Get("world_boss.header"), "bright_magenta");
             terminal.WriteLine("");
@@ -841,11 +888,8 @@ namespace UsurperRemake.Systems
             // Boss name and phase
             terminal.SetColor(themeColor);
             terminal.WriteLine($"  {bossTitle}  ({Loc.Get("ui.level")} {boss.BossLevel})");
-            if (phase > 1)
-            {
-                terminal.SetColor("bright_yellow");
-                terminal.WriteLine($"  {Loc.Get("world_boss.phase_label", phase, 3)} -- {GetPhaseDescription(phase)}");
-            }
+            terminal.SetColor("bright_yellow");
+            terminal.WriteLine($"  {Loc.Get("world_boss.phase_label", phase, 3)} -- {GetPhaseDescription(phase)}");
             if (boss.Nights > 1)
             {
                 terminal.SetColor("yellow");
@@ -885,7 +929,9 @@ namespace UsurperRemake.Systems
             if (bossDef != null)
             {
                 terminal.SetColor("darkgray");
-                terminal.WriteLine($"  {Loc.Get("world_boss.element")}: {WorldBossDatabase.ElementLabel(bossDef.Element)}  |  {Loc.Get("world_boss.attacks_per_round")}: {bossDef.AttacksPerRound}");
+                terminal.WriteLine($"  {Loc.Get("world_boss.element")}: {WorldBossDatabase.ElementLabel(bossDef.Element)}  |  {Loc.Get("world_boss.attacks_per_round")}: {BasicAttacksPerRound(phase)}");
+                var telegraphs = TelegraphCycle(bossDef, phase).Select(bossDef.LocAbilityName);
+                UIHelper.WriteRow(terminal, $"  {Loc.Get("world_boss.telegraphs", string.Join(", ", telegraphs))}");
             }
             terminal.WriteLine("");
         }
@@ -925,6 +971,37 @@ namespace UsurperRemake.Systems
         private async Task RunWorldBossCombat(Character player, TerminalEmulator terminal,
             SqlSaveBackend backend, WorldBossInfo boss)
         {
+            bool SameWindow(WorldBossInfo? row) => row != null && row.Id == boss.Id && row.Nights == boss.Nights
+                && row.Status == "active" && row.CurrentHP > 0 && row.ExpiresAt > DateTime.UtcNow;
+
+            bool ended = false;
+            var state = new WorldBossCombatState();
+            void EndEncounter(WorldBossInfo? row)
+            {
+                ended = true;
+                terminal.SetColor("yellow");
+                if (row?.Status == "defeated")
+                {
+                    ClearDefeatedBoss(boss.Id);
+                    state.Killed = true;
+                    terminal.WriteLine("");
+                    UIHelper.WriteRow(terminal, $"  *** {Loc.Get("world_boss.already_defeated", boss.BossName)} ***");
+                }
+                else if (row == null || SameWindow(row))
+                    terminal.WriteLine($"\n  {Loc.Get("world_boss.error_load")}");
+                else
+                    terminal.WriteLine($"\n  {Loc.Get("world_boss.window_closed", boss.BossName)}");
+            }
+
+            // The board can have been open since before this encounter ended.
+            var atEntry = await backend.GetWorldBossById(boss.Id);
+            if (atEntry == null || !SameWindow(atEntry))
+            {
+                EndEncounter(atEntry);
+                await terminal.PressAnyKey();
+                return;
+            }
+
             // v1.1.11: read the team's HQ levels when the fight starts.
             if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
                 TeamHQBonus.RefreshLevels(player);
@@ -960,7 +1037,6 @@ namespace UsurperRemake.Systems
             }
 
             // Combat state
-            var state = new WorldBossCombatState();
             var rng = Random.Shared;
 
             // v1.1.4 (council decision 5): the boss meets a player below its level at theirs. r is
@@ -975,12 +1051,11 @@ namespace UsurperRemake.Systems
             state.DiscordStruck = GodBoonSystem.DiscordiaStrikes(player, rng);
             bossData.ScaledStrength = Math.Max(1, (long)Math.Round(bossData.ScaledStrength * state.Ratio));
             bossData.ScaledDefence = Math.Max(0, (long)Math.Round(bossData.ScaledDefence * state.Ratio));
-            bossData.CurrentPhase = Math.Max(1, boss.Phase);
+            bossData.CurrentPhase = Math.Max(1, atEntry.Phase);
 
             // v1.1.5: the player's row knows which telegraphs are theirs. Entry starts at the live
             // telegraph, or the next one; anything that landed while they were away is not applied
             // (leaving costs the re-entry cooldown, which is the price of the dodge).
-            var atEntry = await backend.GetWorldBossById(boss.Id) ?? boss;   // the caller's row may be stale
             long entrySeq = atEntry.TelegraphLive ? atEntry.TelegraphSeq : atEntry.TelegraphSeq + 1;
             // The one telegraph that was live when they last left still lands on them (ruling 2: leaving
             // before a landing and returning after still takes it); nothing issued in between does.
@@ -1038,18 +1113,13 @@ namespace UsurperRemake.Systems
 
             while (state.Round < GameConfig.WorldBossMaxRoundsPerSession && player.HP > 0 && !state.Retreated)
             {
-                state.Round++;
-
-                // Refresh boss state from DB each round
-                var currentBoss = await backend.GetActiveWorldBoss();
-                if (currentBoss == null || currentBoss.Status != "active" || currentBoss.CurrentHP <= 0)
+                var currentBoss = await backend.GetWorldBossById(boss.Id);
+                if (currentBoss == null || !SameWindow(currentBoss))
                 {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine($"\n  *** {Loc.Get("world_boss.has_been_defeated", bossDef.Name)} ***");
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine($"  {Loc.Get("world_boss.realm_celebrates")}");
+                    EndEncounter(currentBoss);
                     break;
                 }
+                state.Round++;
 
                 // v1.1.4: the tick owns the phase; the loop shows the change when it sees it
                 if (currentBoss.Phase > bossData.CurrentPhase)
@@ -1102,17 +1172,37 @@ namespace UsurperRemake.Systems
                     // ─── Player action menu ───
                     var liveAbility = currentBoss.TelegraphLive ? FindAbility(bossDef, currentBoss.TelegraphId) : null;
                     ShowWorldBossActionMenu(terminal, player, liveAbility);
-                    string input = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "A";
-
-                    // v1.1.5: answers and Challenge cost the round and write only their own column
-                    if (input == "B" || input == "T" || input == "F")
+                    // Every prompt for this action, including the submenus, belongs to the
+                    // same window. Never spend an item, roll an attack or answer after it closes.
+                    var previousGuard = terminal.CurrentInputGuard;
+                    terminal.CurrentInputGuard = new TerminalEmulator.InputGuard(
+                        () => _lastDefeatedId >= boss.Id || DateTime.UtcNow >= currentBoss.ExpiresAt,
+                        async () => SameWindow(await backend.GetWorldBossById(boss.Id)));
+                    long roundDamage;
+                    try
                     {
-                        await ProcessAnswer(input, player, terminal, backend, currentBoss, liveAbility, bossDef, playerKey, mine);
-                        input = "";
-                    }
+                        string input = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "A";
 
-                    long roundDamage = input == "" ? 0 : await ProcessPlayerAction(input, player, terminal, bossDef, bossData,
-                        rng, state);
+                        // v1.1.5: answers and Challenge cost the round and write only their own column
+                        if (input == "B" || input == "T" || input == "F")
+                        {
+                            await ProcessAnswer(input, player, terminal, backend, currentBoss, liveAbility, bossDef, playerKey, mine);
+                            input = "";
+                        }
+
+                        roundDamage = input == "" ? 0 : await ProcessPlayerAction(input, player, terminal, bossDef, bossData,
+                            rng, state);
+                    }
+                    catch (TerminalEmulator.InputClosedException)
+                    {
+                        state.Round--;
+                        EndEncounter(await backend.GetWorldBossById(boss.Id));
+                        break;
+                    }
+                    finally
+                    {
+                        terminal.CurrentInputGuard = previousGuard;
+                    }
 
                     if (state.Retreated) break;
 
@@ -1130,19 +1220,7 @@ namespace UsurperRemake.Systems
                             currentBoss.Id, playerKey, toApply, player.Level, player.DisplayName);
                         if (applied <= 0)
                         {
-                            // Not credited: the row is no longer active inside its window.
-                            var latest = await backend.GetWorldBossById(currentBoss.Id);
-                            terminal.SetColor("yellow");
-                            if (latest?.Status == "defeated")
-                            {
-                                ActiveBossName = null;
-                                state.Killed = true;
-                                terminal.WriteLine($"\n  *** {Loc.Get("world_boss.already_defeated", bossDef.Name)} ***");
-                            }
-                            else
-                            {
-                                terminal.WriteLine($"\n  {Loc.Get("world_boss.window_closed", bossDef.Name)}");
-                            }
+                            EndEncounter(await backend.GetWorldBossById(currentBoss.Id));
                             break;
                         }
                         state.SessionDamage += applied;
@@ -1159,7 +1237,7 @@ namespace UsurperRemake.Systems
 
                         if (wasKillingBlow)
                         {
-                            ActiveBossName = null;
+                            ClearDefeatedBoss(currentBoss.Id, playerKey);
                             state.Killed = true;
                             terminal.SetColor("bright_green");
                             terminal.WriteLine($"\n  *** {Loc.Get("world_boss.has_been_defeated", bossDef.Name)} ***");
@@ -1176,7 +1254,7 @@ namespace UsurperRemake.Systems
                             // should read it in their own language, not the killer's).
                             MudServer.Instance?.BroadcastLocalized(lang =>
                                 $"\n  *** {Loc.GetIn(lang, "world_boss.defeat_broadcast", bossDef.Name, player.DisplayName)} ***",
-                                playerKey);
+                                SqlSaveBackend.GetAccountUsername(playerKey));
 
                             // News — also only the killer posts this
                             if (OnlineStateManager.IsActive)
@@ -1197,13 +1275,16 @@ namespace UsurperRemake.Systems
                             // reward distribution. Our damage was already recorded on the
                             // leaderboard above; the killer's settle (or the tick's) writes our
                             // reward row and this session delivers it on the next /boss visit.
-                            ActiveBossName = null;
-                            state.Killed = true;
-                            terminal.SetColor("yellow");
-                            terminal.WriteLine($"\n  *** {Loc.Get("world_boss.already_defeated", bossDef.Name)} ***");
+                            EndEncounter(await backend.GetWorldBossById(currentBoss.Id));
                             break;
                         }
                     }
+                }
+
+                if (_lastDefeatedId >= boss.Id || DateTime.UtcNow >= currentBoss.ExpiresAt)
+                {
+                    EndEncounter(await backend.GetWorldBossById(boss.Id));
+                    break;
                 }
 
                 // ─── Boss actions ───
@@ -1243,7 +1324,7 @@ namespace UsurperRemake.Systems
             }
 
             // Max rounds reached
-            if (state.Round >= GameConfig.WorldBossMaxRoundsPerSession && !state.Died && !state.Retreated && player.HP > 0)
+            if (state.Round >= GameConfig.WorldBossMaxRoundsPerSession && !ended && !state.Killed && !state.Died && !state.Retreated && player.HP > 0)
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"\n  {Loc.Get("world_boss.max_rounds", GameConfig.WorldBossMaxRoundsPerSession)}");
@@ -1256,7 +1337,7 @@ namespace UsurperRemake.Systems
             int cooldownSeconds = state.Killed ? 0 : state.Died ? GameConfig.WorldBossFallCooldownSeconds : GameConfig.WorldBossRetreatCooldownSeconds;
             await backend.RecordWorldBossSession(boss.Id, playerKey, player.Level, state.Round, state.Died, cooldownSeconds, player.DisplayName);
             backend.LogWorldBossEvent(boss.Id, "session_end", playerKey,
-                $"reason={(state.Killed ? "kill" : state.Died ? "fall" : state.Retreated ? "retreat" : "rest")} rounds={state.Round} damage={state.SessionDamage} level={player.Level} r={state.Ratio:F2}");
+                $"reason={(state.Killed ? "kill" : ended ? "closed" : state.Died ? "fall" : state.Retreated ? "retreat" : "rest")} rounds={state.Round} damage={state.SessionDamage} level={player.Level} r={state.Ratio:F2}");
 
             // Session summary
             terminal.WriteLine("");
@@ -1330,7 +1411,7 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  {Loc.Get("world_boss.fighting_now", names)}");
             }
             terminal.SetColor(focused ? "bright_red" : "gray");
-            terminal.WriteLine($"  {(focused ? Loc.Get("world_boss.focus_you") : Loc.Get("world_boss.focus_other", FocusName(boss, roster)))}");
+            terminal.WriteLine($"  {FocusLine(boss, roster, focused)}");
 
             // The telegraph, its answer and its cost
             if (boss.TelegraphLive)
@@ -1347,10 +1428,12 @@ namespace UsurperRemake.Systems
             }
         }
 
-        private static string FocusName(WorldBossInfo boss, List<(string key, string display)> roster)
+        internal static string FocusLine(WorldBossInfo boss, List<(string key, string display)> roster, bool focused)
         {
+            if (focused) return Loc.Get("world_boss.focus_you");
+            if (string.IsNullOrWhiteSpace(boss.FocusPlayer)) return Loc.Get("world_boss.focus_none");
             var hit = roster.FirstOrDefault(r => r.key == boss.FocusPlayer);
-            return string.IsNullOrEmpty(hit.display) ? (string.IsNullOrEmpty(boss.FocusPlayer) ? "-" : boss.FocusPlayer) : hit.display;
+            return Loc.Get("world_boss.focus_other", string.IsNullOrEmpty(hit.display) ? boss.FocusPlayer : hit.display);
         }
 
         /// <summary>v1.1.5: one line replaces the seven-row box; the answer key appears only while a telegraph is live.</summary>
@@ -1766,7 +1849,12 @@ namespace UsurperRemake.Systems
                 if (result.Success)
                 {
                     terminal.SetColor("bright_cyan");
-                    foreach (var row in SpellSystem.MessageRows(result.Message, 77)) terminal.WriteLine($"  {row}");   // v1.2.5: fits 79 columns
+                    // Healing spells include their uncapped roll in the effect text. Keep the
+                    // incantation and critical tag, then report the actual changes below.
+                    string cast = result.Healing > 0 ? result.CastLine : result.Message;
+                    foreach (var row in SpellSystem.MessageRows(cast, 77)) terminal.WriteLine($"  {row}");
+                    if (result.Healing > 0 && result.Damage > 0)
+                        UIHelper.WriteRow(terminal, $"  {Loc.Get("world_boss.damage_dealt", $"{result.Damage:N0}")}");
 
                     long spellDamage = result.Damage;
 
@@ -1774,9 +1862,10 @@ namespace UsurperRemake.Systems
                     if (result.Healing > 0)
                     {
                         result.Healing = BoostCastHeal(player, result.Healing); // 1.2.0: Amara
+                        long before = player.HP;
                         player.HP = Math.Min(player.MaxHP, player.HP + result.Healing);
                         terminal.SetColor("bright_green");
-                        terminal.WriteLine($"  {Loc.Get("world_boss.healed_for", result.Healing, player.HP, player.MaxHP)}");
+                        terminal.WriteLine($"  {Loc.Get("world_boss.healed_for", player.HP - before, player.HP, player.MaxHP)}");
                     }
 
                     // Protection/attack buffs — apply to the player's Temp* fields so the
@@ -1994,9 +2083,10 @@ namespace UsurperRemake.Systems
                         if (result.Healing > 0)
                         {
                             result.Healing = BoostCastHeal(player, result.Healing); // 1.2.0: Amara
+                            long before = player.HP;
                             player.HP = Math.Min(player.MaxHP, player.HP + result.Healing);
                             terminal.SetColor("bright_green");
-                            terminal.WriteLine($"  {Loc.Get("world_boss.healed_for", result.Healing, player.HP, player.MaxHP)}");
+                            terminal.WriteLine($"  {Loc.Get("world_boss.healed_for", player.HP - before, player.HP, player.MaxHP)}");
                         }
 
                         // Apply buff effects to the player's own Temp* fields (the same mechanism the
@@ -2081,7 +2171,7 @@ namespace UsurperRemake.Systems
                 return;
             }
             int defendingRounds = state.DefendingRounds;
-            int attacks = bossData.CurrentPhase >= 3 ? 2 : 1;
+            int attacks = BasicAttacksPerRound(bossData.CurrentPhase);
             double mult = focused ? GameConfig.WorldBossFocusMultiplier : GameConfig.WorldBossOffFocusMultiplier;
             for (int i = 0; i < attacks && player.HP > 0; i++)
             {
@@ -2100,6 +2190,8 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  {Loc.Get(focused ? "world_boss.boss_strikes_focused" : "world_boss.boss_strikes", bossDef.Name, $"{bossDmg:N0}", player.HP, player.MaxHP)}");
             }
         }
+
+        internal static int BasicAttacksPerRound(int phase) => phase >= 3 ? 2 : 1;
 
         // Defense never takes a boss basic attack below 20% of the boss's strength.
         private static long BossMinimumDamage(WorldBossRuntimeData bossData) => Math.Max(1, bossData.ScaledStrength / 5);

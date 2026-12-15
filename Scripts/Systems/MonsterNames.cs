@@ -171,7 +171,8 @@ namespace UsurperRemake.Systems
         /// the English "The" showed in every language.
         /// </summary>
         public static string TheNameIn(string lang, Monster monster) =>
-            string.IsNullOrEmpty(lang) || lang == "en" ? monster.TheNameOrName : DisplayIn(lang, monster);
+            !monster.OldGod.HasValue && (string.IsNullOrEmpty(lang) || lang == "en")
+                ? monster.TheNameOrName : DisplayIn(lang, monster);
 
         /// <summary>TheNameIn in the reader's language, recorded for a group capture.</summary>
         public static string TheName(Monster monster) =>

@@ -110,7 +110,7 @@ Desecration gives floor x 200 gold plus 0 to 499 more (4,000 to 4,499 on floor 2
 ## Small scenes in a trap event
 
 - **Potion cache:** 1 to 5 potions, healing potions first up to your limit, the rest as mana potions for a mana class.
-- **Gambling ghost:** bet 100 gold up to half the gold you carry; you and the ghost each roll two six-sided dice, the higher roll wins the bet and a tie returns it.
+- **Gambling ghost:** carry at least 200 gold to play. The minimum bet is 100 gold and the maximum is half the gold you carry. Enter 0 to decline. You and the ghost each roll two six-sided dice. The higher roll wins the bet and a tie costs nothing.
 - **Beggar:** giving costs the higher of 10 and your level x 2 gold and moves you 5 toward Chivalry, and 15% of the time the beggar repays three times the gift plus 50 to 149 gold. Robbing takes your level + 5 to 3 x your level + 4 gold and moves you 10 toward Darkness; 20% of the time the beggar hits back for your level + 5 to 14 damage (at least 5), never below 1 HP.
 - **Wounded man:** healing him costs one healing potion and pays floor x 500 gold plus 0 to 999 more and 20 to 59 toward Chivalry. Without a potion a bandage gives 10 toward Chivalry half the time. Robbing him takes 100 to 599 gold and 60 to 139 toward Darkness.
 

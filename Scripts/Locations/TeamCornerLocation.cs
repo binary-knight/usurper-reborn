@@ -916,6 +916,16 @@ public class TeamCornerLocation : BaseLocation
         await terminal.PressAnyKey();
     }
 
+    // The live character supplies only their own row. Another account can have the same display name.
+    internal static string TeamPlayerRow(PlayerSummary member, PlayerSummary? viewer, Character player, GameLocation location)
+    {
+        bool self = ReferenceEquals(member, viewer);
+        string hp = self ? $"{player.HP}/{player.MaxHP}" : "?";
+        string place = self ? GetLocationName(location) : "?";
+        string status = member.IsOnline ? Loc.Get("team.status_online") : Loc.Get("team.status_offline");
+        return $"{Cell(member.DisplayName, 20)} {Cell(GameConfig.GetLocalizedClassName(member.ClassId), 12)} {Cell(member.Level.ToString(), 5)} {Cell(hp, 12)} {Cell(place, 15)} {Cell(status, 8)}";
+    }
+
     private async Task ShowTeamMembers(string teamName, bool detailed)
     {
         WriteSectionHeader(Loc.Get("team_corner.members"), "cyan");
@@ -947,9 +957,10 @@ public class TeamCornerLocation : BaseLocation
         // "other members." For team-status / rankings / info screens we DO want
         // the viewer included in the roster, so synthesize a PlayerSummary for
         // the current player and prepend it when the viewer is on this team.
+        PlayerSummary? viewer = null;
         if (teamName == currentPlayer.Team)
         {
-            playerMembers.Insert(0, new PlayerSummary
+            viewer = new PlayerSummary
             {
                 Username = currentPlayer.DisplayName.ToLower(),
                 DisplayName = currentPlayer.DisplayName,
@@ -958,7 +969,8 @@ public class TeamCornerLocation : BaseLocation
                 Experience = currentPlayer.Experience,
                 IsOnline = true, // the viewer is necessarily online to see this screen
                 NobleTitle = currentPlayer.NobleTitle,
-            });
+            };
+            playerMembers.Insert(0, viewer);
         }
 
         bool hasMembers = teamMembers.Count > 0 || playerMembers.Count > 0;
@@ -987,9 +999,7 @@ public class TeamCornerLocation : BaseLocation
             foreach (var pm in playerMembers)
             {
                 terminal.SetColor("bright_cyan");
-                string className = GameConfig.GetLocalizedClassName(pm.ClassId);   // v1.1.12: localized, was the enum name
-                string onlineStatus = pm.IsOnline ? Loc.Get("team.status_online") : Loc.Get("team.status_offline");
-                terminal.WriteLine($"{Cell(pm.DisplayName, 20)} {Cell(className, 12)} {Cell(pm.Level.ToString(), 5)} {Cell("?", 12)} {Cell("?", 15)} {Cell(onlineStatus, 8)}");
+                terminal.WriteLine(TeamPlayerRow(pm, viewer, currentPlayer, LocationId));
             }
 
             // Show NPC members

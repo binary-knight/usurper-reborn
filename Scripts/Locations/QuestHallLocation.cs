@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.Systems;
+using UsurperRemake.UI;
 
 /// <summary>
 /// Quest Hall Location - Where players can view and claim quests/bounties
@@ -573,7 +574,8 @@ public class QuestHallLocation : BaseLocation
         var displayComment = quest.GetDisplayComment();
         if (!string.IsNullOrEmpty(displayComment))
         {
-            terminal.WriteLine($"  \"{displayComment}\"", "cyan");
+            foreach (var line in UIHelper.WordWrap($"\"{displayComment}\"", UIHelper.WrapWidth - 2))
+                terminal.WriteLine($"  {line}", "cyan");
         }
 
         terminal.Write($"  {Loc.Get("quest_hall.difficulty_label")}");
@@ -723,13 +725,8 @@ public class QuestHallLocation : BaseLocation
             case QuestRewardType.Potions:
                 reward.Potions = quest.Reward;
                 break;
-            case QuestRewardType.Chivalry:
-                reward.Chivalry = quest.Reward;
-                break;
-            case QuestRewardType.Darkness:
-                reward.Darkness = quest.Reward;
-                break;
         }
+        // Alignment rewards use the localized tier alone. The actual points depend on both scales at turn-in.
         string rewardDesc = quest.GetRewardDescription();
         if (!string.IsNullOrWhiteSpace(rewardDesc)) reward.Extras.Add(rewardDesc);
 

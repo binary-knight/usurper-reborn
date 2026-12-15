@@ -746,8 +746,8 @@ namespace UsurperRemake.Systems
         internal async Task EditPlayer(string username)
         {
             // Load the save data
-            var saveData = await backend.ReadGameData(username);
-            if (saveData?.Player == null)
+            var snapshot = await backend.ReadSaveSnapshot(username);
+            if (snapshot?.Data.Player == null)
             {
                 terminal.SetColor("red");
                 terminal.WriteLine($"No save data found for '{username}'.");
@@ -765,15 +765,17 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine("");
             }
 
+            var saveData = snapshot.Data;
             var player = saveData.Player;
-            bool modified = false;
+            var storyEdits = new StoryEdits();
+            bool playerEdited = false;
 
             while (true)
             {
                 terminal.ClearScreen();
                 terminal.SetColor("bright_cyan");
                 terminal.WriteLine(GameConfig.ScreenReaderMode ? $"EDITING: {player.Name2}" : $"═══ EDITING: {player.Name2} ═══");
-                if (modified)
+                if (playerEdited || storyEdits.HasChanges)
                 {
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine("  (unsaved changes)");
@@ -831,99 +833,96 @@ namespace UsurperRemake.Systems
                                 terminal.WriteLine("  Level decreased. Stats NOT auto-adjusted -- edit manually if needed.");
                             }
                         }
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "2":
                         player.Experience = await PromptNumericEdit("Experience", player.Experience, 0, long.MaxValue);
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "3":
                         player.Gold = await PromptNumericEdit("Gold", player.Gold, 0, long.MaxValue);
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "4":
                         player.BankGold = await PromptNumericEdit("Bank Gold", player.BankGold, 0, long.MaxValue);
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "5":
                         player.MaxHP = await PromptNumericEdit("Max HP", player.MaxHP, 1, long.MaxValue);
                         player.BaseMaxHP = player.MaxHP;
                         player.HP = player.MaxHP;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "6":
                         player.MaxMana = await PromptNumericEdit("Max Mana", player.MaxMana, 0, long.MaxValue);
                         player.BaseMaxMana = player.MaxMana;
                         player.Mana = player.MaxMana;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "7":
                         player.Strength = await PromptNumericEdit("Strength", player.Strength, 1, 9999);
                         player.BaseStrength = player.Strength;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "8":
                         player.Defence = await PromptNumericEdit("Defence", player.Defence, 1, 9999);
                         player.BaseDefence = player.Defence;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "9":
                         player.Stamina = await PromptNumericEdit("Stamina", player.Stamina, 1, 9999);
                         player.BaseStamina = player.Stamina;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "A":
                         player.Agility = await PromptNumericEdit("Agility", player.Agility, 1, 9999);
                         player.BaseAgility = player.Agility;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "B":
                         player.Charisma = await PromptNumericEdit("Charisma", player.Charisma, 1, 9999);
                         player.BaseCharisma = player.Charisma;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "C":
                         player.Dexterity = await PromptNumericEdit("Dexterity", player.Dexterity, 1, 9999);
                         player.BaseDexterity = player.Dexterity;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "D":
                         player.Wisdom = await PromptNumericEdit("Wisdom", player.Wisdom, 1, 9999);
                         player.BaseWisdom = player.Wisdom;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "E":
                         player.Intelligence = await PromptNumericEdit("Intelligence", player.Intelligence, 1, 9999);
                         player.BaseIntelligence = player.Intelligence;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "F":
                         player.Constitution = await PromptNumericEdit("Constitution", player.Constitution, 1, 9999);
                         player.BaseConstitution = player.Constitution;
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "G":
-                        if (await EditCompanions(saveData))
-                            modified = true;
+                        await EditCompanions(saveData, storyEdits);
                         break;
                     case "H":
-                        if (await EditOldGods(saveData))
-                            modified = true;
+                        await EditOldGods(saveData, storyEdits);
                         break;
                     case "I":
                         player.TrainingPoints = (int)await PromptNumericEdit("Training Points", player.TrainingPoints, 0, 99999);
-                        modified = true;
+                        playerEdited = true;
                         break;
                     case "S":
-                        if (!modified)
+                        if (!playerEdited && !storyEdits.HasChanges)
                         {
                             terminal.SetColor("yellow");
                             terminal.WriteLine("No changes to save.");
                             await Pacing.Wait(1000);
                             break;
                         }
-                        saveData.Player = player;
-                        var success = await backend.WriteGameData(username.ToLower(), saveData);
+                        var success = await backend.TrySavePlayerEdit(snapshot);
                         if (success)
                         {
                             terminal.SetColor("green");
@@ -931,18 +930,24 @@ namespace UsurperRemake.Systems
                             DebugLogger.Instance.LogInfo("ADMIN", $"Player '{player.Name2}' edited by {DoorMode.OnlineUsername}");
 
                             // Apply changes to live in-memory session if player is online
-                            ApplyEditsToLiveSession(username, player);
-                            ApplyStoryEditsToLiveSession(username, saveData);
+                            var server = MudServer.Instance;
+                            var account = SqlSaveBackend.GetAccountUsername(username).ToLowerInvariant();
+                            if (server != null && server.ActiveSessions.TryGetValue(account, out var session)
+                                && ApplyEditsToLiveSession(session, username, saveData, storyEdits, playerEdited))
+                            {
+                                terminal.SetColor("cyan");
+                                terminal.WriteLine("  (Live session updated)");
+                            }
                         }
                         else
                         {
                             terminal.SetColor("red");
-                            terminal.WriteLine("Failed to save changes!");
+                            UIHelper.WriteRow(terminal, Loc.Get("sysop.player_edit_failed"));
                         }
                         await ReadInput(Loc.Get("ui.press_enter"));
                         return;
                     case "Q":
-                        if (modified)
+                        if (playerEdited || storyEdits.HasChanges)
                         {
                             terminal.SetColor("yellow");
                             if (!await AskYesNo("Discard unsaved changes? (Y/N): "))
@@ -957,21 +962,18 @@ namespace UsurperRemake.Systems
         /// Apply admin edits to a live in-memory player session.
         /// Without this, the player's next autosave would overwrite DB changes.
         /// </summary>
-        private void ApplyEditsToLiveSession(string username, PlayerData edited)
+        internal static bool ApplyEditsToLiveSession(PlayerSession session, string key, SaveGameData save, StoryEdits edits, bool playerEdited)
         {
-            var server = MudServer.Instance;
-            if (server == null) return;
+            // A session belongs to the account. The selected slot can change before its character loads.
+            var ctx = session.Context;
+            if (!session.IsInGame || ctx?.Engine?.CurrentPlayer is not Character player
+                || !string.Equals(ctx.CharacterKey, key, StringComparison.OrdinalIgnoreCase)
+                || !string.Equals(string.IsNullOrEmpty(player.Name1) ? player.Name2 : player.Name1, key, StringComparison.OrdinalIgnoreCase))
+                return false;
 
-            var key = username.ToLowerInvariant();
-            if (!server.ActiveSessions.TryGetValue(key, out var session)) return;
-
-            var livePlayer = session.Context?.Engine?.CurrentPlayer;
-            if (livePlayer == null) return;
-
-            ApplyEditsToPlayer(livePlayer, edited);
-
-            terminal.SetColor("cyan");
-            terminal.WriteLine("  (Live session updated)");
+            if (playerEdited) ApplyEditsToPlayer(player, save.Player);
+            edits.ApplyTo(ctx, save.StorySystems);
+            return true;
         }
 
         /// <summary>
@@ -1027,10 +1029,9 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Submenu for managing a player's companion states (resurrect, kill, un-recruit).
         /// </summary>
-        private async Task<bool> EditCompanions(SaveGameData saveData)
+        private async Task EditCompanions(SaveGameData saveData, StoryEdits edits)
         {
             var ss = saveData.StorySystems;
-            bool changed = false;
 
             while (true)
             {
@@ -1127,30 +1128,12 @@ namespace UsurperRemake.Systems
                             break;
                         }
 
-                        // Resurrect
-                        comp.IsDead = false;
-                        comp.IsRecruited = true; // keep recruited
-
-                        // Remove from fallen companions
-                        ss.FallenCompanions?.RemoveAll(f => f.CompanionId == idx);
-
-                        // Clear grief entries
-                        ss.ActiveGriefs?.RemoveAll(g => g.CompanionId == idx);
-                        ss.GriefMemories?.RemoveAll(m => m.CompanionId == idx);
-
-                        // Clear legacy grief fields if they reference this companion
-                        if (ss.GriefCompanionName == CompanionNames[idx])
-                        {
-                            ss.GriefStage = 0;
-                            ss.GriefDaysRemaining = 0;
-                            ss.GriefCompanionName = "";
-                        }
+                        edits.ChangeCompanion(saveData, comp, CompanionEdit.Resurrect);
 
                         terminal.SetColor("bright_green");
                         terminal.WriteLine($"  {CompanionNames[idx]} has been resurrected!");
                         terminal.SetColor("gray");
                         terminal.WriteLine("  (Cleared: IsDead, FallenCompanions, ActiveGriefs, GriefMemories)");
-                        changed = true;
                         await Pacing.Wait(1500);
                         break;
                     }
@@ -1175,28 +1158,10 @@ namespace UsurperRemake.Systems
                             break;
                         }
 
-                        comp.IsDead = true;
-                        comp.IsActive = false;
-                        ss.ActiveCompanionIds?.Remove(idx);
-
-                        // Add to fallen if not already there
-                        if (ss.FallenCompanions == null)
-                            ss.FallenCompanions = new List<CompanionDeathInfo>();
-                        if (!ss.FallenCompanions.Any(f => f.CompanionId == idx))
-                        {
-                            ss.FallenCompanions.Add(new CompanionDeathInfo
-                            {
-                                CompanionId = idx,
-                                DeathType = 0, // Combat
-                                Circumstance = "Admin kill",
-                                LastWords = "",
-                                DeathDay = saveData.CurrentDay
-                            });
-                        }
+                        edits.ChangeCompanion(saveData, comp, CompanionEdit.Kill);
 
                         terminal.SetColor("dark_red");
                         terminal.WriteLine($"  {CompanionNames[idx]} has been killed.");
-                        changed = true;
                         await Pacing.Wait(1500);
                         break;
                     }
@@ -1221,35 +1186,18 @@ namespace UsurperRemake.Systems
                             break;
                         }
 
-                        // Reset to factory
-                        comp.IsRecruited = false;
-                        comp.IsActive = false;
-                        comp.IsDead = false;
-                        comp.PersonalQuestStarted = false;
-                        comp.PersonalQuestCompleted = false;
-                        ss.ActiveCompanionIds?.Remove(idx);
-                        ss.FallenCompanions?.RemoveAll(f => f.CompanionId == idx);
-                        ss.ActiveGriefs?.RemoveAll(g => g.CompanionId == idx);
-                        ss.GriefMemories?.RemoveAll(m => m.CompanionId == idx);
-
-                        if (ss.GriefCompanionName == CompanionNames[idx])
-                        {
-                            ss.GriefStage = 0;
-                            ss.GriefDaysRemaining = 0;
-                            ss.GriefCompanionName = "";
-                        }
+                        edits.ChangeCompanion(saveData, comp, CompanionEdit.Unrecruit);
 
                         terminal.SetColor("cyan");
                         terminal.WriteLine($"  {CompanionNames[idx]} has been reset to factory state.");
                         terminal.SetColor("gray");
                         terminal.WriteLine("  They can now be re-encountered and recruited.");
-                        changed = true;
                         await Pacing.Wait(1500);
                         break;
                     }
                     case "Q":
                     case "":
-                        return changed;
+                        return;
                 }
             }
         }
@@ -1271,12 +1219,11 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Submenu for managing a player's Old God encounter states.
         /// </summary>
-        private async Task<bool> EditOldGods(SaveGameData saveData)
+        private async Task EditOldGods(SaveGameData saveData, StoryEdits edits)
         {
             var ss = saveData.StorySystems;
             if (ss.OldGodStates == null)
                 ss.OldGodStates = new Dictionary<int, int>();
-            bool changed = false;
 
             while (true)
             {
@@ -1315,7 +1262,7 @@ namespace UsurperRemake.Systems
 
                 var choice = await ReadInput(Loc.Get("ui.choice"));
                 if (string.IsNullOrWhiteSpace(choice) || choice.ToUpper() == "Q")
-                    return changed;
+                    return;
 
                 if (!int.TryParse(choice, out int godIdx) || godIdx < 0 || godIdx >= GodNames.Length)
                 {
@@ -1347,9 +1294,9 @@ namespace UsurperRemake.Systems
                 if (int.TryParse(statusInput, out int newStatus) && newStatus >= 0 && newStatus < GodStatusNames.Length)
                 {
                     ss.OldGodStates[godIdx] = newStatus;
+                    edits.Gods.Add(godIdx);
                     terminal.SetColor("green");
                     terminal.WriteLine($"  {GodNames[godIdx].Split('(')[0].Trim()}: {currentName} → {GodStatusNames[newStatus]}");
-                    changed = true;
                     await Pacing.Wait(1500);
                 }
                 else
@@ -1361,145 +1308,83 @@ namespace UsurperRemake.Systems
             }
         }
 
-        /// <summary>
-        /// Apply admin edits to a live session's story systems (companions, Old Gods, grief).
-        /// Mirrors the conversion logic in SaveSystem.RestoreFromSaveData.
-        /// </summary>
-        private void ApplyStoryEditsToLiveSession(string username, SaveGameData saveData)
+        internal enum CompanionEdit { Resurrect, Kill, Unrecruit }
+
+        // The menu can stay open while the character plays. Track just the explicit edits so
+        // taking an item out of a companion's bag during the edit cannot restore it on save.
+        internal sealed class StoryEdits
         {
-            var server = MudServer.Instance;
-            if (server == null) return;
+            private readonly HashSet<CompanionId> companions = new();
+            private readonly HashSet<CompanionId> resetQuests = new();
+            private readonly HashSet<CompanionId> clearGrief = new();
+            internal readonly HashSet<int> Gods = new();
+            internal bool HasChanges => companions.Count > 0 || Gods.Count > 0;
 
-            var key = username.ToLowerInvariant();
-            if (!server.ActiveSessions.TryGetValue(key, out var session)) return;
-
-            var ctx = session.Context;
-            if (ctx == null) return;
-
-            var ss = saveData.StorySystems;
-
-            // --- Sync companions ---
-            try
+            internal void ChangeCompanion(SaveGameData save, CompanionSaveInfo comp, CompanionEdit edit)
             {
-                var companionSystemData = new CompanionSystemData
+                var ss = save.StorySystems;
+                int idx = comp.Id;
+                var id = (CompanionId)idx;
+                companions.Add(id);
+                comp.IsActive = false;
+                ss.ActiveCompanionIds?.Remove(idx);
+                ss.FallenCompanions?.RemoveAll(f => f.CompanionId == idx);
+                comp.IsDead = edit == CompanionEdit.Kill;
+                comp.DeathType = comp.IsDead ? DeathType.Combat : null;
+                if (comp.IsDead)
                 {
-                    CompanionStates = ss.Companions?.Select(c => new CompanionSaveData
+                    ss.FallenCompanions ??= new();
+                    ss.FallenCompanions.Add(new CompanionDeathInfo
                     {
-                        Id = (CompanionId)c.Id,
-                        IsRecruited = c.IsRecruited,
-                        IsActive = c.IsActive,
-                        IsDead = c.IsDead,
-                        LoyaltyLevel = c.LoyaltyLevel,
-                        TrustLevel = c.TrustLevel,
-                        RomanceLevel = c.RomanceLevel,
-                        PersonalQuestStarted = c.PersonalQuestStarted,
-                        PersonalQuestCompleted = c.PersonalQuestCompleted,
-                        RecruitedDay = c.RecruitedDay,
-                        Level = c.Level,
-                        Experience = c.Experience,
-                        BaseStatsHP = c.BaseStatsHP,
-                        BaseStatsAttack = c.BaseStatsAttack,
-                        BaseStatsDefense = c.BaseStatsDefense,
-                        BaseStatsMagicPower = c.BaseStatsMagicPower,
-                        BaseStatsSpeed = c.BaseStatsSpeed,
-                        BaseStatsHealingPower = c.BaseStatsHealingPower,
-                        EquippedItemsSave = c.EquippedItemsSave ?? new Dictionary<int, int>(),
-                        DisabledAbilities = c.DisabledAbilities ?? new List<string>()
-                    }).ToList() ?? new List<CompanionSaveData>(),
+                        CompanionId = idx, DeathType = (int)DeathType.Combat,
+                        Circumstance = "Admin kill", DeathDay = save.CurrentDay, PlayerLevel = save.Player.Level
+                    });
+                    return;
+                }
 
-                    ActiveCompanions = ss.ActiveCompanionIds?.Select(id => (CompanionId)id).ToList()
-                        ?? new List<CompanionId>(),
-
-                    FallenCompanions = ss.FallenCompanions?.Select(d => new CompanionDeath
-                    {
-                        CompanionId = (CompanionId)d.CompanionId,
-                        Type = (DeathType)d.DeathType,
-                        Circumstance = d.Circumstance,
-                        LastWords = d.LastWords,
-                        DeathDay = d.DeathDay
-                    }).ToList() ?? new List<CompanionDeath>()
-                };
-
-                ctx.Companions.Deserialize(companionSystemData);
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.Instance.LogError("ADMIN", $"Failed to sync companions: {ex.Message}");
-            }
-
-            // --- Sync grief ---
-            try
-            {
-                var griefData = new GriefSystemData
+                comp.IsRecruited = edit == CompanionEdit.Resurrect;
+                if (edit == CompanionEdit.Unrecruit)
                 {
-                    ActiveGrief = ss.ActiveGriefs?.Select(g => new GriefState
-                    {
-                        CompanionId = (CompanionId)g.CompanionId,
-                        NpcId = g.NpcId,
-                        CompanionName = g.CompanionName,
-                        DeathType = (DeathType)g.DeathType,
-                        CurrentStage = (GriefStage)g.CurrentStage,
-                        StageStartDay = g.StageStartDay,
-                        GriefStartDay = g.GriefStartDay,
-                        ResurrectionAttempts = g.ResurrectionAttempts,
-                        IsComplete = g.IsComplete
-                    }).ToList() ?? new List<GriefState>(),
+                    resetQuests.Add(id);
+                    comp.PersonalQuestStarted = comp.PersonalQuestCompleted = comp.PersonalQuestSuccess = false;
+                    comp.PersonalQuestBeat = 0;
+                }
 
-                    ActiveNpcGrief = ss.ActiveNpcGriefs?.Select(g => new GriefState
-                    {
-                        CompanionId = (CompanionId)g.CompanionId,
-                        NpcId = g.NpcId,
-                        CompanionName = g.CompanionName,
-                        DeathType = (DeathType)g.DeathType,
-                        CurrentStage = (GriefStage)g.CurrentStage,
-                        StageStartDay = g.StageStartDay,
-                        GriefStartDay = g.GriefStartDay,
-                        ResurrectionAttempts = g.ResurrectionAttempts,
-                        IsComplete = g.IsComplete
-                    }).ToList() ?? new List<GriefState>(),
-
-                    Memories = ss.GriefMemories?.Select(m => new CompanionMemory
-                    {
-                        CompanionId = (CompanionId)m.CompanionId,
-                        NpcId = m.NpcId,
-                        CompanionName = m.CompanionName,
-                        MemoryText = m.MemoryText,
-                        CreatedDay = m.CreatedDay
-                    }).ToList() ?? new List<CompanionMemory>()
-                };
-
-                ctx.Grief.Deserialize(griefData);
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.Instance.LogError("ADMIN", $"Failed to sync grief: {ex.Message}");
-            }
-
-            // --- Sync Old God states ---
-            try
-            {
-                if (ss.OldGodStates != null)
+                clearGrief.Add(id);
+                ss.ActiveGriefs?.RemoveAll(g => g.CompanionId == idx);
+                ss.GriefMemories?.RemoveAll(m => m.CompanionId == idx && string.IsNullOrEmpty(m.NpcId));
+                if (ss.GriefCompanionName == CompanionNames[idx])
                 {
-                    foreach (var kvp in ss.OldGodStates)
-                    {
-                        var godType = (OldGodType)kvp.Key;
-                        var newStatus = (GodStatus)kvp.Value;
-                        if (ctx.Story.OldGodStates.TryGetValue(godType, out var state))
-                        {
-                            state.Status = newStatus;
-                            if (newStatus != GodStatus.Unknown)
-                                state.HasBeenEncountered = true;
-                        }
-                    }
+                    ss.GriefStage = 0;
+                    ss.GriefDaysRemaining = 0;
+                    ss.GriefCompanionName = "";
                 }
             }
-            catch (Exception ex)
-            {
-                DebugLogger.Instance.LogError("ADMIN", $"Failed to sync Old God states: {ex.Message}");
-            }
 
-            terminal.SetColor("cyan");
-            terminal.WriteLine("  (Live story systems updated)");
+            internal void ApplyTo(SessionContext ctx, StorySystemsData ss)
+            {
+                if (companions.Count > 0)
+                {
+                    var data = SaveSystem.CompanionStateFromSave(ss);
+                    foreach (var comp in data.CompanionStates.Where(c => companions.Contains(c.Id)))
+                        ctx.Companions.ApplyAdminStatus(comp, data.FallenCompanions.FirstOrDefault(f => f.CompanionId == comp.Id),
+                            resetQuests.Contains(comp.Id));
+                }
+                if (clearGrief.Count > 0)
+                {
+                    var grief = ctx.Grief.Serialize();
+                    grief.ActiveGrief.RemoveAll(g => clearGrief.Contains(g.CompanionId));
+                    grief.Memories.RemoveAll(m => string.IsNullOrEmpty(m.NpcId) && clearGrief.Contains(m.CompanionId));
+                    ctx.Grief.Deserialize(grief);
+                }
+                foreach (int id in Gods)
+                {
+                    if (!ctx.Story.OldGodStates.TryGetValue((OldGodType)id, out var state)) continue;
+                    state.Status = (GodStatus)ss.OldGodStates[id];
+                    if (state.Status != GodStatus.Unknown)
+                        state.HasBeenEncountered = true;
+                }
+            }
         }
 
         internal async Task ImmortalizePlayer()

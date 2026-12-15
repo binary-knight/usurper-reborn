@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UsurperRemake.Data;
 using UsurperRemake.Systems;
 using UsurperRemake.UI;
@@ -366,20 +367,45 @@ public static class NPCDialogueGenerator
     #region Display
 
     /// <summary>
-    /// v1.2.5: spoken text as rows of at most 79 columns: two spaces and an opening quote, the text
-    /// wrapped under itself, the closing quote after the last word.
+    /// Both conversation menus use *actions* before, between or after spoken lines.
+    /// Screen readers get the action on its own line without the markup.
+    /// Some templates already include narration and quoted speech. Keep those
+    /// intact and quote any extra spoken text added by DialogueEnhancer.
     /// </summary>
+    internal static string FormatSpeech(string text, bool screenReader, string? narratedReply = null)
+    {
+        var parts = new List<string>();
+        var spans = Regex.Split(text, @"(\*[^*]+\*)");
+        for (int i = 0; i < spans.Length; i++)
+        {
+            string span = spans[i].Trim();
+            if (span.Length == 0) continue;
+            if (i % 2 == 1)
+            {
+                parts.Add(screenReader ? span[1..^1] : span);
+                continue;
+            }
+
+            if (!string.IsNullOrEmpty(narratedReply) && span.StartsWith(narratedReply, StringComparison.Ordinal))
+            {
+                parts.Add(narratedReply);
+                span = span[narratedReply.Length..].TrimStart();
+                if (span.Length == 0) continue;
+            }
+
+            // Chinese database lines already enclose each spoken part in corner brackets.
+            parts.Add(span.StartsWith('「') && span.EndsWith('」') ? span : $"\"{span}\"");
+        }
+        return string.Join(screenReader ? "\n" : " ", parts);
+    }
+
+    /// <summary>Wrap the complete line, including quotation marks, within 79 columns.</summary>
     public static List<string> QuotedRows(string text)
     {
-        var rows = UIHelper.WordWrap(text, 75);
-        var result = new List<string>();
+        var rows = UIHelper.WordWrap(FormatSpeech(text, GameConfig.ScreenReaderMode), UIHelper.WrapWidth - 3);
         for (int i = 0; i < rows.Count; i++)
-        {
-            string row = (i == 0 ? "  \"" : "   ") + rows[i];
-            if (i == rows.Count - 1) row += "\"";
-            result.Add(row);
-        }
-        return result;
+            rows[i] = (i == 0 ? "  " : "   ") + rows[i];
+        return rows;
     }
 
     /// <summary>v1.2.5: a narrated line (a shopkeeper's mood) as rows of at most 79 columns.</summary>

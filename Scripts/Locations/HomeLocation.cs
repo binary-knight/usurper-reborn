@@ -6,6 +6,7 @@ using ModelItem = global::Item;
 using UsurperRemake.BBS;
 using UsurperRemake.Systems;
 using UsurperRemake.Utils;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Locations;
 
@@ -162,7 +163,7 @@ public class HomeLocation : BaseLocation
         if (extras.Count > 0)
         {
             terminal.SetColor("gray");
-            terminal.WriteLine(Loc.Get("home.you_also_have", string.Join(", ", extras)));
+            UIHelper.WriteRow(terminal, Loc.Get("home.you_also_have", string.Join(", ", extras)));
         }
         terminal.WriteLine("");
 
@@ -538,7 +539,7 @@ public class HomeLocation : BaseLocation
             case "D":
                 if (currentPlayer.ChestLevel <= 0)
                 {
-                    terminal.WriteLine(Loc.Get("home.no_chest"), "yellow");
+                    UIHelper.WriteRow(terminal, Loc.Get("home.no_chest", Loc.Get("home.upgrades")), "yellow");
                     await terminal.WaitForKey();
                 }
                 else
@@ -547,7 +548,7 @@ public class HomeLocation : BaseLocation
             case "W":
                 if (currentPlayer.ChestLevel <= 0)
                 {
-                    terminal.WriteLine(Loc.Get("home.no_chest"), "yellow");
+                    UIHelper.WriteRow(terminal, Loc.Get("home.no_chest", Loc.Get("home.upgrades")), "yellow");
                     await terminal.WaitForKey();
                 }
                 else
@@ -556,7 +557,7 @@ public class HomeLocation : BaseLocation
             case "L":
                 if (currentPlayer.ChestLevel <= 0)
                 {
-                    terminal.WriteLine(Loc.Get("home.no_chest"), "yellow");
+                    UIHelper.WriteRow(terminal, Loc.Get("home.no_chest", Loc.Get("home.upgrades")), "yellow");
                     await terminal.WaitForKey();
                 }
                 else
@@ -574,7 +575,7 @@ public class HomeLocation : BaseLocation
             case "T":
                 if (!currentPlayer.HasTrophyRoom)
                 {
-                    terminal.WriteLine(Loc.Get("home.no_trophy_room"), "yellow");
+                    UIHelper.WriteRow(terminal, Loc.Get("home.no_trophy_room", Loc.Get("home.upgrades")), "yellow");
                     await terminal.WaitForKey();
                 }
                 else
@@ -649,6 +650,7 @@ public class HomeLocation : BaseLocation
     private async Task DoRest()
     {
         int homeLevel = Math.Clamp(currentPlayer.HomeLevel, 0, 5);
+        int bedLevel = Math.Clamp(currentPlayer.BedLevel, 0, 5);
         int maxRests = GameConfig.HomeRestsPerDay[homeLevel];
         float recoveryPercent = GameConfig.HomeRecoveryPercent[homeLevel];
 
@@ -656,7 +658,7 @@ public class HomeLocation : BaseLocation
         if (currentPlayer.HomeRestsToday >= maxRests)
         {
             terminal.SetColor("yellow");
-            if (homeLevel == 0)
+            if (bedLevel == 0)
                 terminal.WriteLine(Loc.Get("home.rest_straw_uncomfort"));
             else
                 terminal.WriteLine(Loc.Get("home.rest_maxed"));
@@ -666,8 +668,8 @@ public class HomeLocation : BaseLocation
             return;
         }
 
-        // Flavor text based on home level
-        switch (homeLevel)
+        // The bed and the living quarters are separate purchases.
+        switch (bedLevel)
         {
             case 0:
                 terminal.WriteLine(Loc.Get("home.rest_straw"), "gray");
@@ -718,11 +720,7 @@ public class HomeLocation : BaseLocation
         CompanionSystem.Instance?.RefillAllPartyPotions(currentPlayer);
 
         // v0.65.3: resting at Home also heals the party to full (see Inn parity).
-        int partyHealedHome = CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer) ?? 0;
-        if (partyHealedHome > 0)
-        {
-            terminal.WriteLine(Loc.Get("companion.party_rested"), "green");
-        }
+        CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer, terminal);
 
         if (currentPlayer.MurderWeight >= 3f)
         {
@@ -973,7 +971,7 @@ public class HomeLocation : BaseLocation
 
         if (gardenLevel <= 0)
         {
-            terminal.WriteLine(Loc.Get("home.no_herb_garden"), "yellow");
+            UIHelper.WriteRow(terminal, Loc.Get("home.no_herb_garden", Loc.Get("home.upgrades")), "yellow");
             await terminal.WaitForKey();
             return;
         }

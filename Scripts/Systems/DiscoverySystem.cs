@@ -233,15 +233,21 @@ namespace UsurperRemake.Systems
             TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates)
         {
             if (effects == null) return;
+            OceanPhilosophySystem.InsightResult? insight = null;
             foreach (var e in effects)
             {
-                try { ApplyEffect(discoveryId, e, player, floor, terminal, outcome, teammates); }
+                try { insight = ApplyEffect(discoveryId, e, player, floor, terminal, outcome, teammates) ?? insight; }
                 catch (Exception ex) { DebugLogger.Instance?.LogError("DISCOVERY", $"effect {e.Type} failed: {ex.Message}"); }
                 await Pacing.Wait(250);
             }
+
+            // A discovery can hold two insights. Say "no new insight" once, only if both failed.
+            if (!outcome.OceanInsightGained && insight.HasValue)
+                Msg(terminal, "gray", Loc.Get(insight == OceanPhilosophySystem.InsightResult.Blocked
+                    ? "ocean.insight_blocked" : "ocean.insight_familiar"));
         }
 
-        private void ApplyEffect(string discoveryId, DiscEffect e, Character player, int floor,
+        private OceanPhilosophySystem.InsightResult? ApplyEffect(string discoveryId, DiscEffect e, Character player, int floor,
             TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates)
         {
             switch (e.Type)
@@ -359,15 +365,20 @@ namespace UsurperRemake.Systems
                     Msg(terminal, "bright_cyan", Loc.Get("discovery.effect.lore"));
                     break;
                 case DiscEffectType.Ocean:
-                    OceanPhilosophySystem.Instance.GainInsight("discovery:" + discoveryId); // v1.1.12: one insight per discovery
-                    outcome.OceanInsightGained = true;
-                    Msg(terminal, "bright_blue", Loc.Get("discovery.effect.ocean"));
-                    break;
                 case DiscEffectType.Awakening:
-                    OceanPhilosophySystem.Instance.GainInsight("discovery:" + discoveryId + ":awaken"); // v1.1.12: the deeper one counts apart
-                    outcome.OceanInsightGained = true;
-                    Msg(terminal, "bright_magenta", Loc.Get("discovery.effect.awakening"));
-                    break;
+                {
+                    bool deeper = e.Type == DiscEffectType.Awakening;
+                    var source = "discovery:" + discoveryId + (deeper ? ":awaken" : "");
+                    var insight = OceanPhilosophySystem.Instance.RecordInsight(source, player);
+                    if (insight == OceanPhilosophySystem.InsightResult.Gained)
+                    {
+                        // A single discovery can grant both insights. Keep an earlier gain.
+                        outcome.OceanInsightGained = true;
+                        Msg(terminal, deeper ? "bright_magenta" : "bright_blue",
+                            Loc.Get(deeper ? "discovery.effect.awakening" : "discovery.effect.ocean"));
+                    }
+                    return insight;
+                }
                 case DiscEffectType.Memory:
                     outcome.MemoryTriggered = true;
                     Msg(terminal, "magenta", Loc.Get("discovery.effect.memory"));
@@ -379,6 +390,7 @@ namespace UsurperRemake.Systems
                     Msg(terminal, "gray", Loc.Get("discovery.effect.nothing"));
                     break;
             }
+            return null;
         }
 
         private void GrantLoot(Character player, int floor, TerminalEmulator terminal, FeatureOutcome outcome)

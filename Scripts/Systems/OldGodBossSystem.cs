@@ -342,8 +342,10 @@ namespace UsurperRemake.Systems
                 // v0.57.2 — mark the god as encountered the moment the player enters the room.
                 // Covers cases where the player flees/disconnects before resolution (UpdateGodState
                 // would otherwise not fire, leaving the Progress screen showing "????" forever).
+                bool returning = false;
                 if (StoryProgressionSystem.Instance.OldGodStates.TryGetValue(type, out var encounterState))
                 {
+                    returning = encounterState.HasBeenEncountered;
                     encounterState.HasBeenEncountered = true;
                 }
 
@@ -368,7 +370,8 @@ namespace UsurperRemake.Systems
 
                 // Run dialogue
                 var dialogueResult = await DialogueSystem.Instance.StartDialogue(
-                    player, $"{type.ToString().ToLower()}_encounter", terminal);
+                    player, $"{type.ToString().ToLower()}_encounter", terminal,
+                    openingText: returning && type == OldGodType.Maelketh ? Loc.Get("old_god.maelketh_return") : null);
 
                 // Check if dialogue led to non-combat resolution
                 var story = StoryProgressionSystem.Instance;
@@ -454,7 +457,8 @@ namespace UsurperRemake.Systems
 
             // Show boss stats
             terminal.WriteLine($"  {Loc.Get("ui.level")}: {boss.Level}", "gray");
-            terminal.WriteLine($"  {Loc.Get("ui.stat_hp")}: {FightHP(boss):N0}", "red");   // v1.1.10: the fight's HP, not the data's
+            // BuildBossFight applies the party count and answers after the introduction.
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("old_god.initial_hp", FightHP(boss).ToString("N0"))}", "red");
 
             // Warning for gods with divine armor. 1.3.5 (CT-3): it names the full cut, which reaches every hit, spells
             // included, and the counter that removes it; with that counter on either hand it says the counter breaks it.
@@ -557,7 +561,7 @@ namespace UsurperRemake.Systems
 
         private void ApplyMaelkethModifiers(StoryProgressionSystem story, TerminalEmulator terminal)
         {
-            // Option 1: "I am here to destroy you" - Aggressive approach = Rage boost
+            // A challenge or a rejected offer of peace leads to the same rage boost.
             if (story.HasStoryFlag("maelketh_combat_start") && !story.HasStoryFlag("maelketh_teaching"))
             {
                 activeCombatModifiers.ApproachType = "aggressive";
@@ -576,7 +580,6 @@ namespace UsurperRemake.Systems
                 activeCombatModifiers.BossDamageMultiplier = 0.85; // Boss does 15% less damage
                 terminal.WriteLine($"  {Loc.Get("old_god.mod_maelketh_teachings")}", "cyan");
             }
-            // Option 2: Peace path (fails but shows character) - No modifier, normal fight
         }
 
         /// <summary>
@@ -1249,6 +1252,17 @@ namespace UsurperRemake.Systems
                     Success = false,
                     Outcome = BossOutcome.NotFought,
                     God = boss.Type
+                };
+            }
+            else if (combatResult.ShouldReturnToTemple)
+            {
+                // A resurrection is reported as PlayerEscaped. Keep the paid
+                // destination and do not apply a second loss or grant a victory.
+                return new BossEncounterResult
+                {
+                    Outcome = BossOutcome.PlayerDefeated,
+                    God = boss.Type,
+                    ShouldReturnToTemple = true
                 };
             }
             else if (wasSaved)
@@ -2016,6 +2030,7 @@ namespace UsurperRemake.Systems
     {
         public bool Success { get; set; }
         public BossOutcome Outcome { get; set; }
+        public bool ShouldReturnToTemple { get; set; }
         public OldGodType God { get; set; }
         public long XPGained { get; set; }
         public int GoldGained { get; set; }

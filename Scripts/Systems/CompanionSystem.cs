@@ -69,7 +69,7 @@ namespace UsurperRemake.Systems
                 Type = CompanionType.Romance,
 
                 Description = "A traveler with silver-streaked hair and a habit of staring at you like she " +
-                             "knows something you dont. Speaks in riddles. Knows too much.",
+                             "knows something you don't. Speaks in riddles. Knows too much.",
 
                 BackstoryBrief = "Lyris once served as a warden of the Deepwood, an ancient forest that bordered " +
                                 "the Old Gods' domain. When Manwe's corruption spread, the Deepwood withered and " +
@@ -108,9 +108,9 @@ namespace UsurperRemake.Systems
 
                 DialogueHints = new[]
                 {
-                    "I feel like Ive seen you before. Somewhere.",
-                    "You remind me of someone. Cant place it though.",
-                    "You ever get the feeling youve forgotten something big?"
+                    "I feel like I've seen you before. Somewhere.",
+                    "You remind me of someone. Can't place it though.",
+                    "You ever get the feeling you've forgotten something big?"
                 },
 
                 OceanPhilosophyAwareness = 4 // She senses the player's true nature early
@@ -126,8 +126,8 @@ namespace UsurperRemake.Systems
                 Title = "The Unbroken Shield",
                 Type = CompanionType.Combat,
 
-                Description = "A scarred old soldier who doesnt talk much about where the scars came from. " +
-                             "Lost his whole unit once. Still hasnt forgiven himself.",
+                Description = "A scarred old soldier who doesn't talk much about where the scars came from. " +
+                             "Lost his whole unit once. Still hasn't forgiven himself.",
 
                 BackstoryBrief = "Once the captain of the King's Guard, Aldric lost his entire unit to a demonic " +
                                 "incursion he blames himself for. He now wanders, seeking redemption through " +
@@ -166,7 +166,7 @@ namespace UsurperRemake.Systems
                 DialogueHints = new[]
                 {
                     "I let people down before. Not again.",
-                    "Winning doesnt matter if nobody survives.",
+                    "Winning doesn't matter if nobody survives.",
                     "You sure we're on the right side of this?"
                 },
 
@@ -209,7 +209,7 @@ namespace UsurperRemake.Systems
                 Abilities = new[] { "Prayer of Mending", "Holy Smite", "Sanctuary", "Greater Heal" },
 
                 PersonalQuestName = "The Meaning of Mercy",
-                PersonalQuestDescription = "Help Mira decide if healing is worth continuing, culminating in a choice.",
+                PersonalQuestDescription = "Help Mira decide whether to keep healing.",
                 PersonalQuestLocationHint = "Dungeon floors 40-50 (where suffering is greatest)",
 
                 RomanceAvailable = false,
@@ -224,8 +224,8 @@ namespace UsurperRemake.Systems
 
                 DialogueHints = new[]
                 {
-                    "I just heal people. Its all I know how to do.",
-                    "Some people cant be saved. Took me a while to learn that.",
+                    "I just heal people. It's all I know how to do.",
+                    "Some people can't be saved. Took me a while to learn that.",
                     "Does it even matter? Saving one person?"
                 },
 
@@ -243,7 +243,7 @@ namespace UsurperRemake.Systems
                 Type = CompanionType.Utility,
 
                 Description = "A thief with fast hands and a faster mouth. Jokes about everything, " +
-                             "even dying. Hes been sick his whole life and he doesnt care who knows it.",
+                             "even dying. He's been sick his whole life and he doesn't care who knows it.",
 
                 BackstoryBrief = "Vex was born with a wasting disease - he's been dying his whole life, one day " +
                                 "at a time. Rather than despair, he chose to laugh. He steals to survive, jokes " +
@@ -267,7 +267,7 @@ namespace UsurperRemake.Systems
 
                 PersonalQuestName = "One More Sunrise",
                 PersonalQuestDescription = "Help Vex accomplish everything on his 'before I die' list.",
-                PersonalQuestLocationHint = "Any dungeon floor (after 10+ days together)",
+                PersonalQuestLocationHint = "After the second story scene, 10 real days together, or floor 70+",
 
                 RomanceAvailable = false,
                 CanDiePermanently = true,
@@ -501,6 +501,7 @@ namespace UsurperRemake.Systems
             else
             {
                 terminal.WriteLine(Loc.Get("companion.waits_tavern", companion.Name), "cyan");
+                UIHelper.WriteRow(terminal, Loc.Get("companion.reserve_switch"), "yellow");
             }
 
             OnCompanionRecruited?.Invoke(id);
@@ -680,18 +681,7 @@ namespace UsurperRemake.Systems
                     Level = companion.Level,
                     Healing = companion.HealingPotions,
                     ManaPotions = companion.ManaPotions,
-                    // Map companion combat role to a character class for abilities/equipment.
-                    // Lyris is special: she uses CombatRole.Damage for stat growth but is a Ranger.
-                    Class = companion.Id == CompanionId.Lyris ? CharacterClass.Ranger :
-                    companion.CombatRole switch
-                    {
-                        CombatRole.Tank => CharacterClass.Warrior,
-                        CombatRole.Healer => CharacterClass.Cleric,
-                        CombatRole.Damage => CharacterClass.Assassin,
-                        CombatRole.Hybrid => CharacterClass.Ranger,
-                        CombatRole.Bard => CharacterClass.Bard,
-                        _ => CharacterClass.Warrior
-                    },
+                    Class = companion.CombatClass,
                     // Initialize Base* fields for RecalculateStats — use secondary stats if scaled
                     BaseStrength = companion.BaseStats.Attack,
                     BaseDefence = companion.BaseStats.Defense,
@@ -786,23 +776,8 @@ namespace UsurperRemake.Systems
         /// </summary>
         public int GetCompanionMaxHP(Companion companion)
         {
-            if (companion == null) return 0;
-
-            // If companion has no equipment, base HP is accurate
-            if (companion.EquippedItems.Count == 0)
-                return companion.BaseStats.HP;
-
-            // Build a temporary wrapper to calculate equipment bonuses
-            var temp = new Character
-            {
-                BaseMaxHP = companion.BaseStats.HP,
-                BaseConstitution = Math.Max(10 + companion.Level, companion.Constitution),
-                Level = companion.Level
-            };
-            foreach (var kvp in companion.EquippedItems)
-                temp.EquippedItems[kvp.Key] = kvp.Value;
-            temp.RecalculateStats();
-            return (int)temp.MaxHP;
+            // Even without equipment, Constitution contributes to combat HP.
+            return companion == null ? 0 : (int)BuildCombatCharacter(companion).MaxHP;
         }
 
         /// <summary>
@@ -1132,6 +1107,19 @@ namespace UsurperRemake.Systems
             string stored = evt?.Description ?? "";
             if (companion != null)
             {
+                if (evt?.Type == CompanionEventType.LoyaltyChange)
+                {
+                    // Older saves recorded only the scene. A loyalty amount cannot identify
+                    // the response reliably (two of Lyris's choices award the same amount).
+                    for (int beat = 1; beat <= 2; beat++)
+                    {
+                        string scene = companion.ChainSceneKey(beat);
+                        if (stored == $"quest chain beat {beat}") return Loc.Get($"{scene}.title");
+                        for (int choice = 1; choice <= 3; choice++)
+                            if (stored == $"{scene}.c{choice}")
+                                return $"{Loc.Get($"{scene}.title")} - {Loc.Get(stored)}";
+                    }
+                }
                 string enQuest = companion.PersonalQuestName;
                 foreach (var key in new[] { "companion.history_quest_started", "companion.history_quest_completed", "companion.history_quest_failed" })
                     if (stored == Loc.GetIn("en", key, enQuest)) return Loc.Get(key, companion.LocQuestName);
@@ -1148,7 +1136,7 @@ namespace UsurperRemake.Systems
         {
             stored ??= "";
             // v1.2.5: the combat deaths, stored English with a name (the player saved, the killer)
-            if (Between(stored, "companion.death_sacrifice") is string saved) return Loc.Get("companion.death_sacrifice", saved);
+            if (Between(stored, "companion.death_sacrifice") is string saved) return Loc.Get("companion.death_shielded", saved);
             if (Between(stored, "companion.death_slain") is string killer) return Loc.Get("companion.death_slain", MonsterNames.Display(killer));
             return StoredText(stored);
         }
@@ -1446,7 +1434,7 @@ namespace UsurperRemake.Systems
 
             terminal.WriteLine(Loc.Get("companion.role_label", global::InnLocation.RoleName(companion.CombatRole)), "yellow");
             terminal.SetColor("yellow");
-            UIHelper.WriteWrapped(terminal, Loc.Get("companion.abilities_label", string.Join(", ", companion.LocAbilities)), "", UIHelper.WrapWidth);
+            UIHelper.WriteWrapped(terminal, Loc.Get("companion.abilities_label", companion.StartingAbilities), "", UIHelper.WrapWidth);
             terminal.WriteLine("");
 
             // Show a hint of their deeper story
@@ -1793,7 +1781,7 @@ namespace UsurperRemake.Systems
                 companion.Inventory.Clear();
                 companion.DisabledAbilities.Clear();
                 companion.DisabledSpells.Clear();
-                companion.Level = Math.Max(1, companion.RecruitLevel + 5);
+                companion.Level = companion.StartingLevel;
                 companion.Experience = GameConfig.GetExperienceForLevel(companion.Level);
             }
 
@@ -1801,6 +1789,27 @@ namespace UsurperRemake.Systems
             fallenCompanions.Clear();
             companionCurrentHP.Clear();
             pendingNotifications.Clear();
+        }
+
+        // An admin can kill, resurrect or un-recruit a companion while a player is online.
+        // Keep the live bag shared with combat wrappers and leave other companions untouched.
+        internal void ApplyAdminStatus(CompanionSaveData edited, CompanionDeath? death, bool resetQuest)
+        {
+            var id = edited.Id;
+            if (!companions.TryGetValue(id, out var companion)) return;
+            activeCompanions.Remove(id);
+            companionCurrentHP.Remove(id);
+            companion.IsActive = false;
+            companion.IsRecruited = edited.IsRecruited;
+            companion.IsDead = edited.IsDead;
+            companion.DeathType = edited.DeathType;
+            if (death == null) fallenCompanions.Remove(id);
+            else fallenCompanions[id] = death;
+            if (resetQuest)
+            {
+                companion.PersonalQuestStarted = companion.PersonalQuestCompleted = companion.PersonalQuestSuccess = false;
+                companion.PersonalQuestBeat = 0;
+            }
         }
 
         /// <summary>
@@ -1852,7 +1861,7 @@ namespace UsurperRemake.Systems
                     companion.ManaPotions = save.ManaPotions;
 
                     // Restore level and experience
-                    companion.Level = save.Level > 0 ? save.Level : Math.Max(1, companion.RecruitLevel + 5);
+                    companion.Level = save.Level > 0 ? save.Level : companion.StartingLevel;
 
                     // If Experience is 0 or missing, initialize it to the proper value for their level
                     // This handles legacy saves that didn't track companion XP
@@ -2269,7 +2278,7 @@ namespace UsurperRemake.Systems
         private void InitializeCompanionLevel(Companion companion)
         {
             // Start at RecruitLevel + 5 (as before, but now tracked)
-            companion.Level = Math.Max(1, companion.RecruitLevel + 5);
+            companion.Level = companion.StartingLevel;
             companion.Experience = GameConfig.GetExperienceForLevel(companion.Level);
 
             // Scale base stats to match level
@@ -2456,7 +2465,7 @@ namespace UsurperRemake.Systems
         /// party members that were healed so the caller can confirm it to the player. Mirrors
         /// RefillAllPartyPotions' party enumeration.
         /// </summary>
-        public int RestoreAllPartyHP(global::Character player)
+        public int RestoreAllPartyHP(global::Character player, TerminalEmulator? terminal = null)
         {
             int healed = 0;
 
@@ -2464,10 +2473,14 @@ namespace UsurperRemake.Systems
             foreach (var companion in GetActiveCompanions())
             {
                 if (companion == null || companion.IsDead) continue;
-                companionCurrentHP[companion.Id] = GetCompanionMaxHP(companion);
-                healed++;
+                int maximum = GetCompanionMaxHP(companion);
+                // A missing entry means full HP, just as in GetCompanionHP.
+                if (companionCurrentHP.TryGetValue(companion.Id, out int before) && before < maximum)
+                    healed++;
+                companionCurrentHP[companion.Id] = maximum;
             }
 
+            int companionsHealed = healed;
             if (player == null) return healed;
 
             var npcSystem = global::UsurperRemake.Systems.NPCSpawnSystem.Instance;
@@ -2485,12 +2498,15 @@ namespace UsurperRemake.Systems
                 bool inPartyList = !string.IsNullOrEmpty(npc.ID) && partyNpcIds.Contains(npc.ID);
                 if (!onPlayerTeam && !inPartyList) continue;
 
+                if (npc.HP < npc.MaxHP || (npc.MaxMana > 0 && npc.Mana < npc.MaxMana))
+                    healed++;
                 npc.HP = npc.MaxHP;
                 global::UsurperRemake.Systems.WorldSnapshotCounters.NpcRevived(npc);   // O2: a roster NPC healed back to life here, so its next death counts
                 if (npc.MaxMana > 0) npc.Mana = npc.MaxMana;
-                healed++;
             }
 
+            if (healed > 0 && terminal != null)
+                UIHelper.WriteRow(terminal, Loc.Get("companion.party_rested", companionsHealed, healed - companionsHealed), "green");
             return healed;
         }
 
@@ -3008,6 +3024,23 @@ namespace UsurperRemake.Systems
         public CombatRole CombatRole { get; set; }
         public string[] Abilities { get; set; } = Array.Empty<string>();
 
+        internal int StartingLevel => Math.Max(1, RecruitLevel + 5);
+
+        // Lyris has Damage stat growth and Ranger abilities.
+        internal CharacterClass CombatClass => Id == CompanionId.Lyris ? CharacterClass.Ranger :
+            CombatRole switch
+            {
+                CombatRole.Tank => CharacterClass.Warrior,
+                CombatRole.Healer => CharacterClass.Cleric,
+                CombatRole.Damage => CharacterClass.Assassin,
+                CombatRole.Hybrid => CharacterClass.Ranger,
+                CombatRole.Bard => CharacterClass.Bard,
+                _ => CharacterClass.Warrior
+            };
+
+        internal string StartingAbilities => string.Join(", ", ClassAbilitySystem.GetAvailableAbilities(
+            new Character { Class = CombatClass, Level = StartingLevel }).Select(a => a.DisplayName));
+
         public string PersonalQuestName { get; set; } = "";
         public string PersonalQuestDescription { get; set; } = "";
         public bool PersonalQuestAvailable { get; set; } // Unlocks at 50 loyalty
@@ -3033,12 +3066,14 @@ namespace UsurperRemake.Systems
 
         // v1.2.5: the table's texts in the reader's language. The fields above keep the English table text;
         // each shows through companion.{id}.* when that key's English is the field's text, as stored otherwise.
+        internal string ChainSceneKey(int beat) => $"cbeat.{Id.ToString().ToLowerInvariant()}{beat}";
         internal string KeyBase => "companion." + Id.ToString().ToLowerInvariant();
         public string LocTitle => Shown("title", Title);
         public string LocDescription => Shown("desc", Description);
         public string LocBackstory => Shown("backstory", BackstoryBrief);
         public string LocQuestName => Shown("quest_name", PersonalQuestName);
         public string LocQuestDescription => Shown("quest_desc", PersonalQuestDescription);
+        internal string LocQuestInvitation => Loc.Get(KeyBase + ".quest_invite");
         public string LocQuestHint => Shown("quest_hint", PersonalQuestLocationHint);
         public string LocDialogueHint(int index) =>
             index >= 0 && index < DialogueHints.Length ? Shown("hint." + index, DialogueHints[index]) : "";

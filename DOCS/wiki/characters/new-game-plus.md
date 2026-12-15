@@ -31,7 +31,7 @@ New Game Plus, shown in the game as the Eternal Cycle, starts a new life after y
 
 ## How NG+ starts
 
-NG+ is offered only after the main story's final encounter ends with an ending. After the ending and credits, the game asks two questions: whether to ascend to godhood, and whether to begin the Eternal Cycle. You must choose one of them; there is no return to ordinary mortal play with the finished character.
+After most [main story endings](/wiki/en/world/story/), the credits lead to a choice. You can ascend to godhood or begin the Eternal Cycle. You cannot resume ordinary mortal play with the finished character. One secret ending ends the character's story permanently and offers neither option.
 
 The NG+ screen shows your current and next cycle and the prestige classes the ending unlocks. Ascending instead turns the character into a [player-god](/wiki/en/gods/player-gods/).
 

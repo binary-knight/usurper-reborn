@@ -2,7 +2,7 @@
 title: 群组、追随者与支援
 path: /wiki/zh/combat/groups/
 checked: 1.3.16
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -25,6 +25,16 @@ history: 1.2.5 | 组队战斗文本会以每位玩家自己的语言命名怪物
 history: 1.2.4 | 追随者的回合界面、菜单、回合状态、组队文本与 NPC 盟友胜利文本会以每位玩家自己的语言显示。
 ---
 群组可以结合伤害、治疗与保护。队友拥有自己的资源与状况；你这位健康的领导者并不代表每个人都健康。
+
+## 追随者的回合
+
+队伍栏显示你、队长和其他队友的生命值。行动菜单下方的提示会显示剩余秒数。提示出现后，你有 30 秒时间选择行动，超时则自动攻击。收到聊天消息后，提示会再次显示剩余时间。
+
+当你有权优先领取掉落物品时，可以在选项上方查看物品的加成。其他队员会看到你选择装备、收下还是放弃。队长结束地牢探索后，你会自动返回城镇，无需按回车键。
+
+在地牢中，只有队长能发现封印或在图书馆中阅读碎片。想收集自己的封印和碎片，请带队探索或独自前往。组队击败首领获得的碎片则按该场战斗的规则发放。
+
+作为跟随者参加旧神之战时，即使队伍战败，进度页也会记下这次相遇。你自己的选择、封印以及旧神在你故事中的命运都不会因此改变。
 
 ## 支援定位
 
@@ -79,6 +89,8 @@ history: 1.2.4 | 追随者的回合界面、菜单、回合状态、组队文本
 组队追随者会用自己的种族、职业与生命来支付自身的地牢压力与战斗结束损失。扎营与安全避风港的恢复会与组队追随者共享。恐惧与幻觉仍取决于受影响玩家的精神。
 
 崩溃的追随者可能离队求援，或在更深的楼层死亡。再次战斗前请检查群体状况。
+
+作为追随者死亡时，你会离开战斗。服务器关闭[永久死亡](/wiki/zh/combat/death/)时，你会以满血状态回到神殿，不消耗金币或复活次数。只有独自战斗的玩家和队长会看到死亡菜单。开启永久死亡时，追随者和队长适用相同的复活规则。
 
 ## 虔诚
 

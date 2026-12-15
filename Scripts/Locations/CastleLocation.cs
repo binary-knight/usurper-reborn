@@ -9075,22 +9075,37 @@ public class CastleLocation : BaseLocation
             return;
         }
 
+        bool TryEquipPurchase(out string message)
+        {
+            // Never register an undeliverable item in the shared name lookup.
+            // EquipItem can still put a signet on a free right finger.
+            bool freeRight = item.Slot == EquipmentSlot.LFinger && currentPlayer.GetEquipment(EquipmentSlot.RFinger) == null;
+            if (!freeRight && currentPlayer.IsCursedDestination(item.Slot))
+            {
+                message = Loc.Get("inventory.cannot_remove_cursed");
+                return false;
+            }
+
+            EquipmentDatabase.RegisterDynamic(item);
+            return currentPlayer.EquipItem(item, null, out message);
+        }
+
+        if (!TryEquipPurchase(out string equipMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, equipMsg);
+            await terminal.PressAnyKey();
+            return;
+        }
+
         currentPlayer.Gold -= price;
         currentPlayer.Statistics?.RecordPurchase(price);
-        currentPlayer.Statistics?.RecordGoldSpent(price);
-        AchievementSystem.CheckAchievements(currentPlayer); // v0.61.3: immediate achievement check
+        AchievementSystem.CheckAchievements(currentPlayer);
 
-        // Register as dynamic equipment so it gets a valid ID for EquippedItems lookup
-        EquipmentDatabase.RegisterDynamic(item);
-
-        // Equip directly
-        if (currentPlayer.EquipItem(item, null, out string equipMsg))
+        if (!string.IsNullOrEmpty(equipMsg))
         {
-            if (!string.IsNullOrEmpty(equipMsg))
-            {
-                terminal.SetColor("gray");
-                UsurperRemake.UI.UIHelper.WriteRow(terminal, $"  {equipMsg}");
-            }
+            terminal.SetColor("gray");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, $"  {equipMsg}");
         }
 
         terminal.SetColor("bright_green");

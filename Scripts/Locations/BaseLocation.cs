@@ -710,28 +710,16 @@ public abstract class BaseLocation
         if (ShouldCheckForEncounters())
         {
             // Priority: consequence encounters (grudges, jealous spouses, throne challengers)
-            var consequenceResult = await StreetEncounterSystem.Instance
+            var encounterResult = await StreetEncounterSystem.Instance
                 .CheckForConsequenceEncounter(currentPlayer, LocationId, terminal);
-
-            if (consequenceResult.EncounterOccurred)
-            {
-                entryEncounterShown = true;
-                if (!currentPlayer.IsAlive)
-                    return;
-            }
-            else
-            {
-                // Normal random encounter (only if no consequence encounter fired)
-                var encounterResult = await StreetEncounterSystem.Instance.CheckForEncounter(
+            if (!encounterResult.EncounterOccurred)
+                encounterResult = await StreetEncounterSystem.Instance.CheckForEncounter(
                     currentPlayer, LocationId, terminal);
 
-                if (encounterResult.EncounterOccurred)
-                {
-                    entryEncounterShown = true;
-                    if (!currentPlayer.IsAlive)
-                        return;
-                }
-            }
+            encounterResult.ReturnToTempleIfNeeded();
+            entryEncounterShown = encounterResult.EncounterOccurred;
+            if (entryEncounterShown && !currentPlayer.IsAlive)
+                return;
         }
 
         // v1.2.5: the Mysterious Stranger's opening scene, once per character, at an entry with no other
@@ -3699,7 +3687,7 @@ public abstract class BaseLocation
         }
         else
         {
-            WriteBoxHeader(Loc.Get("journal.title"), "bright_cyan");
+            WriteBoxHeader(Loc.Get("journal.title"), "bright_cyan", width: 77);
         }
         terminal.WriteLine("");
 
@@ -3708,12 +3696,12 @@ public abstract class BaseLocation
         string nextText = next.Text(player);
         terminal.SetColor("bright_yellow");
         if (sr)
-            terminal.WriteLine($"{Loc.Get("journal.section_next")}: {nextText}");
+            UIHelper.WriteRow(terminal, $"{Loc.Get("journal.section_next")}: {nextText}");
         else
         {
             terminal.WriteLine($"  > {Loc.Get("journal.section_next")}");
             terminal.SetColor("bright_white");
-            terminal.WriteLine($"    {nextText}");
+            UIHelper.WriteRow(terminal, $"    {nextText}");
         }
         terminal.WriteLine("");
 
@@ -3726,7 +3714,7 @@ public abstract class BaseLocation
             foreach (var (text, color) in progress)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text.TrimStart() : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text.TrimStart() : $"    {text}");
             }
             terminal.WriteLine("");
         }
@@ -3740,7 +3728,7 @@ public abstract class BaseLocation
             foreach (var (text, color) in claims)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text : $"    {text}");
             }
             terminal.WriteLine("");
         }
@@ -3754,13 +3742,13 @@ public abstract class BaseLocation
             foreach (var (text, color) in world)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text : $"    {text}");
             }
             terminal.WriteLine("");
         }
 
         terminal.SetColor("darkgray");
-        terminal.WriteLine(sr ? Loc.Get("journal.footer") : $"  {Loc.Get("journal.footer")}");
+        UIHelper.WriteRow(terminal, sr ? Loc.Get("journal.footer") : $"  {Loc.Get("journal.footer")}");
         terminal.WriteLine("");
         await terminal.PressAnyKey();
     }
@@ -6313,6 +6301,7 @@ public abstract class BaseLocation
             terminal.SetColor("red");
             terminal.WriteLine("\n  " + Loc.Get("base.duel_defeat", npc.Name2));
             currentPlayer.PDefeats++;
+            result.ReturnToTempleIfNeeded();
         }
 
         await Pacing.Wait(2000);
@@ -6542,6 +6531,7 @@ public abstract class BaseLocation
             terminal.SetColor("gray");
             terminal.WriteLine(Loc.Get("base.attack_remember"));
             currentPlayer.PDefeats++;
+            result.ReturnToTempleIfNeeded();
             // v0.60.0 beta: failed murder attempts trigger no extra consequences.
             // Player report: the old code printed "Guards rush to the scene! You
             // are arrested for attempted murder!" and set DaysInPrison=1, but
@@ -7786,13 +7776,15 @@ public abstract class BaseLocation
             };
             terminal.WriteLine($"    {Loc.Get(reactKey)}");
 
+            var faction = FactionSystem.Instance;
             if (currentPlayer.Darkness > 100)
-                terminal.WriteLine($"    {Loc.Get("reputation.wanted")}");
+                terminal.WriteLine($"    {Loc.Get(faction.HasGuardFavor() ? "reputation.crown_pass" : "reputation.wanted")}");
+            if (faction.GetGuardInterventionChance() > 0)
+                terminal.WriteLine($"    {Loc.Get("reputation.crown_grudge")}");
             var (churchOk, _) = AlignmentSystem.Instance.CanAccessLocation(currentPlayer, GameLocation.Church);   // 1.2.0: the Temple is open to all
             if (!churchOk)
                 terminal.WriteLine($"    {Loc.Get("reputation.holy_barred")}");
 
-            var faction = FactionSystem.Instance;
             if (faction.PlayerFaction != null)
             {
                 string facName = faction.PlayerFaction switch
@@ -7826,6 +7818,7 @@ public abstract class BaseLocation
             : "";
         if (IsScreenReader)
         {
+            terminal.WriteLine("");
             terminal.SetColor(mentalColor);
             string srLine = Loc.Get("status.mental_sr_line", mentalLabel, mentalVal, GameConfig.MaxMentalStability);
             if (mentalCapText.Length > 0) srLine += ", " + mentalCapText;
@@ -7954,13 +7947,13 @@ public abstract class BaseLocation
             terminal.SetColor("darkgray");
             string standingDesc = standing switch
             {
-                >= 200 => " (" + Loc.Get("base.standing_revered") + ")",
-                >= 100 => " (" + Loc.Get("base.standing_honored") + ")",
-                >= 50 => " (" + Loc.Get("base.standing_friendly") + ")",
-                >= 0 => " (" + Loc.Get("base.standing_neutral") + ")",
-                >= -50 => " (" + Loc.Get("base.standing_unfriendly") + ")",
-                >= -100 => " (" + Loc.Get("base.standing_hostile") + ")",
-                _ => " (" + Loc.Get("base.standing_hated") + ")"
+                >= 200 => Loc.Get("base.standing_revered"),
+                >= 100 => Loc.Get("base.standing_honored"),
+                >= 50 => Loc.Get("base.standing_friendly"),
+                >= 0 => Loc.Get("base.standing_neutral"),
+                >= -50 => Loc.Get("base.standing_unfriendly"),
+                >= -100 => Loc.Get("base.standing_hostile"),
+                _ => Loc.Get("base.standing_hated")
             };
             terminal.WriteLine(standingDesc);
         }
@@ -7990,6 +7983,8 @@ public abstract class BaseLocation
         terminal.Write(Loc.Get("base.stat_player_defeats"));
         terminal.SetColor("red");
         terminal.WriteLine($"{currentPlayer.PDefeats}");
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            UIHelper.WriteRow(terminal, Loc.Get("arena.record_hint"), "gray");
 
         // Calculate win rate
         long totalMonsterBattles = currentPlayer.MKills + currentPlayer.MDefeats;
@@ -8028,49 +8023,11 @@ public abstract class BaseLocation
         var storySystem = UsurperRemake.Systems.StoryProgressionSystem.Instance;
         if (storySystem != null)
         {
-            int godsDefeated = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Defeated);
-            int godsAllied = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Allied);
-            int godsSaved = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Saved);
             var godsAwakened = storySystem.OldGodStates
                 .Where(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Awakened)
                 .ToList();
 
-            terminal.SetColor("white");
-            terminal.Write(Loc.Get("base.stat_old_gods"));
-            bool hasAny = false;
-            if (godsDefeated > 0)
-            {
-                terminal.SetColor("bright_red");
-                terminal.Write(Loc.Get("base.gods_defeated", godsDefeated));
-                hasAny = true;
-            }
-            if (godsAllied > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_green");
-                terminal.Write(Loc.Get("base.gods_allied", godsAllied));
-                hasAny = true;
-            }
-            if (godsSaved > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_cyan");
-                terminal.Write(Loc.Get("base.gods_saved", godsSaved));
-                hasAny = true;
-            }
-            if (godsAwakened.Count > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_magenta");
-                terminal.Write(Loc.Get("base.gods_awaiting", godsAwakened.Count));
-                hasAny = true;
-            }
-            if (!hasAny)
-            {
-                terminal.SetColor("gray");
-                terminal.Write(Loc.Get("base.gods_none"));
-            }
-            terminal.WriteLine("");
+            WriteOldGodSummary(terminal, storySystem);
 
             // Show active save quests with hints
             foreach (var god in godsAwakened)
@@ -8262,6 +8219,53 @@ public abstract class BaseLocation
 
         terminal.WriteLine("");
         await terminal.PressAnyKey();
+    }
+
+    internal static void WriteOldGodSummary(TerminalEmulator term, StoryProgressionSystem story)
+    {
+        var gods = story.OldGodStates;
+        var parts = new List<(string Color, string Text)>();
+        void Add(int count, string color, string key)
+        {
+            if (count == 0) return;
+            parts.Add((color, Loc.Get(key, count)));
+        }
+
+        // Progress groups consumed gods with defeated ones. A meeting can
+        // leave the god in its original state when the player retreats or falls.
+        Add(gods.Count(g => g.Value.Status is GodStatus.Defeated or GodStatus.Consumed), "bright_red", "base.gods_defeated");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Allied), "bright_green", "base.gods_allied");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Saved), "bright_cyan", "base.gods_saved");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Awakened), "bright_magenta", "base.gods_awaiting");
+        Add(gods.Count(g => g.Value.HasBeenEncountered && !story.IsGodResolved(g.Key)), "bright_yellow", "base.gods_unresolved");
+        if (parts.Count == 0) parts.Add(("gray", Loc.Get("base.gods_none")));
+
+        // Keep each count with its label when a long list wraps.
+        string heading = Loc.Get("base.stat_old_gods");
+        term.SetColor("white");
+        term.Write(heading);
+        int column = UIHelper.VisibleLength(heading);
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var (color, text) = parts[i];
+            if (i + 1 < parts.Count) text += ",";
+            int width = UIHelper.VisibleLength(text);
+            if (i > 0 && column + 1 + width > 79)
+            {
+                term.WriteLine("");
+                term.Write("  ");
+                column = 2;
+            }
+            else if (i > 0)
+            {
+                term.Write(" ");
+                column++;
+            }
+            term.SetColor(color);
+            term.Write(text);
+            column += width;
+        }
+        term.WriteLine("");
     }
 
     /// <summary>
@@ -10510,7 +10514,7 @@ public abstract class BaseLocation
         return string.Join(" ", parts);
     }
 
-    private static string GetItemTypeName(ObjType type)
+    internal static string GetItemTypeName(ObjType type)
     {
         // v1.2.5: the type names are keys, shown in the player's language
         string id = type switch
@@ -11903,48 +11907,15 @@ public abstract class BaseLocation
         if (slot == EquipmentSlot.None)
             return null; // Unknown item type — can't convert to equipment
 
-        // Determine handedness
-        WeaponHandedness handedness = WeaponHandedness.None;
-        if (invItem.Type == ObjType.Weapon)
-        {
-            var knownEquip = EquipmentDatabase.GetByName(invItem.Name);
-            if (knownEquip != null)
-                handedness = knownEquip.Handedness;
-            else
-            {
-                string nameLower = invItem.Name.ToLower();
-                if (nameLower.Contains("two-hand") || nameLower.Contains("2h") ||
-                    nameLower.Contains("greatsword") || nameLower.Contains("greataxe") ||
-                    nameLower.Contains("halberd") || nameLower.Contains("pike") ||
-                    nameLower.Contains("longbow") || nameLower.Contains("crossbow") ||
-                    nameLower.Contains("staff") || nameLower.Contains("quarterstaff") ||
-                    nameLower.Contains("maul") || nameLower.Contains("spear") ||
-                    nameLower.Contains("glaive") || nameLower.Contains("bardiche") ||
-                    nameLower.Contains("lance") || nameLower.Contains("voulge"))
-                    handedness = WeaponHandedness.TwoHanded;
-                else
-                    handedness = WeaponHandedness.OneHanded;
-            }
-        }
-        else if (invItem.Type == ObjType.Shield)
-            handedness = WeaponHandedness.OffHandOnly;
+        // Use the same handedness as the player's inventory and slot picker.
+        InventorySystem.GetHandedness(invItem, out var handedness, out var weaponType);
+        if (invItem.Type == ObjType.Shield)
+            weaponType = ShopItemGenerator.InferShieldType(invItem.Name);
 
         // Infer weight class for armor pieces
         var weightClass = ArmorWeightClass.None;
         if (slot.IsArmorSlot() && invItem.Type != ObjType.Weapon && invItem.Type != ObjType.Shield)
             weightClass = ShopItemGenerator.InferArmorWeightClass(invItem.Name);
-
-        // Infer weapon type for weapons (needed for ability weapon requirements)
-        var weaponType = WeaponType.None;
-        if (invItem.Type == ObjType.Weapon)
-        {
-            var knownEquip = EquipmentDatabase.GetByName(invItem.Name);
-            weaponType = knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(invItem.Name);
-        }
-        else if (invItem.Type == ObjType.Shield)
-        {
-            weaponType = ShopItemGenerator.InferShieldType(invItem.Name);
-        }
 
         // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
         var equipment = Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);

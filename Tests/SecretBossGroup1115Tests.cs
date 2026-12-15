@@ -58,7 +58,10 @@ public class SecretBossGroup1115Tests
     {
         var boss = new Monster { Name = "Echo", HP = 0, MaxHP = 500 };
         await (Task)typeof(DungeonLocation).GetMethod("FinishSecretBoss", F)!
-            .Invoke(d, new object[] { room, SecretBossType.EchoOfSelf, hero, boss, new CombatResult { Outcome = CombatOutcome.Victory }, groupedAtStart })!;
+            .Invoke(d, new object[] { room, SecretBossType.EchoOfSelf, hero, boss, new CombatResult
+            {
+                Outcome = CombatOutcome.Victory, Teammates = Teammates(d).ToList()
+            }, groupedAtStart })!;
     }
 
     private static bool Marked(Character c) =>

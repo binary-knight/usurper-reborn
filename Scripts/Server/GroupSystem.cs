@@ -286,9 +286,11 @@ public class GroupSystem
     /// <summary>
     /// v1.2.2: BroadcastToGroupSessions rendered per recipient. Each builder receives the recipient's
     /// language code, so the actor and the observers read their line in their own language.
+    /// Skip the leader when the combat handler has already written directly to that terminal.
     /// </summary>
     public void BroadcastToGroupSessionsLocalized(DungeonGroup group, string actorUsername,
-        Func<string, string> actorMessage, Func<string, string> observerMessage, bool inDungeonOnly = false)
+        Func<string, string> actorMessage, Func<string, string> observerMessage, bool inDungeonOnly = false,
+        bool skipLeader = false)
     {
         List<string> members;
         lock (group.MemberUsernames)
@@ -298,6 +300,7 @@ public class GroupSystem
 
         foreach (var member in members)
         {
+            if (skipLeader && group.IsLeader(member)) continue;
             var session = MudServer.Instance?.ActiveSessions
                 .TryGetValue(member.ToLowerInvariant(), out var s) == true ? s : null;
             if (session == null) continue;
@@ -347,7 +350,7 @@ public class GroupSystem
     /// group member reads it in their own language. Same filters and screen reader handling.
     /// </summary>
     public void BroadcastToAllGroupSessionsLocalized(DungeonGroup group, Func<string, string> buildMessage,
-        string? excludeUsername = null, bool inDungeonOnly = false)
+        string? excludeUsername = null, bool inDungeonOnly = false, string? alsoExcludeUsername = null)
     {
         List<string> members;
         lock (group.MemberUsernames)
@@ -357,7 +360,8 @@ public class GroupSystem
 
         foreach (var member in members)
         {
-            if (excludeUsername != null && member.Equals(excludeUsername, StringComparison.OrdinalIgnoreCase))
+            if (member.Equals(excludeUsername, StringComparison.OrdinalIgnoreCase)
+                || member.Equals(alsoExcludeUsername, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var session = MudServer.Instance?.ActiveSessions

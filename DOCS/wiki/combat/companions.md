@@ -102,6 +102,8 @@ A personal quest can start at loyalty 50, so a new companion can start it at onc
 
 Before the quest, each companion has two story scenes, in order, on any floor at or below a minimum: Aldric 10 then 30, Lyris 15 then 45, Mira 20 then 32, Melodia 20 then 38, Vex 25 then 45. Each new room has a 12 percent chance per active companion, with one scene per companion per dungeon visit and none on an Old God's floor. A room that plays a story scene plays no quest scene. Story scenes stop once the companion's quest is complete.
 
+After you accept a personal quest, `/journal` shows its objective. At the Inn, press P, select a companion and press H to see the ten most recent entries and current loyalty. Your save keeps up to 100 events per companion. Older saves may show only a scene title. Events missing from a previous save cannot be recovered.
+
 ## When a companion dies
 
 A companion at 0 HP in a fight is Downed, not dead: it stays in the party until you rescue it, a monster finishes it, or the fight ends and it stands up again with half its maximum HP (see [Downed allies](/wiki/en/combat/party/#downed-allies)). A companion that a monster finishes is dead for good. Its equipment and its bag go into your inventory until your inventory is full; the rest is lost. The death costs you {{balance:MentalCompanionGriefLoss}} Mental before any god's ward and starts grief: see [Mental](/wiki/en/characters/mental/).

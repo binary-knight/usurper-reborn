@@ -66,8 +66,8 @@ A loss costs 10 percent of your experience, 25 percent of your gold and 5 Fame, 
 ## Records
 
 - L shows the leaderboard of wins, losses and gold taken.
-- H shows recent fights.
-- S shows your own record.
+- H shows the ten latest fights, who won each one and any gold taken.
+- S counts your wins and losses in the Arena log, including defenses while you were offline. It keeps each character separate. Fleeing leaves no Arena entry. The battle record on your character sheet uses separate counters.
 
 PvP wins count toward achievements.
 

@@ -44,12 +44,13 @@ public partial class CombatEngine
     /// </summary>
     internal List<WebMenuGroup> MultiMonsterMenuGroups(Character player, GodDomain miracle, bool hasTeammatesNeedingAid, bool canHealAlly)
     {
+        string? potionWait = BossPotionWait(player);
         bool usablePotion = (player.Healing > 0 && player.HP < player.MaxHP) || (player.ManaPotions > 0 && player.Mana < player.MaxMana);
         var actions = new List<WebMenuItem>
         {
             new("A", Loc.Get("combat.attack")),
             new("D", Loc.Get("combat.defend")),
-            new("I", Loc.Get("combat.use_item_potions_short", player.Healing, player.MaxPotions), usablePotion),
+            new("I", potionWait ?? Loc.Get("combat.use_item_potions_short", player.Healing, player.MaxPotions), potionWait == null && usablePotion),
         };
         if (hasTeammatesNeedingAid) actions.Add(new("H", Loc.Get("combat.aid_ally"), canHealAlly));
         if (RescueOffered(player)) actions.Add(new("U", Loc.Get("combat.rescue_menu")));

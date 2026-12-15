@@ -379,7 +379,7 @@ public partial class MainStreetLocation : BaseLocation
                 && tickerStep.LocKey != "journal.next_delve_resume")
             {
                 terminal.SetColor("bright_yellow");
-                terminal.WriteLine($"  {Loc.Get("journal.ticker", tickerStep.Text(currentPlayer))}");
+                tickerStep.WriteTicker(terminal, currentPlayer);
                 terminal.SetColor("white");
             }
         }
@@ -1465,6 +1465,7 @@ public partial class MainStreetLocation : BaseLocation
                     terminal.SetColor("red");
                     terminal.WriteLine($"\n  {Loc.Get("main_street.attack_defeat", target.Name)}");
                     currentPlayer.PDefeats++;
+                    encounterResult.ReturnToTempleIfNeeded();
                 }
             }
             else
@@ -2004,16 +2005,15 @@ public partial class MainStreetLocation : BaseLocation
         terminal.WriteLine("");
 
         // Seal status display
-        var sealTypes = new[] { SealType.Creation, SealType.FirstWar, SealType.Corruption, SealType.Imprisonment, SealType.Prophecy, SealType.Regret, SealType.Truth };
-        var sealNames = new[] { Loc.Get("main_street.seal_creation"), Loc.Get("main_street.seal_first_war"), Loc.Get("main_street.seal_corruption"), Loc.Get("main_street.seal_imprisonment"), Loc.Get("main_street.seal_prophecy"), Loc.Get("main_street.seal_regret"), Loc.Get("main_street.seal_truth") };
+        var seals = SevenSealsSystem.Instance.GetAllSeals().ToArray();
 
         int sealsCollected = story.CollectedSeals?.Count ?? 0;
         terminal.SetColor("white");
         terminal.Write($"  {Loc.Get("main_street.seals_collected", sealsCollected)}   ");
 
-        for (int i = 0; i < sealTypes.Length; i++)
+        foreach (var seal in seals)
         {
-            bool hasIt = story.CollectedSeals?.Contains(sealTypes[i]) ?? false;
+            bool hasIt = story.CollectedSeals?.Contains(seal.Type) ?? false;
             if (hasIt)
             {
                 terminal.SetColor("bright_green");
@@ -2028,14 +2028,14 @@ public partial class MainStreetLocation : BaseLocation
         terminal.WriteLine("");
 
         // Show detailed seal info (without floor numbers - let players discover them)
-        for (int i = 0; i < sealTypes.Length; i++)
+        foreach (var seal in seals)
         {
-            bool hasIt = story.CollectedSeals?.Contains(sealTypes[i]) ?? false;
+            bool hasIt = story.CollectedSeals?.Contains(seal.Type) ?? false;
             string status = hasIt ? "+" : " ";
             string color = hasIt ? "bright_green" : "darkgray";
             string locationHint = hasIt ? Loc.Get("main_street.story_seal_found") : Loc.Get("main_street.story_seal_hidden");
             terminal.SetColor(color);
-            terminal.WriteLine(Loc.Get("main_street.seal_display", status, sealNames[i], locationHint));
+            terminal.WriteLine(Loc.Get("main_street.seal_display", status, seal.Name, locationHint));
         }
         terminal.WriteLine("");
 
@@ -2057,6 +2057,7 @@ public partial class MainStreetLocation : BaseLocation
             (OldGodType.Manwe,    "Manwe",    100),
         };
 
+        var namedGod = JournalSystem.NextStoryStep(currentPlayer)?.NamedGod;
         foreach (var (godType, godName, floor) in allGods)
         {
             string site = godType == OldGodType.Aurelion ? Loc.Get("temple.room.deep") : Loc.Get("main_street.god_floor", floor);
@@ -2081,6 +2082,11 @@ public partial class MainStreetLocation : BaseLocation
                 };
                 terminal.SetColor(color);
                 terminal.WriteLine($"    {site,-7} {godName,-10} [{statusText}]");
+            }
+            else if (namedGod == godType)
+            {
+                terminal.SetColor("gray");
+                terminal.WriteLine($"    {site,-7} {godName,-10} [{Loc.Get("main_street.god_named")}]");
             }
             else
             {

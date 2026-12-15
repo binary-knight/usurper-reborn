@@ -279,8 +279,8 @@ public static class MonsterAbilities
         rng ??= _rnd;
         var result = new AbilityResult { AbilityUsed = ability };
 
-        // Target pronouns: player target reads as "you"/"your"; companions and NPC teammates use their name.
-        bool isPlayerTarget = target is Player;
+        // A grouped follower is also a Player, but this message goes to the leader.
+        bool isPlayerTarget = target is Player && !target.IsGroupedPlayer;
         string you = isPlayerTarget ? "you" : target.Name;
         string your = isPlayerTarget ? "your" : $"{target.Name}'s";
 

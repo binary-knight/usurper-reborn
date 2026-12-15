@@ -279,7 +279,7 @@ public class RestChar125Tests : IDisposable
         foreach (var row in rows.Where(r => r.StartsWith("║") || r.StartsWith("╔") || r.StartsWith("╚")))
             row.Length.Should().Be(68, $"the FALLEN frame is 68 columns: \"{row}\"");
         var aldric = Rows(await DeathScreen("en", CompanionId.Aldric, DeathType.Sacrifice, false));
-        aldric.Should().Contain("  One fight where he didnt have to watch someone else die.");
+        aldric.Should().Contain("  One fight where he didn't have to watch someone else die.");
         aldric.Should().Contain("  He died doing what he always did. Standing in front of someone.");
     }
 

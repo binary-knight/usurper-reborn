@@ -23,13 +23,15 @@ public static class GroupFollowerDeath
     /// </summary>
     public static void Mark(global::Character follower, string killerName)
     {
+        follower.FinishFollowerFight();
         follower.PendingGroupDeath = string.IsNullOrWhiteSpace(killerName) ? "?" : killerName;
         follower.IsAwaitingCombatInput = false;
         if (string.IsNullOrEmpty(follower.GroupPlayerUsername)) return;
         var session = GroupSystem.GetSession(follower.GroupPlayerUsername);
         if (session == null) return;
         session.IsGroupFollower = false; // GroupFollowerLoop leaves on its next read
-        session.EnqueueMessage($"[1;31m  {Loc.Get("group.follower_death_header", follower.PendingGroupDeath)}[0m");
+        // The idle read ends when the follower flag clears. Resolve writes the
+        // death header once, in the follower's language, even after reconnecting.
     }
 
     /// <summary>
@@ -67,6 +69,7 @@ public static class GroupFollowerDeath
         terminal.WriteLine($"  {Loc.Get("group.follower_death_left")}");
         terminal.WriteLine("");
 
+        player.Location = (int)GameLocation.Temple;
         try
         {
             if (GameEngine.Instance != null) await GameEngine.Instance.SaveCurrentGame();

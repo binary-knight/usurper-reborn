@@ -13,6 +13,7 @@ using UsurperRemake.UI;
 /// </summary>
 public class WildernessLocation : BaseLocation
 {
+    public WildernessLocation() : base(GameLocation.Wilderness, nameof(GameLocation.Wilderness)) { }
 
     protected override void DisplayLocation()
     {
@@ -452,6 +453,14 @@ public class WildernessLocation : BaseLocation
             teammates.AddRange(companionChars.Where(c => c.IsAlive));
 
         var result = await combatEngine.PlayerVsMonster(currentPlayer, monster, teammates);
+        ApplyCombatResult(result, region);
+        await terminal.PressAnyKey();
+    }
+
+    internal void ApplyCombatResult(CombatResult result, WildernessRegion region)
+    {
+        if (result.ShouldReturnToTemple)
+            throw new LocationExitException(GameLocation.Temple);
 
         if (result.Outcome == CombatOutcome.Victory)
         {
@@ -461,8 +470,6 @@ public class WildernessLocation : BaseLocation
             terminal.SetColor("bright_yellow");
             terminal.WriteLine(Loc.Get("wilderness.bonus_gold", bonusGold));
         }
-
-        await terminal.PressAnyKey();
     }
 
     private async Task ForagingEncounter(WildernessRegion region)

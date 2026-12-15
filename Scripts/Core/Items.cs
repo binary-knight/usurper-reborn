@@ -728,7 +728,14 @@ public class Equipment
 
     // Classification
     public EquipmentSlot Slot { get; set; } = EquipmentSlot.None;
-    public WeaponHandedness Handedness { get; set; } = WeaponHandedness.None;
+    // Old pack conversions could store a one-handed Short Bow. A bow always needs both hands,
+    // including when it comes from a saved dynamic item or an already equipped player's slot.
+    private WeaponHandedness handedness;
+    public WeaponHandedness Handedness
+    {
+        get => WeaponType == WeaponType.Bow ? WeaponHandedness.TwoHanded : handedness;
+        set => handedness = value;
+    }
     public WeaponType WeaponType { get; set; } = WeaponType.None;
     public ArmorType ArmorType { get; set; } = ArmorType.None;
     public ArmorWeightClass WeightClass { get; set; } = ArmorWeightClass.None;

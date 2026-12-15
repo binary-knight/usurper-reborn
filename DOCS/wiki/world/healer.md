@@ -37,7 +37,7 @@ Every Healer price has the king's tax and the city tax added, but the two togeth
 - M, mana potions: 150 + level squared / 2 gold each, 350 at level 20, restoring 30 + level x 5 mana. You can carry 20 + (level - 1).
 - N, antidotes: 75 gold each. You can carry 5 + level / 10, rounded down.
 
-All before tax. See [potions, herbs and supplies](/wiki/en/items/consumables/).
+All before tax. The Healer rounds taxes on the whole order. If that total differs from the quoted price times the quantity, you see the exact cost and can decline before paying. See [potions, herbs and supplies](/wiki/en/items/consumables/).
 
 ## Cure cost
 

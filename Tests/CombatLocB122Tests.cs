@@ -447,7 +447,9 @@ public class CombatLocB122Tests
             GameConfig.ScreenReaderMode = screenReader;
             var hero = Hero();
             hero.Class = CharacterClass.Magician;
-            var monster = new Monster { Name = "Kobold King", Level = 12, HP = 0, MaxHP = 900, IsBoss = true };
+            hero.Location = (int)GameLocation.Dungeons;
+            hero.LastDungeonFloor = 12;
+            var monster = new Monster { Name = "Kobold King", Level = 16, HP = 0, MaxHP = 900, IsBoss = true };
             var ally = new Character { Name1 = "ally", Name2 = "Lyra", Level = 10, HP = 50, MaxHP = 100 };
             var result = new CombatResult { Player = hero, Monster = monster, CurrentRound = 7, TotalDamageDealt = 12345 };
             result.Teammates = new List<Character> { ally };
@@ -509,7 +511,7 @@ public class CombatLocB122Tests
             .And.Contain("  ║  The dungeons hold many more challenges...       ║")
             .And.Contain("  Tester the Lv30 Magician defeated Kobold King")
             .And.Contain("  in 7 rounds, dealing 12,345 total damage.")
-            .And.Contain("  Share: Tester the Magician (Lv30) defeated Kobold King in 7 rounds with 1 allies! [12,345 dmg] #UsurperReborn")
+            .And.Contain("  Share: Tester the Magician (Lv30) defeated Kobold King! Rounds: 7. Allies: 1. Team damage: 12,345. #UsurperReborn")
             .And.Contain("  fell on Floor 12 to Kobold King.");
     }
 

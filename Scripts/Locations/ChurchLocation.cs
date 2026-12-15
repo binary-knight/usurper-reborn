@@ -191,6 +191,7 @@ namespace UsurperRemake.Locations
             terminal.WriteLine(Loc.Get("church.chivalry", currentPlayer.Chivalry));
             terminal.WriteLine(Loc.Get("church.darkness", currentPlayer.Darkness));
             terminal.WriteLine(Loc.Get("church.alignment", GetAlignmentDescription(currentPlayer)));
+            ShowCharacterAlignment();
             terminal.WriteLine("");
 
             // Church staff greeting
@@ -304,6 +305,7 @@ namespace UsurperRemake.Locations
             terminal.WriteLine("");
             terminal.SetColor("cyan");
             terminal.WriteLine(Loc.Get("church.sr_alignment_line", currentPlayer.Chivalry, currentPlayer.Darkness, GetAlignmentDescription(currentPlayer)));
+            ShowCharacterAlignment();
             terminal.WriteLine("");
             terminal.SetColor("yellow");
             if (currentPlayer.Chivalry > currentPlayer.Darkness)
@@ -348,6 +350,7 @@ namespace UsurperRemake.Locations
             terminal.Write(Loc.Get("church.bbs_darkness"));
             terminal.SetColor("red");
             terminal.WriteLine($"{currentPlayer.Darkness}");
+            ShowCharacterAlignment();
             ShowBBSNPCs();
             // Menu rows
             ShowBBSMenuRow(("C", "bright_green", Loc.Get("church.bbs_donate")), ("B", "bright_yellow", Loc.Get("church.bbs_blessing")), ("H", "bright_cyan", Loc.Get("church.bbs_heal")), ("M", "bright_magenta", Loc.Get("church.bbs_marriage")));
@@ -1299,6 +1302,7 @@ namespace UsurperRemake.Locations
             terminal.WriteLine(Loc.Get("church.records_chivalry", currentPlayer.Chivalry));
             terminal.WriteLine(Loc.Get("church.records_darkness", currentPlayer.Darkness));
             terminal.WriteLine(Loc.Get("church.records_alignment", GetAlignmentDescription(currentPlayer)));
+            ShowCharacterAlignment();
             terminal.WriteLine("");
 
             // Church "this month" community figures. v0.65.5 (T1-7): pre-fix these were
@@ -1421,6 +1425,14 @@ namespace UsurperRemake.Locations
             return Math.Max(50, baseCost);
         }
         
+        // The bishop compares a ratio. The character sheet and shop rules use the
+        // alignment system's thresholds. Show both without changing either rule.
+        private void ShowCharacterAlignment()
+        {
+            var (alignment, color) = AlignmentSystem.Instance.GetAlignmentDisplay(currentPlayer);
+            terminal.WriteLine($"{Loc.Get("ui.alignment")}: {alignment}", color);
+        }
+
         /// <summary>
         /// Get alignment description
         /// </summary>

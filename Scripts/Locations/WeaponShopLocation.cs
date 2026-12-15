@@ -1514,14 +1514,6 @@ public class WeaponShopLocation : BaseLocation
             switch (choice.ToUpper().Trim())
             {
                 case "Y":
-                    // Purchase this weapon (total includes tax)
-                    currentPlayer.Gold -= abTotal;
-                    currentPlayer.Statistics.RecordPurchase(abTotal);
-                    AchievementSystem.CheckAchievements(currentPlayer); // v0.61.3: immediate achievement check
-                    // v1.1.1: the city tax used to be forwarded here, before the slot prompt and
-                    // the equip check; a cancel refunded the price but the tax (which can land in
-                    // the player's own bank) stayed. It is processed on success only, below.
-
                     // For one-handed weapons, ask which slot to use
                     EquipmentSlot? targetSlot = null;
                     if (Character.RequiresSlotSelection(weapon))
@@ -1529,10 +1521,6 @@ public class WeaponShopLocation : BaseLocation
                         targetSlot = await PromptForWeaponSlot();
                         if (targetSlot == null)
                         {
-                            // Player cancelled - refund gold and undo stats
-                            currentPlayer.Gold += abTotal;
-                            currentPlayer.Statistics.TotalGoldSpent -= abTotal;
-                            currentPlayer.Statistics.TotalItemsBought--;
                             terminal.SetColor("yellow");
                             terminal.WriteLine(Loc.Get("weapon_shop.purchase_cancelled"));
                             await Pause();
@@ -1542,6 +1530,9 @@ public class WeaponShopLocation : BaseLocation
 
                     if (currentPlayer.EquipItem(weapon, targetSlot, out string message))
                     {
+                        currentPlayer.Gold -= abTotal;
+                        currentPlayer.Statistics.RecordPurchase(abTotal);
+                        AchievementSystem.CheckAchievements(currentPlayer);
                         terminal.SetColor("bright_green");
                         terminal.WriteLine(Loc.Get("weapon_shop.autobuy_purchased", ItemNames.Display(weapon)));
                         if (!string.IsNullOrEmpty(message))
@@ -1561,7 +1552,6 @@ public class WeaponShopLocation : BaseLocation
                     {
                         terminal.SetColor("red");
                         UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("weapon_shop.autobuy_failed", message));
-                        currentPlayer.Gold += abTotal;
                     }
 
                     // Done with auto-buy after purchasing

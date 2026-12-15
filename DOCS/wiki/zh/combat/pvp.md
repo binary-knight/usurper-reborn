@@ -2,7 +2,7 @@
 title: 玩家战斗与决斗
 path: /wiki/zh/combat/pvp/
 checked: 1.3.16
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/ArenaLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DormitoryLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/ArenaLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DormitoryLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -60,7 +60,11 @@ history: 1.2.4 | none
 
 ## 与镇民的决斗
 
-城镇中的荣誉决斗与旅店中的决斗都是与 NPC 的战斗。两者共享每天 3 场胜利的上限。你在荣誉决斗中击败的 NPC 会保留战斗前的生命值并留在原地，且对其的击杀契约不会支付。决斗中按 S 会显示你的状态并再次询问你的行动；它不会消耗你的回合。
+你主动向镇民发起的荣誉决斗和向旅店普通客人发起的决斗共享每天 3 场胜利的上限。在街上接受 NPC 的挑战不会占用这个名额。侮辱挑战者会引发敌对战斗。
+
+战败的对手会认输并保留战斗前的生命值。你会获得战斗奖励，也可以完成要求击败该 NPC 的悬赏。这场胜利不计入击杀怪物的数量，也不会支付击杀契约的赏金。决斗中按 S 会显示你的状态并再次询问你的行动，不消耗回合。
+
+接受地牢中流浪决斗者的挑战后，对方可以再来与你较量。侮辱对方则会引发生死战。旅店的[赛斯·阿贝尔](/wiki/zh/world/rest/)有独立的挑战规则。
 
 ## 搜刮
 

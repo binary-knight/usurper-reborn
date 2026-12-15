@@ -2,7 +2,7 @@
 title: 装备槽位
 path: /wiki/zh/items/equipment-slots/
 checked: 1.3.16
-sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs
+sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -66,7 +66,11 @@ history: 1.2.3 | none
 
 ## 戒指
 
-戒指可戴在任一手指上。游戏会优先填入空着的手指。
+戒指可戴在任一手指上。从背包装备时，选择要比较和替换的手指。掉落的戒指会优先与空着的手指比较。若两根手指都戴着戒指，则与较弱的一枚比较。护甲威力与属性总和分开显示。
+
+## 查看加成
+
+全属性加成包括体质和智力。泰坦之志使最大生命值提高 5%，即使多件装备带有此效果也不会叠加。比较时会按当前属性单独显示泰坦之志带来的最大生命值变化。例如，最大生命值为 487 时，穿上第一件可增加 24 点，再穿上第二件则不会进一步增加。
 
 ## 限制
 

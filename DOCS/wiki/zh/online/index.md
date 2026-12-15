@@ -1,8 +1,9 @@
 ---
 title: 在线世界
 path: /wiki/zh/online/
-checked: 1.3.16
+checked: 1.3.17
 sources: DOCS/MULTIPLAYER_ARCHITECTURE.md, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Systems/WorldBossSystem.cs
+history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.13 | none
@@ -40,5 +41,7 @@ history: 1.2.4 | 新增：/history 显示你最近 50 条聊天记录，只保�
 ## 共享战斗
 
 竞技场和玩家战斗与怪物战斗不同。[世界首领](/wiki/zh/online/world-boss/)使用它们自己的共享遭遇系统，不适用于普通的每日神迹。
+
+如果你符合奖励条件并打出最后一击，战斗结束时即可领取奖励。其他符合条件的玩家可以打开世界首领界面或重新登录来领取奖励。
 
 本百科不导出玩家账号、私信或服务器数据库状态。

@@ -1,8 +1,9 @@
 ---
 title: 关系与情缘街
 path: /wiki/zh/world/relationships/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Locations/LoveStreetLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs
+history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.11 | 情缘街的菜单行在所有语言下都能容纳在 79 列以内。
@@ -25,6 +26,8 @@ history: 1.2.4 | none
 婚姻有自己的仪式和条件。在家与配偶或恋人共度时光，可以在共享的每日额度内恢复精神。配偶或恋人死亡可能带来悲伤和精神损失。
 
 阿玛拉把婚姻视为善举；迪斯科尔迪亚则把它视为禁忌。因此，你对神明的选择会影响你体验同一个人生里程碑的方式。
+
+在家按 U 进入翻修菜单。床影响生育几率。升级居所会改变恢复量和每日可休息的次数，床需要单独购买。
 
 有关家的菜单、婚姻路径和子女，见[家与家人](/wiki/zh/world/home/)。
 

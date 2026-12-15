@@ -73,10 +73,11 @@ public class ClassicMainStreetLayout1114Tests
             string text = Plain(street, output);
             if (mode == "bbs")
             {
-                // only the menu: the lines with a [key] (the header, description and status line vary with time and weather)
+                // The menu and the journal hint. The header, description and status line vary with time and weather.
                 var keep = new StringBuilder();
                 foreach (string line in text.Split('\n'))
-                    if (Regex.IsMatch(line, @"\[.\]") || line.Contains("Online") || line.Contains("Numpad")) keep.Append(line).Append('\n');
+                    if (Regex.IsMatch(line, @"\[.\]") || line.Contains("Online") || line.Contains("Numpad")
+                        || line.Contains("/journal")) keep.Append(line).Append('\n');
                 text = keep.ToString();
             }
             return text;
@@ -116,6 +117,10 @@ public class ClassicMainStreetLayout1114Tests
         if (mode == "visual") expected = Regex.Replace(expected, "^╚═+╝\n", "", RegexOptions.Multiline);
         if (tier == 2 && mode == "screenreader") expected = expected.Replace("  H - Home\n", "  H - Home\n  O - Church\n");
         if (tier == 2 && mode == "bbs") expected = expected.Replace("World Events\n", "World Events\n [O] Old Church \n");
+        // The tagged seal reminder was longer than 79 columns. Compare both
+        // rows, including the continuation with the command to open the journal.
+        if (tier == 3 && mode == "bbs")
+            expected = expected.Replace("  (/journal for more)\n", "\n  (/journal for more)\n");
         expected = WithGoodDeeds(expected, tier, mode);
         RenderClassic(level, online, mode).Should().Be(expected);
     }
