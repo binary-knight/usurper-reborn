@@ -15011,7 +15011,19 @@ public partial class CombatEngine
                 break;
 
             case CombatActionType.HealAlly:
-                if (action.PotionAid is { } receipt)
+                if (action.HealTargetOverride is { } recipient && recipient != player && recipient.IsAlive
+                    && !DetachedFollower(recipient) && !DetachedFollower(player))
+                {
+                    if (action.GiveManaPotion)
+                    {
+                        if (player.ManaPotions <= 0 || recipient.Mana >= recipient.MaxMana) break;
+                        long recovered = GiveManaPotion(player, recipient);
+                        WritePotionAid(recipient.DisplayName, true, 1, recovered, recipient.Mana >= recipient.MaxMana);
+                    }
+                    else if (recipient.HP < recipient.MaxHP)
+                        await TeammateHealWithPotion(player, recipient, result);
+                }
+                else if (action.PotionAid is { } receipt)
                 {
                     WritePotionAid(receipt.Recipient, receipt.Mana, receipt.Used, receipt.Amount, receipt.Full);
                     await Pacing.Wait(GetCombatDelay(1000));
@@ -19376,6 +19388,14 @@ public partial class CombatEngine
         }
     }
 
+    private long GiveManaPotion(Character giver, Character recipient)
+    {
+        giver.ManaPotions--;
+        long amount = Math.Min(recipient.MaxMana - recipient.Mana, 20 + giver.Level * 3 + random.Next(5, 25));
+        recipient.Mana += amount;
+        return amount;
+    }
+
     private void WritePotionAid(string recipient, bool mana, int used, long amount, bool full)
     {
         terminal.WriteLine("");
@@ -19656,9 +19676,7 @@ public partial class CombatEngine
             int used = 0;
             for (; used < potionsToUse && targetAlly.Mana < targetAlly.MaxMana; used++)
             {
-                player.ManaPotions--;
-                int restoreAmount = 20 + player.Level * 3 + random.Next(5, 25);
-                targetAlly.Mana = Math.Min(targetAlly.MaxMana, targetAlly.Mana + restoreAmount);
+                GiveManaPotion(player, targetAlly);
             }
 
             if (targetAlly.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(targetAlly);
@@ -20553,6 +20571,12 @@ public partial class CombatEngine
             terminal.WriteLine(Loc.Get("combat.you_recover_hp", actualHeal));
         else
             terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", target.DisplayName, actualHeal));
+
+        if (teammate.IsGroupedPlayer && target != teammate)
+        {
+            teammate.Statistics.RecordPotionUsed(actualHeal);
+            if (actualHeal > 0) GodDeedSystem.Record(teammate, GodAct.AllyHealed, terminal);
+        }
 
         // Sync companion state (HP and potions)
         if (target.IsCompanion && target.CompanionId.HasValue)
@@ -32979,15 +33003,8 @@ public partial class CombatEngine
             // (the leader is the combat owner, not in currentTeammates). Show a compact
             // party-HP line every turn so a follower healer always sees who needs healing.
             RenderFollowerPartyLine(remoteTerminal, teammate, leader, currentTeammates);
-            // v0.65.1: include the LEADER (not in currentTeammates) so [H] shows when only the
-            // leader is hurt -- a follower healer's most common target.
-            bool hasInjuredTeammates = (leader != null && leader.IsAlive && leader.HP < leader.MaxHP)
-                || (currentTeammates?.Any(t => t.IsAlive && t.HP < t.MaxHP) ?? false);
-            bool hasManaNeededTeammates = (leader != null && leader.IsAlive && leader.MaxMana > 0 && leader.Mana < leader.MaxMana)
-                || (currentTeammates?.Any(t => t.IsAlive && t.MaxMana > 0 && t.Mana < t.MaxMana) ?? false);
-            bool hasTeammatesNeedingAid = hasInjuredTeammates || hasManaNeededTeammates;
-            bool canHealAlly = hasTeammatesNeedingAid && (teammate.Healing > 0 || teammate.ManaPotions > 0 ||
-                (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0));
+            var aid = FollowerAid(teammate, leader, out bool hasTeammatesNeedingAid);
+            bool canHealAlly = aid.Type != CombatActionType.None;
             var classInfo = GetClassSpecificActions(teammate);
             var miracleOffered = MiracleOffered(teammate, monsters, result);   // 1.2.0 Temple gods piece 5: each follower's own
 
@@ -33003,6 +33020,8 @@ public partial class CombatEngine
             {
                 ShowDungeonCombatMenuStandard(teammate, hasTeammatesNeedingAid, canHealAlly, classInfo, isFollower: true, miracle: miracleOffered);
             }
+
+            PreviewFollowerAid(teammate, aid);
 
             // Show available spells so followers know their C# options
             if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
@@ -33082,9 +33101,23 @@ public partial class CombatEngine
                         cts.Token.ThrowIfCancellationRequested();
                         input = await channel.Reader.ReadAsync(cts.Token);
                         if (teammate.CombatInputChannel != channel) break;
-                        if (!input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
-                            || BossPotionWait(teammate) is not string wait) break;
-                        terminal.WriteLine(wait, "yellow");
+                        if (input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // A departure must never silently switch the advertised
+                            // recipient, spell or potion. Keep the original deadline.
+                            var now = FollowerAid(teammate, leader, out _);
+                            if (now.Type != CombatActionType.None && now.Type == aid.Type
+                                && now.HealTargetOverride == aid.HealTargetOverride
+                                && now.SpellIndex == aid.SpellIndex && now.GiveManaPotion == aid.GiveManaPotion)
+                                break;
+                            terminal.WriteLine(Loc.Get("combat.follower_aid_unavailable"), "yellow");
+                            aid = now;
+                            PreviewFollowerAid(teammate, aid);
+                        }
+                        else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
+                                 && BossPotionWait(teammate) is string wait)
+                            terminal.WriteLine(wait, "yellow");
+                        else break;
                         terminal.SetFollowerPrompt(Prompt);
                     }
                 }
@@ -33113,7 +33146,8 @@ public partial class CombatEngine
                     return;
                 }
                 PruneDetachedFollowers();
-                action = ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                action = input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase)
+                    ? aid : ParseGroupCombatInput(input, teammate, leader, monsters, result);
             }
             finally
             {
@@ -33189,6 +33223,50 @@ public partial class CombatEngine
             terminal = savedTerminal;
             currentPlayer = savedPlayer;
         }
+    }
+
+    // H is one timed choice. Like the leader's aid menu it targets another
+    // living character. I and C#T1 remain available for self care.
+    private CombatAction FollowerAid(Character actor, Character leader, out bool needed)
+    {
+        var allies = BuildFollowerHealTargets(actor, leader)
+            .Where(t => t != actor && !DetachedFollower(t)).ToList();
+        var wounded = allies.Where(t => t.HP < t.MaxHP).MinBy(t => (double)t.HP / t.MaxHP);
+        var depleted = allies.Where(t => t.MaxMana > 0 && t.Mana < t.MaxMana)
+            .MinBy(t => (double)t.Mana / t.MaxMana);
+        needed = wounded != null || depleted != null;
+        if (wounded != null)
+        {
+            if (ClassAbilitySystem.IsSpellcaster(actor.Class) && actor.Mana > 0)
+            {
+                var spell = GetAvailableHealSpells(actor)
+                    .Where(s => SpellSystem.RestoresHitPoints(actor.Class, s)
+                        && actor.Mana >= SpellSystem.CalculateManaCost(s, actor))
+                    .MaxBy(s => s.Level);
+                if (spell != null)
+                    return new CombatAction
+                    {
+                        Type = CombatActionType.CastSpell, SpellIndex = spell.Level,
+                        TargetAllMonsters = spell.IsMultiTarget, HealTargetOverride = spell.IsMultiTarget ? null : wounded
+                    };
+            }
+            if (actor.Healing > 0)
+                return new CombatAction { Type = CombatActionType.HealAlly, HealTargetOverride = wounded };
+        }
+        if (depleted != null && actor.ManaPotions > 0)
+            return new CombatAction { Type = CombatActionType.HealAlly, HealTargetOverride = depleted, GiveManaPotion = true };
+        return new CombatAction { Type = CombatActionType.None };
+    }
+
+    private void PreviewFollowerAid(Character actor, CombatAction aid)
+    {
+        if (aid.Type == CombatActionType.None) return;
+        string method = aid.Type == CombatActionType.CastSpell
+            ? SpellSystem.GetSpellInfo(actor.Class, aid.SpellIndex).DisplayName
+            : Loc.Get("combat.follower_aid_one", aid.GiveManaPotion
+                ? Loc.Get("world_boss.mana_potion") : Loc.Get("world_boss.healing_potion"));
+        string recipient = aid.HealTargetOverride?.DisplayName ?? Loc.Get("combat.follower_aid_party");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.follower_aid_preview", method, recipient), "bright_green");
     }
 
     // Keep T# bound to the actual menu during a follower's turn, even if someone leaves.
@@ -33384,42 +33462,7 @@ public partial class CombatEngine
             return action;
         }
 
-        // Heal ally -- v0.65.1: cast a heal spell on an ally if able (incl. the leader),
-        // otherwise fall back to a self potion (quick mode, never blocks on a prompt).
-        if (trimmed == "H")
-        {
-            // Target list includes the leader, so [H] fires even when only the leader is hurt.
-            var healTargets = BuildFollowerHealTargets(teammate, leader);
-            bool anyInjured = healTargets.Any(t => t.IsAlive && t.HP < t.MaxHP);
-
-            if (anyInjured && ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
-            {
-                var castableHeal = SpellSystem.GetAvailableSpells(teammate)
-                    .Where(s => SpellSystem.RestoresHitPoints(teammate.Class, s) && !SpellSystem.IsCasterOnly(teammate.Class, s)   // 1.3.6 G6: heals an ally
-                                && teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                    .OrderByDescending(s => s.Level)
-                    .FirstOrDefault();
-                if (castableHeal != null)
-                {
-                    action.Type = CombatActionType.CastSpell;
-                    action.SpellIndex = castableHeal.Level;
-                    if (castableHeal.IsMultiTarget) action.TargetAllMonsters = true;
-                    else action.HealTargetOverride = PickDefaultHealTarget(healTargets, true);
-                    return action;
-                }
-            }
-
-            // No heal spell -> use a potion on self (only useful if the follower is hurt and
-            // carries potions). CombatActionType.Heal uses quick mode for followers (no prompt).
-            if ((teammate.HP < teammate.MaxHP && teammate.Healing > 0)
-                || (teammate.Mana < teammate.MaxMana && teammate.ManaPotions > 0))
-            {
-                action.Type = CombatActionType.Heal;
-                return action;
-            }
-            action.Type = CombatActionType.Attack;
-            return action;
-        }
+        if (trimmed == "H") return FollowerAid(teammate, leader, out _);
 
         // Power Attack (with optional target: P2 = power attack monster #2)
         if (trimmed.StartsWith("P"))
@@ -34523,7 +34566,9 @@ public class CombatAction
     // the party action capture, never the method, target or quantity prompts.
     internal (string Recipient, bool Mana, int Used, long Amount, bool Full)? PotionAid { get; set; }
 
-    // Ally targeting for heal spells
+    internal bool GiveManaPotion { get; set; }
+
+    // Ally targeting for heal spells and quick potion aid
     public int? AllyTargetIndex { get; set; }     // Which teammate to heal (null = self)
 
     // The selected leader, self or teammate. Roster indices can change while a menu is open.
