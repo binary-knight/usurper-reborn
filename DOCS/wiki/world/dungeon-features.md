@@ -138,6 +138,12 @@ A skill check rolls a twenty-sided die plus the stat / 10 (at most +40) against 
 
 Warriors and Barbarians gain 5 + floor / 10 attack for the next fight, Magicians and Sages regain 10 + floor / 5 mana, Clerics and Paladins heal a quarter of their maximum HP and so does each living teammate with you (not one told to wait), Assassins gain 1 + floor / 25 poison vials, Rangers find gold and one healing potion, Bards gain experience, and every other class finds gold.
 
+### The lamplighter and the water
+
+At the drowned lamplighter, returning his sealed pay to the watch earns a reward and 5 points toward the Light before diminishing returns. Taking the wages gives the same range of gold. Leaving them gives no reward.
+
+If you have read the overseer's ledger, open The Forgetting again by its number in the Awakening journal to see a note in the margin. Staring into a still underground pool and hearing a familiar voice in a dream can give you one more answer at a later pool. Either memory can come first.
+
 ### Risk and reward features
 
 A risk and reward offer states its gold and its chance before you choose. The success chance is 50 + Dexterity / 5 + Intelligence / 10, kept between 20% and 85%. Failure costs floor x 3 + 10 to 29 HP, never below 1, and 30% of the time you still keep a third of the gold.

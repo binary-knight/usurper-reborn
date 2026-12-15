@@ -76,7 +76,7 @@ namespace UsurperRemake.Systems
             term.WriteLine($"  {Loc.Get("ocean.journal_fragments", ocean.CollectedFragments.Count, OceanPhilosophySystem.FragmentData.Count)}", "bright_cyan");
             term.WriteLine("");
             var chapters = OceanPhilosophySystem.FragmentData.Keys.OrderBy(f => (int)f).ToArray();
-            void ReadChapter(int number)
+            void ReadChapter(int number, bool rereading = false)
             {
                 var fragment = chapters[number - 1];
                 if (!ocean.CollectedFragments.Contains(fragment))
@@ -87,6 +87,12 @@ namespace UsurperRemake.Systems
                 term.WriteLine($"  [{number}] {FragmentTitle(fragment)}", "bright_white");
                 foreach (var line in UIHelper.WordWrap(FragmentText(fragment), 72))
                     term.WriteLine($"    {line}", "cyan");
+                if (rereading && fragment == WaveFragment.TheForgetting &&
+                    StoryProgressionSystem.Instance?.HasStoryFlag(DiscoverySystem.OverseersLedger) == true)
+                {
+                    UIHelper.WriteRow(term, "    " + Loc.Get("discovery.sew_overseers_ledger.intro.0"), "gray");
+                    UIHelper.WriteRow(term, "    " + Loc.Get("ocean.journal_uphill"), "bright_cyan");
+                }
                 term.WriteLine("");
             }
             for (int number = 1; number <= chapters.Length; number++) ReadChapter(number);
@@ -125,7 +131,7 @@ namespace UsurperRemake.Systems
             }
             while (int.TryParse(await term.GetInput(Loc.Get("ocean.journal_read_again")), out int page)
                 && page >= 1 && page <= chapters.Length)
-                ReadChapter(page);
+                ReadChapter(page, rereading: true);
         }
 
         /// <summary>Show the pending announcement, once. Returns false when nothing was pending.</summary>

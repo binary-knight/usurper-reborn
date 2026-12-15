@@ -15,6 +15,9 @@ namespace UsurperRemake.Systems
     /// </summary>
     public class DiscoverySystem
     {
+        internal const string SilentWord = "reflection_silent_word";
+        internal const string OverseersLedger = "read_overseers_ledger";
+
         private static DiscoverySystem _instance;
         public static DiscoverySystem Instance => _instance ??= new DiscoverySystem();
         private readonly Random random = Random.Shared;
@@ -81,6 +84,8 @@ namespace UsurperRemake.Systems
             switch (o.Kind)
             {
                 case DiscoveryKind.Narrative:
+                    if (def.Id == "sew_overseers_ledger")
+                        StoryProgressionSystem.Instance?.SetStoryFlag(OverseersLedger, true);
                     await ApplyEffects(def.Id, o.Effects, player, floor, terminal, outcome, teammates);
                     break;
                 case DiscoveryKind.Choice:
@@ -114,9 +119,23 @@ namespace UsurperRemake.Systems
                 terminal.SetColor(choices[i].IsWalkAway ? "gray" : "bright_white");
                 terminal.WriteLine(Resolve(def.Id, $"choice{i + 1}.label", choices[i].Label));
             }
+            // Keep the first three answers stable. Only the dream that actually
+            // says "Come home" gives this player a word to try at a later pool.
+            bool canAnswer = def.Id == "cav_underground_pool" &&
+                StoryProgressionSystem.Instance?.HasStoryFlag(SilentWord) == true &&
+                AmnesiaSystem.Instance?.ExperiencedDreams.Contains(DreamSequence.Drowning) == true;
+            if (canAnswer)
+                UIHelper.WriteRow(terminal, $"  [{choices.Count + 1}] {Loc.Get("discovery.pool_home")}", "bright_white");
             terminal.WriteLine("");
             var input = await terminal.GetInput(Loc.Get("ui.choice"));
-            if (!int.TryParse(input, out int idx) || idx < 1 || idx > choices.Count)
+            int.TryParse(input, out int idx);
+            if (canAnswer && idx == choices.Count + 1)
+            {
+                outcome.ChoiceMade = true;
+                UIHelper.WriteRow(terminal, "  " + Loc.Get("discovery.pool_shakes_head"), "cyan");
+                return;
+            }
+            if (idx < 1 || idx > choices.Count)
             {
                 // Treat invalid / empty as walking away.
                 terminal.SetColor("gray");
@@ -136,7 +155,9 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("white");
             }
             foreach (var line in ResolveArray(def.Id, $"choice{idx}.result", chosen.ResultLines))
-                terminal.WriteLine("  " + line);
+                UIHelper.WriteRow(terminal, "  " + line);
+            if (def.Id == "cav_underground_pool" && idx == 2)
+                StoryProgressionSystem.Instance?.SetStoryFlag(SilentWord, true);
             if (!chosen.IsWalkAway)
                 await ApplyEffects(def.Id, chosen.Effects, player, floor, terminal, outcome, teammates);
         }
