@@ -72,16 +72,11 @@ public class DungeonLocation : BaseLocation
         // re-enters EnterLocation after /prefs exits -- it just redraws.
         // Nulling currentFloor here therefore NREs on the next redisplay.
         //
-        // Fix: if we currently have a floor (player is mid-dungeon), save its
-        // state and immediately regenerate from saved state with the new-language
-        // strings baked in. GenerateOrRestoreFloor is deterministic per floor
-        // level and restores IsExplored / IsCleared / treasure / event flags
-        // from DungeonFloorState, so room progress is preserved. If no floor
-        // is cached (player never entered the dungeon this session), null is
-        // fine -- next entry generates fresh.
-        if (currentFloor != null && currentPlayer != null)
+        // A floor cached while in town may predate a reset scroll or a natural
+        // respawn. Only a live visit owns changes, and a redraw is not a departure.
+        if (floorActiveForSave && currentFloor != null && currentPlayer != null)
         {
-            SaveFloorState(currentPlayer);
+            CopyFloorState(currentPlayer);
             var floorResult = GenerateOrRestoreFloor(currentPlayer, currentDungeonLevel);
             currentFloor = floorResult.Floor;
             roomsExploredThisFloor = currentFloor.Rooms.Count(r => r.IsExplored);
@@ -196,7 +191,7 @@ public class DungeonLocation : BaseLocation
         // reset on re-entry (and a later SaveFloorState could overwrite the reset from the
         // stale, still-cleared cache, losing it permanently even across a relog). When the
         // persisted state says this floor should respawn, force a regenerate so the reset (or
-        // a natural 24h respawn that elapsed mid-session) actually takes effect. This is
+        // a natural one-hour respawn that elapsed mid-session) actually takes effect. This is
         // narrower than nulling the cache on every dungeon exit: a plain town-and-back trip
         // with no pending respawn still resumes silently without replaying the entry screen.
         bool respawnPendingForCachedFloor = currentFloor != null
@@ -6866,7 +6861,7 @@ public class DungeonLocation : BaseLocation
     {
         public DungeonFloor Floor;
         public bool WasRestored;  // True if floor was restored from save
-        public bool DidRespawn;   // True if monsters respawned (24h passed)
+        public bool DidRespawn;   // True if monsters respawned
         public bool RestedOnThisFloor; // v1.1.12: the floor's one rest is already spent
     }
 
@@ -6899,8 +6894,11 @@ public class DungeonLocation : BaseLocation
             bool shouldRespawn = savedState.ShouldRespawn();
 
             // v1.1.12: a respawned floor is fresh, so its rest is available again.
-            if (shouldRespawn && !savedState.IsPermanentlyClear)
+            if (shouldRespawn)
+            {
                 savedState.RestedOnThisFloor = false;
+                if (!IsOldGodFloor(floorLevel)) savedState.BossDefeated = false;
+            }
 
             // Restore room states
             foreach (var room in floor.Rooms)
@@ -6936,14 +6934,11 @@ public class DungeonLocation : BaseLocation
                     // Net effect: respawn now only resets IsCleared on
                     // monster rooms. No-monster rooms stay cleared across
                     // respawns, matching the actual gameplay meaning.
-                    if (shouldRespawn && !savedState.IsPermanentlyClear && room.HasMonsters)
-                    {
-                        room.IsCleared = false;
-                    }
-                    else
-                    {
-                        room.IsCleared = roomState.IsCleared;
-                    }
+                    // The entry prompt precedes the first live-floor save. Keep the reset
+                    // in the character snapshot too if the player disconnects at that prompt.
+                    if (shouldRespawn && room.HasMonsters)
+                        roomState.IsCleared = false;
+                    room.IsCleared = roomState.IsCleared;
 
                     // These are permanent - never respawn
                     room.TreasureLooted = roomState.TreasureLooted;
@@ -7001,11 +6996,8 @@ public class DungeonLocation : BaseLocation
                         // Non-Old-God floors: Boss room should ONLY be cleared if we have proof
                         // that the actual boss room boss was defeated (BossDefeated flag).
                         // This prevents any false clears from mini-bosses or save corruption.
-                        if (!savedState.BossDefeated)
-                        {
-                            // Boss was never actually defeated, force room to be uncleared
-                            room.IsCleared = false;
-                        }
+                        if (!savedState.BossDefeated) room.IsCleared = false;
+                        floor.BossDefeated = room.IsCleared;
                     }
                 }
             }

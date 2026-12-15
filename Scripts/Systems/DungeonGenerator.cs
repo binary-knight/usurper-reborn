@@ -23,7 +23,10 @@ namespace UsurperRemake.Systems
             _ => "default"
         };
 
-        private static Random random = Random.Shared;
+        // GenerateFloor is synchronous and reseeds before the first draw. Concurrent
+        // sessions must never advance or replace one another's layout sequence.
+        [ThreadStatic]
+        private static Random random = null!;
 
         // Seal floors where Seven Seals are found
         private static readonly int[] SealFloors = { 15, 30, 45, 60, 80, 99 };

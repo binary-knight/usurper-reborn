@@ -99,6 +99,7 @@ public sealed class RoomFeatures1318Tests : IDisposable
         Menu(translated).Should().ContainSingle().Which.FeatureKey.Should().NotBe(spent);
 
         GameConfig.Language = "zh";
+        SetLive(true);
         dungeon.InvalidateFloorCache();
         var fresh = (DungeonFloor)typeof(DungeonLocation).GetField("currentFloor", F)!.GetValue(dungeon)!;
         Menu(Cavern(fresh)).Should().ContainSingle().Which.FeatureKey.Should().NotBe(spent);
@@ -157,5 +158,170 @@ public sealed class RoomFeatures1318Tests : IDisposable
                 feature.Description.Should().Be(Loc.Get(feature.ThemeKey + ".d"));
             }
         }
+    }
+
+    private void SetLive(bool active) =>
+        typeof(DungeonLocation).GetField("floorActiveForSave", F)!.SetValue(dungeon, active);
+
+    private DungeonFloor? Cached =>
+        (DungeonFloor?)typeof(DungeonLocation).GetField("currentFloor", F)!.GetValue(dungeon);
+
+    private DungeonFloor FinishFloor(int level = Level)
+    {
+        hero.Name2 = "ReloadGuide";
+        var floor = Visit(level);
+        floor.CurrentRoomId = floor.StairsDownRoomId;
+        foreach (var room in floor.Rooms)
+        {
+            room.IsExplored = room.EventCompleted = room.TreasureLooted = true;
+            room.IsCleared = !room.IsBossRoom;
+        }
+        DungeonLocation.RecordRoomVictory(hero, floor, level, floor.GetRoom(floor.BossRoomId), 1);
+        if (level == Level) Cavern(floor).Features.First().IsInteracted = true;
+        Call("CopyFloorState", hero);
+        hero.DungeonFloorStates[level].RestedOnThisFloor = true;
+        return floor;
+    }
+
+    [Theory]
+    [InlineData(15, false)]
+    [InlineData(65, false)]
+    [InlineData(120, true)]
+    public void PreferencesInTown_PreserveCountdownAndPendingReset(int minutesAway, bool scroll)
+    {
+        var floor = FinishFloor();
+        SetLive(false);
+        // Magic Shop backdates the visit and clears room flags before saving.
+        if (scroll)
+            foreach (var state in State.RoomStates.Values) state.IsCleared = false;
+        var leftAt = DateTime.Now.AddMinutes(-minutesAway);
+        State.LastVisitedAt = leftAt;
+        var remaining = State.TimeUntilRespawn();
+        GameConfig.Language = "hu";
+        dungeon.InvalidateFloorCache();
+        State.LastVisitedAt.Should().Be(leftAt);
+        State.TimeUntilRespawn().TotalSeconds.Should().BeLessThanOrEqualTo(remaining.TotalSeconds);
+        Cached.Should().BeNull();
+        if (scroll) State.RoomStates.Values.Should().OnlyContain(r => !r.IsCleared);
+        RoundTrip();
+        bool reset = minutesAway >= DungeonFloorState.RESPAWN_HOURS * 60;
+        var back = Visit(respawn: reset);
+        back.CurrentRoomId.Should().Be(floor.CurrentRoomId);
+        back.BossDefeated.Should().Be(!reset);
+        Menu(Cavern(back)).Should().HaveCount(reset ? 2 : 1);
+    }
+
+    [Fact]
+    public void LivePreferences_PreserveUnflushedChangesWithoutAnExtraDeparture()
+    {
+        var field = typeof(QuestSystem).GetField("questDatabase", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var old = field.GetValue(null);
+        field.SetValue(null, new List<Quest>());
+        try
+        {
+            var floor = FinishFloor();
+            var quest = new Quest { Occupier = hero.Name2, Title = "Counted", Date = DateTime.Now, DaysToComplete = 5 };
+            var count = new QuestObjective(QuestObjectiveType.ClearDungeonFloor, "Clear", 5, Level.ToString());
+            quest.Objectives.Add(count);
+            QuestSystem.AddQuestToDatabase(quest);
+            SetLive(true);
+            Cavern(floor).Features.Last().IsInteracted = true;
+            GameConfig.Language = "hu";
+            dungeon.InvalidateFloorCache();
+            var fresh = Cached!;
+            fresh.Should().NotBeSameAs(floor);
+            fresh.CurrentRoomId.Should().Be(floor.CurrentRoomId);
+            Menu(Cavern(fresh)).Should().BeEmpty();
+            count.CurrentProgress.Should().Be(0);
+            State.EverCleared.Should().BeFalse();
+            Call("SaveFloorState", hero);
+            count.CurrentProgress.Should().Be(1);
+        }
+        finally { field.SetValue(null, old); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reconnect_TheGuideRemembersTheDefeatedBoss(bool permanent)
+    {
+        int level = permanent ? 15 : Level;
+        var floor = FinishFloor(level);
+        if (permanent)
+        {
+            hero.ClearedSpecialFloors.Add(level);
+            Call("SaveFloorState", hero);
+            hero.DungeonFloorStates[level].IsPermanentlyClear.Should().BeTrue();
+            hero.DungeonFloorStates[level].LastVisitedAt = DateTime.Now.AddHours(-3);
+        }
+        RoundTrip();
+        var back = Visit(level);
+        back.GetRoom(floor.BossRoomId).IsCleared.Should().BeTrue();
+        back.BossDefeated.Should().BeTrue();
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "" }), output);
+        typeof(BaseLocation).GetField("terminal", F)!.SetValue(dungeon, term);
+        await (Task)Call("ShowDungeonNavigator");
+        term.StreamWriterInternal!.Flush();
+        string guide = System.Text.Encoding.UTF8.GetString(output.ToArray());
+        guide.Should().Contain(Loc.Get("dungeon.boss_defeated")).And.Contain(Loc.Get("dungeon.floor_cleared"));
+        hero.DungeonFloorStates[level].CompletionBonusAwarded.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void PartialOldSave_RequiresBothTheBossAndItsRoom(bool boss, bool cleared)
+    {
+        var floor = FinishFloor();
+        State.BossDefeated = boss;
+        State.RoomStates[floor.BossRoomId].IsCleared = cleared;
+        RoundTrip();
+        var restored = Visit();
+        restored.BossDefeated.Should().BeFalse();
+        restored.GetRoom(floor.BossRoomId).IsCleared.Should().BeFalse();
+    }
+
+    [Fact]
+    public void DisconnectAtResetPrompt_DoesNotRestoreClearedMonstersOnNextEntry()
+    {
+        var floor = FinishFloor();
+        State.LastVisitedAt = DateTime.Now.AddHours(-2);
+        State.CompletionBonusAwarded = true;
+        Visit(respawn: true);
+        // Entry has not enabled the live-floor flush yet.
+        SetLive(false);
+        Call("FlushFloorForSave", hero);
+        RoundTrip();
+        var back = Visit();
+        State.BossDefeated.Should().BeFalse();
+        State.RestedOnThisFloor.Should().BeFalse();
+        State.CompletionBonusAwarded.Should().BeTrue();
+        back.GetRoom(floor.BossRoomId).IsCleared.Should().BeFalse();
+        back.Rooms.Where(r => r.HasMonsters).Should().OnlyContain(r => !r.IsCleared);
+        back.Rooms.Where(r => !r.HasMonsters).Should().OnlyContain(r => r.IsCleared);
+        back.Rooms.Should().OnlyContain(r => r.TreasureLooted);
+        Menu(Cavern(back)).Should().HaveCount(2);
+    }
+
+    [Fact]
+    public async Task ConcurrentGeneration_PreservesTheSerialRoomAndFeatureLayout()
+    {
+        static string Snapshot(int level)
+        {
+            var floor = DungeonGenerator.GenerateFloor(level);
+            floor.EnteredAt = DateTime.MinValue;
+            return JsonSerializer.Serialize(floor);
+        }
+        int[] levels = { 2, 23, 45, 99 };
+        var expected = levels.ToDictionary(l => l, Snapshot);
+        using var ready = new Barrier(levels.Length);
+        var workers = levels.Select(level => Task.Factory.StartNew(() =>
+        {
+            ready.SignalAndWait();
+            for (int i = 0; i < 16; i++)
+                Assert.Equal(expected[level], Snapshot(level));
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default)).ToArray();
+        await Task.WhenAll(workers);
     }
 }
