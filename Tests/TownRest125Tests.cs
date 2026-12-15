@@ -859,14 +859,15 @@ public class TownRest125Tests : IDisposable
 
     // ================= Electron =================
 
-    /// <summary>Key | Category | Icon of each menu item at 7ddb877; the ids the client sends and styles by.</summary>
+    /// <summary>Key | Category | Icon of each menu item at 7ddb877; the ids the client sends and styles by. 1.3.18: the Armor
+    /// Shop's keys 1 and 2 carry the icons of the slots they open (1 Head, 2 Body).</summary>
     private static readonly Dictionary<string, string> ElectronIds = new()
     {
         ["Pantheon"] = "\"S\"|info|info;\"B\"|divine|believers;\"D\"|divine|deed;\"F\"|divine|boon;\"I\"|info|rank;\"N\"|info|news;\"C\"|divine|proclaim;\"V\"|social|manwe;\"H\"|info|statue;\"R\"|danger|renounce;\"Q\"|navigate|back;",
         ["Temple"] = "GameConfig.TempleMenuWorship|faith|worship;GameConfig.TempleMenuAltars|info|altar;GameConfig.TempleMenuContribute|faith|donate;GameConfig.TempleMenuDesecrate|evil|desecrate;\"F\"|info|scripture;\"O\"|faith|confess;\"M\"|social|bishop;\"S\"|info|info;\"R\"|navigate|back;",
         ["DarkAlley"] = "\"D\"|evil|drug;\"S\"|evil|steroid;\"O\"|service|orb;\"G\"|shop|magic;\"B\"|social|beer;\"A\"|shop|alchemist;\"J\"|team|shadow;\"W\"|social|tribute;\"M\"|shop|market;\"I\"|social|informant;\"P\"|evil|pickpocket;\"C\"|social|dice;\"T\"|combat|pit;\"L\"|shop|loan;\"N\"|service|safe;\"E\"|evil|evil;\"R\"|navigate|back;",
         ["Arena"] = "\"A\"|combat|pvp;\"L\"|info|rank;\"H\"|info|history;\"S\"|info|stats;\"R\"|navigate|back;",
-        ["ArmorShop"] = "\"1\"|browse|armor-body;\"2\"|browse|armor-head;\"3\"|browse|armor-arms;\"4\"|browse|armor-hands;\"5\"|browse|armor-legs;\"6\"|browse|armor-feet;\"7\"|browse|armor-waist;\"8\"|browse|armor-face;\"9\"|browse|armor-cloak;\"S\"|sell|sell;\"A\"|service|auto-buy;\"R\"|navigate|back;",
+        ["ArmorShop"] = "\"1\"|browse|armor-head;\"2\"|browse|armor-body;\"3\"|browse|armor-arms;\"4\"|browse|armor-hands;\"5\"|browse|armor-legs;\"6\"|browse|armor-feet;\"7\"|browse|armor-waist;\"8\"|browse|armor-face;\"9\"|browse|armor-cloak;\"S\"|sell|sell;\"A\"|service|auto-buy;\"R\"|navigate|back;",
         ["Healer"] = "\"H\"|service|heal;\"F\"|service|heal-full;\"B\"|shop|potion;\"M\"|shop|mana-potion;\"N\"|shop|antidote;\"P\"|service|cure-poison;\"C\"|service|cure-disease;\"D\"|service|cure-curse;\"A\"|service|cure-addiction;\"S\"|info|info;\"R\"|navigate|back;",
         ["LoveCorner"] = "\"A\"|social|approach;\"C\"|info|children;\"D\"|social|divorce;\"E\"|social|child;\"V\"|social|gossip;\"M\"|info|marriage;\"P\"|social|relations;\"G\"|shop|gift;\"S\"|info|info;\"L\"|info|history;\"R\"|navigate|back;",
         ["WeaponShop"] = "\"1\"|browse|sword;\"2\"|browse|greatsword;\"3\"|browse|bow;\"4\"|browse|shield;\"S\"|sell|sell;\"I\"|service|identify;\"R\"|navigate|back;",
