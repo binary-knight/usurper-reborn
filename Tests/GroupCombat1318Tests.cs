@@ -200,6 +200,41 @@ public partial class GroupCombat1318Tests : IDisposable
         Assert.True(follower.IsDefending);
     }
 
+    [Theory]
+    [InlineData("R")]
+    [InlineData("M")]
+    public async Task Retreat_TheNextFightOnTheSameVisitStillReadsThePlayersAction(string choice)
+    {
+        if (choice == "M")
+        {
+            Assert.True(GodRegistry.SetWorshippedGod(follower, "Umbrath"));
+            follower.GodFavor = 80;
+            FavorSystem.Bind(follower);
+        }
+        follower.Dexterity = 200;
+        engine.SeedRandomForTests(1);
+        var channel = follower.CombatInputChannel!;
+        var turn = Turn();
+        Assert.True(follower.IsAwaitingCombatInput);
+        Assert.True(channel.Writer.TryWrite(choice));
+        await turn.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.DoesNotContain(follower, result.Teammates);
+        Assert.False(follower.IsAwaitingCombatInput);
+        Assert.Equal(choice == "M", follower.MiracleUsedToday);
+        Assert.Same(channel, follower.CombatInputChannel);
+        Assert.False(channel.Reader.Completion.IsCompleted);
+
+        // The next encounter takes a new combat roster from the live party.
+        result.Teammates.Add(follower);
+        follower.IsDefending = false;
+        var second = Turn();
+        Assert.True(follower.IsAwaitingCombatInput);
+        Assert.True(channel.Writer.TryWrite("D"));
+        await second.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.True(follower.IsDefending);
+        Assert.False(follower.IsAwaitingCombatInput);
+    }
+
     [Fact]
     public async Task ReplyDuringMenuIsAcceptedAfterDiscardingStaleInput()
     {

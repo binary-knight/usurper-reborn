@@ -33247,6 +33247,8 @@ public partial class CombatEngine
                 teammate.IsAwaitingCombatInput = false;
             }
 
+            // A retreat or vanish ends participation in this fight only. The
+            // dungeon visit owns the input channel for the next fight and loot.
             // 1.2.0 Temple gods piece 5: a follower's Umbrath Miracle is their own vanish, never the
             // party's escape: the individual retreat below, certain and without a flee penalty
             if (action.Type == CombatActionType.Miracle && MiracleSystem.GetMiracle(teammate) == GodDomain.Shadow)
@@ -33256,12 +33258,6 @@ public partial class CombatEngine
                     terminal.SetColor("bright_magenta");
                     terminal.WriteLine($"  {Loc.Get("miracle.vanish")}");
                     result.Teammates?.Remove(teammate);
-                    if (teammate.CombatInputChannel != null)
-                    {
-                        teammate.CombatInputChannel.Writer.TryComplete();
-                        teammate.CombatInputChannel = null;
-                    }
-                    teammate.IsAwaitingCombatInput = false;
                     BroadcastGroupedPlayerLocalized(lang => GroupLineWrapped(lang, "\u001b[35m", "miracle.vanish_other", teammate.DisplayName), teammate);
                 }
                 return;
@@ -33280,12 +33276,6 @@ public partial class CombatEngine
                     terminal.WriteLine($"  {Loc.Get("combat.retreat_success")}");
                     // Remove from combat
                     result.Teammates?.Remove(teammate);
-                    if (teammate.CombatInputChannel != null)
-                    {
-                        teammate.CombatInputChannel.Writer.TryComplete();
-                        teammate.CombatInputChannel = null;
-                    }
-                    teammate.IsAwaitingCombatInput = false;
                     // Broadcast to group
                     BroadcastGroupedPlayerLocalized(lang => GroupLineWrapped(lang, "\u001b[33m", "combat.group_member_retreats", teammate.DisplayName), teammate);
                 }
