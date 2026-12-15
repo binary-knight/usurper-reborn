@@ -131,7 +131,9 @@ public class SlotPaging1318Tests : IDisposable
             owner.Inventory.Add(new Item { Name = $"Helm {i}", Type = ObjType.Head });
         await Menu(new LineStream(new[] { "3", "Q", ">", "D", "B16", "3", "Q", "Q" }));
         var after = Text.Split(Loc.Get("inventory.dropped_item", "Helm 16")).Last();
-        after.Should().Contain("[B15] Helm 15").And.NotContain("Helm 16").And.NotContain("(2/2)");
+        var firstRender = after.Split(Loc.Get("inventory.prompt"))[0];
+        firstRender.Should().Contain("[B1] Helm 1").And.Contain("[B15] Helm 15");
+        after.Should().NotContain("Helm 16").And.NotContain("(2/2)");
         owner.Inventory.Should().HaveCount(15);
     }
 
@@ -143,6 +145,25 @@ public class SlotPaging1318Tests : IDisposable
         Text.Should().Contain(Loc.Get("ui.invalid_choice"));
         Text.Split(Loc.Get("inventory.manage_item")).Length.Should().Be(2);
         Text.Split(Loc.Get("inventory.manage_item")).Last().Should().Contain("Test Ring");
+    }
+
+    [Theory]
+    [InlineData("E", 1)]
+    [InlineData("E", 2)]
+    [InlineData("D", 2)]
+    public async Task MissingItem_ReportsAnInvalidChoiceWithoutDroppingOrWearingItsReplacement(string action, int step)
+    {
+        owner.Inventory.Add(new Item { Name = "Former Helm", Type = ObjType.Head, Armor = 4 });
+        var replacement = new Item { Name = "Other Helm", Type = ObjType.Head, Armor = 20 };
+        var script = step == 1 ? new[] { "3", "B1", "Q" } : new[] { "3", "B1", action, "Q" };
+        await Menu(new LineStream(script, line =>
+        {
+            if (line == step) owner.Inventory[0] = replacement;
+        }));
+        owner.GetEquipment(EquipmentSlot.Head).Should().BeNull();
+        owner.Inventory.Should().ContainSingle().Which.Should().BeSameAs(replacement);
+        Text.Should().Contain(Loc.Get("inventory.invalid_item"))
+            .And.NotContain(Loc.Get("inventory.dropped_item", "Former Helm"));
     }
 
     [Theory]

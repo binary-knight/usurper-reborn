@@ -924,7 +924,12 @@ namespace UsurperRemake.Systems
                     else
                     {
                         string dropName = item.IsIdentified ? ItemNames.Display(item) : LootGenerator.GetUnidentifiedName(item);
-                        player.Inventory.Remove(item);
+                        if (!player.Inventory.Remove(item))
+                        {
+                            terminal.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                            await Pacing.Wait(1000);
+                            return;
+                        }
                         terminal.SetColor("yellow");
                         terminal.WriteLine(Loc.Get("inventory.dropped_item", dropName));
                         await Pacing.Wait(1000);
