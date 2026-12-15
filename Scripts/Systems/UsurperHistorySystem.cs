@@ -305,7 +305,6 @@ public class UsurperHistorySystem
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine(Centered(Loc.Get("engine.press_enter_return"), PageWidth));
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
 }

@@ -8518,8 +8518,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
 
     /// <summary>Helper to display a menu key option in the character selection screen.</summary>
@@ -8690,8 +8689,7 @@ public partial class GameEngine
 
         terminal.SetColor("yellow");
         terminal.WriteLine("");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
 
     /// <summary>
@@ -8730,8 +8728,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 2: The Sundering
         terminal.ClearScreen();
@@ -8768,8 +8765,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 3: The Age of Avarice
         terminal.ClearScreen();
@@ -8809,8 +8805,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 4: Your Story Begins
         terminal.ClearScreen();
@@ -8852,8 +8847,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
     
     /// <summary>

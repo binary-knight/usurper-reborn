@@ -2279,6 +2279,12 @@ public partial class TerminalEmulator
         catch { /* swallow */ }
     }
 
+    // The pause writes its own prompt. A line-based client needs Enter,
+    // while the local console still accepts a single key.
+    internal Task WaitForPage(bool lastPage) => PressAnyKey(IsLineBasedPause
+        ? UsurperRemake.Systems.Loc.Get(lastPage ? "engine.press_enter_return" : "engine.press_enter")
+        : null);
+
     public async Task WaitForKey()
     {
         await PressAnyKey();
