@@ -201,7 +201,7 @@ namespace UsurperRemake.Systems
 
             if (total >= dc)
             {
-                if (def.Id == "cav_singing_crystal" && StoryProgressionSystem.Instance?.HasStoryFlag("reflection_silent_word") == true)
+                if (def.Id == "cav_singing_crystal" && StoryProgressionSystem.Instance?.HasStoryFlag(SilentWord) == true)
                     Msg(terminal, "cyan", Loc.Get("discovery.crystal_reflection"));
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "test.success", o.SuccessLines))

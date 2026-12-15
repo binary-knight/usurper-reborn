@@ -98,7 +98,9 @@ public partial class CavernMemory1318Tests : IDisposable
         string lips = Loc.Get("discovery.crystal_reflection");
         hero.Wisdom = 400;
         Assert.DoesNotContain(lips, (await Read(id, room: "room_1")).Screen);
-        session.Story.SetStoryFlag("reflection_silent_word", true);
+        var reflection = await Read("cav_underground_pool", "2", room: "room_5");
+        Assert.True(reflection.Outcome.ChoiceMade);
+        Assert.Contains(Loc.Get("discovery.cav_underground_pool.choice2.result.0"), reflection.Screen);
         hero.Wisdom = 50;
         Assert.DoesNotContain(lips, (await Read(id, room: "room_2")).Screen);
         hero.Wisdom = 400;
