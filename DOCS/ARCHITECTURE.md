@@ -92,6 +92,7 @@ Headless 24/7 NPC simulation (deprecated since v0.60.0; the MUD server has integ
 --node <dir>               Search directory for drop files
 --local                    Local testing (no BBS), routes through RunDoorModeAsync
 --stdio                    stdio mode (Synchronet / SSH-piped BBS)
+--utf8                     stdio door output in UTF-8 instead of CP437
 --online                   --online single-instance multiplayer
 --mud-server               Run as multiplayer game server
 --mud-relay                Run as relay client (used by sshd-usurper)
