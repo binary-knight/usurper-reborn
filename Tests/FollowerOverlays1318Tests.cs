@@ -95,6 +95,41 @@ public partial class GroupCombat1318Tests
     }
 
     [Theory]
+    [InlineData("rescue", false)]
+    [InlineData("rescue", true)]
+    [InlineData("death", false)]
+    [InlineData("death", true)]
+    public async Task OverlayExit1318_DeathOrRescueReleasesTheMainPrompt(string reason, bool duringRead)
+    {
+        void EndVisit()
+        {
+            if (reason == "rescue") follower.PendingMentalRescue = true;
+            else follower.PendingGroupDeath = "Ogre";
+        }
+
+        if (!duringRead) EndVisit();
+        var loop = Follow();
+        try
+        {
+            var term = follower.RemoteTerminal!;
+            if (duringRead)
+            {
+                await input.ReadStarted.Task.WaitAsync(OverlayLimit);
+                Assert.False(loop.IsCompleted);
+                EndVisit();
+            }
+            await loop.WaitAsync(OverlayLimit);
+            Assert.Equal(duringRead, input.ReadStarted.Task.IsCompleted);
+            Assert.Equal(duringRead, input.Cancelled);
+            Assert.True(input.Lines.Writer.TryWrite("town"));
+            Assert.Equal("town", await term.GetInput("").WaitAsync(OverlayLimit));
+            Assert.Equal(reason == "rescue", follower.PendingMentalRescue);
+            Assert.Equal(reason == "death", follower.PendingGroupDeath != null);
+        }
+        finally { await StopOverlay(loop); }
+    }
+
+    [Theory]
     [InlineData("bag", "leave")]
     [InlineData("slot", "death")]
     [InlineData("potion", "rescue")]

@@ -19374,7 +19374,7 @@ public class DungeonLocation : BaseLocation
                 }
 
                 if (input == null) break; // disconnect
-                if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died (v1.1.15: or collapsed) while this read was pending
+                if (!Following()) break; // The visit may have ended while the read was pending.
 
                 var trimmed = input.Trim();
 

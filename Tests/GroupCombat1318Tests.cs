@@ -95,11 +95,13 @@ public partial class GroupCombat1318Tests : IDisposable
     private sealed class Input : MemoryStream
     {
         public readonly Channel<string> Lines = Channel.CreateUnbounded<string>();
+        public readonly TaskCompletionSource ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Cancelled;
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
         {
             try
             {
+                ReadStarted.TrySetResult();
                 string line = await Lines.Reader.ReadAsync(token);
                 return Encoding.UTF8.GetBytes(line + "\n", buffer.Span);
             }
