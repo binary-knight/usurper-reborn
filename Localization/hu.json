@@ -6441,6 +6441,7 @@
   "combat.quick_heal": "Gyors gyógyítás: {0} ÉP!",
   "combat.you_hesitate": "Habozol...",
   "ui.health_label": "Egészség",
+  "combat.hp_under_one": "kevesebb mint 1",
   "combat.sr_hp": "ÉP: {0} / {1} ({2} százalék, {3})",
   "combat.sr_mp": "MP: {0} / {1} ({2} százalék)",
   "combat.sr_stamina": "Kitartás: {0} / {1} ({2} százalék)",

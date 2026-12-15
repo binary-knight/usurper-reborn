@@ -6433,6 +6433,7 @@
   "combat.quick_heal": "Curación rápida: {0} PV!",
   "combat.you_hesitate": "Dudas...",
   "ui.health_label": "Salud",
+  "combat.hp_under_one": "menos del 1",
   "combat.sr_hp": "PV: {0} de {1} ({2} por ciento, {3})",
   "combat.sr_mp": "PM: {0} de {1} ({2} por ciento)",
   "combat.sr_stamina": "Aguante: {0} de {1} ({2} por ciento)",

@@ -1746,7 +1746,7 @@ public partial class CombatEngine
                             // Broadcast boss phase transition to followers
                             if (hasGroupEarly)
                             {
-                                int hpPctBoss = (int)(bossMonster.HP * 100 / Math.Max(1, bossMonster.MaxHP));
+                                string hpPctBoss = DisplayHpPercent(bossMonster.HP, bossMonster.MaxHP);
                                 BroadcastGroupLocalized(result, lang => GroupStarLine(lang, "\u001b[1;35m", "combat.group_boss_phase", MonsterNames.DisplayIn(lang, bossMonster), phase, hpPctBoss));
                             }
 
@@ -13436,7 +13436,8 @@ public partial class CombatEngine
             if (!string.IsNullOrEmpty(monsterStatuses))
             {
                 terminal.SetColor("darkgray");
-                terminal.Write($" {monsterStatuses}");
+                terminal.Write(monster.IsBoss && monsterStatuses == Loc.Get("monster.tag_boss")
+                    ? $" [{monsterStatuses}]" : $" {monsterStatuses}");
             }
             EndRow();
         }
@@ -13819,6 +13820,29 @@ public partial class CombatEngine
         terminal.WriteLine("──────────────────────────────────────────────────────────────────────────────");
     }
 
+    // Reserve zero for defeat. The combat calculations and thresholds use actual HP.
+    internal static string DisplayHpPercent(long hp, long maximum, bool spoken = false)
+    {
+        if (hp <= 0) return "0";
+        if (hp >= maximum) return "100";
+        int whole = (int)(100m * hp / maximum);
+        if (whole > 0) return whole.ToString();
+        return spoken ? Loc.Get("combat.hp_under_one") : "<1";
+    }
+
+    private void WriteHealthRow(params (string? Color, string Text)[] parts)
+    {
+        foreach (var row in UIHelper.TailRows(0, 4, parts))
+        {
+            foreach (var (color, text) in row)
+            {
+                if (color != null) terminal.SetColor(color);
+                terminal.Write(text);
+            }
+            terminal.WriteLine("");
+        }
+    }
+
     /// <summary>
     /// Screen reader friendly version of combat status display.
     /// Uses plain text instead of box-drawing characters and visual bars.
@@ -13848,17 +13872,11 @@ public partial class CombatEngine
             double hpPercent = Math.Max(0, Math.Min(100, (double)monster.HP / Math.Max(1, monster.MaxHP) * 100));
             string hpStatus = hpPercent > 75 ? Loc.Get("combat.status_healthy") : hpPercent > 50 ? Loc.Get("combat.status_wounded") : hpPercent > 25 ? Loc.Get("combat.status_badly_hurt") : Loc.Get("combat.status_near_death");
 
-            terminal.SetColor(monster.IsBoss ? "bright_red" : "white");
-            terminal.Write($"  {i + 1}. {MonsterNames.Display(monster)}");
-            terminal.SetColor("gray");
-            terminal.Write(Loc.Get("combat.sr_monster_hp", monster.HP, monster.MaxHP, (int)hpPercent, hpStatus));
-
-            var monsterStatuses = GetMonsterStatusString(monster);
-            if (!string.IsNullOrEmpty(monsterStatuses))
-            {
-                terminal.Write($" [{monsterStatuses}]");
-            }
-            terminal.WriteLine("");
+            var statuses = GetMonsterStatusString(monster);
+            string tags = string.IsNullOrEmpty(statuses) ? "" : $" [{statuses}]";
+            WriteHealthRow((monster.IsBoss ? "bright_red" : "white", $"  {i + 1}. {MonsterNames.Display(monster)}"),
+                ("gray", Loc.Get("combat.sr_monster_hp", monster.HP, monster.MaxHP,
+                    DisplayHpPercent(monster.HP, monster.MaxHP, spoken: true), hpStatus)), (null, tags));
         }
 
         terminal.WriteLine("");
@@ -13869,7 +13887,7 @@ public partial class CombatEngine
         double playerHpPercent = Math.Max(0, Math.Min(100, (double)player.HP / Math.Max(1, player.MaxHP) * 100));
         string playerHpStatus = playerHpPercent > 75 ? Loc.Get("combat.status_healthy") : playerHpPercent > 50 ? Loc.Get("combat.status_wounded") : playerHpPercent > 25 ? Loc.Get("combat.status_badly_hurt") : Loc.Get("combat.status_critical");
         terminal.SetColor(playerHpPercent > 50 ? "green" : playerHpPercent > 25 ? "yellow" : "red");
-        terminal.WriteLine($"  {Loc.Get("combat.sr_hp", player.HP, player.MaxHP, (int)playerHpPercent, playerHpStatus)}");
+        terminal.WriteLine($"  {Loc.Get("combat.sr_hp", player.HP, player.MaxHP, DisplayHpPercent(player.HP, player.MaxHP, spoken: true), playerHpStatus)}");
 
         // Player MP
         if (player.MaxMana > 0)
@@ -13945,23 +13963,16 @@ public partial class CombatEngine
                 double tmHpPercent = Math.Max(0, Math.Min(100, (double)teammate.HP / teammate.MaxHP * 100));
                 string tmStatus = tmHpPercent > 75 ? Loc.Get("combat.status_healthy") : tmHpPercent > 50 ? Loc.Get("combat.status_wounded") : tmHpPercent > 25 ? Loc.Get("combat.status_badly_hurt") : Loc.Get("combat.status_critical");
 
-                terminal.SetColor("white");
-                terminal.Write($"  {teammate.DisplayName}");
-                terminal.SetColor(tmHpPercent > 50 ? "green" : tmHpPercent > 25 ? "yellow" : "red");
-                terminal.Write(Loc.Get("combat.sr_teammate_hp", teammate.HP, teammate.MaxHP, (int)tmHpPercent, tmStatus));
-
                 bool isHealer = teammate.Class == CharacterClass.Cleric || teammate.Class == CharacterClass.Paladin;
+                (string? Color, string Text) extra = (null, "");
                 if (isHealer && teammate.MaxMana > 0)
-                {
-                    terminal.SetColor("cyan");
-                    terminal.Write(Loc.Get("combat.sr_teammate_mp", teammate.Mana, teammate.MaxMana));
-                }
+                    extra = ("cyan", Loc.Get("combat.sr_teammate_mp", teammate.Mana, teammate.MaxMana));
                 else if (teammate.Healing > 0)
-                {
-                    terminal.SetColor("magenta");
-                    terminal.Write(Loc.Get("combat.sr_teammate_potions", teammate.Healing));
-                }
-                terminal.WriteLine("");
+                    extra = ("magenta", Loc.Get("combat.sr_teammate_potions", teammate.Healing));
+                WriteHealthRow(("white", $"  {teammate.DisplayName}"),
+                    (tmHpPercent > 50 ? "green" : tmHpPercent > 25 ? "yellow" : "red",
+                        Loc.Get("combat.sr_teammate_hp", teammate.HP, teammate.MaxHP,
+                            DisplayHpPercent(teammate.HP, teammate.MaxHP, spoken: true), tmStatus)), extra);
             }
         }
 
@@ -14003,7 +14014,7 @@ public partial class CombatEngine
         if (monster.ProbabilityShiftRounds > 0) statuses.Add($"PSH({monster.ProbabilityShiftRounds})");   // 1.3.4
         if (!string.IsNullOrEmpty(monster.TauntedBy) && monster.TauntRoundsLeft > 0) statuses.Add($"TNT({monster.TauntRoundsLeft})");
 
-        if (monster.IsBoss) statuses.Add("[BOSS]");
+        if (monster.IsBoss) statuses.Add(Loc.Get("monster.tag_boss"));
 
         return string.Join(" ", statuses);
     }
@@ -16851,7 +16862,7 @@ public partial class CombatEngine
                             terminal.SetColor(hpColor);
                             // v0.65.1: show HP% here too, matching the spell heal-target menu
                             // (SelectHealTarget) -- player asked for the at-a-glance percentage.
-                            terminal.WriteLine(Loc.Get("combat.heal_target_option", idx, idx == 0 ? Loc.Get("combat.yourself") : c.DisplayName, c.HP, c.MaxHP, (int)(pct * 100)));
+                            terminal.WriteLine(Loc.Get("combat.heal_target_option", idx, idx == 0 ? Loc.Get("combat.yourself") : c.DisplayName, c.HP, c.MaxHP, DisplayHpPercent(c.HP, c.MaxHP)));
                         }
                         terminal.SetColor("gray");
                         string targetInput = await terminal.GetInput("  " + Loc.Get("combat.heal_target_prompt"));
@@ -20232,7 +20243,7 @@ public partial class CombatEngine
                 string hpColor = hpPercent < 25 ? "red" : hpPercent < 50 ? "yellow" : hpPercent < 100 ? "bright_green" : "green";
                 terminal.SetColor(hpColor);
                 string status = hpPercent >= 100 ? Loc.Get("combat.full_status") : "";
-                terminal.WriteLine($"  {Loc.Get("combat.ally_hp_row", i + 1, ally.DisplayName, ally.HP, ally.MaxHP, hpPercent, status)}");
+                terminal.WriteLine($"  {Loc.Get("combat.ally_hp_row", i + 1, ally.DisplayName, ally.HP, ally.MaxHP, DisplayHpPercent(ally.HP, ally.MaxHP), status)}");
             }
         }
         terminal.SetColor("gray");
@@ -20562,7 +20573,7 @@ public partial class CombatEngine
             int playerHpPercent = player.MaxHP > 0 ? (int)(100 * player.HP / player.MaxHP) : 100;
             string playerHpColor = playerHpPercent < 25 ? "red" : playerHpPercent < 50 ? "yellow" : "green";
             terminal.SetColor(playerHpColor);
-            terminal.WriteLine(Loc.Get("combat.target_self_hp", player.HP, player.MaxHP, playerHpPercent));
+            terminal.WriteLine(Loc.Get("combat.target_self_hp", player.HP, player.MaxHP, DisplayHpPercent(player.HP, player.MaxHP)));
 
             // Ally options
             for (int i = 0; i < injuredAllies.Count; i++)
@@ -20571,7 +20582,7 @@ public partial class CombatEngine
                 int hpPercent = ally.MaxHP > 0 ? (int)(100 * ally.HP / ally.MaxHP) : 100;
                 string hpColor = hpPercent < 25 ? "red" : hpPercent < 50 ? "yellow" : "green";
                 terminal.SetColor(hpColor);
-                terminal.WriteLine($"  {Loc.Get("combat.ally_hp_row", i + 1, ally.DisplayName, ally.HP, ally.MaxHP, hpPercent, "")}");
+                terminal.WriteLine($"  {Loc.Get("combat.ally_hp_row", i + 1, ally.DisplayName, ally.HP, ally.MaxHP, DisplayHpPercent(ally.HP, ally.MaxHP), "")}");
             }
 
             terminal.WriteLine("");
@@ -33476,7 +33487,7 @@ public partial class CombatEngine
             string tag = m == self ? Loc.GetIn(lang, "combat.party_you") : (m == leader ? $"{m.DisplayName} {Loc.GetIn(lang, "party.tag_leader")}" : m.DisplayName);
             bool down = !m.IsAlive || m.HP <= 0;
             int pct = m.MaxHP > 0 ? (int)(100.0 * m.HP / m.MaxHP) : 0;
-            string entry = down ? Loc.GetIn(lang, "combat.party_down", tag) : $"{tag} {m.HP}/{m.MaxHP} ({pct}%)";
+            string entry = down ? Loc.GetIn(lang, "combat.party_down", tag) : $"{tag} {m.HP}/{m.MaxHP} ({DisplayHpPercent(m.HP, m.MaxHP)}%)";
             if (i > 0)
             {
                 if (col + 3 + entry.Length > 79) { term.WriteLine(""); term.Write("    "); col = 4; }
@@ -33637,7 +33648,7 @@ public partial class CombatEngine
                 for (int ti = 0; ti < healTargets.Count; ti++)
                 {
                     var tgt = healTargets[ti];
-                    int hpPct = tgt.MaxHP > 0 ? (int)(100 * tgt.HP / tgt.MaxHP) : 100;
+                    string hpPct = DisplayHpPercent(tgt.HP, tgt.MaxHP);
                     string label = ti == 0 ? Loc.Get("combat.follower_heal_target_self") : tgt.DisplayName;
                     terminal.SetColor("bright_yellow");
                     terminal.Write($"T{ti + 1}");
@@ -34888,7 +34899,7 @@ public partial class CombatEngine
         sb.AppendLine($"\u001b[90m  ── {Loc.GetIn(lang, "combat.round_label", round)} ──\u001b[0m");
         foreach (var m in monsters.Where(m => m.IsAlive))
         {
-            int hpPct = (int)(m.HP * 100 / Math.Max(1, m.MaxHP));
+            string hpPct = DisplayHpPercent(m.HP, m.MaxHP);
             sb.AppendLine($"\u001b[37m  {MonsterNames.DisplayIn(lang, m)}: {HpColor(m.HP, m.MaxHP)}{hpPct}%\u001b[0m");
         }
         var members = new List<Character> { leader };

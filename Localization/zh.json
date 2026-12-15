@@ -6659,6 +6659,7 @@
   "combat.quick_heal": "快速治疗：{0} 生命！",
   "combat.you_hesitate": "你犹豫了...",
   "ui.health_label": "生命",
+  "combat.hp_under_one": "不到1",
   "combat.sr_hp": "生命：{0}/{1}（{2}%，{3}）",
   "combat.sr_mp": "法力：{0}/{1}（{2}%）",
   "combat.sr_stamina": "体力：{0}/{1}（{2}%）",

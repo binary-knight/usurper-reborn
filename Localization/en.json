@@ -6676,6 +6676,7 @@
   "combat.quick_heal": "Quick heal: {0} HP!",
   "combat.you_hesitate": "You hesitate...",
   "ui.health_label": "Health",
+  "combat.hp_under_one": "less than 1",
   "combat.sr_hp": "HP: {0} of {1} ({2} percent, {3})",
   "combat.sr_mp": "MP: {0} of {1} ({2} percent)",
   "combat.sr_stamina": "Stamina: {0} of {1} ({2} percent)",
