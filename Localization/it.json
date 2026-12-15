@@ -16238,6 +16238,8 @@
   "discovery.effect.align_dark": "Un'ombra cala su di te. (+{0} verso l'Oscurità)",
   "discovery.effect.status": "Sei afflitto da: {0}.",
   "discovery.effect.lore": "Metti insieme un frammento della storia dimenticata del profondo.",
+  "ocean.insight_familiar": "Riaffiora una verità che già conosci. Nessuna nuova intuizione.",
+  "ocean.insight_blocked": "Il Prezzo del Sangue ti annebbia la mente. Nessuna nuova intuizione.",
   "discovery.effect.ocean": "Un'intuizione sull'Oceano si deposita in te.",
   "discovery.effect.awakening": "Qualcosa nel profondo di te si desta.",
   "discovery.effect.memory": "Un ricordo che non è proprio tuo affiora, poi sprofonda.",

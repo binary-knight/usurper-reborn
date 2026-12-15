@@ -16238,6 +16238,8 @@
   "discovery.effect.align_dark": "Una sombra se posa en ti. (+{0} hacia la Oscuridad)",
   "discovery.effect.status": "Quedas afligido: {0}.",
   "discovery.effect.lore": "Reconstruyes un fragmento de la historia olvidada de las profundidades.",
+  "ocean.insight_familiar": "Vuelve una verdad que ya conocías. No obtienes una nueva revelación.",
+  "ocean.insight_blocked": "El Precio de Sangre nubla tu mente. No obtienes una nueva revelación.",
   "discovery.effect.ocean": "Una revelación sobre el Océano se asienta en ti.",
   "discovery.effect.awakening": "Algo en lo hondo de ti despierta.",
   "discovery.effect.memory": "Un recuerdo que no es del todo tuyo aflora, y luego se hunde.",

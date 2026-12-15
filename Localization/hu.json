@@ -16246,6 +16246,8 @@
   "discovery.effect.align_dark": "Árnyék telepszik rád. (+{0} a Sötétség felé)",
   "discovery.effect.status": "Megkapod a kórt: {0}.",
   "discovery.effect.lore": "Összeállítasz egy szilánkot a mélység elfeledett történelméből.",
+  "ocean.insight_familiar": "Ismerős igazság tér vissza. Nem nyersz új felismerést.",
+  "ocean.insight_blocked": "A vér ára elhomályosítja elmédet. Nem nyersz új felismerést.",
   "discovery.effect.ocean": "Egy felismerés az Óceánról beléd telepszik.",
   "discovery.effect.awakening": "Valami mélyen benned éledezni kezd.",
   "discovery.effect.memory": "Egy emlék, amely nem egészen a tiéd, felszínre tör, majd alámerül.",

@@ -1436,15 +1436,17 @@ public class FeatureInteractionSystem
         terminal.WriteLine("");
         await Pacing.Wait(800);
 
-        // Trigger ocean philosophy awakening with insight points
-        try
+        var result = OceanPhilosophySystem.Instance?.RecordInsight("feature:" + insight.InsightType, player);
+        if (result == OceanPhilosophySystem.InsightResult.Gained)
         {
-            OceanPhilosophySystem.Instance?.GainInsight("feature:" + insight.InsightType); // v1.1.12: one insight per kind
+            outcome.OceanInsightGained = true;
+            terminal.WriteLine(Loc.Get("feature.feel_different"), "bright_magenta");
         }
-        catch { /* System may not be initialized */ }
-
-        terminal.SetColor("bright_magenta");
-        terminal.WriteLine(Loc.Get("feature.feel_different"));
+        else if (result != null)
+        {
+            terminal.WriteLine(Loc.Get(result == OceanPhilosophySystem.InsightResult.Blocked
+                ? "ocean.insight_blocked" : "ocean.insight_familiar"), "gray");
+        }
 
         // Ocean insights grant significant XP
         long xp = CalculateScaledReward(level, 100, 250);
@@ -1452,7 +1454,6 @@ public class FeatureInteractionSystem
         terminal.SetColor("yellow");
         terminal.WriteLine(Loc.Get("feature.plus_xp", xp));
         outcome.ExperienceGained = xp;
-        outcome.OceanInsightGained = true;
         outcome.Success = true;
 
         await terminal.PressAnyKey();

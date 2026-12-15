@@ -16475,6 +16475,8 @@
   "discovery.effect.align_dark": "A shadow settles on you. (+{0} toward the Dark)",
   "discovery.effect.status": "You are afflicted: {0}.",
   "discovery.effect.lore": "You piece together a fragment of the deep's forgotten history.",
+  "ocean.insight_familiar": "A familiar truth returns. You gain no new insight.",
+  "ocean.insight_blocked": "The Blood Price clouds your mind. You gain no new insight.",
   "discovery.effect.ocean": "An insight about the Ocean settles into you.",
   "discovery.effect.awakening": "Something deep in you stirs awake.",
   "discovery.effect.memory": "A memory that is not quite yours surfaces, then sinks.",

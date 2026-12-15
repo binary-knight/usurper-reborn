@@ -16238,6 +16238,8 @@
   "discovery.effect.align_dark": "Une ombre se pose sur toi. (+{0} vers les Ténèbres)",
   "discovery.effect.status": "Tu es affligé : {0}.",
   "discovery.effect.lore": "Tu reconstitues un fragment de l'histoire oubliée des profondeurs.",
+  "ocean.insight_familiar": "Une vérité connue te revient. Tu ne reçois aucune nouvelle révélation.",
+  "ocean.insight_blocked": "Le Prix du Sang obscurcit ton esprit. Aucune nouvelle révélation.",
   "discovery.effect.ocean": "Une révélation sur l'Océan s'installe en toi.",
   "discovery.effect.awakening": "Quelque chose de profond en toi s'éveille.",
   "discovery.effect.memory": "Un souvenir qui n'est pas tout à fait le tien remonte, puis sombre.",

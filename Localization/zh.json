@@ -16362,6 +16362,8 @@
   "discovery.effect.align_dark": "一道阴影落在你身上。（向黑暗 +{0}）",
   "discovery.effect.status": "厄运缠上了你：{0}。",
   "discovery.effect.lore": "你拼合出深处一段被遗忘的历史。",
+  "ocean.insight_familiar": "熟悉的道理再次浮现。你没有获得新的感悟。",
+  "ocean.insight_blocked": "血之代价蒙蔽了你的心智。你没有获得新的感悟。",
   "discovery.effect.ocean": "一份关于海洋的领悟沉淀在你心中。",
   "discovery.effect.awakening": "你体内深处的什么东西醒了过来。",
   "discovery.effect.memory": "一段并不完全属于你的记忆浮起，又沉了下去。",
