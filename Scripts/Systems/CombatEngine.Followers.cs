@@ -50,6 +50,8 @@ public partial class CombatEngine
                 member.ActiveFollowerFight = null;
                 member.PotionCooldownRounds = 0;
                 member.EndIronRationsFight();
+                // A departing follower leaves the roster before the leader's normal cleanup.
+                ClearTeammateFightEffects(member);
                 ConsumeMealAndRest(member);
                 ConsumeSong(member);
             }

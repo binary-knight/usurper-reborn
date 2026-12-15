@@ -33,6 +33,51 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
+    public async Task QuitDuringLoot_ClearsOnlyTheDepartingFightsTemporaryEffects()
+    {
+        TrackVisit();
+        var first = follower.ActiveFollowerFight!;
+        var term = follower.RemoteTerminal;
+        result.Player.Class = CharacterClass.Sage;
+        engine.ApplySagePartyWard(result.Player, new SpellSystem.SpellResult
+        {
+            SpecialEffect = "shadow", Duration = 999, ProtectionBonus = 38
+        }, result);
+        Assert.True(follower.HasStatus(StatusEffect.Blur));
+        Assert.True(follower.MagicACBonus > 0);
+        follower.HasOceanMemory = true;
+        follower.ApplyStatus(StatusEffect.Stunned, 3);
+        follower.ApplyStatus(StatusEffect.Poisoned, 4);
+        follower.EmpathicLinkCaster = result.Player;
+        follower.EmpathicLinkRounds = 2;
+
+        var loop = Follow();
+        var offer = Offer(Plate());
+        Assert.True(follower.IsAwaitingCombatInput);
+        Assert.True(input.Lines.Writer.TryWrite("Q"));
+        await loop.WaitAsync(TimeSpan.FromSeconds(3));
+        LeaveDungeon();
+        Assert.False(await offer.WaitAsync(TimeSpan.FromSeconds(3)));
+        Assert.False(follower.HasStatus(StatusEffect.Blur));
+        Assert.Equal(0, follower.MagicACBonus);
+        Assert.False(follower.HasOceanMemory);
+        Assert.False(follower.HasStatus(StatusEffect.Stunned));
+        Assert.Null(follower.EmpathicLinkCaster);
+        Assert.Equal(4, follower.ActiveStatuses[StatusEffect.Poisoned]);
+        Assert.True(result.Player.HasStatus(StatusEffect.Blur));
+
+        follower.RemoteTerminal = term;
+        follower.CombatInputChannel = Channel.CreateBounded<string>(1);
+        var second = new CombatEngine.FollowerFight(follower);
+        second.Begin();
+        follower.ApplyStatus(StatusEffect.Blur, 5);
+        first.Finish();
+        Assert.Equal(5, follower.ActiveStatuses[StatusEffect.Blur]);
+        second.Finish();
+        Assert.False(follower.HasStatus(StatusEffect.Blur));
+    }
+
+    [Fact]
     public void OldBossRounds_DoNotTickOrCloseNextVisitsCooldownAndRations()
     {
         var first = new CombatEngine.FollowerFight(follower);

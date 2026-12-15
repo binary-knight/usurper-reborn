@@ -2565,18 +2565,8 @@ public partial class CombatEngine
             foreach (var teammate in result.Teammates)
             {
                 if (teammate == null) continue;
-                teammate.HasOceanMemory = false; // v1.1.15: the Sage's party spells end with the fight
-                teammate.ClearPrestigeCombatState();   // 1.3.6 G11
-                teammate.RemoveStatus(StatusEffect.Blur);
-                teammate.RemoveStatus(StatusEffect.Protected);
-                teammate.RemoveStatus(StatusEffect.Blessed);
-                teammate.RemoveStatus(StatusEffect.Haste);
-                teammate.RemoveStatus(StatusEffect.Reflecting);
-                teammate.RemoveStatus(StatusEffect.Stunned);
-                teammate.RemoveStatus(StatusEffect.Paralyzed);
-                teammate.RemoveStatus(StatusEffect.Sleeping);
-                teammate.RemoveStatus(StatusEffect.Frozen);
-                teammate.RemoveStatus(StatusEffect.Slow);
+                // A grouped follower's own fight closes these effects under the visit lock.
+                if (!followerFights.ContainsKey(teammate)) ClearTeammateFightEffects(teammate);
             }
         }
 
@@ -2681,6 +2671,22 @@ public partial class CombatEngine
         }
 
         return result;
+    }
+
+    private static void ClearTeammateFightEffects(Character teammate)
+    {
+        teammate.HasOceanMemory = false; // v1.1.15: the Sage's party spells end with the fight
+        teammate.ClearPrestigeCombatState();   // 1.3.6 G11
+        teammate.RemoveStatus(StatusEffect.Blur);
+        teammate.RemoveStatus(StatusEffect.Protected);
+        teammate.RemoveStatus(StatusEffect.Blessed);
+        teammate.RemoveStatus(StatusEffect.Haste);
+        teammate.RemoveStatus(StatusEffect.Reflecting);
+        teammate.RemoveStatus(StatusEffect.Stunned);
+        teammate.RemoveStatus(StatusEffect.Paralyzed);
+        teammate.RemoveStatus(StatusEffect.Sleeping);
+        teammate.RemoveStatus(StatusEffect.Frozen);
+        teammate.RemoveStatus(StatusEffect.Slow);
     }
 
     /// <summary>
