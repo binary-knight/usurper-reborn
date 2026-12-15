@@ -178,7 +178,7 @@ public class DungeonLocation : BaseLocation
 
         // Check if player is trying to skip an uncleared boss/seal floor
         // They can't enter floors beyond an uncleared special floor
-        currentDungeonLevel = GetMaxAccessibleFloor(player!, currentDungeonLevel);
+        currentDungeonLevel = GetMaxAccessibleFloor(player, currentDungeonLevel);
         player!.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}";
         player.LastDungeonFloor = currentDungeonLevel;
 
@@ -7153,63 +7153,23 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Get the maximum floor the player can access based on Old God floor gates.
-    /// Old God floors are hard gates - players MUST defeat the god before going deeper.
-    /// Seal floors are NOT hard gates - players can skip seals (affects endings only).
+    /// Old God floors can be entered but block further travel. Old saves recorded
+    /// successful encounters in ClearedSpecialFloors before tracking each god.
+    /// Seal floors do not restrict travel.
     /// </summary>
-    internal static int GetMaxAccessibleFloor(Character player, int requestedFloor)
+    private static bool OldGodBlocksTravel(Character? player, int floor) =>
+        GetOldGodForFloor(floor) is { } god && !StoryProgressionSystem.Instance.IsGodResolved(god)
+            && player?.ClearedSpecialFloors.Contains(floor) != true;
+
+    internal static int GetMaxAccessibleFloor(Character? player, int requestedFloor)
     {
-        if (player == null)
-            return requestedFloor;
+        if (player == null) return requestedFloor;
 
-        // Only Old God floors are hard progression gates
-        foreach (int godFloor in OldGodFloors.OrderBy(f => f))
-        {
-            // If player wants to go past this Old God floor
-            if (requestedFloor > godFloor)
-            {
-                // Check if the Old God on this floor has been defeated/resolved
-                var godType = GetOldGodForFloor(godFloor);
-                bool isResolved = false;
-
-                if (godType != null)
-                {
-                    var story = StoryProgressionSystem.Instance;
-                    if (story.OldGodStates.TryGetValue(godType.Value, out var state))
-                    {
-                        isResolved = state.Status == GodStatus.Defeated ||
-                                     state.Status == GodStatus.Saved ||
-                                     state.Status == GodStatus.Allied ||
-                                     state.Status == GodStatus.Awakened ||
-                                     state.Status == GodStatus.Consumed;
-                    }
-                }
-
-                // Also check ClearedSpecialFloors as a backup (for saves before Old God tracking)
-                if (!isResolved)
-                {
-                    isResolved = player.ClearedSpecialFloors.Contains(godFloor);
-                }
-
-                // If Old God not defeated, cap access at this floor (player can reach the floor but not pass it)
-                if (!isResolved)
-                {
-                    return Math.Min(requestedFloor, godFloor);
-                }
-            }
-        }
+        foreach (int floor in OldGodFloors.OrderBy(f => f))
+            if (floor < requestedFloor && OldGodBlocksTravel(player, floor))
+                return floor;
 
         return requestedFloor;
-    }
-
-    /// <summary>
-    /// Check if current floor requires clearing before the player can descend deeper.
-    /// Old God floors are hard gates - players MUST defeat the god before progressing.
-    /// Seal floors are soft gates - players can skip seals (affects endings only).
-    /// </summary>
-    private bool RequiresFloorClear()
-    {
-        return OldGodFloors.Contains(currentDungeonLevel);
     }
 
     /// <summary>
@@ -7245,26 +7205,9 @@ public class DungeonLocation : BaseLocation
     {
         if (currentFloor == null) return true;
 
-        // Old God boss floors - check if the god has been defeated/resolved
-        if (IsOldGodFloor(currentDungeonLevel))
-        {
-            var godType = GetOldGodForFloor(currentDungeonLevel);
-            if (godType != null)
-            {
-                var story = StoryProgressionSystem.Instance;
-                if (story.OldGodStates.TryGetValue(godType.Value, out var state))
-                {
-                    // God is resolved if defeated, saved, allied, awakened, or consumed
-                    return state.Status == GodStatus.Defeated ||
-                           state.Status == GodStatus.Saved ||
-                           state.Status == GodStatus.Allied ||
-                           state.Status == GodStatus.Awakened ||
-                           state.Status == GodStatus.Consumed;
-                }
-                // God not yet encountered - floor not cleared
-                return false;
-            }
-        }
+        // Encounter rewards require the story outcome, even for a legacy travel unlock.
+        if (GetOldGodForFloor(currentDungeonLevel) is { } god)
+            return StoryProgressionSystem.Instance.IsGodResolved(god);
 
         // Seal floors - check if the seal has been collected
         if (SealFloors.Contains(currentDungeonLevel))
@@ -7281,33 +7224,15 @@ public class DungeonLocation : BaseLocation
         return AllMonsterRoomsCleared(currentFloor);
     }
 
-    /// <summary>
-    /// Get description of what remains to clear on the floor
-    /// </summary>
-    private string GetRemainingClearInfo()
+    private void ShowTravelGate(int floor)
     {
-        if (currentFloor == null) return "";
-
-        // Old God floors - show god status
-        if (IsOldGodFloor(currentDungeonLevel))
-        {
-            var godType = GetOldGodForFloor(currentDungeonLevel);
-            if (godType != null)
-            {
-                return Loc.Get("dungeon.clear_info_god_awaits", godType.Value);
-            }
-        }
-
-        // Seal floors
-        if (SealFloors.Contains(currentDungeonLevel))
-        {
-            return Loc.Get("dungeon.clear_info_seal_claim");
-        }
-
-        // Default: show monster room count
-        int remaining = currentFloor.Rooms.Count(r => r.HasMonsters && !r.IsCleared);
-        int total = currentFloor.Rooms.Count(r => r.HasMonsters);
-        return Loc.Get("dungeon.clear_info_monsters_remain", remaining, total);
+        var god = GetOldGodForFloor(floor);
+        var name = god.HasValue
+            ? Loc.Get($"dungeon.god_name_{god.Value.ToString().ToLowerInvariant()}")
+            : Loc.Get("dungeon.an_old_god");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.must_defeat_god_floor", name, floor), "yellow");
+        if (god == OldGodType.Aurelion)
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.aurelion_at_temple_hint"), "cyan");
     }
 
     /// <summary>
@@ -7394,13 +7319,12 @@ public class DungeonLocation : BaseLocation
         var playerLevel = player?.Level ?? 1;
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
-        // Old God floors are hard gates - must defeat the god before descending
-        if (RequiresFloorClear() && !IsFloorCleared())
+        // The stairs and level picker share the same travel rule.
+        if (OldGodBlocksTravel(player, currentDungeonLevel))
         {
             terminal.WriteLine("", "red");
             terminal.WriteLine(Loc.Get("dungeon.presence_blocks_descent"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.defeat_old_god_first"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
+            ShowTravelGate(currentDungeonLevel);
             terminal.WriteLine(Loc.Get("dungeon.may_ascend"), "cyan");
             await Pacing.Wait(2500);
             return;
@@ -7715,23 +7639,29 @@ public class DungeonLocation : BaseLocation
 
     private async Task ChangeDungeonLevel()
     {
-        var playerLevel = GetCurrentPlayer()?.Level ?? 1;
+        var player = GetCurrentPlayer();
+        var playerLevel = player?.Level ?? 1;
 
         // v0.60.0 beta: scaled-floor-reach. Allowance is +3 at Lv.1-5, +5 at
         // Lv.6-15, +8 at Lv.16-30, +10 at Lv.31+. Pass actual allowance to
         // the loc string so the parenthetical ("your level + N") matches the
         // real number instead of hard-coding "+10" (Coosh report at Lv.12).
         int reachAllowance = GetFloorReachAllowance(playerLevel);
-        int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + reachAllowance);
+        int levelLimit = Math.Min(maxDungeonLevel, playerLevel + reachAllowance);
+        int maxAccessible = GetMaxAccessibleFloor(player, levelLimit);
 
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("dungeon.current_level", currentDungeonLevel), "white");
         terminal.WriteLine(Loc.Get("dungeon.your_level", playerLevel), "cyan");
-        terminal.WriteLine(Loc.Get("dungeon.deepest_accessible", maxAccessible, reachAllowance), "yellow");
+        string reach = maxAccessible < levelLimit
+            ? Loc.Get("dungeon.guardian_limit", levelLimit, reachAllowance, maxAccessible)
+            : Loc.Get("dungeon.deepest_accessible", maxAccessible, reachAllowance);
+        UIHelper.WriteRow(terminal, reach, "yellow");
         foreach (var line in FloorReachRuleLines(77)) terminal.WriteLine($"  {line}", "gray");   // 1.3.10 (B11): the whole rule
         terminal.WriteLine("");
 
         var input = await terminal.GetInput(Loc.Get("dungeon.enter_target_level"));
+        if (terminal.Column > 0) terminal.WriteLine("");
 
         int targetLevel = currentDungeonLevel;
 
@@ -7748,53 +7678,28 @@ public class DungeonLocation : BaseLocation
             targetLevel = absolute;
         }
 
-        // Players can always go up (min floor 1), but can't descend past playerLevel + 10
-        targetLevel = Math.Max(1, Math.Min(maxAccessible, targetLevel));
-
-        // Cap at the first undefeated Old God floor between current position and target
-        int requestedTarget = targetLevel;
+        // Travelling up or cancelling never forces a move to an earlier gate.
+        targetLevel = Math.Max(1, targetLevel);
         if (targetLevel > currentDungeonLevel)
         {
-            var player2 = GetCurrentPlayer();
-            if (player2 != null)
+            int requested = Math.Min(levelLimit, targetLevel);
+            int destination = GetMaxAccessibleFloor(player, requested);
+            if (destination < requested)
             {
-                targetLevel = GetMaxAccessibleFloor(player2, targetLevel);
+                terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
+                ShowTravelGate(destination);
+                if (destination <= currentDungeonLevel)
+                {
+                    terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
+                    await Pacing.Wait(2500);
+                    return;
+                }
             }
-        }
-
-        // If GetMaxAccessibleFloor capped the target (Old God gate), explain why
-        if (targetLevel < requestedTarget && targetLevel <= currentDungeonLevel)
-        {
-            // Find which Old God floor is blocking
-            var blockingFloor = OldGodFloors.OrderBy(f => f).FirstOrDefault(f => f >= currentDungeonLevel && f <= requestedTarget);
-            var blockingGod = blockingFloor > 0 ? GetOldGodForFloor(blockingFloor) : null;
-            var godName = blockingGod != null ? blockingGod.Value.ToString() : Loc.Get("dungeon.an_old_god");
-
-            terminal.WriteLine("", "red");
-            terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_god_floor", godName, blockingFloor), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
-            await Pacing.Wait(2500);
-            return;
-        }
-
-        // Check if trying to DESCEND past an Old God floor that hasn't been cleared
-        // Players CAN ascend (retreat to prepare) but CANNOT descend (skip the god) until defeated
-        if (targetLevel > currentDungeonLevel && RequiresFloorClear() && !IsFloorCleared())
-        {
-            terminal.WriteLine("", "red");
-            terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_old_god_this_floor"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
-            terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
-            await Pacing.Wait(2500);
-            return;
+            targetLevel = Math.Max(currentDungeonLevel, destination);
         }
 
         if (targetLevel != currentDungeonLevel)
         {
-            var player = GetCurrentPlayer();
-
             // v1.1.15: Mental before a jump deeper (Breaking asks twice); going up is never asked
             if (targetLevel > currentDungeonLevel && !await ConfirmMentalDescent(player))
                 return;
@@ -10837,13 +10742,12 @@ public class DungeonLocation : BaseLocation
         var playerLevel = player?.Level ?? 1;
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
-        // Old God floors are hard gates - must defeat the god before descending
-        if (RequiresFloorClear() && !IsFloorCleared())
+        // The stairs and level picker share the same travel rule.
+        if (OldGodBlocksTravel(player, currentDungeonLevel))
         {
             terminal.WriteLine("", "red");
             terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_old_god"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
+            ShowTravelGate(currentDungeonLevel);
             await Pacing.Wait(2500);
             return;
         }
