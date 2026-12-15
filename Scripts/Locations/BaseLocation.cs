@@ -8021,49 +8021,11 @@ public abstract class BaseLocation
         var storySystem = UsurperRemake.Systems.StoryProgressionSystem.Instance;
         if (storySystem != null)
         {
-            int godsDefeated = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Defeated);
-            int godsAllied = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Allied);
-            int godsSaved = storySystem.OldGodStates.Count(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Saved);
             var godsAwakened = storySystem.OldGodStates
                 .Where(g => g.Value.Status == UsurperRemake.Systems.GodStatus.Awakened)
                 .ToList();
 
-            terminal.SetColor("white");
-            terminal.Write(Loc.Get("base.stat_old_gods"));
-            bool hasAny = false;
-            if (godsDefeated > 0)
-            {
-                terminal.SetColor("bright_red");
-                terminal.Write(Loc.Get("base.gods_defeated", godsDefeated));
-                hasAny = true;
-            }
-            if (godsAllied > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_green");
-                terminal.Write(Loc.Get("base.gods_allied", godsAllied));
-                hasAny = true;
-            }
-            if (godsSaved > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_cyan");
-                terminal.Write(Loc.Get("base.gods_saved", godsSaved));
-                hasAny = true;
-            }
-            if (godsAwakened.Count > 0)
-            {
-                if (hasAny) terminal.Write(", ");
-                terminal.SetColor("bright_magenta");
-                terminal.Write(Loc.Get("base.gods_awaiting", godsAwakened.Count));
-                hasAny = true;
-            }
-            if (!hasAny)
-            {
-                terminal.SetColor("gray");
-                terminal.Write(Loc.Get("base.gods_none"));
-            }
-            terminal.WriteLine("");
+            WriteOldGodSummary(terminal, storySystem);
 
             // Show active save quests with hints
             foreach (var god in godsAwakened)
@@ -8255,6 +8217,53 @@ public abstract class BaseLocation
 
         terminal.WriteLine("");
         await terminal.PressAnyKey();
+    }
+
+    internal static void WriteOldGodSummary(TerminalEmulator term, StoryProgressionSystem story)
+    {
+        var gods = story.OldGodStates;
+        var parts = new List<(string Color, string Text)>();
+        void Add(int count, string color, string key)
+        {
+            if (count == 0) return;
+            parts.Add((color, Loc.Get(key, count)));
+        }
+
+        // Progress groups consumed gods with defeated ones. A meeting can
+        // leave the god in its original state when the player retreats or falls.
+        Add(gods.Count(g => g.Value.Status is GodStatus.Defeated or GodStatus.Consumed), "bright_red", "base.gods_defeated");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Allied), "bright_green", "base.gods_allied");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Saved), "bright_cyan", "base.gods_saved");
+        Add(gods.Count(g => g.Value.Status == GodStatus.Awakened), "bright_magenta", "base.gods_awaiting");
+        Add(gods.Count(g => g.Value.HasBeenEncountered && !story.IsGodResolved(g.Key)), "bright_yellow", "base.gods_unresolved");
+        if (parts.Count == 0) parts.Add(("gray", Loc.Get("base.gods_none")));
+
+        // Keep each count with its label when a long list wraps.
+        string heading = Loc.Get("base.stat_old_gods");
+        term.SetColor("white");
+        term.Write(heading);
+        int column = UIHelper.VisibleLength(heading);
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var (color, text) = parts[i];
+            if (i + 1 < parts.Count) text += ",";
+            int width = UIHelper.VisibleLength(text);
+            if (i > 0 && column + 1 + width > 79)
+            {
+                term.WriteLine("");
+                term.Write("  ");
+                column = 2;
+            }
+            else if (i > 0)
+            {
+                term.Write(" ");
+                column++;
+            }
+            term.SetColor(color);
+            term.Write(text);
+            column += width;
+        }
+        term.WriteLine("");
     }
 
     /// <summary>

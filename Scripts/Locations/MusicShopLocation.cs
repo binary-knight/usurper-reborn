@@ -1203,7 +1203,14 @@ public class MusicShopLocation : BaseLocation
             else
             {
                 terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("music_shop.lore_locked"));
+                if (story.OldGodStates.TryGetValue(god, out var subject) && subject.HasBeenEncountered)
+                {
+                    var name = UsurperRemake.Data.OldGodsData.GetGodBossData(god).LocName();
+                    terminal.WriteLine(subject.Status == GodStatus.Consumed
+                        ? Loc.Get("music_shop.lore_silent", name)
+                        : Loc.Get("music_shop.lore_unfinished", name));
+                }
+                else terminal.WriteLine(Loc.Get("music_shop.lore_locked"));
             }
         }
 

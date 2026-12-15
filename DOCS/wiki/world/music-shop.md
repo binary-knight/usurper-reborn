@@ -43,6 +43,6 @@ At level 20 War March costs 400 gold, or 300 for a Bard.
 
 ## Lore songs and companions
 
-Lore songs (L) are a story-facing activity and can reveal history. Companion-related shop options depend on story state. A companion who left you over resentment is away from the shop, and the shop then says that forgiveness in the Temple's Faith room can bring the companion back.
+Lore songs (L) become available when you defeat, save or ally with an Old God. A meeting alone appears in Progress, but the song still needs an ending. Hearing a song for the first time contributes to Awakening. Companion-related shop options depend on story state. A companion who left you over resentment is away from the shop, and the shop then says that forgiveness in the Temple's Faith room can bring the companion back.
 
 See [companions](/wiki/en/combat/companions/) and [shops](/wiki/en/items/shops/) for the broader distinctions.
