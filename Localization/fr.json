@@ -22345,7 +22345,7 @@
   "combat.trickster_luck_damage": "Chance du Filou ! {0} dégâts bonus !",
   "combat.trickster_luck_dodge": "Chance du Filou ! Tu esquives l'attaque !",
   "combat.trickster_luck_stamina": "Chance du Filou ! Tu récupères {0} endurance !",
-  "combat.potion_cooldown": "Temps de recharge des potions : encore {0} tours !",
+  "combat.potion_cooldown": "Potions (tours à attendre : {0})",
   "combat.boss_enrage_warning": "Le boss devient plus puissant... Rage imminente !",
   "combat.boss_channeling": "Le boss canalise une attaque dévastatrice !",
   "combat.boss_channel_complete": "L'attaque canalisée se déchaîne pour {0} dégâts !",

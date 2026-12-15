@@ -22356,7 +22356,7 @@
   "combat.trickster_luck_damage": "¡Suerte del Tramposo! ¡{0} daño extra!",
   "combat.trickster_luck_dodge": "¡Suerte del Tramposo! ¡Esquivas el ataque!",
   "combat.trickster_luck_stamina": "¡Suerte del Tramposo! ¡Recuperas {0} resistencia!",
-  "combat.potion_cooldown": "¡Enfriamiento de poción: {0} rondas restantes!",
+  "combat.potion_cooldown": "Pociones (rondas de espera: {0})",
   "combat.boss_enrage_warning": "El jefe se vuelve más fuerte... ¡Furia inminente!",
   "combat.boss_channeling": "¡El jefe está canalizando un ataque devastador!",
   "combat.boss_channel_complete": "¡El ataque canalizado desata {0} daño!",

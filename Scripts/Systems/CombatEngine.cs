@@ -749,7 +749,7 @@ public partial class CombatEngine
 
     /// <summary>v1.1.13: auto-combat drinks a potion at or below the player's HP threshold.</summary>
     internal static bool ShouldAutoCombatHeal(Character p) =>
-        p.Healing > 0 && p.MaxHP > 0
+        p.Healing > 0 && p.MaxHP > 0 && p.PotionCooldownRounds <= 0
         && p.HP * 100 <= p.MaxHP * (long)GameConfig.ClampAutoCombatHealPercent(p.AutoCombatHealPercent);
 
     private static bool IsHeld(Character c) => c.ActiveStatuses.Keys.Any(s => s.PreventsAction() && s != StatusEffect.Charmed);
@@ -1346,9 +1346,13 @@ public partial class CombatEngine
 
         // Iron Rations food buff: max HP up by its share for this fight (1.2.1: kept by RecalculateStats
         // while the fight is open; the finally closes it on every exit)
+        player.PotionCooldownRounds = 0;
         player.BeginIronRationsFight();
         foreach (var follower in participatingFollowers)
+        {
+            follower.PotionCooldownRounds = 0;
             follower.BeginIronRationsFight();
+        }
 
         // Log all monster stats at combat start for diagnosis
         foreach (var m in monsters)
@@ -1684,6 +1688,15 @@ public partial class CombatEngine
             // BBS/compact — clear screen at start of each round so combat fits one page
             if (DoorMode.IsInDoorMode || GameConfig.CompactMode)
                 terminal.ClearScreen();
+
+            // A drink sets the user's wait to cooldown + 1. Count one round
+            // for each participant, even when only the boss's minions remain.
+            if (BossContext != null)
+            {
+                if (player.PotionCooldownRounds > 0) player.PotionCooldownRounds--;
+                foreach (var member in participatingFollowers)
+                    if (member.PotionCooldownRounds > 0) member.PotionCooldownRounds--;
+            }
 
             // Display combat status at start of each round
             DisplayCombatStatus(monsters, player, roundNumber);
@@ -2598,8 +2611,10 @@ public partial class CombatEngine
             ConsumeCombatBuffs(player);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
+            player.PotionCooldownRounds = 0;
             foreach (var follower in participatingFollowers)
             {
+                follower.PotionCooldownRounds = 0;
                 follower.EndIronRationsFight();
                 ConsumeMealAndRest(follower);
             }
@@ -3034,6 +3049,11 @@ public partial class CombatEngine
         }
     }
 
+    private string? BossPotionWait(Character player) =>
+        BossContext != null && player.PotionCooldownRounds > 0
+            ? Loc.Get("combat.potion_cooldown", player.PotionCooldownRounds)
+            : null;
+
     private static string BbsPotionLabel(Character player)
     {
         string potLabel = "";
@@ -3107,7 +3127,9 @@ public partial class CombatEngine
         row.Item("[D]", "bright_yellow", HotkeyLabel('D', "combat.bbs_defend") + " ", "cyan");
 
         // Potions (healing and/or mana)
-        if (player.Healing > 0 || player.ManaPotions > 0)
+        if (BossPotionWait(player) is string wait)
+            row.Item("[I]", "darkgray", wait + " ", "darkgray");
+        else if (player.Healing > 0 || player.ManaPotions > 0)
             row.Item("[I]", "bright_yellow", BbsPotionLabel(player), "magenta");
 
         // Heal ally
@@ -3344,7 +3366,9 @@ public partial class CombatEngine
         terminal.WriteLine(Loc.Get("combat.menu_defend_desc"));
 
         // Item option
-        if (player.Healing > 0 || player.ManaPotions > 0)
+        if (BossPotionWait(player) is string wait)
+            terminal.WriteLine($"  I - {wait}");
+        else if (player.Healing > 0 || player.ManaPotions > 0)
         {
             string potionInfo = "";
             if (player.Healing > 0) potionInfo += $"{Loc.Get("combat.bar_hp")}:{player.Healing}";
@@ -3448,7 +3472,9 @@ public partial class CombatEngine
         WriteBoxRow("[D] ", "cyan", Loc.Get("combat.defend"));
 
         // Item option (show potion count)
-        if (player.Healing > 0)
+        if (BossPotionWait(player) is string wait)
+            WriteBoxRow("[I] ", "darkgray", wait);
+        else if (player.Healing > 0)
         {
             string itemDesc = Loc.Get("combat.use_item_potions_short", player.Healing, player.MaxPotions);
             WriteBoxRow("[I] ", "magenta", itemDesc);
@@ -32047,6 +32073,7 @@ public partial class CombatEngine
     /// </summary>
     private void EmitCombatMenuMulti(Character player, List<Monster> monsters)
     {
+        string? potionWait = BossPotionWait(player);
         var quickbar = GetQuickbarActions(player);
         var targets = monsters.Where(m => m.IsAlive).Select((m, i) => new
         {
@@ -32077,7 +32104,7 @@ public partial class CombatEngine
                 new { key = "D", label = Loc.Get("combat.defend"), available = true, style = "info" },
                 new { key = "P", label = Loc.Get("combat.power_attack"), available = true, style = "danger" },
                 new { key = "E", label = Loc.Get("combat.precise_strike"), available = true, style = "danger" },
-                new { key = "I", label = Loc.Get("combat.electron_potions", player.Healing, player.MaxPotions), available = player.Healing > 0, style = "feature" },
+                new { key = "I", label = potionWait ?? Loc.Get("combat.electron_potions", player.Healing, player.MaxPotions), available = potionWait == null && player.Healing > 0, style = "feature" },
                 new { key = "H", label = Loc.Get("combat.aid_ally"), available = teammates.Any(t => !t.downed), style = "feature" },
                 new { key = "U", label = Loc.Get("combat.rescue_menu"), available = RescueOffered(player), style = "feature" },   // 1.3.3
                 new { key = "R", label = Loc.Get("combat.bbs_retreat"), available = true, style = "info" },
@@ -33292,11 +33319,7 @@ public partial class CombatEngine
             }
         }
 
-        // 8. Decrement potion cooldown
-        if (player.PotionCooldownRounds > 0)
-            player.PotionCooldownRounds--;
-
-        // 9. Boss randomly applies corruption to a party member (phase 2+, 30% chance)
+        // 8. Boss randomly applies corruption to a party member (phase 2+, 30% chance)
         if (BossContext.CorruptionDamagePerStack > 0 && BossContext.CurrentPhase >= 2 && random.NextDouble() < 0.30)
         {
             var targets = new List<Character>();
@@ -33310,7 +33333,7 @@ public partial class CombatEngine
             }
         }
 
-        // 10. Boss applies Doom (phase 3 only, 15% chance, once per target)
+        // 9. Boss applies Doom (phase 3 only, 15% chance, once per target)
         if (BossContext.DoomRounds > 0 && BossContext.CurrentPhase >= 3 && random.NextDouble() < 0.15)
         {
             var targets = new List<Character>();

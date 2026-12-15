@@ -22594,7 +22594,7 @@
   "combat.trickster_luck_damage": "Trickster's Luck! Bonus {0} damage!",
   "combat.trickster_luck_dodge": "Trickster's Luck! You dodge the attack!",
   "combat.trickster_luck_stamina": "Trickster's Luck! You recover {0} stamina!",
-  "combat.potion_cooldown": "Potion cooldown: {0} rounds remaining!",
+  "combat.potion_cooldown": "Potion cooldown (rounds left: {0})",
   "combat.boss_enrage_warning": "The boss is growing stronger... Enrage incoming!",
   "combat.boss_channeling": "The boss is channeling a devastating attack!",
   "combat.boss_channel_complete": "The channeled attack unleashes for {0} damage!",

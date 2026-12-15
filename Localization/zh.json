@@ -22441,7 +22441,7 @@
   "combat.trickster_luck_damage": "诡术师之运！额外{0}点伤害！",
   "combat.trickster_luck_dodge": "诡术师之运！你闪避了攻击！",
   "combat.trickster_luck_stamina": "诡术师之运！你恢复{0}点体力！",
-  "combat.potion_cooldown": "药剂冷却：还剩 {0} 回合！",
+  "combat.potion_cooldown": "药剂冷却（剩余 {0} 回合）",
   "combat.boss_enrage_warning": "首领正在变强...狂暴即将到来！",
   "combat.boss_channeling": "首领正在引导毁灭性攻击！",
   "combat.boss_channel_complete": "引导完成的攻击轰然释放，造成{0}点伤害！",

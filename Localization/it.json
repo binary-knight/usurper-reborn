@@ -22345,7 +22345,7 @@
   "combat.trickster_luck_damage": "Fortuna del Burlone! {0} danni bonus!",
   "combat.trickster_luck_dodge": "Fortuna del Burlone! Schivi l'attacco!",
   "combat.trickster_luck_stamina": "Fortuna del Burlone! Recuperi {0} stamina!",
-  "combat.potion_cooldown": "Cooldown pozione: {0} round rimanenti!",
+  "combat.potion_cooldown": "Pozioni (turni di attesa: {0})",
   "combat.boss_enrage_warning": "Il boss si sta rafforzando... Furia in arrivo!",
   "combat.boss_channeling": "Il boss sta canalizzando un attacco devastante!",
   "combat.boss_channel_complete": "L'attacco canalizzato si scatena per {0} danni!",

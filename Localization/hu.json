@@ -22368,7 +22368,7 @@
   "combat.trickster_luck_damage": "Tréfamester Szerencséje! Bónusz {0} sebzés!",
   "combat.trickster_luck_dodge": "Tréfamester Szerencséje! Kikerülöd a támadást!",
   "combat.trickster_luck_stamina": "Tréfamester Szerencséje! Visszanyersz {0} állóképességet!",
-  "combat.potion_cooldown": "Bájital visszatöltés: {0} kör hátra!",
+  "combat.potion_cooldown": "Bájital ({0} kör múlva)",
   "combat.boss_enrage_warning": "A főnök egyre erősebb... Dühöngés közeleg!",
   "combat.boss_channeling": "A főnök pusztító támadást csatornáz!",
   "combat.boss_channel_complete": "A csatornázott támadás {0} sebzést szabadít ki!",
