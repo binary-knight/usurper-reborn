@@ -1452,24 +1452,37 @@ namespace UsurperRemake.Systems
             }
         }
 
-        public async Task<SaveGameData?> ReadGameData(string playerName)
+        public async Task<SaveGameData?> ReadGameData(string playerName) =>
+            (await ReadSaveSnapshot(playerName))?.Data;
+
+        internal sealed class SaveSnapshot(string key, string original, SaveGameData data)
+        {
+            internal string Key { get; } = key;
+            internal string Original { get; } = original;
+            internal SaveGameData Data { get; } = data;
+        }
+
+        internal async Task<SaveSnapshot?> ReadSaveSnapshot(string playerName)
         {
             try
             {
                 using var connection = OpenConnection();
                 using var cmd = connection.CreateCommand();
                 // ORDER BY LENGTH DESC to prefer the record with actual save data over empty '{}' registration records
-                cmd.CommandText = "SELECT player_data FROM players WHERE LOWER(username) = LOWER(@username) AND is_banned = 0 ORDER BY (username = LOWER(@username)) DESC, LENGTH(player_data) DESC LIMIT 1;";
+                cmd.CommandText = "SELECT username, player_data FROM players WHERE LOWER(username) = LOWER(@username) AND is_banned = 0 ORDER BY (username = LOWER(@username)) DESC, LENGTH(player_data) DESC LIMIT 1;";
                 cmd.Parameters.AddWithValue("@username", playerName);
 
-                var result = await cmd.ExecuteScalarAsync();
-                if (result == null || result == DBNull.Value)
+                string key, json;
+                using (var row = await cmd.ExecuteReaderAsync())
                 {
-                    DebugLogger.Instance.LogDebug("SQL", $"No save data found for '{playerName}'");
-                    return null;
+                    if (!await row.ReadAsync() || row.IsDBNull(1))
+                    {
+                        DebugLogger.Instance.LogDebug("SQL", $"No save data found for '{playerName}'");
+                        return null;
+                    }
+                    key = row.GetString(0);
+                    json = row.GetString(1);
                 }
-
-                var json = (string)result;
                 // Skip empty registration records
                 if (json == "{}" || string.IsNullOrWhiteSpace(json))
                 {
@@ -1492,12 +1505,37 @@ namespace UsurperRemake.Systems
                 }
 
                 DebugLogger.Instance.LogDebug("SQL", $"Loaded game data for '{playerName}' (v{saveData.Version})");
-                return saveData;
+                return new SaveSnapshot(key, json, saveData);
             }
             catch (Exception ex)
             {
                 DebugLogger.Instance.LogSystemError("SQL", $"Failed to read game data: {ex.Message}", ex.StackTrace);
                 return null;
+            }
+        }
+
+        // The editor can remain open for several prompts. Compare and update in
+        // one statement, without holding a lock while waiting for console input.
+        // Neither a stale edit nor a deleted character may become a new save.
+        internal async Task<bool> TrySavePlayerEdit(SaveSnapshot edit)
+        {
+            if (SessionContext.Current?.IsRageKilled == true || RageEventErasedUsernames.ContainsKey(edit.Key.ToLower()))
+                return false;
+            try
+            {
+                using var connection = OpenConnection();
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = @"UPDATE players SET player_data = @data
+                    WHERE username = @key COLLATE BINARY AND is_banned = 0 AND player_data = @original;";
+                cmd.Parameters.AddWithValue("@key", edit.Key);
+                cmd.Parameters.AddWithValue("@original", edit.Original);
+                cmd.Parameters.AddWithValue("@data", JsonSerializer.Serialize(edit.Data, jsonOptions));
+                return await cmd.ExecuteNonQueryAsync() == 1;
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Instance.LogSystemError("SQL", $"Failed to save player edit: {ex.Message}", ex.StackTrace);
+                return false;
             }
         }
 

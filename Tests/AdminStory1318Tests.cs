@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Data.Sqlite;
 using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake;
@@ -22,6 +23,65 @@ public partial class CA140Carries
         var session = new PlayerSession(PlayerName, "Web", null!, Stream.Null, null!, null!, default) { IsInGame = true };
         typeof(PlayerSession).GetProperty("Context")!.SetValue(session, ctx);
         return session;
+    }
+
+    [Theory]
+    [InlineData("unchanged")]
+    [InlineData("logout")]
+    [InlineData("removed")]
+    [InlineData("banned")]
+    public async Task AdminSave1318_OnlyTheOriginalSaveCanBeUpdated(string between)
+    {
+        FreshProcess();
+        var db = new SqlSaveBackend(DbPath);
+        var save = SaveWithSettings();
+        save.Player.Gold = 17;
+        Assert.True(await db.WriteGameData(PlayerName, save));
+        if (between == "logout") await db.RegisterOnline(PlayerName, PlayerName, "Inn");
+
+        // The update runs after the new value was typed but before the editor reads S.
+        bool changed = false;
+        using var input = new LineStream(new[] { "3", "250", "S", "", "Q", "Y" }, line =>
+        {
+            if (line != 2 || between == "unchanged") return;
+            if (between == "logout")
+            {
+                save.Player.BankGold = 125;
+                Assert.True(db.WriteGameData(PlayerName, save).GetAwaiter().GetResult());
+                db.UnregisterOnline(PlayerName).GetAwaiter().GetResult();
+            }
+            else
+            {
+                using var conn = new SqliteConnection($"Data Source={DbPath}");
+                conn.Open();
+                using var update = conn.CreateCommand();
+                update.CommandText = between == "removed"
+                    ? "DELETE FROM players WHERE username = @key"
+                    : "UPDATE players SET is_banned = 1 WHERE username = @key";
+                update.Parameters.AddWithValue("@key", PlayerName);
+                Assert.Equal(1, update.ExecuteNonQuery());
+            }
+            changed = true;
+        });
+        using var output = new MemoryStream();
+        var terminal = new TerminalEmulator(input, output);
+        await new OnlineAdminConsole(terminal, db).EditPlayer(PlayerName.ToUpperInvariant());
+        terminal.StreamWriterInternal?.Flush();
+        Assert.Equal(between != "unchanged", changed);
+        if (between == "banned") await db.UnbanPlayer(PlayerName);
+        var after = await db.ReadGameData(PlayerName);
+        if (between == "removed") Assert.Null(after);
+        else
+        {
+            Assert.Equal(changed ? 17 : 250, after!.Player.Gold);
+            if (between == "logout")
+            {
+                Assert.False(await db.IsPlayerOnline(PlayerName));
+                Assert.Equal(125, after.Player.BankGold);
+            }
+        }
+        if (changed)
+            Assert.Contains(Loc.Get("sysop.player_edit_failed"), System.Text.Encoding.UTF8.GetString(output.ToArray()));
     }
 
     [Theory]

@@ -5253,6 +5253,7 @@
   "armor_shop.autobuy_plan_options": "  [Y] Compra tutto   [P] Scegli slot per slot   [C] Annulla",
   "healer.rehab_program": "Programma di Riabilitazione dalla Dipendenza",
   "main_street.load_save": "CARICA UN SALVATAGGIO DIVERSO",
+  "sysop.player_edit_failed": "Modifica non salvata. Riapri il personaggio e controlla le modifiche.",
   "sysop.console_header": "C O N S O L E   S Y S O P",
   "sysop.danger_reset": "!!! PERICOLO: RESET DEL GIOCO !!!",
   "sysop.new_version": "NUOVA VERSIONE DISPONIBILE",

@@ -5253,6 +5253,7 @@
   "armor_shop.autobuy_plan_options": "  [Y] Tout acheter   [P] Choisir emplacement par emplacement   [C] Annuler",
   "healer.rehab_program": "Programme de Réhabilitation contre la Dépendance",
   "main_street.load_save": "CHARGER UNE AUTRE SAUVEGARDE",
+  "sysop.player_edit_failed": "Échec de l’enregistrement. Rouvrez le personnage et vérifiez les changements.",
   "sysop.console_header": "C O N S O L E   S Y S O P",
   "sysop.danger_reset": "!!! DANGER : RÉINITIALISATION DU JEU !!!",
   "sysop.new_version": "NOUVELLE VERSION DISPONIBLE",

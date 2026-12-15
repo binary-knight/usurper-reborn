@@ -746,8 +746,8 @@ namespace UsurperRemake.Systems
         internal async Task EditPlayer(string username)
         {
             // Load the save data
-            var saveData = await backend.ReadGameData(username);
-            if (saveData?.Player == null)
+            var snapshot = await backend.ReadSaveSnapshot(username);
+            if (snapshot?.Data.Player == null)
             {
                 terminal.SetColor("red");
                 terminal.WriteLine($"No save data found for '{username}'.");
@@ -765,6 +765,7 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine("");
             }
 
+            var saveData = snapshot.Data;
             var player = saveData.Player;
             var storyEdits = new StoryEdits();
             bool playerEdited = false;
@@ -921,8 +922,7 @@ namespace UsurperRemake.Systems
                             await Pacing.Wait(1000);
                             break;
                         }
-                        saveData.Player = player;
-                        var success = await backend.WriteGameData(username.ToLower(), saveData);
+                        var success = await backend.TrySavePlayerEdit(snapshot);
                         if (success)
                         {
                             terminal.SetColor("green");
@@ -942,7 +942,7 @@ namespace UsurperRemake.Systems
                         else
                         {
                             terminal.SetColor("red");
-                            terminal.WriteLine("Failed to save changes!");
+                            UIHelper.WriteRow(terminal, Loc.Get("sysop.player_edit_failed"));
                         }
                         await ReadInput(Loc.Get("ui.press_enter"));
                         return;

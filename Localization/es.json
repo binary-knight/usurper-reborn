@@ -5253,6 +5253,7 @@
   "armor_shop.autobuy_plan_options": "  [Y] Comprar todo   [P] Elegir ranura por ranura   [C] Cancelar",
   "healer.rehab_program": "Programa de Rehabilitación de Adicciones",
   "main_street.load_save": "CARGAR OTRA PARTIDA",
+  "sysop.player_edit_failed": "No se guardó la edición. Vuelve a abrir el personaje y revisa los cambios.",
   "sysop.console_header": "C O N S O L A   D E L   S Y S O P",
   "sysop.danger_reset": "¡¡¡ PELIGRO: REINICIO DEL JUEGO !!!",
   "sysop.new_version": "NUEVA VERSIÓN DISPONIBLE",

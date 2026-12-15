@@ -5261,6 +5261,7 @@
   "armor_shop.autobuy_plan_options": "  [Y] Mind megveszem   [P] Helyenként választok   [C] Mégse",
   "healer.rehab_program": "Függőségi Rehabilitációs Program",
   "main_street.load_save": "MÁSIK MENTÉS BETÖLTÉSE",
+  "sysop.player_edit_failed": "A mentés sikertelen. Nyisd meg újra a karaktert, és nézd meg a változásokat.",
   "sysop.console_header": "R E N D S Z E R G A Z D A   K O N Z O L",
   "sysop.danger_reset": "!!! VESZÉLY: JÁTÉK RESET !!!",
   "sysop.new_version": "ÚJ VERZIÓ ELÉRHETŐ",

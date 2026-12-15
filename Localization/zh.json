@@ -5480,6 +5480,7 @@
   "armor_shop.autobuy_plan_options": "  [Y] 全部购买   [P] 逐槽挑选   [C] 取消",
   "healer.rehab_program": "戒瘾康复计划",
   "main_street.load_save": "载入其他存档",
+  "sysop.player_edit_failed": "修改未保存。请重新打开角色，查看数据是否有变化。",
   "sysop.console_header": "系 统 管 理 控 制 台",
   "sysop.danger_reset": "!!! 危险：重置游戏 !!!",
   "sysop.new_version": "有新版本可用",
