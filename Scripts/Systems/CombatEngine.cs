@@ -15396,6 +15396,11 @@ public partial class CombatEngine
                     return (action, false);
 
                 case "I":
+                    if (BossPotionWait(player) is string wait)
+                    {
+                        terminal.WriteLine(wait, "yellow");
+                        continue;
+                    }
                     // Check if player can use any potions
                     bool hasHealPots = player.Healing > 0 && player.HP < player.MaxHP;
                     bool hasManaPots = player.ManaPotions > 0 && player.Mana < player.MaxMana;
@@ -33666,17 +33671,28 @@ public partial class CombatEngine
                 // The full response window starts at the prompt, after rendering the menu.
                 int seconds = GameConfig.GroupCombatInputTimeoutSeconds;
                 var elapsed = System.Diagnostics.Stopwatch.StartNew();
-                terminal.SetFollowerPrompt(() =>
+                string Prompt()
                 {
                     int left = Math.Max(0, seconds - (int)elapsed.Elapsed.TotalSeconds);
                     return Loc.GetIn(remoteLang, "combat.group_turn_prompt", left);
-                });
+                }
+                terminal.SetFollowerPrompt(Prompt);
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
                 string input;
                 try
                 {
-                    input = await channel.Reader.ReadAsync(cts.Token);
+                    // Keep the original deadline when a potion is not ready.
+                    // The player can still choose another action for this turn.
+                    while (true)
+                    {
+                        cts.Token.ThrowIfCancellationRequested();
+                        input = await channel.Reader.ReadAsync(cts.Token);
+                        if (!input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
+                            || BossPotionWait(teammate) is not string wait) break;
+                        terminal.WriteLine(wait, "yellow");
+                        terminal.SetFollowerPrompt(Prompt);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
