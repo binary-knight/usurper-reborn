@@ -52,6 +52,26 @@ public partial class CA140Carries
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public void StaleVitals1318_AbsentOrFallenCompanionsKeepTheirLastRecordedHealthAndMana(bool recruited, bool dead)
+    {
+        var system = CompanionSystem.Instance;
+        var member = RecoveryMember();
+        var wrapper = Rebuilt();
+        wrapper.HP = 75;
+        wrapper.Mana = 19;
+        system.SyncCompanionVitals(wrapper);
+        member.IsRecruited = recruited;
+        member.IsDead = dead;
+        wrapper.HP = 95;
+        wrapper.Mana = 35;
+        system.SyncCompanionVitals(wrapper);
+        Assert.Equal(75, system.GetCompanionHP(member.Id));
+        Assert.Equal(19, member.CurrentMana);
+    }
+
+    [Theory]
     [InlineData("RestInRoom", 4, true)]
     [InlineData("RestInRoom", 4, false)]
     [InlineData("RestSpotEncounter", 3, true)]

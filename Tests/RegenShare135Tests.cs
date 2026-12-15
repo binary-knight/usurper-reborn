@@ -74,13 +74,25 @@ public class RegenShare135Tests
     [Fact]
     public void T3_Companion_With20Regen_Heals20_AndIsSynced()
     {
-        var comp = Member(companion: true);
-        comp.CompanionId = CompanionId.Lyris;
-        Wear(comp, EquipmentSlot.Body, 20, 0);
-        RoundEnd(Engine(comp), Leader(100, 100));
-        comp.HP.Should().Be(520);
-        var map = (Dictionary<CompanionId, int>)typeof(CompanionSystem).GetField("companionCurrentHP", F)!.GetValue(CompanionSystem.Instance)!;
-        map[CompanionId.Lyris].Should().Be(520, "the companion's HP is synced to CompanionSystem");
+        // Use a real recruit. A stale wrapper for an absent companion must not update their record.
+        var fallback = typeof(CompanionSystem).GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var original = fallback.GetValue(null);
+        try
+        {
+            var system = new CompanionSystem();
+            var record = system.GetCompanion(CompanionId.Lyris)!;
+            record.IsRecruited = true;
+            record.BaseStats.HP = 600;
+            system.ActivateCompanion(record.Id).Should().BeTrue();
+            var comp = Member(companion: true);
+            comp.CompanionId = record.Id;
+            Wear(comp, EquipmentSlot.Body, 20, 0);
+            RoundEnd(Engine(comp), Leader(100, 100));
+            comp.HP.Should().Be(520);
+            system.GetCompanionHP(record.Id).Should().Be(520, "the companion's HP is synced to CompanionSystem");
+            system.GetCompanionsAsCharacters().Should().ContainSingle().Which.HP.Should().Be(520);
+        }
+        finally { fallback.SetValue(null, original); }
     }
 
     [Fact]
