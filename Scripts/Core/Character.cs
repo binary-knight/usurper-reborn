@@ -1344,13 +1344,12 @@ public class Character
     /// <summary>
     /// v0.61.1 Beast Taming: Marsh Toad active pet = 25% chance to fully resist
     /// an incoming poison application. Returns true if the resist fired -- caller
-    /// should skip the poison-apply in that case. Static Random for the roll;
-    /// callers don't need to inject one.
+    /// should skip the poison application in that case.
     /// </summary>
-    public bool TryResistPoison()
+    public bool TryResistPoison(Random? rolls = null)
     {
         if (!HasActivePet("marsh_toad")) return false;
-        return Random.Shared.Next(100) < 25;
+        return (rolls ?? Random.Shared).Next(100) < 25;
     }
     public DateTime LastPartnerBondingUtc { get; set; } = DateTime.MinValue;  // v0.57.7: Wall-clock gate on Home "quality time with partner" rewards (XP/HP/Mana). Shared across dinner/walk/cuddle — one bonding event per 20 real hours. Rage reported "romantic dinner is infinite XP" — was looping Level*50 with no cooldown.
     public List<DyingMessageSaveData> DyingMessages { get; set; } = new();   // 1.3.10: dying wish messages the player promised to deliver (NPCPetitionSystem)

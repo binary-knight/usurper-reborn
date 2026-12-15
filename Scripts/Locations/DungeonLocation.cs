@@ -5527,6 +5527,39 @@ public class DungeonLocation : BaseLocation
         return passed;
     }
 
+    // The room trap and the exploration event use the same roll and receipts.
+    // A successful save only blocks this application. Prior poison keeps ticking.
+    private void PoisonDarts(Character player)
+    {
+        int damage = ApplyTrapResistBuff(player, currentDungeonLevel * 2 + dungeonRandom.Next(8));
+        bool resisted = TrapMitigationCheck(player, player.Constitution, "ui.stat_constitution");
+        if (resisted) damage /= 2;
+        long before = player.HP;
+        player.HP = Math.Max(1, before - damage);
+        long lost = Math.Max(0, before - player.HP);
+        string name = player.Name2;
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.trap_darts", lost), "red");
+        BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_trap_darts", name, lost)}\u001b[0m");
+
+        if (resisted)
+        {
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.dart_resist"), "bright_green");
+            BroadcastDungeonEvent(lang => $"\u001b[32m  {Loc.GetIn(lang, "dungeon.bc_darts_resisted", name)}\u001b[0m");
+        }
+        else if (player.TryResistPoison(dungeonRandom))
+        {
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.toad_resist_poison"), "bright_green");
+            BroadcastDungeonEvent(lang => $"\u001b[32m  {Loc.GetIn(lang, "dungeon.bc_darts_toad", name)}\u001b[0m");
+        }
+        else
+        {
+            player.Poison = Math.Max(player.Poison, 1);
+            player.PoisonTurns = Math.Max(player.PoisonTurns, 5 + currentDungeonLevel / 5);
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.chest_poisoned"), "magenta");
+            BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_darts_poisoned", name)}\u001b[0m");
+        }
+    }
+
     /// <summary>
     /// Trigger a trap when entering a room
     /// </summary>
@@ -5572,24 +5605,7 @@ public class DungeonLocation : BaseLocation
                 break;
 
             case 1:
-                var dartDmg = currentDungeonLevel * 2 + dungeonRandom.Next(8);
-                dartDmg = ApplyTrapResistBuff(player, dartDmg);
-                bool dartShrugged = TrapMitigationCheck(player, player.Constitution, "ui.stat_constitution");
-                if (dartShrugged) dartDmg /= 2;
-                player.HP = Math.Max(1, player.HP - dartDmg);
-                // A passed Constitution check throws off the venom outright; otherwise
-                // the Marsh Toad pet (v0.61.1) still gets its own absorb roll.
-                if (dartShrugged || player.TryResistPoison())
-                {
-                    terminal.WriteLine(Loc.Get("dungeon.toad_resist_poison"), "bright_green");
-                }
-                else
-                {
-                    player.Poison = Math.Max(player.Poison, 1);
-                    player.PoisonTurns = Math.Max(player.PoisonTurns, 5 + currentDungeonLevel / 5);
-                }
-                terminal.WriteLine(Loc.Get("dungeon.trap_darts", dartDmg));
-                BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_trap_darts", player!.Name2, dartDmg)}\u001b[0m");
+                PoisonDarts(player);
                 break;
 
             case 2:
@@ -9807,25 +9823,9 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.trap_fall_damage", fallDmg), "red");
                 break;
             case 1:
-                terminal.WriteLine(Loc.Get("dungeon.trap_poison_darts"), "white");
-                var dartDmg = currentDungeonLevel * 2 + dungeonRandom.Next(8);
-                dartDmg = ApplyTrapResistBuff(currentPlayer, dartDmg);
-                bool dartShrugged2 = TrapMitigationCheck(currentPlayer, currentPlayer.Constitution, "ui.stat_constitution");
-                if (dartShrugged2) dartDmg /= 2;
-                currentPlayer.HP = Math.Max(1, currentPlayer.HP - dartDmg);
-                // A passed Constitution check throws off the venom outright; otherwise
-                // the Marsh Toad pet (v0.61.1) still gets its own absorb roll.
-                if (dartShrugged2 || currentPlayer.TryResistPoison())
-                {
-                    terminal.WriteLine(Loc.Get("dungeon.toad_resist_poison"), "bright_green");
-                }
-                else
-                {
-                    currentPlayer.Poison = Math.Max(currentPlayer.Poison, 1);
-                    currentPlayer.PoisonTurns = Math.Max(currentPlayer.PoisonTurns, 5 + currentDungeonLevel / 5);
-                    terminal.WriteLine(Loc.Get("dungeon.trap_dart_damage_poisoned", dartDmg), "magenta");
-                }
+                PoisonDarts(currentPlayer);
                 break;
+
             case 2:
                 terminal.WriteLine(Loc.Get("dungeon.trap_rune_explodes"), "bright_magenta");
                 var runeDmg = currentDungeonLevel * 5 + dungeonRandom.Next(15);
@@ -16368,10 +16368,10 @@ public class DungeonLocation : BaseLocation
 
             case 2: // Ghostly message
                 terminal.WriteLine(Loc.Get("dungeon.ghost_appears_room"), "white");
-                terminal.WriteLine(Loc.Get("dungeon.ghost_seek_chamber"), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.ghost_find_seek"), "yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_seek_chamber"), "yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_find_seek"), "yellow");
                 await Pacing.Wait(1500);
-                terminal.WriteLine(Loc.Get("dungeon.ghost_points"), "gray");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_points"), "gray");
                 break;
 
             case 3: // Random teleport

@@ -89,7 +89,7 @@ The evade chance is Agility / 3, at most 75%, minus 1 point per 5 floors. Assass
 A trap you do not evade is one of six with equal weight. Most then allow a follow up check on a stat: that stat / 3, at most 70%, minus 1 point per 6 floors, kept between 5% and 80%. The Outskirts Prison buff halves the pit, dart and fire damage before that check.
 
 - **Pit:** floor x 3 + 0 to 9 damage; an Agility check halves it.
-- **Poison darts:** floor x 2 + 0 to 7 damage and poison for 5 + floor / 5 rounds; a Constitution check halves the damage and stops the poison, and resisting poison also stops it.
+- **Poison darts:** floor x 2 + 0 to 7 damage and poison for 5 + floor / 5 rounds; a Constitution check halves the damage and stops the poison, and resisting poison also stops it. On a failed check an active Marsh Toad has a 25% chance to stop this dose. Neither defense cures earlier poison. The party sees the HP lost and whether the venom took effect.
 - **Fire:** floor x 4 + 0 to 11 damage; a Dexterity check halves it.
 - **Acid:** destroys a tenth of the gold you carry, at most floor x 150; a Dexterity check halves the loss.
 - **Curse:** drains the least of floor x 50, 5% of your experience (at least 50) and your level x 25 experience. Constitution lowers the drain by Constitution percent, at most 40%, and the drain is at least 10. A Wisdom check cancels it.
@@ -182,7 +182,7 @@ A stranger event is one of five with equal weight.
 
 ## Mystery events
 
-A mystery event is one of five with equal weight: a vision that reveals the whole floor map, a time shift worth 22 x floor^1.5 experience (1,967 on floor 20), a ghostly message, a teleport to a random room on the floor, or a shower of floor x 100 + 0 to 499 gold (2,000 to 2,499 on floor 20).
+A mystery event is one of five with equal weight: a vision that reveals the whole floor map, a time shift worth 22 x floor^1.5 experience (1,967 on floor 20), a ghost's memory of the chamber of bones, a teleport to a random room on the floor, or a shower of floor x 100 + 0 to 499 gold (2,000 to 2,499 on floor 20).
 
 ## Floor themes and special rooms
 
