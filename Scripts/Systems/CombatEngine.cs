@@ -11429,8 +11429,6 @@ public partial class CombatEngine
     private async Task DisplayEquipmentDrop(Item lootItem, Monster monster, Character player)
     {
         var lootBroadcastSb = new LocalizedLines();
-        var rarity = LootGenerator.GetItemRarity(lootItem);
-        string rarityColor = LootGenerator.GetRarityColor(rarity);
 
         // v0.65.2 (co-op feedback): make it unmistakable WHO earns a group drop. A
         // follower reported it "wasn't clear if loot was earned by the follower" and
@@ -11447,17 +11445,18 @@ public partial class CombatEngine
 
         await RenderEquipment(lootItem, monster, player, lootBroadcastSb);
 
-        // Broadcast loot details to group followers (in-dungeon only — town members skip),
-        // labeled with the recipient so OTHER followers know whose drop it is, not theirs.
+        // The leader and the claimant get a direct display. Only observers need the
+        // queued announcement, which could otherwise arrive after the choice prompt.
+        void NotifyLootObservers(Func<string, string> build)
         {
             var ctx = SessionContext.Current;
-            var lootGroup = ctx != null ? GroupSystem.Instance?.GetGroupFor(ctx.Username) : null;
-            if (lootGroup != null)
-            {
-                GroupSystem.Instance!.BroadcastToAllGroupSessionsLocalized(lootGroup,
-                    lang => GroupLootMessage(lang, recipientName, lootBroadcastSb), excludeUsername: ctx!.Username, inDungeonOnly: true);
-            }
+            var group = ctx != null ? GroupSystem.Instance?.GetGroupFor(ctx.Username) : null;
+            if (group != null)
+                GroupSystem.Instance!.BroadcastToAllGroupSessionsLocalized(group, build,
+                    excludeUsername: ctx!.Username, inDungeonOnly: true,
+                    alsoExcludeUsername: isGroupDrop ? player.GroupPlayerUsername : null);
         }
+        NotifyLootObservers(lang => GroupLootMessage(lang, recipientName, lootBroadcastSb));
 
         // GROUP LOOT: Round-robin — primary recipient gets first dibs
         // If the round-robin recipient is a grouped follower, prompt them via RemoteTerminal
@@ -11474,38 +11473,19 @@ public partial class CombatEngine
             // Show loot details on the follower's terminal
             var followerTerm = player.RemoteTerminal;
             string followerLang = LanguageOf(player);   // v1.2.2: the lines on followerTerm are in their language
+            followerTerm.FlushIncomingMessages();
             followerTerm.SetColor("bright_yellow");
             followerTerm.WriteLine("");
-            followerTerm.WriteLine(GameConfig.ScreenReaderMode ? Loc.GetIn(followerLang, "combat.loot_drop_from_sr", MonsterNames.Display(monster)) : Loc.GetIn(followerLang, "combat.loot_drop_from", MonsterNames.Display(monster)));
+            followerTerm.WriteLine(Loc.GetIn(followerLang, player.ScreenReaderMode ? "combat.loot_drop_from_sr" : "combat.loot_drop_from",
+                MonsterNames.DisplayIn(followerLang, monster)));
             // Reassure the follower this drop is theirs to earn (co-op feedback).
             followerTerm.SetColor("bright_green");
             followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_yours_to_claim"));
+            // Reuse the detailed group description, including bonuses and shield stats.
+            followerTerm.WriteRawAnsi(lootBroadcastSb.Render(followerLang).ReplaceLineEndings("\r\n"));
             if (lootItem.IsIdentified)
-            {
-                followerTerm.SetColor(rarityColor);
-                followerTerm.WriteLine($"  {ItemNames.DisplayIn(followerLang, lootItem)}");
-                followerTerm.SetColor("white");
-                if (lootItem.Type == global::ObjType.Weapon)
-                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_attack_power", lootItem.Attack));
-                else
-                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_armor_power", lootItem.Armor));
-                followerTerm.SetColor("yellow");
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_value", $"{lootItem.Value:N0}"));
-            }
-            else
-            {
-                string unidName = LootGenerator.GetUnidentifiedNameIn(followerLang, lootItem);
-                followerTerm.SetColor("magenta");
-                followerTerm.WriteLine($"  {unidName}");
-                followerTerm.SetColor("gray");
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_unidentified"));
-            }
+                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_value", $"{lootItem.Value:N0}"), "yellow");
 
-            // Check class AND level restrictions for the follower (v0.57.17).
-            // The manual render block above doesn't reuse RenderEquipment, so it
-            // also doesn't surface the MinLevel warning the leader sees — explicitly
-            // emit one here when the item is over the follower's level so the [E]
-            // option being missing has an obvious explanation.
             bool followerCanUse = true;
             string? followerCantUseReason = null;
             if (lootItem.IsIdentified)
@@ -11533,33 +11513,30 @@ public partial class CombatEngine
                 followerTerm.WriteLine("");
             }
 
-            // Build prompt options
-            if (lootItem.IsIdentified && followerCanUse)
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_option"));
-            followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_take_option"));
-            followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_pass_option"));
-            followerTerm.WriteLine("");
+            void ShowLootOptions()
+            {
+                if (lootItem.IsIdentified && followerCanUse)
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_option"));
+                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_take_option"));
+                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_pass_option"));
+                followerTerm.WriteLine("");
+            }
 
             // Read input with a 30-second timeout via CombatInputChannel
             // (GroupFollowerLoop forwards input here when IsAwaitingCombatInput is set)
             string followerChoice = "P";
             try
             {
-                followerTerm.Write(Loc.GetIn(followerLang, "ui.your_choice"));
-
-                // Use the combat input channel so GroupFollowerLoop forwards input to us
-                if (player.CombatInputChannel != null)
+                if (player.CombatInputChannel is { } lootChannel)
                 {
-                    // v0.65.2: drain stale buffered input first so this read matches THIS
-                    // loot prompt, not a leftover keypress from a previous prompt (the
-                    // shift bug that made loot claims intermittently "not recognized" and
-                    // auto-pass). Safe -- the real response cannot have arrived yet.
-                    while (player.CombatInputChannel.Reader.TryRead(out _)) { }
+                    while (lootChannel.Reader.TryRead(out _)) { }
                     player.IsAwaitingCombatInput = true;
-                    using var cts = new System.Threading.CancellationTokenSource(30000);
                     try
                     {
-                        followerChoice = (await player.CombatInputChannel.Reader.ReadAsync(cts.Token)).ToUpper();
+                        ShowLootOptions();
+                        followerTerm.SetFollowerPrompt(() => Loc.GetIn(followerLang, "ui.your_choice"));
+                        using var cts = new System.Threading.CancellationTokenSource(30000);
+                        followerChoice = (await lootChannel.Reader.ReadAsync(cts.Token)).ToUpper();
                         if (followerChoice == "L") followerChoice = "P";
                         bool validChoice = followerChoice == "T" || followerChoice == "P"
                             || (followerChoice == "E" && lootItem.IsIdentified && followerCanUse);
@@ -11577,12 +11554,15 @@ public partial class CombatEngine
                     }
                     finally
                     {
+                        followerTerm.SetFollowerPrompt(null);
                         player.IsAwaitingCombatInput = false;
                     }
                 }
                 else
                 {
                     // Fallback for non-grouped or missing channel
+                    ShowLootOptions();
+                    followerTerm.Write(Loc.GetIn(followerLang, "ui.your_choice"));
                     var inputTask = followerTerm.GetKeyInput();
                     var completed = await Task.WhenAny(inputTask, Task.Delay(30000));
                     // v1.1.1: a follower whose connection dropped now faults the read instead of
@@ -11609,6 +11589,13 @@ public partial class CombatEngine
             }
             catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[DisplayEquipmentDrop] Follower loot input failed: {ex.Message}"); followerChoice = "P"; }
 
+            void ReportChoice(string key)
+            {
+                UIHelper.WriteRow(terminal, Loc.Get(key, recipientName, LootGenerator.GetUnidentifiedName(lootItem)));
+                NotifyLootObservers(lang => GroupLineWrapped(lang, "\u001b[36m", key, recipientName,
+                    LootGenerator.GetUnidentifiedNameIn(lang, lootItem)));
+            }
+
             if (followerChoice == "E" && lootItem.IsIdentified && followerCanUse)
             {
                 var equipResult = ConvertLootItemToEquipment(lootItem);
@@ -11621,7 +11608,7 @@ public partial class CombatEngine
                         followerTerm.SetColor("green");
                         followerTerm.WriteLine(equipMsg);
                         terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("combat.loot_teammate_equips", recipientName, ItemNames.Display(lootItem)));
+                        ReportChoice("combat.loot_teammate_equips");
                     }
                     else
                     {
@@ -11629,7 +11616,7 @@ public partial class CombatEngine
                         followerTerm.SetColor("yellow");
                         followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("combat.loot_teammate_takes", recipientName, ItemNames.Display(lootItem)));
+                        ReportChoice("combat.loot_teammate_takes");
                     }
                 }
                 await Pacing.Wait(GetCombatDelay(1500));
@@ -11642,7 +11629,7 @@ public partial class CombatEngine
                 string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(followerLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(followerLang, lootItem);
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_added_inventory", invName));
                 terminal.SetColor("cyan");
-                terminal.WriteLine(Loc.Get("combat.loot_teammate_takes", recipientName, ItemNames.Display(lootItem)));
+                ReportChoice("combat.loot_teammate_takes");
                 await Pacing.Wait(GetCombatDelay(1500));
                 return;
             }
@@ -11652,7 +11639,7 @@ public partial class CombatEngine
                 followerTerm.SetColor("gray");
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_you_pass"));
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("combat.loot_teammate_passes", recipientName, ItemNames.Display(lootItem)));
+                ReportChoice("combat.loot_teammate_passes");
 
                 bool itemTaken = false;
 
@@ -13559,7 +13546,7 @@ public partial class CombatEngine
         EndRow();
 
         // Show teammate status if we have teammates
-        if (currentTeammates != null && currentTeammates.Count > 0)
+        if (!player.IsGroupedPlayer && currentTeammates != null && currentTeammates.Count > 0)
         {
             terminal.SetColor("bright_cyan");
             terminal.WriteLine("╠══════════════════════════════════════════════════════════╣");
@@ -13770,7 +13757,7 @@ public partial class CombatEngine
         }
 
         // Show teammate status (one line each, compact)
-        if (currentTeammates != null && currentTeammates.Count > 0)
+        if (!player.IsGroupedPlayer && currentTeammates != null && currentTeammates.Count > 0)
         {
             var aliveTeammates = currentTeammates.Where(t => t.IsAlive).ToList();
             if (aliveTeammates.Count > 0)
@@ -13912,7 +13899,7 @@ public partial class CombatEngine
         }
 
         // Teammates
-        if (currentTeammates != null && currentTeammates.Count > 0)
+        if (!player.IsGroupedPlayer && currentTeammates != null && currentTeammates.Count > 0)
         {
             terminal.WriteLine("");
             terminal.SetColor("gray");
@@ -33522,21 +33509,24 @@ public partial class CombatEngine
         // 1.3.9: the follower's own client gets their vitals as their turn opens, as the leader's does at its prompt
         UsurperRemake.Server.GmcpBridge.EmitVitalsToFollower(teammate);
 
-        // Announce this player's turn to the leader (on their terminal) and other followers
-        AnnounceGroupedPlayerTurn(teammate, result);
-
-        // Swap terminal to follower's BEFORE display so full combat UI renders on their screen
         var savedTerminal = terminal;
         var savedPlayer = currentPlayer;
-        // v1.2.4: everything drawn during the follower's turn is in the follower's language; the leader's
-        // session language is not written, and the scope ends with the method (after the finally below)
-        using var followerLanguage = Loc.RenderLanguage(remoteLang);
         try
         {
+            // Accept responses from the moment the turn is announced. A fast reply
+            // during the menu must not be discarded as stale input after rendering.
+            while (channel.Reader.TryRead(out _)) { }
+            teammate.IsAwaitingCombatInput = true;
+            AnnounceGroupedPlayerTurn(teammate, result);
+            // Group events arrive on a queue while the turn screen is written directly.
+            // Deliver the previous action and this turn's marker before drawing the menu.
+            remoteTerminal.FlushIncomingMessages();
+
+            using var followerLanguage = Loc.RenderLanguage(remoteLang);
             terminal = remoteTerminal;
             currentPlayer = teammate;
 
-            // Show the full combat display — same as what the leader sees
+            // The party row replaces the leader's Allies box on a follower's screen.
             DisplayCombatStatus(monsters, teammate);
             // v0.65.2 (co-op feedback): the follower's combat HUD omitted the LEADER's HP
             // (the leader is the combat owner, not in currentTeammates). Show a compact
@@ -33553,6 +33543,7 @@ public partial class CombatEngine
                 (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0));
             var classInfo = GetClassSpecificActions(teammate);
             var miracleOffered = MiracleOffered(teammate, monsters, result);   // 1.2.0 Temple gods piece 5: each follower's own
+
             if (DoorMode.IsInDoorMode || GameConfig.CompactMode)
             {
                 ShowDungeonCombatMenuBBS(teammate, hasTeammatesNeedingAid, canHealAlly, classInfo, isFollower: true, miracle: miracleOffered);
@@ -33615,22 +33606,18 @@ public partial class CombatEngine
                 terminal.WriteLine($"  {Loc.Get("combat.follower_heal_target_hint")}");
             }
 
-            // v0.65.2: drain any stale buffered input so this read matches THIS prompt.
-            // The bounded(1) channel plus the per-prompt flag could otherwise leave a
-            // leftover keypress that gets consumed first, shifting every later read by
-            // one (the intermittent "command not recognized" / loot-auto-passed bug).
-            // The follower's real response cannot have arrived in the microseconds since
-            // the menu was written, so this only discards genuinely stale input.
-            while (channel.Reader.TryRead(out _)) { }
-            // Signal the follower loop that we need combat input
-            teammate.IsAwaitingCombatInput = true;
-
             CombatAction action;
             try
             {
-                // Read input from channel (follower loop forwards keystrokes from their stream)
-                using var cts = new CancellationTokenSource(
-                    TimeSpan.FromSeconds(GameConfig.GroupCombatInputTimeoutSeconds));
+                // The full response window starts at the prompt, after rendering the menu.
+                int seconds = GameConfig.GroupCombatInputTimeoutSeconds;
+                var elapsed = System.Diagnostics.Stopwatch.StartNew();
+                terminal.SetFollowerPrompt(() =>
+                {
+                    int left = Math.Max(0, seconds - (int)elapsed.Elapsed.TotalSeconds);
+                    return Loc.GetIn(remoteLang, "combat.group_turn_prompt", left);
+                });
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
                 string input;
                 try
@@ -33655,6 +33642,7 @@ public partial class CombatEngine
             }
             finally
             {
+                terminal.SetFollowerPrompt(null);
                 teammate.IsAwaitingCombatInput = false;
             }
 
@@ -33727,6 +33715,7 @@ public partial class CombatEngine
         }
         finally
         {
+            teammate.IsAwaitingCombatInput = false; // also close a menu interrupted during rendering
             terminal = savedTerminal;
             currentPlayer = savedPlayer;
         }
@@ -34555,24 +34544,27 @@ public partial class CombatEngine
     /// </summary>
     internal static string CapturedInLanguage(LocRecording? recording, string captured, string lang, string name)
     {
-        // v1.2.4: English and unrecorded captures read as before: English, "You attack" made "Name attacks"
-        // 1.2.8: the to-hit roll line opens with a bracket, out of reach of the "You verb" rule: it takes its key's third person form
-        string english = ConvertToThirdPerson(recording?.Render(captured, "en", (key, args) => BracketedThirdPersonLine("en", key, name, args)) ?? captured, name);
+        // The actor can be the target ("attacks you") or the owner ("your shield").
+        // Use the same named forms in English as in every other reader's language.
         if (recording == null) return ConvertToThirdPerson(captured, name);
-        if (lang == "en") return english;
+        string englishThird = recording.Render(captured, "en", (key, args) => ThirdPersonLine("en", key, name, args));
+        string english = ConvertToThirdPerson(englishThird, name);
+        if (lang == "en") return WrapCapture(english);
 
         // Another language: a line with a third person key reads in the reader's language; any other line
         // that is second person in English ("you", "your") falls back to the English third person line,
         // so a reader never sees "you" meaning another player.
         string local = recording.Render(captured, lang, (key, args) => ThirdPersonLine(lang, key, name, args));
-        string englishThird = recording.Render(captured, "en", (key, args) => ThirdPersonLine("en", key, name, args));
         var localRows = local.Split('\n');
         var englishRows = englishThird.Split('\n');
         var fallbackRows = english.Split('\n');
-        if (localRows.Length != englishRows.Length || englishRows.Length != fallbackRows.Length) return english;
+        if (localRows.Length != englishRows.Length || englishRows.Length != fallbackRows.Length) return WrapCapture(english);
         for (int i = 0; i < localRows.Length; i++)
             if (SecondPersonInEnglish.IsMatch(UIHelper.StripAnsi(englishRows[i]))) localRows[i] = fallbackRows[i];
-        return string.Join("\n", localRows);
+        return WrapCapture(string.Join("\n", localRows));
+
+        // A name can be considerably wider than a pronoun. Wrap after matching rows across languages.
+        static string WrapCapture(string text) => string.Join("\r\n", UIHelper.MessageRows(text));
     }
 
     /// <summary>v1.2.4: the captured lines with a third person form for other readers: key to its "{0} ..." key.</summary>
@@ -34581,6 +34573,25 @@ public partial class CombatEngine
         ["combat.defend_stance"] = "combat.defend_stance_third",
         ["combat.you_attack_target"] = "combat.you_attack_target_third",
         ["combat.you_miss"] = "combat.you_miss_third",
+        ["combat.you_hit"] = "combat.group_hits_ally",
+        ["combat.you_block"] = "combat.you_block_third",
+        ["combat.shield_absorbs"] = "combat.shield_absorbs_third",
+        ["combat.shield_absorbs_most"] = "combat.shield_absorbs_most_third",
+        ["combat.brace_for_impact"] = "combat.brace_for_impact_third",
+        ["combat.invulnerable_block"] = "combat.ally_invulnerable_block",
+        ["combat.divine_shield_absorbs"] = "combat.ally_invulnerable_block",
+        ["combat.monster_misses"] = "combat.monster_misses_third",
+        ["combat.you_dodge"] = "combat.companion_dodges",
+        ["combat.you_dodge_chance"] = "combat.you_dodge_chance_third",
+        ["combat.shadow_dodge"] = "combat.shadow_dodge_third",
+        ["combat.cyclebreaker_evade"] = "combat.cyclebreaker_evade_third",
+        ["combat.you_take_damage"] = "combat.target_takes_damage_flat",
+        ["combat.you_take_damage_fmt"] = "combat.target_takes_damage",
+        ["combat.you_take_damage_heals"] = "combat.companion_takes_damage_monster_heals",
+        ["combat.you_take_damage_monster_heals"] = "combat.companion_takes_damage_monster_heals",
+        ["combat.you_recover_hp"] = "combat.ally_recovers_hp",
+        ["combat.quick_heal_potion"] = "combat.pvp_ai_heals",
+        ["combat.aid_give_heal_potion"] = "combat.teammate_gives_potion",
         // 1.2.8: "You are stunned and cannot act!" reads "Name is stunned and cannot act!" for another reader
         ["combat.you_status_prevented"] = "combat.teammate_status_prevented",
         ["combat.cannot_act"] = "combat.teammate_status_prevented",
@@ -34590,12 +34601,23 @@ public partial class CombatEngine
         ["combat.hit_roll_nat20"] = "combat.hit_roll_nat20_third",
     };
 
-    /// <summary>1.2.8: the third person form of a line that does not start with "You" in English (the to-hit roll line).</summary>
-    private static string? BracketedThirdPersonLine(string lang, string key, string name, object[] args)
-        => key.StartsWith("combat.hit_roll", StringComparison.Ordinal) ? ThirdPersonLine(lang, key, name, args) : null;
-
     private static string? ThirdPersonLine(string lang, string key, string name, object[] args)
     {
+        // The existing monster lines take the attacker first and the defender second.
+        if (key == "combat.monster_attacks")
+            return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
+        if (key == "combat.monster_hits")
+            return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
+        // Ability heals already carry an actor argument. Replace only the player's
+        // pronoun, keeping a named NPC healer and the actual recipient intact.
+        if (key == "combat.heals_target_hp" && Equals(args[0], Loc.GetIn(lang, "combat.actor_you")))
+            return Loc.GetIn(lang, key, name, args[1], args[2]);
+        if (key == "combat.ability_you_recover")
+            return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
+        if (key == "combat.ability_divine_heal")
+            return Loc.GetIn(lang, "combat.ability_divine_heal_npc", name, args[1]);
+        if (key == "combat.ability_champion_heal")
+            return Loc.GetIn(lang, "combat.ability_champion_heal_npc", name, args[1]);
         if (!ThirdPersonKeys.TryGetValue(key, out var third)) return null;
         var withName = new object[args.Length + 1];
         withName[0] = name;

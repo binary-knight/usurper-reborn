@@ -19419,9 +19419,20 @@ public class DungeonLocation : BaseLocation
                 // so EnqueueMessage broadcasts appear at the prompt
                 string? input;
                 if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died in the leader's fight; v1.1.15: or collapsed
+                // The leader can end the run while this read waits indefinitely. Guard only
+                // the follower loop's read, leaving inventory, chat and later town reads alone.
+                bool Following() => mySession.IsGroupFollower && leaderSession.Context != null;
+                var previousGuard = term.CurrentInputGuard;
                 try
                 {
+                    term.CurrentInputGuard = new TerminalEmulator.InputGuard(
+                        () => !Following(), () => Task.FromResult(Following()));
                     input = await term.GetInput("");
+                }
+                catch (TerminalEmulator.InputClosedException)
+                {
+                    term.FlushIncomingMessages();
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -19440,6 +19451,10 @@ public class DungeonLocation : BaseLocation
                     else
                         DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Follower input stream error: {ex.Message}");
                     break; // disconnect or stream error
+                }
+                finally
+                {
+                    term.CurrentInputGuard = previousGuard;
                 }
 
                 if (input == null) break; // disconnect

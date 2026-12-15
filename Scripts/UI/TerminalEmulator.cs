@@ -256,6 +256,18 @@ public partial class TerminalEmulator
     /// </summary>
     public Func<string?>? MessageSource { get; set; }
 
+    // A grouped player is already reading an empty prompt when the leader opens
+    // a turn or loot choice. Restore that live prompt after chat, including its time left.
+    private Func<string>? _followerPrompt;
+    internal void SetFollowerPrompt(Func<string>? build)
+    {
+        lock (_streamWriterLock)
+        {
+            _followerPrompt = build;
+            if (build != null) Write(build(), "bright_white");
+        }
+    }
+
     /// <summary>
     /// Default constructor for console mode (single-player, BBS door).
     /// </summary>
@@ -2396,8 +2408,11 @@ public partial class TerminalEmulator
                 // actively typing (500ms grace period prevents input stomping).
                 bool userIsTyping = buffer.Length > 0
                     && (DateTime.Now - lastKeystrokeTime).TotalMilliseconds < 500;
+                // Dequeue and write together so a leader flushing the queue before a
+                // follower menu cannot overtake messages already taken by this read.
                 if (!userIsTyping)
-                    DeliverPendingMessagesWithRedraw(promptLine, buffer);
+                    lock (_streamWriterLock)
+                        DeliverPendingMessagesWithRedraw(promptLine, buffer);
                 continue; // readTask is still the same pending call
             }
 
@@ -2577,7 +2592,7 @@ public partial class TerminalEmulator
             sb.Append(m);
             sb.Append("\r\n\x1b[0m");
         }
-        sb.Append("\x1b[0m").Append(promptLine);
+        sb.Append("\x1b[0m").Append(_followerPrompt?.Invoke() ?? promptLine);
         if (ServerEchoes && currentBuffer.Length > 0)
             sb.Append(currentBuffer);
 
@@ -2659,17 +2674,12 @@ public partial class TerminalEmulator
         if (MessageSource == null || _streamWriter == null) return;
         try
         {
-            string? msg;
-            while ((msg = MessageSource()) != null)
+            lock (_streamWriterLock)
             {
-                lock (_streamWriterLock)
-                {
-                    _streamWriter.Write("\r\n");
-                    _streamWriter.Write(msg);
-                    _streamWriter.Write("\r\n\x1b[0m");
-                }
+                string? msg;
+                while ((msg = MessageSource()) != null)
+                    WriteRawAnsi("\r\n" + msg + "\r\n\x1b[0m");
             }
-            lock (_streamWriterLock) { _streamWriter.Flush(); }
         }
         catch { }
     }

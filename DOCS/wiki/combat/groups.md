@@ -27,6 +27,12 @@ history: 1.2.4 | A follower's turn screen, menus, round status, group lines and 
 ---
 Groups can combine damage, healing and protection. A teammate has its own resources and condition; your healthy leader does not make everyone healthy.
 
+## Taking a turn as a follower
+
+The party row shows your health, the leader's and each teammate's. Your action menu ends with a prompt showing how many seconds you have to reply. You have 30 seconds from that prompt before you attack automatically. If a chat message arrives, the prompt returns with the time left.
+
+When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
+
 ## Support roles
 
 Heals restore HP. Party wards absorb later damage and are not the same as immediately filling health. Sage ward changes in 1.2.0 make support relevant to party survival; read the spell description before deciding whether a heal or shield is needed.

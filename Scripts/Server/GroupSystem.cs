@@ -347,7 +347,7 @@ public class GroupSystem
     /// group member reads it in their own language. Same filters and screen reader handling.
     /// </summary>
     public void BroadcastToAllGroupSessionsLocalized(DungeonGroup group, Func<string, string> buildMessage,
-        string? excludeUsername = null, bool inDungeonOnly = false)
+        string? excludeUsername = null, bool inDungeonOnly = false, string? alsoExcludeUsername = null)
     {
         List<string> members;
         lock (group.MemberUsernames)
@@ -357,7 +357,8 @@ public class GroupSystem
 
         foreach (var member in members)
         {
-            if (excludeUsername != null && member.Equals(excludeUsername, StringComparison.OrdinalIgnoreCase))
+            if (member.Equals(excludeUsername, StringComparison.OrdinalIgnoreCase)
+                || member.Equals(alsoExcludeUsername, StringComparison.OrdinalIgnoreCase))
                 continue;
 
             var session = MudServer.Instance?.ActiveSessions
