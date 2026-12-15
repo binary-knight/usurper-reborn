@@ -142,6 +142,8 @@ A companion who left cannot be recruited again in the usual way. The Faith room 
 
 Your companions keep their current HP, mana and remaining potions when you return to town or reload a save. Camping and sanctuary rest restore HP and mana for companions with you. Both use the same rest for that floor. Sleeping at the Inn or resting at Home restores your whole party to full HP and mana.
 
+In the dungeon potion menu, G uses your mana potions on a living ally with you. F uses up to the number shown and stops when the ally reaches full mana. You keep any unused potions.
+
 A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions: a Healer or Bard to 2 plus half its level, any other companion to 5 plus half its level, within that limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level.
 
 Each living story companion in your dungeon party cuts dungeon Mental strain by {{balance:MentalStrainCompanionCutPct}} percent, up to {{balance:MentalStrainCompanionCutMaxPct}} percent.

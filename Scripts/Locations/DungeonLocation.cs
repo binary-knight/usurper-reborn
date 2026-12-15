@@ -12697,7 +12697,7 @@ public class DungeonLocation : BaseLocation
                     else
                         WriteSRMenuOption("M", Loc.Get("dungeon.no_mana_potions"));
                 }
-                if (player.ManaPotions > 0 && allPartyMembers.Any(m => m.MaxMana > 0 && m.Mana < m.MaxMana))
+                if (player.ManaPotions > 0 && allPartyMembers.Any(m => CanReceiveManaPotion(player, m)))
                     WriteSRMenuOption("G", Loc.Get("dungeon.give_mana_teammate", player.ManaPotions));
                 // v0.61.3: gift potions to teammate stash (so their AI auto-heal works mid-fight).
                 // Distinct from [T] / [G] which drink the potion to instant-heal/restore.
@@ -12808,7 +12808,7 @@ public class DungeonLocation : BaseLocation
                 }
 
                 // Give mana potion to teammate option
-                if (player.ManaPotions > 0 && allPartyMembers.Any(m => m.MaxMana > 0 && m.Mana < m.MaxMana))
+                if (player.ManaPotions > 0 && allPartyMembers.Any(m => CanReceiveManaPotion(player, m)))
                 {
                     terminal.SetColor("darkgray");
                     terminal.Write("  [");
@@ -12941,7 +12941,7 @@ public class DungeonLocation : BaseLocation
                 case "G":
                     if (player.ManaPotions > 0 && allPartyMembers.Count > 0)
                     {
-                        await GiveManaPotsToTeammate(player, allPartyMembers);
+                        await GiveManaPotsToTeammate(player, GetAllPartyMembers());
                     }
                     break;
 
@@ -12995,24 +12995,15 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private List<Character> GetAllPartyMembers()
     {
-        var result = new List<Character>();
-
-        // Add NPC teammates (includes spouses, team members, etc.); 1.3.8 H: not one told to wait
-        foreach (var teammate in PresentTeammates())
-        {
-            if (teammate != null && teammate.IsAlive)
-            {
-                result.Add(teammate);
-            }
-        }
-
-        // Add companions
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
-        var companions = companionSystem.GetCompanionsAsCharacters();
-        var waitingIds = WaitingTeammates().Where(w => w.CompanionId.HasValue).Select(w => w.CompanionId!.Value).ToList();
+        // Snapshot once. A fresh wrapper must not replace a waiting or fallen ally.
+        List<Character> roster;
+        lock (teammates) roster = teammates.Where(t => t != null).ToList();
+        var result = roster.Where(t => t.IsAlive && !t.IsWaiting && !t.IsDowned).ToList();
+        var rosterIds = roster.Where(t => t.CompanionId.HasValue).Select(t => t.CompanionId!.Value).ToHashSet();
+        var companions = CompanionSystem.Instance.GetCompanionsAsCharacters();
         foreach (var companion in companions)
         {
-            if (companion.CompanionId.HasValue && waitingIds.Contains(companion.CompanionId.Value)) continue;   // 1.3.8 H
+            if (!companion.IsAlive || (companion.CompanionId.HasValue && rosterIds.Contains(companion.CompanionId.Value))) continue;
             // Avoid duplicates (if somehow an NPC is also tracked as a companion)
             if (!result.Any(r => r.DisplayName == companion.DisplayName))
             {
@@ -13023,13 +13014,15 @@ public class DungeonLocation : BaseLocation
         return result;
     }
 
-    /// <summary>
-    /// Heal a specific teammate using the player's potions
-    /// </summary>
+    private static bool CanReceiveManaPotion(Character giver, Character target) =>
+        target != giver && target.IsAlive && !target.IsDowned && !target.IsWaiting
+        && target.MaxMana > 0 && target.Mana < target.MaxMana;
+
     private async Task GiveManaPotsToTeammate(Character player, List<Character> partyMembers)
     {
-        // Filter to teammates that use mana and need it
-        var manaTeammates = partyMembers.Where(m => m.MaxMana > 0 && m.Mana < m.MaxMana).ToList();
+        // Keep a remote player's choice tied to this dungeon visit across both prompts.
+        var manaTeammates = partyMembers.Where(m => CanReceiveManaPotion(player, m))
+            .Select(m => (Target: m, m.RemoteTerminal, m.CombatInputChannel)).ToList();
         if (manaTeammates.Count == 0)
         {
             terminal.SetColor("yellow");
@@ -13043,10 +13036,10 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.give_mana_potions_to"));
         terminal.WriteLine("");
 
-        int manaNameWidth = Math.Max(18, manaTeammates.Max(m => TextWidth.Width(m.DisplayName)));
+        int manaNameWidth = Math.Max(18, manaTeammates.Max(m => TextWidth.Width(m.Target.DisplayName)));
         for (int i = 0; i < manaTeammates.Count; i++)
         {
-            var tm = manaTeammates[i];
+            var tm = manaTeammates[i].Target;
             int mpPercent = tm.MaxMana > 0 ? (int)(100 * tm.Mana / tm.MaxMana) : 100;
             string mpColor = mpPercent < 25 ? "red" : mpPercent < 50 ? "yellow" : "bright_cyan";
             terminal.SetColor("white");
@@ -13065,7 +13058,12 @@ public class DungeonLocation : BaseLocation
         if (!int.TryParse(input, out int idx) || idx < 1 || idx > manaTeammates.Count)
             return;
 
-        var target = manaTeammates[idx - 1];
+        var (target, remote, channel) = manaTeammates[idx - 1];
+        bool StillEligible() => player.ManaPotions > 0 && CanReceiveManaPotion(player, target)
+            && target.RemoteTerminal == remote && target.CombatInputChannel == channel
+            && (remote == null || teammates.Contains(target));
+        lock (teammates)
+            if (!StillEligible()) return;
         long missingMP = target.MaxMana - target.Mana;
         int restorePerPotion = 20 + player.Level * 3 + 15;
         int potionsNeeded = (int)Math.Ceiling((double)missingMP / restorePerPotion);
@@ -13095,21 +13093,27 @@ public class DungeonLocation : BaseLocation
         else if (potChoice != "1")
             return;
 
-        long oldMana = target.Mana;
-        for (int i = 0; i < potionsToUse && target.Mana < target.MaxMana; i++)
+        int used = 0;
+        long totalRestore;
+        lock (teammates)
         {
-            player.ManaPotions--;
-            int restoreAmount = 20 + player.Level * 3 + Random.Shared.Next(5, 25);
-            target.Mana = Math.Min(target.MaxMana, target.Mana + restoreAmount);
+            if (!StillEligible()) return;
+            long oldMana = target.Mana;
+            while (used < potionsToUse && player.ManaPotions > 0 && target.Mana < target.MaxMana)
+            {
+                player.ManaPotions--;
+                used++;
+                int restoreAmount = 20 + player.Level * 3 + dungeonRandom.Next(5, 25);
+                target.Mana = Math.Min(target.MaxMana, target.Mana + restoreAmount);
+            }
+            totalRestore = target.Mana - oldMana;
         }
         if (target.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(target);
-        long totalRestore = target.Mana - oldMana;
 
-        terminal.SetColor("bright_blue");
-        if (potionsToUse > 1)
-            terminal.WriteLine(Loc.Get("dungeon.give_mana_potions_many", potionsToUse, target.DisplayName, totalRestore, target.Mana, target.MaxMana));
-        else
-            terminal.WriteLine(Loc.Get("dungeon.give_mana_potion_one", target.DisplayName, totalRestore, target.Mana, target.MaxMana));
+        string receipt = used > 1
+            ? Loc.Get("dungeon.give_mana_potions_many", used, target.DisplayName, totalRestore, target.Mana, target.MaxMana)
+            : Loc.Get("dungeon.give_mana_potion_one", target.DisplayName, totalRestore, target.Mana, target.MaxMana);
+        UIHelper.WriteRow(terminal, receipt, "bright_blue");
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("dungeon.mana_potions_remaining", player.ManaPotions));
         await Pacing.Wait(1500);

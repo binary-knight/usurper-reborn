@@ -19393,6 +19393,7 @@ public partial class CombatEngine
         giver.ManaPotions--;
         long amount = Math.Min(recipient.MaxMana - recipient.Mana, 20 + giver.Level * 3 + random.Next(5, 25));
         recipient.Mana += amount;
+        if (recipient.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(recipient);
         return amount;
     }
 
@@ -19679,7 +19680,6 @@ public partial class CombatEngine
                 GiveManaPotion(player, targetAlly);
             }
 
-            if (targetAlly.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(targetAlly);
             return new CombatAction
             {
                 Type = CombatActionType.HealAlly,
