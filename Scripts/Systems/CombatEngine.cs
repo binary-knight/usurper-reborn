@@ -33770,6 +33770,10 @@ public partial class CombatEngine
         return verb + (isUpper ? "S" : "s");
     }
 
+    // Story companions and echoes have no persistent purse.
+    internal static bool TakesPartyGold(Character member) =>
+        member.IsAlive && !member.IsCompanion && !member.IsEcho;
+
     /// <summary>
     /// Distribute XP and gold to grouped players independently.
     /// Each grouped player calculates XP based on their own level vs monster level,
@@ -33792,7 +33796,7 @@ public partial class CombatEngine
         }
 
         // Count total party members for gold split (leader + all alive teammates including NPCs)
-        var aliveTeammates = result.Teammates.Where(t => t.IsAlive && !t.IsCompanion && !t.IsEcho).ToList();
+        var aliveTeammates = result.Teammates.Where(TakesPartyGold).ToList();
         int totalPartyMembers = 1 + aliveTeammates.Count;
 
         // Calculate gold share (leader already got full gold above,

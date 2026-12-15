@@ -70,6 +70,8 @@ At the Level Master, H (help a team member) gives an active companion, an NPC on
 
 Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon sees the amount including that bonus.
 
+The same allies share the gold from a floor boss bonus, a floor clear or a treasure chest. Without a living grouped player present, you keep that gold. Only living party members who came with you count toward the level gap for these rewards and room discoveries. Story companions still earn their usual experience.
+
 ## Ally stances
 
 Each ally that takes orders has a stance: Balanced (the default), Aggressive or Cautious. Set it for a companion at the Inn with P, then T, or for any ally in a dungeon room with Y (party), then T. Grouped players, player echoes and royal mercenaries take no orders and always act Balanced. The thresholds are shares of the ally's own maximum HP:

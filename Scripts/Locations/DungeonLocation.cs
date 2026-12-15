@@ -6573,7 +6573,8 @@ public class DungeonLocation : BaseLocation
         // ShareEventRewardsWithGroup's pattern. XP still splits to NPC mates
         // at 0.75x (gives them progression). 1.3.5: a living companion takes the
         // same 0.75x, paid to its own Companion record with its level up check.
-        var party = PresentTeammates();   // 1.3.8 H: a waiting ally takes no share
+        var party = PresentTeammates();
+        party.RemoveAll(t => !t.IsAlive);
         if (party.Count == 0) return;
 
         string examiner = player.Name2 ?? "";
@@ -6583,7 +6584,7 @@ public class DungeonLocation : BaseLocation
 
         if (outcome.GoldGained > 0 || outcome.ExperienceGained > 0)
         {
-            var groupedPlayers = party.Where(t => t != null && t.IsAlive && t.IsGroupedPlayer).ToList();
+            var groupedPlayers = party.Where(t => t.IsGroupedPlayer).ToList();
             int totalGoldRecipients = 1 + groupedPlayers.Count;
             long goldPerMember = outcome.GoldGained > 0 ? outcome.GoldGained / totalGoldRecipients : 0;
 
@@ -6600,7 +6601,7 @@ public class DungeonLocation : BaseLocation
 
             // Split XP and send personalized reward notifications
             int highestLevel = Math.Max(player!.Level, party.Max(t => t.Level));
-            foreach (var t in party.Where(t => t != null && t.IsAlive))
+            foreach (var t in party)
             {
                 if (t.IsGroupedPlayer)
                 {
@@ -19042,8 +19043,8 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Split dungeon rewards among all party members (leader + teammates including NPCs).
-    /// Gold: divided evenly by party size.
+    /// Split dungeon bonuses when a living grouped player is present.
+    /// Gold follows the same recipients as the gold from combat.
     /// XP for grouped players: full XP with level gap penalty.
     /// XP for NPC teammates: 75% of total XP (matches AwardTeammateExperience rate).
     /// 1.3.5: a living companion takes the same 0.75, paid to its Companion record by CompanionSystem.
@@ -19054,27 +19055,19 @@ public class DungeonLocation : BaseLocation
         var player = GetCurrentPlayer();
         if (player == null) return (totalXP, totalGold);
 
-        // Snapshot teammates for thread safety; 1.3.8 H: a waiting ally takes no share
-        List<Character> teamSnap = PresentTeammates();
+        // Use the same visit for the group check, the level gap and the payouts.
+        var teamSnap = PresentTeammates();
+        teamSnap.RemoveAll(t => !t.IsAlive);
+        if (!teamSnap.Any(t => t.IsGroupedPlayer)) return (totalXP, totalGold);
 
-        int totalMembers = 1 + teamSnap.Count;
-        if (totalMembers <= 1) return (totalXP, totalGold);
+        var recipients = teamSnap.Where(CombatEngine.TakesPartyGold).ToList();
+        long goldPerMember = totalGold / (1 + recipients.Count);
+        foreach (var recipient in recipients)
+            recipient.Gold += goldPerMember;
 
-        long goldPerMember = totalGold / totalMembers;
-
-        // Find highest level for gap penalty
-        int highestLevel = player.Level;
-        foreach (var t in teamSnap)
-            if (t.Level > highestLevel) highestLevel = t.Level;
-
-        // Award each teammate
+        int highestLevel = Math.Max(player.Level, teamSnap.Max(t => t.Level));
         foreach (var teammate in teamSnap)
         {
-            if (teammate == null || !teammate.IsAlive) continue;
-
-            // Gold share for everyone
-            teammate.Gold += goldPerMember;
-
             if (teammate.IsGroupedPlayer)
             {
                 // Real players: full XP with level gap penalty
@@ -19128,25 +19121,11 @@ public class DungeonLocation : BaseLocation
         var player = GetCurrentPlayer();
         if (player == null) return (xp, gold);
 
-        // Only split rewards when there are actual grouped human players
-        // NPC teammates (mercenaries, spouse) don't reduce the leader's non-combat rewards
-        bool hasGroupedPlayers;
-        lock (teammates) { hasGroupedPlayers = teammates.Any(t => t.IsGroupedPlayer); }
-        if (hasGroupedPlayers)
-        {
-            var (leaderXP, leaderGold) = SplitPartyRewards(xp, gold, sourceKey, fromCombat);
-            if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
-            player.Gold += leaderGold;
-            player.Experience += leaderXP;
-            return (leaderXP, leaderGold);
-        }
-        else
-        {
-            if (fromCombat) xp = TeamHQBonus.ApplyXP(player, xp);
-            player.Gold += gold;
-            player.Experience += xp;
-            return (xp, gold);
-        }
+        var (leaderXP, leaderGold) = SplitPartyRewards(xp, gold, sourceKey, fromCombat);
+        if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
+        player.Gold += leaderGold;
+        player.Experience += leaderXP;
+        return (leaderXP, leaderGold);
     }
 
     /// <summary>
