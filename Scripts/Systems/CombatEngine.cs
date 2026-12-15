@@ -14567,7 +14567,29 @@ public partial class CombatEngine
             // Player attack
             attackMessage = CombatMessages.GetPlayerAttackMessage(MonsterNames.Display(target), actualDamage, target.MaxHP, random);   // v1.1.14: the engine RNG
         }
-        foreach (var row in CombatMessages.Rows(attackMessage)) terminal.WriteLine(row);   // v1.2.5: fits 79 columns
+        // Use the resolved hit for named attacks. Keep the flavor roll above so
+        // these messages cannot change the random draws for subsequent turns.
+        switch (damageSource)
+        {
+            case "power attack":
+                UIHelper.WriteRow(terminal, Loc.Get("combat.power_attack_hit", MonsterNames.Display(target), actualDamage), "bright_red");
+                break;
+            case "precise strike":
+                UIHelper.WriteRow(terminal, Loc.Get("combat.precise_strike_hit", MonsterNames.Display(target), actualDamage), "bright_cyan");
+                break;
+            case "ranged attack":
+                UIHelper.WriteRow(terminal, Loc.Get("combat.ranged_hit", MonsterNames.Display(target), actualDamage), "green");
+                break;
+            case "smite":
+                UIHelper.WriteRow(terminal, Loc.Get("combat.smite_damage", actualDamage, MonsterNames.Display(target)), "bright_white");
+                break;
+            case "soul strike":
+                UIHelper.WriteRow(terminal, Loc.Get("combat.soul_strike_damage", actualDamage, MonsterNames.Display(target)), "bright_yellow");
+                break;
+            default:
+                foreach (var row in CombatMessages.Rows(attackMessage)) terminal.WriteLine(row);
+                break;
+        }
 
         if (target.HP <= 0)
         {
@@ -16022,9 +16044,6 @@ public partial class CombatEngine
         defense = ApplyArmorPiercing(defense, player);
         powerDamage = Math.Max(1, powerDamage - defense);
 
-        terminal.SetColor("bright_red");
-        UIHelper.WriteRow(terminal, Loc.Get("combat.power_attack_hit", MonsterNames.Display(target), powerDamage));
-
         // Power Attack runs the same on-hit enchant pipeline as a basic swing (lifesteal, elemental
         // procs, Sunforged, poison, Shaman rider). Gated on the swing landing so an evaded swing
         // (Incorporeal/Phase, ApplySingleMonsterDamage returns false) procs nothing.
@@ -16113,9 +16132,6 @@ public partial class CombatEngine
         long damage = Math.Max(1, attackPower - defense);
         damage = DifficultySystem.ApplyPlayerDamageMultiplier(damage, OwnDamage(player));
 
-        terminal.SetColor("bright_cyan");
-        UIHelper.WriteRow(terminal, Loc.Get("combat.precise_strike_hit", MonsterNames.Display(target), damage));
-
         await ApplySingleMonsterDamageChecked(target, damage, result, "precise strike", player, isSpellDamage: false, evasionChecked: hitRolled);
         await Pacing.Wait(GetCombatDelay(800));
     }
@@ -16170,9 +16186,6 @@ public partial class CombatEngine
         long holyDamage = (player.Chivalry / 10) + (player.Level * 5) + random.Next(10, 30);
         holyDamage = DifficultySystem.ApplyPlayerDamageMultiplier(holyDamage, OwnDamage(player));
 
-        terminal.SetColor("bright_yellow");
-        UIHelper.WriteRow(terminal, Loc.Get("combat.soul_strike_damage", holyDamage, MonsterNames.Display(target))); // v1.1.1: missing target arg showed raw {1}
-
         await ApplySingleMonsterDamage(target, holyDamage, result, "soul strike", player, isSpellDamage: true);
     }
 
@@ -16204,9 +16217,6 @@ public partial class CombatEngine
         long smiteDamage = (long)((player.Strength + GetEffectiveWeapPow(player.AbilityWeapPow)) * 1.5) + player.Level;
         smiteDamage += random.Next(10, 25);
         smiteDamage = DifficultySystem.ApplyPlayerDamageMultiplier(smiteDamage, OwnDamage(player));
-
-        terminal.SetColor("bright_white");
-        UIHelper.WriteRow(terminal, Loc.Get("combat.smite_damage", smiteDamage, MonsterNames.Display(target))); // v1.1.1: missing target arg showed raw {1}
 
         await ApplySingleMonsterDamageChecked(target, smiteDamage, result, "smite", player, isSpellDamage: false, evasionChecked: hitRolled);
     }
@@ -16250,9 +16260,6 @@ public partial class CombatEngine
         defense = ApplyArmorPiercing(defense, player);
         rangedDamage = Math.Max(1, rangedDamage - defense);
         rangedDamage = DifficultySystem.ApplyPlayerDamageMultiplier(rangedDamage, OwnDamage(player));
-
-        terminal.SetColor("green");
-        UIHelper.WriteRow(terminal, Loc.Get("combat.ranged_hit", MonsterNames.Display(target), rangedDamage)); // v1.1.1: multi-monster path drifted from the single-monster one (missing target arg)
 
         await ApplySingleMonsterDamageChecked(target, rangedDamage, result, "ranged attack", player, isSpellDamage: false, evasionChecked: hitRolled);
     }
