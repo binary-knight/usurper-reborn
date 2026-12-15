@@ -11522,72 +11522,24 @@ public partial class CombatEngine
                 followerTerm.WriteLine("");
             }
 
-            // Read input with a 30-second timeout via CombatInputChannel
-            // (GroupFollowerLoop forwards input here when IsAwaitingCombatInput is set)
             string followerChoice = "P";
             try
             {
-                if (player.CombatInputChannel is { } lootChannel)
+                string? answer = await ReadLootChoice(player, followerTerm, followerLang, ShowLootOptions, 30);
+                if (answer == null)
                 {
-                    while (lootChannel.Reader.TryRead(out _)) { }
-                    player.IsAwaitingCombatInput = true;
-                    try
-                    {
-                        ShowLootOptions();
-                        followerTerm.SetFollowerPrompt(() => Loc.GetIn(followerLang, "ui.your_choice"));
-                        using var cts = new System.Threading.CancellationTokenSource(30000);
-                        followerChoice = (await lootChannel.Reader.ReadAsync(cts.Token)).ToUpper();
-                        if (followerChoice == "L") followerChoice = "P";
-                        bool validChoice = followerChoice == "T" || followerChoice == "P"
-                            || (followerChoice == "E" && lootItem.IsIdentified && followerCanUse);
-                        if (!validChoice)
-                        {
-                            followerTerm.SetColor("yellow");
-                            followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_invalid_passing"));
-                            followerChoice = "P";
-                        }
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        followerTerm.SetColor("yellow");
-                        followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_timed_out"));
-                    }
-                    finally
-                    {
-                        followerTerm.SetFollowerPrompt(null);
-                        player.IsAwaitingCombatInput = false;
-                    }
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_timed_out"), "yellow");
+                }
+                else if (answer is "T" or "P" || (answer == "E" && lootItem.IsIdentified && followerCanUse))
+                {
+                    followerChoice = answer;
                 }
                 else
                 {
-                    // Fallback for non-grouped or missing channel
-                    ShowLootOptions();
-                    followerTerm.Write(Loc.GetIn(followerLang, "ui.your_choice"));
-                    var inputTask = followerTerm.GetKeyInput();
-                    var completed = await Task.WhenAny(inputTask, Task.Delay(30000));
-                    // v1.1.1: a follower whose connection dropped now faults the read instead of
-                    // returning ""; treat that like a timeout rather than crashing the leader's fight.
-                    if (completed == inputTask && inputTask.IsCompletedSuccessfully)
-                    {
-                        followerChoice = inputTask.Result.ToUpper();
-                        if (followerChoice == "L") followerChoice = "P";
-                        bool validChoice = followerChoice == "T" || followerChoice == "P"
-                            || (followerChoice == "E" && lootItem.IsIdentified && followerCanUse);
-                        if (!validChoice)
-                        {
-                            followerTerm.SetColor("yellow");
-                            followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_invalid_passing"));
-                            followerChoice = "P";
-                        }
-                    }
-                    else
-                    {
-                        followerTerm.SetColor("yellow");
-                        followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_timed_out"));
-                    }
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_invalid_passing"), "yellow");
                 }
             }
-            catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[DisplayEquipmentDrop] Follower loot input failed: {ex.Message}"); followerChoice = "P"; }
+            catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[DisplayEquipmentDrop] Follower loot input failed: {ex.Message}"); }
 
             void ReportChoice(string key)
             {
@@ -11753,6 +11705,50 @@ public partial class CombatEngine
         await Pacing.Wait(GetCombatDelay(1500));
     }
 
+    // GroupFollowerLoop owns the only stream read. A second terminal read here races
+    // the dungeon's P (potion) shortcut and can also outlive the offer's timeout.
+    private static async Task<string?> ReadLootChoice(Character recipient, TerminalEmulator term, string lang,
+        Action showChoices, int seconds, bool allowLocal = false)
+    {
+        var channel = recipient.CombatInputChannel;
+        string input;
+        try
+        {
+            if (channel != null)
+            {
+                while (channel.Reader.TryRead(out _)) { }
+                recipient.IsAwaitingCombatInput = true;
+                try
+                {
+                    showChoices();
+                    term.SetFollowerPrompt(() => Loc.GetIn(lang, "ui.your_choice"));
+                    using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds));
+                    input = await channel.Reader.ReadAsync(deadline.Token);
+                }
+                finally
+                {
+                    term.SetFollowerPrompt(null);
+                    if (recipient.CombatInputChannel == channel)
+                        recipient.IsAwaitingCombatInput = false;
+                }
+            }
+            else
+            {
+                // A follower who has already left has no channel. Never read the next
+                // command meant for their own dungeon or town session.
+                if (!allowLocal || recipient.IsGroupedPlayer || recipient.GroupPlayerUsername != null) return null;
+                showChoices();
+                term.Write(Loc.GetIn(lang, "ui.your_choice"));
+                input = await term.GetKeyInput().WaitAsync(TimeSpan.FromSeconds(seconds));
+            }
+        }
+        catch (OperationCanceledException) { return null; }
+        catch (ChannelClosedException) { return null; }
+        catch (TimeoutException) { return null; }
+        string choice = input.Trim().ToUpperInvariant();
+        return choice == "L" ? "P" : choice;
+    }
+
     /// <summary>
     /// Prompt the loot roll winner to equip/take/pass on the item.
     /// Uses the winner's terminal for input, leader's terminal for group announcements.
@@ -11760,32 +11756,26 @@ public partial class CombatEngine
     private async Task PromptLootWinner(Item lootItem, Monster monster, Character winner, TerminalEmulator winnerTerm)
     {
         string winnerLang = LanguageOf(winner);   // v1.2.2: the winner reads these on their own terminal
-        // Flush any buffered input before the loot prompt
-        winnerTerm.FlushPendingInput();
+        if (!winner.IsGroupedPlayer) winnerTerm.FlushPendingInput();
 
         winnerTerm.SetColor("white");
-        winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_won_roll", MonsterNames.Display(monster)));
+        winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_won_roll", MonsterNames.DisplayIn(winnerLang, monster)));
         winnerTerm.WriteLine("");
-        if (lootItem.IsIdentified)
+        void ShowWinnerChoices()
         {
-            winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
+            if (lootItem.IsIdentified)
+                winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
+            winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_take_option"));
+            winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_pass_option"));
+            winnerTerm.WriteLine("");
         }
-        winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_take_option"));
-        winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_pass_option"));
-        winnerTerm.WriteLine("");
 
-        // Read input with a 30-second timeout, validate E/T/P
         string choice = "T";
         try
         {
-            winnerTerm.Write(Loc.GetIn(winnerLang, "ui.your_choice"));
-            var inputTask = winnerTerm.GetKeyInput();
-            var completed = await Task.WhenAny(inputTask, Task.Delay(30000));
-            if (completed == inputTask)
+            if (await ReadLootChoice(winner, winnerTerm, winnerLang, ShowWinnerChoices, 30, allowLocal: true) is string answer)
             {
-                choice = inputTask.Result.ToUpper();
-                // Accept L as silent alias for P (backwards compatibility)
-                if (choice == "L") choice = "P";
+                choice = answer;
                 // Only accept valid choices; default to Take for invalid input
                 if (choice != "E" && choice != "T" && choice != "P")
                 {
@@ -12429,9 +12419,10 @@ public partial class CombatEngine
             var rarity = LootGenerator.GetItemRarity(lootItem);
             string rarityColor = LootGenerator.GetRarityColor(rarity);
 
+            otherTerm.FlushIncomingMessages();
             otherTerm.SetColor("bright_yellow");
             otherTerm.WriteLine("");
-            otherTerm.WriteLine(GameConfig.ScreenReaderMode ? Loc.GetIn(otherLang, "combat.loot_passed_from_sr", MonsterNames.Display(monster)) : Loc.GetIn(otherLang, "combat.loot_passed_from", MonsterNames.Display(monster)));
+            otherTerm.WriteLine(Loc.GetIn(otherLang, otherPlayer.ScreenReaderMode ? "combat.loot_passed_from_sr" : "combat.loot_passed_from", MonsterNames.DisplayIn(otherLang, monster)));
             if (lootItem.IsIdentified)
             {
                 otherTerm.SetColor(rarityColor);
@@ -12472,27 +12463,25 @@ public partial class CombatEngine
                 otherTerm.WriteLine("");
             }
 
-            if (lootItem.IsIdentified && otherCanUse)
-                otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.equip_immediately"));
-            otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.take_inventory"));
-            otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_loot"));
-            otherTerm.WriteLine("");
+            void ShowOtherChoices()
+            {
+                if (lootItem.IsIdentified && otherCanUse)
+                    otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.equip_immediately"));
+                otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.take_inventory"));
+                otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_loot"));
+                otherTerm.WriteLine("");
+            }
 
-            // Notify leader
             terminal.SetColor("bright_yellow");
             terminal.WriteLine($"  {Loc.Get("combat.offering_loot", otherName)}");
 
-            // Read with 10-second timeout (shorter than primary — cascaded offers shouldn't block long)
+            // Passed items have a shorter window than the first offer.
             string otherChoice = "P";
             try
             {
-                otherTerm.Write(Loc.GetIn(otherLang, "ui.your_choice"));
-                var inputTask = otherTerm.GetKeyInput();
-                var completed = await Task.WhenAny(inputTask, Task.Delay(10000));
-                if (completed == inputTask)
+                if (await ReadLootChoice(otherPlayer, otherTerm, otherLang, ShowOtherChoices, 10) is string answer)
                 {
-                    otherChoice = inputTask.Result.ToUpper();
-                    if (otherChoice == "L") otherChoice = "P";
+                    otherChoice = answer;
                     bool valid = otherChoice == "T" || otherChoice == "P"
                         || (otherChoice == "E" && lootItem.IsIdentified && otherCanUse);
                     if (!valid)

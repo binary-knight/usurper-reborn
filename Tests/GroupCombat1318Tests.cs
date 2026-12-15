@@ -16,7 +16,7 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public class GroupCombat1318Tests : IDisposable
+public partial class GroupCombat1318Tests : IDisposable
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     private readonly MudServer? oldServer = MudServer.Instance;
@@ -80,7 +80,7 @@ public class GroupCombat1318Tests : IDisposable
     public void Dispose()
     {
         input.Lines.Writer.TryComplete();
-        follower.CombatInputChannel!.Writer.TryComplete();
+        follower.CombatInputChannel?.Writer.TryComplete();
         SessionContext.Current = oldContext;
         typeof(GroupSystem).GetProperty("Instance")!.SetValue(null, oldGroups);
         typeof(MudServer).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, oldServer);

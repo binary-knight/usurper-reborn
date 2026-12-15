@@ -20133,6 +20133,7 @@ public class DungeonLocation : BaseLocation
 
         // Clear group follower state
         player.RemoteTerminal = null;
+        player.CombatInputChannel?.Writer.TryComplete();
         player.GroupPlayerUsername = null;
         player.CombatInputChannel = null;
         player.IsAwaitingCombatInput = false;
