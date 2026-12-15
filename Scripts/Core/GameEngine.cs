@@ -3085,7 +3085,7 @@ public partial class GameEngine
                     {
                         terminal.WriteLine("");
                         terminal.SetColor("bright_yellow");
-                        terminal.WriteLine($"  {Loc.Get("journal.ticker", loginStep.Text(currentPlayer))}");
+                        loginStep.WriteTicker(terminal, currentPlayer);
                         terminal.SetColor("white");
                     }
                 }

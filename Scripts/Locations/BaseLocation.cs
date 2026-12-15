@@ -3687,7 +3687,7 @@ public abstract class BaseLocation
         }
         else
         {
-            WriteBoxHeader(Loc.Get("journal.title"), "bright_cyan");
+            WriteBoxHeader(Loc.Get("journal.title"), "bright_cyan", width: 77);
         }
         terminal.WriteLine("");
 
@@ -3696,12 +3696,12 @@ public abstract class BaseLocation
         string nextText = next.Text(player);
         terminal.SetColor("bright_yellow");
         if (sr)
-            terminal.WriteLine($"{Loc.Get("journal.section_next")}: {nextText}");
+            UIHelper.WriteRow(terminal, $"{Loc.Get("journal.section_next")}: {nextText}");
         else
         {
             terminal.WriteLine($"  > {Loc.Get("journal.section_next")}");
             terminal.SetColor("bright_white");
-            terminal.WriteLine($"    {nextText}");
+            UIHelper.WriteRow(terminal, $"    {nextText}");
         }
         terminal.WriteLine("");
 
@@ -3714,7 +3714,7 @@ public abstract class BaseLocation
             foreach (var (text, color) in progress)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text.TrimStart() : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text.TrimStart() : $"    {text}");
             }
             terminal.WriteLine("");
         }
@@ -3728,7 +3728,7 @@ public abstract class BaseLocation
             foreach (var (text, color) in claims)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text : $"    {text}");
             }
             terminal.WriteLine("");
         }
@@ -3742,13 +3742,13 @@ public abstract class BaseLocation
             foreach (var (text, color) in world)
             {
                 terminal.SetColor(sr ? "white" : color);
-                terminal.WriteLine(sr ? text : $"    {text}");
+                UIHelper.WriteRow(terminal, sr ? text : $"    {text}");
             }
             terminal.WriteLine("");
         }
 
         terminal.SetColor("darkgray");
-        terminal.WriteLine(sr ? Loc.Get("journal.footer") : $"  {Loc.Get("journal.footer")}");
+        UIHelper.WriteRow(terminal, sr ? Loc.Get("journal.footer") : $"  {Loc.Get("journal.footer")}");
         terminal.WriteLine("");
         await terminal.PressAnyKey();
     }

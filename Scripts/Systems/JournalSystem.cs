@@ -40,6 +40,9 @@ public static class JournalSystem
 
         /// <summary>2.0: the step's text for this player, with the classic or district Main Street keys.</summary>
         public string Text(Character? player) => Loc.Get(MainStreetLocation.StreetTextKey(LocKey, player), Args);
+
+        internal void WriteTicker(TerminalEmulator terminal, Character player) =>
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("journal.ticker", Text(player))}");
     }
 
     // Old God boss floors in ascending order (Manwe excluded -- his floor-100
@@ -273,7 +276,7 @@ public static class JournalSystem
             var god = NextUnresolvedGod();
             if (god.HasValue)
             {
-                string godName = OldGodsData.GetGodBossData(god.Value.God)?.Name ?? god.Value.God.ToString();
+                string godName = OldGodsData.GetGodBossData(god.Value.God)?.LocName() ?? god.Value.God.ToString();
                 lines.Add((god.Value.God == OldGodType.Aurelion   // 1.2.0 Temple gods piece 7
                     ? Loc.Get("journal.line_next_god_temple", godName)
                     : Loc.Get("journal.line_next_god", godName, god.Value.Floor), "dark_cyan"));
@@ -302,7 +305,7 @@ public static class JournalSystem
             return new JournalNextStep { LocKey = "journal.next_seal", Args = new object[] { sealFloor!.Value } };
         if (godInBand)
         {
-            string godName = OldGodsData.GetGodBossData(god!.Value.God)?.Name ?? god.Value.God.ToString();
+            string godName = OldGodsData.GetGodBossData(god!.Value.God)?.LocName() ?? god.Value.God.ToString();
             if (god.Value.God == OldGodType.Aurelion)   // 1.2.0 Temple gods piece 7: fought in the Deep Temple
                 return new JournalNextStep { NamedGod = god.Value.God, LocKey = "journal.next_god_temple", Args = new object[] { godName } };
             return new JournalNextStep { NamedGod = god.Value.God, LocKey = "journal.next_god", Args = new object[] { godName, god.Value.Floor } };

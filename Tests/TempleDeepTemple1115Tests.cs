@@ -222,9 +222,22 @@ public class TempleDeepTemple1115Tests
     [Fact]
     public void TheJournal_SendsThePlayerToTheDeepTempleForAurelion()
     {
-        var journal = Src("Scripts/Systems/JournalSystem.cs");
-        journal.Should().Contain("if (god.Value.God == OldGodType.Aurelion)   // 1.2.0 Temple gods piece 7: fought in the Deep Temple\n                    return new JournalNextStep { LocKey = \"journal.next_god_temple\", Args = new object[] { godName } };");
-        journal.Should().Contain("? Loc.Get(\"journal.line_next_god_temple\", godName)");
+        using var story = new StoryScope(ThreeFaced.Append((OldGodType.Noctura, GodStatus.Allied)).ToArray());
+        var hero = new Character { Level = 80, HP = 100, MaxHP = 100 };
+        foreach (var floor in new[] { 15, 30, 45, 60, 80 }) hero.ClearedSpecialFloors.Add(floor);
+
+        // Check the rendered objective and the journal separately. The next step
+        // can name Aurelion for Progress without revealing an encounter.
+        var step = JournalSystem.NextStoryStep(hero);
+        step.Should().NotBeNull();
+        step!.NamedGod.Should().Be(OldGodType.Aurelion);
+        step.LocKey.Should().Be("journal.next_god_temple");
+        string godName = Loc.Get("oldgod.aurelion.name");
+        godName.Should().Contain("Aurelion");
+        step.Text(hero).Should().Be(Loc.Get("journal.next_god_temple", godName)).And.NotContain("85");
+        var lines = JournalSystem.BuildWorldLines(hero).Select(row => row.Text);
+        lines.Should().Contain(Loc.Get("journal.line_next_god_temple", godName))
+            .And.NotContain(Loc.Get("journal.line_next_god", godName, 85));
         Loc.Get("dungeon.guide_aurelion").Should().Contain("Deep Temple");
         Loc.Get("dungeon.hint_aurelion").Should().Contain("Deep Temple");
     }

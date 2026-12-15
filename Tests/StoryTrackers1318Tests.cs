@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using UsurperRemake;
 using UsurperRemake.Server;
 using UsurperRemake.Systems;
+using UsurperRemake.UI;
 using Xunit;
 
 namespace UsurperReborn.Tests;
@@ -57,8 +58,11 @@ public sealed class StoryTrackers1318Tests : IDisposable
         if (location.GetType().GetMethod(method, Private)!.Invoke(location, args) is Task task)
             await task;
         term.StreamWriterInternal?.Flush();
-        return Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "").Replace("\r", "");
+        return PlainText(output);
     }
+
+    private static string PlainText(MemoryStream output) =>
+        Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "").Replace("\r", "");
 
     private static GameEngine StartSession(TownNPCStorySystem town)
     {
@@ -231,6 +235,44 @@ public sealed class StoryTrackers1318Tests : IDisposable
         Assert.Contains(Loc.Get("temple.room.deep"), row);
         Assert.DoesNotContain("Manwe", text);
         Assert.False(story.OldGodStates[OldGodType.Aurelion].HasBeenEncountered);
+    }
+
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("en", false)]
+    [InlineData("es", false)]
+    [InlineData("fr", false)]
+    [InlineData("hu", true)]
+    [InlineData("hu", false)]
+    [InlineData("it", true)]
+    [InlineData("zh", true)]
+    public async Task Journal_TheObjectiveAndTickerUseTheReadersLanguageAndFit(string lang, bool screenReader)
+    {
+        GameConfig.Language = lang;
+        GameConfig.ScreenReaderMode = screenReader;
+        hero.Level = 80;
+        hero.HP = hero.MaxHP = 100;
+        foreach (int floor in new[] { 15, 30, 45, 60, 80 }) hero.ClearedSpecialFloors.Add(floor);
+        foreach (var god in new[] { OldGodType.Maelketh, OldGodType.Veloura, OldGodType.Thorgrim, OldGodType.Noctura })
+            StoryProgressionSystem.Instance.OldGodStates[god].Status = GodStatus.Saved;
+
+        string name = Loc.Get("oldgod.aurelion.name");
+        string objective = Loc.Get("journal.next_god_temple", name);
+        var step = JournalSystem.GetNextStep(hero);
+        Assert.Equal(objective, step.Text(hero));
+        string journal = await Render(new MainStreetLocation(), "ShowJournal");
+        using var output = new MemoryStream();
+        var terminal = new TerminalEmulator(new LineStream(Array.Empty<string>()), output);
+        step.WriteTicker(terminal, hero);
+        terminal.StreamWriterInternal?.Flush();
+        string ticker = PlainText(output);
+
+        static string Joined(string text) => Regex.Replace(text, @"\s+", " ").Trim();
+        Assert.Contains(Joined(objective), Joined(journal));
+        Assert.Contains(Joined(Loc.Get("journal.line_next_god_temple", name)), Joined(journal));
+        Assert.Contains(Joined(Loc.Get("journal.ticker", objective)), Joined(ticker));
+        foreach (string line in (journal + "\n" + ticker).Replace("\r", "").Split('\n'))
+            Assert.InRange(UIHelper.VisibleLength(line), 0, 79);
     }
 
     [Theory]

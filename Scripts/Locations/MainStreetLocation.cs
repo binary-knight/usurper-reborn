@@ -379,7 +379,7 @@ public partial class MainStreetLocation : BaseLocation
                 && tickerStep.LocKey != "journal.next_delve_resume")
             {
                 terminal.SetColor("bright_yellow");
-                terminal.WriteLine($"  {Loc.Get("journal.ticker", tickerStep.Text(currentPlayer))}");
+                tickerStep.WriteTicker(terminal, currentPlayer);
                 terminal.SetColor("white");
             }
         }
