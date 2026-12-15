@@ -15349,8 +15349,16 @@ public class DungeonLocation : BaseLocation
 
         var puzzle = PuzzleSystem.Instance.GeneratePuzzle(puzzleType, difficulty, theme);
 
-        // Display puzzle description
-        terminal.WriteLine(puzzle.Description, "white");
+        // Send the inscriptions once, before the leader's attempts. The answer
+        // prompt and the retry loop belong to the reader at the mechanism.
+        bool panels = puzzle.Type == PuzzleType.SymbolAlignment;
+        if (panels)
+        {
+            BroadcastDungeonEvent(lang => string.Join("\n", PuzzleSystem.SymbolHintsIn(puzzle, lang)
+                .Where(line => line.Length > 0).Select(line => $"\u001b[36m  {line.Trim()}\u001b[0m")));
+        }
+
+        UIHelper.WriteRow(terminal, puzzle.Description, "white");
         terminal.WriteLine("");
 
         // Show hints/clues if available
@@ -15360,7 +15368,7 @@ public class DungeonLocation : BaseLocation
             foreach (var hint in puzzle.Hints)
             {
                 // Don't add bullet points - the hint formatting is already handled
-                terminal.WriteLine(hint);
+                UIHelper.WriteRow(terminal, hint);
             }
             terminal.WriteLine("");
         }
@@ -15416,7 +15424,7 @@ public class DungeonLocation : BaseLocation
                     {
                         terminal.SetColor("cyan");
                         foreach (var hint in puzzle.Hints)
-                            terminal.WriteLine(hint);
+                            UIHelper.WriteRow(terminal, hint);
                         terminal.WriteLine("");
                     }
                 }
@@ -15429,13 +15437,21 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.puzzle_solved_header"));
 
+            if (panels)
+            {
+                string ending = PuzzleSystem.SymbolEnding(puzzle);
+                UIHelper.WriteRow(terminal, Loc.Get(ending), "bright_cyan");
+                BroadcastDungeonEvent(lang => $"\u001b[36m  {Loc.GetIn(lang, ending)}\u001b[0m");
+            }
+
             // Rewards scaled to dungeon level - roughly 2-3 monster kills worth
             long goldReward = currentDungeonLevel * 30 + difficulty * currentDungeonLevel * 15;
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.3));
+            long beforeGold = player.Gold;
             player.Gold += goldReward;
             player.Experience += expReward;
-            terminal.WriteLine(Loc.Get("dungeon.puzzle_gain_gold_xp", goldReward, expReward));
             ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", player.Gold - beforeGold, expReward));
 
             PuzzleSystem.Instance.MarkPuzzleSolved(currentDungeonLevel, puzzle.Title);
         }
@@ -15444,6 +15460,8 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("red");
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.puzzle_failed"));
+            if (panels)
+                BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.puzzle_failed")}\u001b[0m");
 
             int damage = (int)(player.MaxHP * (puzzle.FailureDamagePercent / 100.0));
             damage = ApplyTrapResistBuff(player, damage);
@@ -15540,10 +15558,11 @@ public class DungeonLocation : BaseLocation
 
     private async Task<bool> HandleSymbolPuzzle(PuzzleInstance puzzle, Character player)
     {
-        terminal.WriteLine(Loc.Get("dungeon.symbol_puzzle", string.Join(", ", puzzle.AvailableChoices)), "white");
-        terminal.WriteLine(Loc.Get("dungeon.symbol_enter", puzzle.Solution.Count), "white");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.symbol_puzzle", string.Join(", ", puzzle.AvailableChoices)), "white");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.symbol_enter", puzzle.Solution.Count), "white");
 
         var input = await terminal.GetInput("> ");
+        if (terminal.Column > 0) terminal.WriteLine("");
         var parts = input.Split(',', ' ').Select(s => s.Trim().ToLower()).Where(s => !string.IsNullOrEmpty(s)).ToList();
 
         if (parts.Count != puzzle.Solution.Count) return false;

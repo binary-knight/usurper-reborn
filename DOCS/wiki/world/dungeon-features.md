@@ -159,7 +159,7 @@ A riddle allows 3 attempts. You type the answer; alternate phrasings are accepte
 Puzzle difficulty is 1 + floor / 15, at most 5. A solved puzzle pays floor x 30 + difficulty x floor x 15 gold and 15 x floor^1.5 x (1 + 0.3 x difficulty) experience: 1,200 gold and 2,146 experience on floor 20. Its clues stay on screen after each wrong try. The kinds, with their tries and the share of your maximum HP a failure costs (d is the difficulty):
 
 - Lever sequence: 3 + d tries, 10 + 5 x d percent.
-- Symbol alignment: 5 + d tries, 5 + 3 x d percent.
+- Symbol alignment: 5 + d tries, 5 + 3 x d percent. Followers read the same inscriptions once in their own language. The leader enters the answer.
 - Number grid: 3 + d tries, 10 percent.
 - Pressure plates, from floor 15: 2 + d tries, 15 + 5 x d percent.
 - Memory test, from floor 15: 2 + d / 2 tries, 8 + 3 x d percent.

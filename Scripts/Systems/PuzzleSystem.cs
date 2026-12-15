@@ -167,10 +167,9 @@ namespace UsurperRemake.Systems
             var shuffledSymbols = symbols.OrderBy(_ => random.Next()).ToList();
             var solution = shuffledSymbols.Take(panelCount).ToList();
 
-            // Generate cryptic clues that allow the player to deduce the solution
-            var clues = GenerateSymbolClues(solution, symbols, theme);
-
-            return new PuzzleInstance
+            // Select each inscription once. A retry or another reader only
+            // changes its rendering, never the riddle or the solution.
+            var puzzle = new PuzzleInstance
             {
                 Type = PuzzleType.SymbolAlignment,
                 Difficulty = difficulty,
@@ -182,10 +181,12 @@ namespace UsurperRemake.Systems
                 AvailableChoices = symbols.ToList(),
                 MaxAttempts = 5 + difficulty,
                 AttemptsRemaining = 5 + difficulty,
-                Hints = clues,
+                SymbolVariants = solution.Select(_ => random.Next(3)).ToArray(),
                 FailureDamagePercent = 5 + (difficulty * 3),
                 SuccessXP = 40 * difficulty
             };
+            puzzle.Hints = SymbolHintsIn(puzzle, GameConfig.Language);
+            return puzzle;
         }
 
         private PuzzleInstance GeneratePressurePuzzle(int difficulty, DungeonTheme theme)
@@ -966,27 +967,31 @@ namespace UsurperRemake.Systems
         /// Generate riddle-style clues that require thinking to solve.
         /// Each position gets a cryptic clue - no answers given directly.
         /// </summary>
-        private List<string> GenerateSymbolClues(List<string> solution, string[] allSymbols, DungeonTheme theme)
+        internal static List<string> SymbolHintsIn(PuzzleInstance puzzle, string lang)
         {
-            var clues = new List<string>();
-
-            string flavorIntro = Loc.Get($"puzzle.sym_intro.{theme}");
-            if (flavorIntro == $"puzzle.sym_intro.{theme}")
-                flavorIntro = Loc.Get("puzzle.sym_intro.default");
-            clues.Add(flavorIntro);
-            clues.Add("");
-
-            for (int i = 0; i < solution.Count; i++)
+            string intro = $"puzzle.sym_intro.{puzzle.Theme}";
+            if (!Loc.HasIn("en", intro)) intro = "puzzle.sym_intro.default";
+            var clues = new List<string> { Loc.GetIn(lang, intro), "" };
+            for (int i = 0; i < puzzle.SymbolVariants.Length; i++)
             {
-                string symbol = solution[i];
-                string riddle = GetRiddle(symbol);
-                clues.Add(Loc.Get("puzzle.sym_clue_line", GetPositionNumeral(i + 1), riddle));
+                string symbol = puzzle.Solution[i];
+                string key = $"puzzle.sym_riddle.{symbol}.{puzzle.SymbolVariants[i]}";
+                string riddle = Loc.GetIn(lang, key);
+                if (riddle == key)
+                    riddle = Loc.GetIn(lang, "puzzle.sym_riddle_fallback", symbol[0], symbol[^1]);
+                clues.Add(Loc.GetIn(lang, "puzzle.sym_clue_line", GetPositionNumeral(i + 1), riddle));
             }
-
             return clues;
         }
 
-        private string GetPositionNumeral(int num)
+        internal static string SymbolEnding(PuzzleInstance puzzle)
+        {
+            if (puzzle.Theme != DungeonTheme.Caverns) return "puzzle.sym_finish";
+            return puzzle.Solution.SequenceEqual(new[] { "stalactite", "pool", "crystal", "gem" })
+                ? "puzzle.sym_finish_drop" : "puzzle.sym_finish_quiet";
+        }
+
+        private static string GetPositionNumeral(int num)
         {
             return num switch
             {
@@ -997,19 +1002,6 @@ namespace UsurperRemake.Systems
                 5 => "V",
                 _ => num.ToString()
             };
-        }
-
-        private string GetRiddle(string symbol)
-        {
-            // Riddles live in loc keys puzzle.sym_riddle.{symbol}.0..2 (3 variants per symbol), so they
-            // render in the player's language. The symbol WORDS themselves stay canonical (they double
-            // as the typed answer); each localized riddle must still clearly evoke its symbol concept.
-            const int variants = 3;
-            string key = $"puzzle.sym_riddle.{symbol}.{random.Next(variants)}";
-            string v = Loc.Get(key);
-            if (v != key) return v;
-            // Fallback - first/last letter hint
-            return Loc.Get("puzzle.sym_riddle_fallback", symbol[0], symbol[symbol.Length - 1]);
         }
 
         private string GenerateLightHint(List<string> solution)
@@ -1125,6 +1117,7 @@ namespace UsurperRemake.Systems
         public int MaxAttempts { get; set; }
         public int AttemptsRemaining { get; set; }
         public List<string> Hints { get; set; } = new();
+        internal int[] SymbolVariants { get; set; } = Array.Empty<int>();
         public int HintsUsed { get; set; } = 0;
         public int FailureDamagePercent { get; set; }
         public int SuccessXP { get; set; }
