@@ -7,6 +7,7 @@ namespace UsurperReborn.Tests;
 [Collection("SharedGameSingletons")]
 public class FloorJournal1318Tests : IDisposable
 {
+    private readonly QuestListScope list = new();
     private readonly Character hero = Town1310Tests.Hero(24);
     private readonly Quest quest = new()
     {
@@ -24,7 +25,7 @@ public class FloorJournal1318Tests : IDisposable
         QuestSystem.AddQuestToDatabase(quest);
     }
 
-    public void Dispose() => quest.Deleted = true;
+    public void Dispose() => list.Dispose();
 
     private QuestObjective Objective(int level, int count = 1)
     {

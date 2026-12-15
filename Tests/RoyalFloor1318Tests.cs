@@ -1,4 +1,3 @@
-using System.Reflection;
 using FluentAssertions;
 using UsurperRemake;
 using UsurperRemake.Systems;
@@ -9,19 +8,15 @@ namespace UsurperReborn.Tests;
 [Collection("SharedGameSingletons")]
 public sealed class RoyalFloor1318Tests : IDisposable
 {
-    private readonly FieldInfo database = typeof(QuestSystem).GetField("questDatabase",
-        BindingFlags.Static | BindingFlags.NonPublic)!;
-    private readonly object? previous;
+    private readonly QuestListScope list = new();
     private readonly Character hero = Town1310Tests.Hero(18);
 
     public RoyalFloor1318Tests()
     {
-        previous = database.GetValue(null);
-        database.SetValue(null, new List<Quest>());
         hero.Name2 = "RoyalHero";
     }
 
-    public void Dispose() => database.SetValue(null, previous);
+    public void Dispose() => list.Dispose();
 
     [Theory]
     [InlineData(18, 2, 23)]

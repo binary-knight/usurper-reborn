@@ -39,6 +39,7 @@ public class FloorFlush128Tests : IDisposable
     private static readonly FieldInfo DoorField = typeof(DoorMode).GetField("_sessionInfo", SNP)!;
     private static readonly FieldInfo OnlineField = typeof(DoorMode).GetField("_onlineMode", SNP)!;
 
+    private readonly QuestListScope list = new();
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"usurper-floorflush-{Guid.NewGuid():N}");
     private readonly object? _saveBefore = SaveField.GetValue(null);
     private readonly object? _lmBefore = LmField.GetValue(null);
@@ -65,6 +66,7 @@ public class FloorFlush128Tests : IDisposable
 
     public void Dispose()
     {
+        list.Dispose();
         SaveField.SetValue(null, _saveBefore);
         LmField.SetValue(null, _lmBefore);
         DoorField.SetValue(null, _doorBefore);
