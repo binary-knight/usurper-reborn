@@ -1660,6 +1660,12 @@ public partial class CombatEngine
         bool autoCombat = false; // Auto-combat toggle
         _webPollPending = false;
         bool leaderDeathAnnounced = false;
+        void AnnounceFallenLeader()
+        {
+            if (leaderDeathAnnounced) return;
+            leaderDeathAnnounced = true;
+            BroadcastGroupDeathLine(result, "combat.group_fallen", player.DisplayName);
+        }
 
         // Combat continues as long as ANY party member is alive (not just leader)
         bool anyGroupedAlive() => result.Teammates?.Any(t => t.IsGroupedPlayer && t.IsAlive) == true;
@@ -1764,7 +1770,7 @@ public partial class CombatEngine
             }
 
             // Check if player died from boss mechanics (corruption/doom)
-            if (BossContext != null && !player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))   // 1.3.6
+            if (BossContext != null && !leaderDeathAnnounced && !player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))   // 1.3.6
             {
                 terminal.SetColor("bright_red");
                 terminal.WriteLine(Loc.Get("combat.succumb_wounds"));
@@ -1773,11 +1779,8 @@ public partial class CombatEngine
                     BroadcastGroupDeathLine(result, "combat.group_consumed_dark", player.DisplayName);
                     break;
                 }
-                if (!leaderDeathAnnounced)
-                {
-                    leaderDeathAnnounced = true;
-                    BroadcastGroupDeathLine(result, "combat.group_fallen_dark", player.DisplayName);
-                }
+                leaderDeathAnnounced = true;
+                BroadcastGroupDeathLine(result, "combat.group_fallen_dark", player.DisplayName);
             }
 
             // Check if group has real players (for output capture/broadcasting)
@@ -1807,7 +1810,7 @@ public partial class CombatEngine
             DecrementCalmWatersShield(player, result);
 
             // Process plague/disease damage from world events and character conditions
-            await ProcessPlagueDamage(player, result);
+            if (player.IsAlive) await ProcessPlagueDamage(player, result);
 
             // Troll racial passive regeneration
             if (player.Race == CharacterRace.Troll && player.HP < player.MaxHP && player.IsAlive)
@@ -1909,7 +1912,7 @@ public partial class CombatEngine
             }
 
             // Check if player died from status effects or plague
-            if (!player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))   // 1.3.6
+            if (!leaderDeathAnnounced && !player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))   // 1.3.6
             {
                 terminal.SetColor("bright_red");
                 terminal.WriteLine(Loc.Get("combat.succumb_wounds"));
@@ -1919,11 +1922,8 @@ public partial class CombatEngine
                     break;
                 }
                 // Leader died but grouped players carry on
-                if (!leaderDeathAnnounced)
-                {
-                    leaderDeathAnnounced = true;
-                    BroadcastGroupDeathLine(result, "combat.group_fallen_status", player.DisplayName);
-                }
+                leaderDeathAnnounced = true;
+                BroadcastGroupDeathLine(result, "combat.group_fallen_status", player.DisplayName);
             }
 
             // === PLAYER (LEADER) TURN ===
@@ -2016,9 +2016,13 @@ public partial class CombatEngine
             if (globalEscape)
                 break;
 
-            // Check if player died during their own action (e.g., spell backfired)
-            if (!player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))   // 1.3.6
-                break;
+            // A backfire can drop the leader here. A leader who already fell did
+            // not take this turn at all. Either way, living followers still act.
+            if (!player.IsAlive && !await KeepsFightingAtOneHp(player, result, isGodMode))
+            {
+                if (!anyGroupedAlive()) break;
+                AnnounceFallenLeader();
+            }
 
             // === TEAMMATES' TURNS ===
             // Materialized with ToList: a grouped follower's successful [R] retreat
@@ -2026,6 +2030,8 @@ public partial class CombatEngine
             // which threw InvalidOperationException and aborted combat for the party.
             foreach (var teammate in result.Teammates.Where(t => t.IsAlive).ToList())
             {
+                // A retreat or a status tick can take the last human out mid-round.
+                if (!player.IsAlive && !anyGroupedAlive()) break;
                 if (monsters.Any(m => m.IsAlive))
                 {
                     if (teammate.IsGroupedPlayer && teammate.RemoteTerminal != null)
@@ -2173,11 +2179,7 @@ public partial class CombatEngine
                     break;
                 }
                 // Leader died but grouped players carry on — announce once (via flag)
-                if (!leaderDeathAnnounced)
-                {
-                    leaderDeathAnnounced = true;
-                    BroadcastGroupDeathLine(result, "combat.group_fallen", player.DisplayName);
-                }
+                AnnounceFallenLeader();
             }
 
             // Process end-of-round effects: decrement ability cooldowns and buff durations
@@ -34977,12 +34979,7 @@ public partial class CombatEngine
     /// </summary>
     private void BroadcastGroupDeathLine(CombatResult result, string key, string name)
     {
-        var ctx = SessionContext.Current;
-        if (ctx == null) return;
-        var group = GroupSystem.Instance?.GetGroupFor(ctx.Username);
-        if (group == null) return;
-        GroupSystem.Instance!.BroadcastToAllGroupSessionsLocalized(group, lang => GroupDeathLine(lang, key, name),
-            excludeUsername: ctx.Username, inDungeonOnly: true);
+        BroadcastGroupLocalized(result, lang => GroupDeathLine(lang, key, name));
     }
 
 }
