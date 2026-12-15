@@ -49,7 +49,7 @@ When a fight starts as an ambush, each monster rolls its level x 3 plus a twenty
 
 ## Damage and defense
 
-After a boss fight the summary counts hits against all enemies in the encounter. It separates your damage from your allies’ damage. Both numbers include any damage beyond the last HP of a defeated enemy. The share line uses the same total.
+After a boss fight the summary counts hits against all enemies in the encounter. It separates your damage from your allies’ damage. Both numbers include any damage beyond the last HP of a defeated enemy. The share line uses the same total and labels it as including overkill.
 
 A physical attack on a monster first rolls to hit, then works out its damage; criticals have additional rules and bonuses. Defense, armor, blocks and dodges protect in different ways. A miss is not necessarily evidence that your weapon has too little power.
 
