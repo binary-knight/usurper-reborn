@@ -134,7 +134,7 @@ public class WorldBoss1318Tests : IDisposable
     {
         var hero = Hero();
         hero.HP = hp;
-        // Cure Light already omits the raw roll. Cure Critical still supplies one.
+        // Exercise both Cure Light and Cure Critical, which have different effect text.
         if (spell > 1)
         {
             hero.Spell.Clear();

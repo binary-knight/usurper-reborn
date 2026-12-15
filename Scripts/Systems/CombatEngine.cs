@@ -19239,7 +19239,7 @@ public partial class CombatEngine
 
         // When targeting an ally, strip the spell effect portion from the message
         // (caster-named heal/buff text) since the correct target messages are shown by ApplySpellEffects
-        var displayMsg = spellResult.Message;
+        var displayMsg = spellResult.BeforeApplication;
         if ((allyTargetIndex.HasValue
                 || (healTargetOverride != null && healTargetOverride != player))
             && (spellInfo.SpellType == "Heal" || spellInfo.SpellType == "Buff"))
@@ -20454,7 +20454,8 @@ public partial class CombatEngine
             terminal.SetColor("bright_magenta");
             UIHelper.WriteRow(terminal, Loc.Get("combat.cast_spell_on_ally", selectedSpell.DisplayName, targetAlly.DisplayName));
             // 1.3.2: Purify's cast message names the caster as cleansed; on an ally only the incantation shows
-            var menuMessage = menuPurify && spellResult.Success && spellResult.CastLine.Length > 0 ? spellResult.CastLine : spellResult.Message;
+            var menuMessage = (menuPurify || spellResult.Healing > 0) && spellResult.Success && spellResult.CastLine.Length > 0
+                ? spellResult.CastLine : spellResult.Message;
             foreach (var row in SpellSystem.MessageRows(menuMessage)) terminal.WriteLine(row);   // v1.2.5: fits 79 columns
 
             // 1.3.6 G6 (CP10): a spell whose effect cures (Purify, Purifying Surge) cures the ally, then heals it
@@ -28924,7 +28925,7 @@ public partial class CombatEngine
         }
 
         var spellResult = SpellSystem.CastSpell(attacker, chosen.Level, defender);
-        foreach (var row in SpellSystem.MessageRows(spellResult.Message)) terminal.WriteLine(row, "magenta");   // v1.2.5: fits 79 columns
+        foreach (var row in SpellSystem.MessageRows(spellResult.BeforeApplication)) terminal.WriteLine(row, "magenta");   // v1.2.5: fits 79 columns
 
         if (spellResult.Success)
         {
@@ -29278,7 +29279,7 @@ public partial class CombatEngine
             {
                 var chosen = spells[random.Next(spells.Count)];
                 var spellResult = SpellSystem.CastSpell(computer, chosen.Level, opponent);
-                foreach (var row in SpellSystem.MessageRows(spellResult.Message)) terminal.WriteLine(row, "magenta");   // v1.2.5: fits 79 columns
+                foreach (var row in SpellSystem.MessageRows(spellResult.BeforeApplication)) terminal.WriteLine(row, "magenta");   // v1.2.5: fits 79 columns
                 // Apply healing/self-buffs via the Monster path (null target = no damage
                 // lands there), then PvP special effects on the opponent. Attack damage
                 // must be applied here directly -- ApplySpellEffects only damages Monster
@@ -29895,7 +29896,7 @@ public partial class CombatEngine
             }
             else
             {
-                UIHelper.WriteRow(terminal, spellResult.Message);
+                UIHelper.WriteRow(terminal, spellResult.BeforeApplication);
             }
 
             // Apply spell effects

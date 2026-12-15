@@ -37,6 +37,11 @@ public static class SpellSystem
         public bool IsCriticalCast { get; set; }             // the roll was a critical success
         public string CastLine { get; set; } = "";           // the incantation line (and the critical tag), without the effect
         public bool CooldownBlocked { get; set; }            // the spell was still recovering; nothing was cast
+
+        // Preserve the complete spell result for other readers. On a pure heal, combat
+        // reports each recipient and the actual HP gain after bonuses and the cap.
+        internal string BeforeApplication => Success && Healing > 0 && Damage == 0 && ProtectionBonus == 0
+            && string.IsNullOrEmpty(SpecialEffect) && CastLine.Length > 0 ? CastLine : Message;
     }
     
     /// <summary>
@@ -984,7 +989,7 @@ public static class SpellSystem
             case 1: // Cure Light - Base: 12-22 hp
                 int baseHeal1 = 12 + random.Next(11);
                 result.Healing = ScaleHealingEffect(baseHeal1, caster, random, profMult);
-                // The recipient and actual HP gain are reported after bonuses and the HP cap.
+                result.Message += $" {Loc.Get("combat.spell_healed", caster.Name2, result.Healing)}";
                 break;
 
             case 2: // Divine Shield - Protection +8
@@ -1008,7 +1013,7 @@ public static class SpellSystem
             case 5: // Cure Wounds - Base: 25-40 hp
                 int baseHeal5 = 25 + random.Next(16);
                 result.Healing = ScaleHealingEffect(baseHeal5, caster, random, profMult);
-                // The recipient and actual HP gain are reported after bonuses and the HP cap.
+                result.Message += $" {Loc.Get("combat.spell_healed", caster.Name2, result.Healing)}";
                 break;
 
             case 6: // Turn Undead - Damage ONLY vs undead/demons (issue #85)

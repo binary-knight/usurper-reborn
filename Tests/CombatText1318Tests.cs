@@ -78,13 +78,37 @@ public class CombatText1318Tests : IDisposable
         throw new InvalidOperationException("No successful Divine Shield cast");
     }
 
-    [Fact]
-    public async Task ArenaHealing_PrintsTheActualIncrease()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public async Task ArenaHealing_PrintsTheActualIncrease(int slot)
     {
-        var caster = Cleric(1);
-        string text = await ArenaCast(caster, 1);
+        var caster = Cleric(slot);
+        string text = await ArenaCast(caster, slot);
         caster.HP.Should().Be(caster.MaxHP);
-        text.Should().Contain(Loc.Get("combat.you_recover_hp", 1));
+        text.Should().Contain(Loc.Get("combat.you_recover_hp", 1)).And.NotContain("regains");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(5)]
+    [InlineData(8)]
+    public async Task DungeonHealing_ShowsTheIncantationAndOnlyTheCappedGain(int slot)
+    {
+        var caster = Cleric(slot);
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new MemoryStream(), output);
+        var engine = new CombatEngine(term);
+        typeof(CombatEngine).GetField("currentPlayer", F)!.SetValue(engine, caster);
+        var action = new CombatAction { Type = CombatActionType.CastSpell, SpellIndex = slot };
+        var fight = new CombatResult { Player = caster, Monsters = new() { new() { HP = 50, MaxHP = 50, Name = "Ogre" } } };
+        await (Task)typeof(CombatEngine).GetMethod("ExecuteSpellMultiMonster", F)!.Invoke(engine,
+            new object[] { caster, fight.Monsters, action, fight })!;
+        string text = Read(term, output);
+        caster.HP.Should().Be(1000);
+        text.Should().Contain(Loc.Get("combat.spell_utters", caster.Name2, SpellSystem.GetSpellInfo(caster.Class, slot)!.MagicWords))
+            .And.Contain(Loc.Get("combat.heals_hitpoints", caster.DisplayName, 1)).And.NotContain("regains");
     }
 
     [Theory]
@@ -96,7 +120,8 @@ public class CombatText1318Tests : IDisposable
         var result = SpellSystem.CastSpell(caster, slot);
         result.Healing.Should().BeGreaterThan(1);
         result.CastLine.Should().NotBeEmpty();
-        result.Message.Should().Be(result.CastLine);
+        result.Message.Should().Contain(Loc.Get("combat.spell_healed", caster.Name2, result.Healing));
+        result.BeforeApplication.Should().Be(result.CastLine);
         using var output = new MemoryStream();
         var term = new TerminalEmulator(new MemoryStream(), output);
         typeof(CombatEngine).GetMethod("ApplySpellEffects", F)!.Invoke(new CombatEngine(term),
