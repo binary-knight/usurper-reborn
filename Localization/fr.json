@@ -11759,6 +11759,8 @@
   "character_creation.unavailable": "INDISPONIBLE",
   "character_creation.stat_roll": "LANCER DE STATS",
   "character_creation.rolled_attributes": "Vos attributs obtenus :",
+  "character_creation.stat_modifiers": "Les bonus de classe et de race sont inclus. La Constitution influe sur les PV et l’Agilité sur la Défense.",
+  "character_creation.mana_modifiers": "L’Intelligence et la Sagesse influent sur le mana.",
   "character_creation.stat_desc_hp": "Votre force vitale",
   "character_creation.stat_desc_str": "Bonus de dégâts en mêlée",
   "character_creation.stat_desc_def": "Réduit les dégâts reçus",

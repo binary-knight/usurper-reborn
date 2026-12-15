@@ -11767,6 +11767,8 @@
   "character_creation.unavailable": "NEM ELÉRHETŐ",
   "character_creation.stat_roll": "TULAJDONSÁG DOBÁS",
   "character_creation.rolled_attributes": "A dobott tulajdonságaid:",
+  "character_creation.stat_modifiers": "Az értékekben a kaszt és a faj bónuszai is benne vannak. Az Állóképesség az ÉP-t, a Mozgékonyság a Védekezést módosítja.",
+  "character_creation.mana_modifiers": "Az Intelligencia és a Bölcsesség a manát befolyásolja.",
   "character_creation.stat_desc_hp": "Életerőd",
   "character_creation.stat_desc_str": "Közelharci sebzés bónusz",
   "character_creation.stat_desc_def": "Csökkenti a kapott sebzést",

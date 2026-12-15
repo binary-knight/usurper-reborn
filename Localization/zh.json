@@ -11951,6 +11951,8 @@
   "character_creation.unavailable": "不可用",
   "character_creation.stat_roll": "属性掷点",
   "character_creation.rolled_attributes": "你掷出的属性：",
+  "character_creation.stat_modifiers": "已计入职业和种族加成。体质影响 HP，灵巧影响防御。",
+  "character_creation.mana_modifiers": "智力和感知影响法力。",
   "character_creation.stat_desc_hp": "你的生命本源",
   "character_creation.stat_desc_str": "近战伤害加成",
   "character_creation.stat_desc_def": "减少受到的伤害",

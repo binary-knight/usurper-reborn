@@ -2104,7 +2104,12 @@ public class Character
 
         // 1.3.10: the New Game+ stat unlock (Ocean's Blessing, +15 percent to all stats), the player's only,
         // before the stats feed HP, mana and defence; never stored
-        if (IsPlayer) ApplyMetaStatMultiplier(UsurperRemake.Systems.MetaProgressionSystem.Instance.GetStatMultiplier());
+        if (IsPlayer)
+        {
+            if (!IsGroupedPlayer || ReferenceEquals(this, GameEngine.InstanceIfAny?.CurrentPlayer))
+                StampMetaStatMultiplier();
+            ApplyMetaStatMultiplier(_metaStatMultiplier);
+        }
 
         // Apply stat-based bonuses AFTER equipment (stats may have been modified)
         // Constitution bonus to HP
@@ -2196,6 +2201,12 @@ public class Character
         Mana = Math.Min(Mana, MaxMana);
         ClampCombatStamina();   // 1.3.10 (G6): a maximum that dropped (level, Stamina, armor) lowers the fight stamina too
     }
+
+    // 1.3.18: a follower takes their own cycle and account bonus into the leader's
+    // session. This runtime value never becomes part of the saved base stats.
+    private float _metaStatMultiplier = 1f;
+    internal void StampMetaStatMultiplier() =>
+        _metaStatMultiplier = UsurperRemake.Systems.MetaProgressionSystem.Instance.GetStatMultiplier();
 
     /// <summary>1.3.10: the New Game+ stat unlock on the nine attributes, inside RecalculateStats.</summary>
     private void ApplyMetaStatMultiplier(float multiplier)
@@ -3388,6 +3399,10 @@ public class Character
         if (newLevel > Level)
         {
             Level = newLevel;
+
+            // 1.3.18: the class and alignment gains were computed at the previous level.
+            // Refresh the level terms in HP and mana before observers and the full refill.
+            RecalculateStats();
 
             // v0.65.6 renewable resurrections: every 10th level restores one lost
             // life (capped at MaxResurrections). Online permadeath mode only --

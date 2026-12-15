@@ -11759,6 +11759,8 @@
   "character_creation.unavailable": "NON DISPONIBILE",
   "character_creation.stat_roll": "TIRO STATISTICHE",
   "character_creation.rolled_attributes": "I tuoi attributi ottenuti:",
+  "character_creation.stat_modifiers": "I bonus di classe e razza sono inclusi. La Costituzione influisce sui PV e l’Agilità sulla Difesa.",
+  "character_creation.mana_modifiers": "L’Intelligenza e la Saggezza influiscono sul mana.",
   "character_creation.stat_desc_hp": "La tua forza vitale",
   "character_creation.stat_desc_str": "Bonus danno in mischia",
   "character_creation.stat_desc_def": "Riduce i danni subiti",

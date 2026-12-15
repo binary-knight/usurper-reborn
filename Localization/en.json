@@ -11996,6 +11996,8 @@
   "character_creation.unavailable": "UNAVAILABLE",
   "character_creation.stat_roll": "STAT ROLL",
   "character_creation.rolled_attributes": "Your rolled attributes:",
+  "character_creation.stat_modifiers": "Class and race bonuses are included. Constitution affects HP and Agility affects Defense.",
+  "character_creation.mana_modifiers": "Intelligence and Wisdom affect mana.",
   "character_creation.stat_desc_hp": "Your life force",
   "character_creation.stat_desc_str": "Melee damage bonus",
   "character_creation.stat_desc_def": "Reduces damage taken",

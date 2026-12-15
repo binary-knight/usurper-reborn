@@ -11759,6 +11759,8 @@
   "character_creation.unavailable": "NO DISPONIBLE",
   "character_creation.stat_roll": "TIRADA DE ESTADÍSTICAS",
   "character_creation.rolled_attributes": "Tus atributos generados:",
+  "character_creation.stat_modifiers": "Se incluyen las bonificaciones de clase y raza. La Constitución afecta a los PV y la Agilidad a la Defensa.",
+  "character_creation.mana_modifiers": "La Inteligencia y la Sabiduría afectan al maná.",
   "character_creation.stat_desc_hp": "Tu fuerza vital",
   "character_creation.stat_desc_str": "Bonificación de daño cuerpo a cuerpo",
   "character_creation.stat_desc_def": "Reduce el daño recibido",
