@@ -29,6 +29,8 @@ The Castle is where the realm's ruler holds court. From Main Street press K for 
 
 A character who is not the ruler can view the Royal Guard and the prison cells, donate gold to the royal purse, read the history of monarchs, seek an audience and apply to join the Royal Guard. Characters with enough level and Chivalry and no criminal record can also join the Crown faction, which opens the Royal Armory (see [factions](#factions-the-crown-the-shadows-and-the-faith)).
 
+The Royal Armory equips your purchase immediately. If a curse prevents the swap, you keep your gold. The Signet Ring can go on your free right hand even if the ring on your left is cursed.
+
 ### Joining the Royal Guard and its pay
 
 You can join the Royal Guard from level 5 if your Darkness is no more than your Chivalry + 50 and fewer than {{balance:MaxRoyalGuards}} guards serve. A guard is paid {{balance:BaseGuardSalary}} + 20 x your level gold at each daily reset from the treasury, and joining moves you 10 toward Chivalry. At level 20 the pay is 700 gold a day.

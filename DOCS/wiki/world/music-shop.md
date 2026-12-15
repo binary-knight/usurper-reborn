@@ -28,6 +28,8 @@ The Music Shop specializes in instruments, performances and songs rather than ge
 
 Browse the shop, compare the level and purchase requirements, and check whether the intended user can equip the instrument. The shop does not simply hide every low-level instrument from a high-level shopper.
 
+The shop tries to equip a new instrument for Bards and prestige classes. If you cannot equip it, for example because a cursed weapon is stuck in your main hand, the instrument goes in your bag. If it needs bag space and your bag is full, you keep your gold.
+
 For a Bard, an instrument can be relevant to the actions you use. It is not interchangeable with a sword merely because both occupy a weapon slot.
 
 ## Music Shop songs: prices and effects

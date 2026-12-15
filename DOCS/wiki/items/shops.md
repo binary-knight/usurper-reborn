@@ -27,6 +27,8 @@ Check the quoted price, level and class restrictions, strength requirement and s
 
 The Weapon and Armor shops show in grey an item whose class list leaves out your class, unless you play a prestige class. The Weapon Shop also shows in grey a weapon that a Mystic Shaman cannot hold in its main hand.
 
+A cursed item can prevent an upgrade. When you use auto-buy for a weapon or choose armor one slot at a time, a refused swap costs no gold and does not count as a purchase.
+
 Higher value is not a universal upgrade score. Compare nonzero bonuses with the attributes and effects your build needs.
 
 ## Shop stock and when shops get new gear
