@@ -1496,6 +1496,17 @@ public class Character
         return equipped;
     }
 
+    // Removing the old item temporarily lowers the limits. Apply only the limits of
+    // the completed outfit, after set bonuses, Constitution and mana are known.
+    internal bool EquipAndRecalculate(Equipment item, EquipmentSlot? slot, out string message)
+    {
+        var (hp, mana) = (HP, Mana);
+        if (!EquipItemCore(item, slot, out message)) return false;
+        (HP, Mana) = (hp, mana);
+        RecalculateStats();
+        return true;
+    }
+
     /// <summary>
     /// 1.3.7: Titan's Resolve is applied by RecalculateStats alone, not by the per-item apply and remove, so
     /// an equip or unequip that changes whether any worn item carries it runs the game's own recalculation

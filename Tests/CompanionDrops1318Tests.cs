@@ -192,6 +192,132 @@ public sealed class CompanionDrops1318Tests : IDisposable
         Assert.Empty(owner.Inventory);
     }
 
+    private static (BaseLocation Location, string Method) GearMenu(string route) => route switch
+    {
+        "Home" => (new HomeLocation(), "EquipItemToCharacter"),
+        "Team" => (new TeamCornerLocation(), "EquipItemToCharacter"),
+        "Inn" => (new InnLocation(), "CompanionEquipItemToCharacter"),
+        "Best" => (new DungeonLocation(), "RunEquipBestGear"),
+        _ => (new DungeonLocation(), "DungeonEquipItemToMember")
+    };
+
+    [Theory]
+    [InlineData("Home")]
+    [InlineData("Inn")]
+    [InlineData("Dungeon")]
+    [InlineData("Team")]
+    [InlineData("Best")]
+    public async Task ManualSwap_ReplacingEqualBonusesKeepsTheWearersInjuryAndMana(string route)
+    {
+        var ally = Ally(CompanionId.Mira);
+        var old = new Equipment { Name = "Old Sleeves", Slot = EquipmentSlot.Arms, MaxHPBonus = 30, MaxManaBonus = 30 };
+        ally.EquippedItems[EquipmentSlot.Arms] = EquipmentDatabase.RegisterDynamic(old);
+        ally.RecalculateStats();
+        long hp = ally.HP = ally.MaxHP - 2;
+        long mana = ally.Mana = ally.MaxMana - 3;
+        system.SyncCompanionState(ally);
+        var replacement = new Item { Name = "New Sleeves", Type = ObjType.Arms, Armor = 16, HP = 30, Mana = 30 };
+        owner.Inventory.Add(replacement);
+        var (location, method) = GearMenu(route);
+        await Menu(location, method, ally, route == "Best" ? new[] { "Y" } : new[] { "5", "1", "Q" });
+        Assert.Equal(replacement.Name, ally.GetEquipment(EquipmentSlot.Arms)?.Name);
+        Assert.Equal(old.Name, Assert.Single(owner.Inventory).Name);
+        Assert.Equal((hp, mana), (ally.HP, ally.Mana));
+        var rebuilt = Rebuild();
+        Assert.Equal((hp, mana), (rebuilt.HP, rebuilt.Mana));
+    }
+
+    [Theory]
+    [InlineData(50, false)]
+    [InlineData(49, true)]
+    public async Task HomePack_TwoHeldItemsNeedTwoFreeSlotsAfterTakingTheBow(int count, bool fits)
+    {
+        WieldBoth(owner);
+        var bow = new Item { Name = "Oak Longbow", Type = ObjType.Weapon, Attack = 44 };
+        owner.Inventory.Add(bow);
+        Fill(count);
+        await HomePack(null, "1", " ");
+        Assert.Equal(fits, owner.IsTwoHanding);
+        Assert.Equal(!fits, owner.Inventory.Contains(bow));
+        Assert.Equal(50, owner.Inventory.Count);
+        Assert.Equal(fits ? 2 : 0, owner.Inventory.Count(i => i.Name.StartsWith("Dagger ")));
+    }
+
+    [Theory]
+    [InlineData(MagicItemType.Fingers, EquipmentSlot.RFinger, true)]
+    [InlineData(MagicItemType.Fingers, EquipmentSlot.RFinger, false)]
+    [InlineData(MagicItemType.Neck, EquipmentSlot.Neck, true)]
+    [InlineData(MagicItemType.Neck, EquipmentSlot.Neck, false)]
+    [InlineData(MagicItemType.Waist, EquipmentSlot.Waist, true)]
+    [InlineData(MagicItemType.Waist, EquipmentSlot.Waist, false)]
+    public async Task HomePack_SameMagicEquipmentFitsInBothMenus(MagicItemType type, EquipmentSlot slot, bool home)
+    {
+        var item = new Item { Type = ObjType.Magic, MagicType = type, Name = "Silver " + type, HP = 3 };
+        owner.Inventory.Add(item);
+        bool ring = slot == EquipmentSlot.RFinger;
+        if (home) await HomePack(null, ring ? new[] { "1", "R", " " } : new[] { "1", " " });
+        else await Electron(null, ring ? new[] { "EQUIP:0", "EQUIP:0:RFinger" } : new[] { "EQUIP:0" });
+        Assert.Equal(item.Name, owner.GetEquipment(slot)?.Name);
+        Assert.Empty(owner.Inventory);
+    }
+
+    [Fact]
+    public async Task HomePack_EquipACloakInsteadOfConsumingIt()
+    {
+        var cloak = new Item { Name = "Rain Cloak", Type = ObjType.Abody, Armor = 6 };
+        owner.Inventory.Add(cloak);
+        await HomePack(null, "1", " ");
+        Assert.Empty(owner.Inventory);
+        Assert.Equal(cloak.Name, owner.GetEquipment(EquipmentSlot.Cloak)?.Name);
+    }
+
+    [Fact]
+    public async Task HomePack_DoNotEquipADifferentItemAtTheSameNumber()
+    {
+        var cloak = new Item { Name = "Rain Cloak", Type = ObjType.Abody, Armor = 6 };
+        var sleeves = new Item { Name = "Old Sleeves", Type = ObjType.Arms, Armor = 5 };
+        owner.Inventory.Add(cloak);
+        await HomePack(i => { if (i == 0) owner.Inventory[0] = sleeves; }, "1", " ");
+        Assert.Same(sleeves, Assert.Single(owner.Inventory));
+        Assert.Null(owner.GetEquipment(EquipmentSlot.Cloak));
+        Assert.Null(owner.GetEquipment(EquipmentSlot.Arms));
+    }
+
+    [Fact]
+    public async Task HomePack_TheChosenFingerWinsEvenWhenTheOtherOneIsFree()
+    {
+        var old = new Equipment { Name = "Ruby Ring", Slot = EquipmentSlot.LFinger, MaxHPBonus = 10 };
+        owner.EquippedItems[EquipmentSlot.LFinger] = EquipmentDatabase.RegisterDynamic(old);
+        var ring = new Item { Name = "Topaz Ring", Type = ObjType.Fingers, HP = 10 };
+        owner.Inventory.Add(ring);
+        await HomePack(null, "1", "L", " ");
+        Assert.Equal(ring.Name, owner.GetEquipment(EquipmentSlot.LFinger)?.Name);
+        Assert.Null(owner.GetEquipment(EquipmentSlot.RFinger));
+        Assert.Equal(old.Name, Assert.Single(owner.Inventory).Name);
+    }
+
+    [Fact]
+    public async Task HomePack_TheFingerPromptDoesNotAuthorizeAnotherItem()
+    {
+        var ring = new Item { Name = "Moon Ring", Type = ObjType.Fingers, HP = 7 };
+        var other = new Item { Name = ring.Name, Type = ring.Type, HP = 2 };
+        owner.Inventory.Add(ring);
+        await HomePack(i => { if (i == 1) owner.Inventory[0] = other; }, "1", "R", " ");
+        Assert.Same(other, Assert.Single(owner.Inventory));
+        Assert.Null(owner.GetEquipment(EquipmentSlot.RFinger));
+        Assert.Null(owner.GetEquipment(EquipmentSlot.LFinger));
+    }
+
+    private async Task HomePack(Action<int>? before, params string[] lines)
+    {
+        var location = new HomeLocation();
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(lines, before), output);
+        typeof(BaseLocation).GetField("currentPlayer", Hidden)!.SetValue(location, owner);
+        typeof(BaseLocation).GetField("terminal", Hidden)!.SetValue(location, term);
+        await (Task)typeof(HomeLocation).GetMethod("EquipItemFromInventory", Hidden)!.Invoke(location, null)!;
+    }
+
     [Fact]
     public async Task OnlyTheFinalMaximumCanClampHealthAndMana()
     {
@@ -317,14 +443,7 @@ public sealed class CompanionDrops1318Tests : IDisposable
         var item = Bow();
         owner.Inventory.Add(item);
         Fill(count);
-        var (location, method) = route switch
-        {
-            "Home" => ((BaseLocation)new HomeLocation(), "EquipItemToCharacter"),
-            "Team" => (new TeamCornerLocation(), "EquipItemToCharacter"),
-            "Inn" => (new InnLocation(), "CompanionEquipItemToCharacter"),
-            "Best" => (new DungeonLocation(), "RunEquipBestGear"),
-            _ => (new DungeonLocation(), "DungeonEquipItemToMember")
-        };
+        var (location, method) = GearMenu(route);
         await Menu(location, method, ally, route == "Best" ? new[] { "Y" } : new[] { "1", "1", "Q" });
         Assert.Equal(50, owner.Inventory.Count);
         Assert.Equal(count == 49, ally.IsTwoHanding);

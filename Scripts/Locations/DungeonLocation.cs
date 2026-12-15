@@ -11791,8 +11791,7 @@ public class DungeonLocation : BaseLocation
             // Track displaced items
             var targetInventoryBefore = target.Inventory.Count;
 
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {

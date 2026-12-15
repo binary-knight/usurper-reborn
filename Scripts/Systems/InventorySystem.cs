@@ -71,7 +71,7 @@ namespace UsurperRemake.Systems
             _ => ObjType.Weapon
         };
 
-        private static EquipmentSlot InferSlotFromItem(Item item) => item.Type switch
+        internal static EquipmentSlot InferSlotFromItem(Item item) => item.Type switch
         {
             ObjType.Weapon => EquipmentSlot.MainHand,
             ObjType.Shield => EquipmentSlot.OffHand,
@@ -86,6 +86,13 @@ namespace UsurperRemake.Systems
             ObjType.Abody => EquipmentSlot.Cloak,
             ObjType.Neck => EquipmentSlot.Neck,
             ObjType.Fingers => EquipmentSlot.LFinger,
+            ObjType.Magic => item.MagicType switch
+            {
+                MagicItemType.Fingers => EquipmentSlot.LFinger,
+                MagicItemType.Waist => EquipmentSlot.Waist,
+                MagicItemType.Neck => EquipmentSlot.Neck,
+                _ => EquipmentSlot.None
+            },
             _ => EquipmentSlot.None
         };
 
@@ -173,11 +180,8 @@ namespace UsurperRemake.Systems
                         {
                             var item = offered[idx];
 
-                            // Check for non-equippable types
-                            bool isMagicEquipment = item.Type == ObjType.Magic &&
-                                ((int)item.MagicType == 5 || (int)item.MagicType == 9 || (int)item.MagicType == 10);
-                            if (item.Type == ObjType.Food || item.Type == ObjType.Drink ||
-                                item.Type == ObjType.Potion || (item.Type == ObjType.Magic && !isMagicEquipment))
+                            var naturalSlot = InferSlotFromItem(item);
+                            if (naturalSlot == EquipmentSlot.None)
                             {
                                 resultMessage = Loc.Get("inventory.cannot_equip_type");
                                 resultType = "error";
@@ -189,7 +193,7 @@ namespace UsurperRemake.Systems
                                 if (parts.Length > 1 && Enum.TryParse<EquipmentSlot>(parts[1], true, out var explicitSlot))
                                     targetSlot = explicitSlot;
                                 else
-                                    targetSlot = InferSlotFromItem(item);
+                                    targetSlot = naturalSlot;
 
                                 if (targetSlot == EquipmentSlot.None)
                                 {
@@ -203,14 +207,14 @@ namespace UsurperRemake.Systems
 
                                     // Check if this needs slot selection (1H weapon or ring)
                                     bool needsSlotPick = parts.Length <= 1 &&
-                                        ((item.Type == ObjType.Fingers || (int)item.MagicType == 5) ||
+                                        (naturalSlot == EquipmentSlot.LFinger ||
                                          (item.Type == ObjType.Weapon && equipment.Handedness == WeaponHandedness.OneHanded));
 
                                     if (needsSlotPick)
                                     {
                                         // Emit slot picker request — JS will re-send with explicit slot
                                         var options = new List<object>();
-                                        if (item.Type == ObjType.Fingers || (int)item.MagicType == 5)
+                                        if (naturalSlot == EquipmentSlot.LFinger)
                                         {
                                             // v1.2.5: labels and the worn item in the reader's language; slot stays the id the client sends back
                                             options.Add(new { slot = "LFinger", label = Loc.Get("inventory.slot_pick_left_finger"), current = SlotPickCurrent(player, EquipmentSlot.LFinger) });
@@ -940,36 +944,8 @@ namespace UsurperRemake.Systems
 
             var item = player.Inventory[itemIndex];
 
-            // Determine which slot this item goes in based on ObjType
-            // For magic items, use MagicType to determine the slot
-            EquipmentSlot targetSlot;
-            bool isMagicEquipment = false;
-
-            if (item.Type == ObjType.Magic)
-            {
-                // Check if this magic item is equippable based on MagicType
-                // Cast to int to avoid namespace conflicts between UsurperRemake.MagicItemType and global::MagicItemType
-                targetSlot = (int)item.MagicType switch
-                {
-                    5 => EquipmentSlot.LFinger,   // MagicItemType.Fingers = 5
-                    10 => EquipmentSlot.Neck,     // MagicItemType.Neck = 10
-                    9 => EquipmentSlot.Waist,     // MagicItemType.Waist = 9
-                    _ => EquipmentSlot.MainHand   // Non-equippable magic item
-                };
-
-                // Only equippable if it has a valid MagicType
-                int magicType = (int)item.MagicType;
-                isMagicEquipment = magicType == 5 || magicType == 10 || magicType == 9;
-            }
-            else
-            {
-                targetSlot = InferSlotFromItem(item);
-                if (targetSlot == EquipmentSlot.None) targetSlot = EquipmentSlot.MainHand;
-            }
-
-            // Check if item type is equippable
-            if (item.Type == ObjType.Food || item.Type == ObjType.Drink ||
-                item.Type == ObjType.Potion || (item.Type == ObjType.Magic && !isMagicEquipment))
+            var targetSlot = InferSlotFromItem(item);
+            if (targetSlot == EquipmentSlot.None)
             {
                 terminal.WriteLine(Loc.Get("inventory.cant_equip"), "red");
                 await Pacing.Wait(1000);
@@ -981,7 +957,7 @@ namespace UsurperRemake.Systems
             GetHandedness(item, out handedness, out weaponType);
 
             // For rings, ask which finger
-            if (slot == null && (item.Type == ObjType.Fingers || (int)item.MagicType == 5))
+            if (slot == null && targetSlot == EquipmentSlot.LFinger)
             {
                 terminal.WriteLine("");
                 terminal.SetColor("cyan");
@@ -1127,9 +1103,8 @@ namespace UsurperRemake.Systems
             if (!player.CanEquipWithRoom(equipment, slot, player.Inventory.Count - 1, out message))
                 return false;
             EquipmentDatabase.RegisterDynamic(equipment);
-            if (!player.EquipItem(equipment, slot, out message)) return false;
+            if (!player.EquipAndRecalculate(equipment, slot, out message)) return false;
             player.Inventory.RemoveAt(index);
-            player.RecalculateStats();
             return true;
         }
 

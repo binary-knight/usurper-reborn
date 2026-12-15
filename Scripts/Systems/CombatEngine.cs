@@ -11037,14 +11037,8 @@ public partial class CombatEngine
         var owner = GearOwner(target);
         if (!target.CanEquipWithRoom(equipment, slot, owner.Inventory.Count, out message)) return false;
         int before = target.Inventory.Count;
-        var hp = target.HP;
-        var mana = target.Mana;
         EquipmentDatabase.RegisterDynamic(equipment);
-        if (!target.EquipItem(equipment, slot, out message)) return false;
-        // Removal clamps to a temporary maximum. Only the completed swap should cap these pools.
-        target.HP = hp;
-        target.Mana = mana;
-        target.RecalculateStats();
+        if (!target.EquipAndRecalculate(equipment, slot, out message)) return false;
         if (target == owner) return true;
 
         var returned = target.Inventory.GetRange(before, target.Inventory.Count - before);
@@ -11427,7 +11421,6 @@ public partial class CombatEngine
                 {
                     if (EquipIn(followerLang, player, equipResult, out string equipMsg))
                     {
-                        player.RecalculateStats();
                         followerTerm.SetColor("green");
                         UIHelper.WriteRow(followerTerm, equipMsg);
                         terminal.SetColor("bright_green");
@@ -12215,7 +12208,6 @@ public partial class CombatEngine
                 {
                     if (EquipIn(otherLang, otherPlayer, equipResult, out string equipMsg))
                     {
-                        otherPlayer.RecalculateStats();
                         otherTerm.SetColor("green");
                         UIHelper.WriteRow(otherTerm, equipMsg);
                         terminal.SetColor("bright_green");
@@ -34090,7 +34082,7 @@ public partial class CombatEngine
     }
 
     /// <summary>
-    /// v1.2.2: Character.EquipItem with its message built in `lang`, for a message shown on another
+    /// v1.2.2: A completed equipment change with its message built in `lang`, for a message shown on another
     /// player's terminal. The session language is switched only for the synchronous call.
     /// </summary>
     internal static bool EquipIn(string lang, Character who, Equipment item, out string message)
@@ -34100,7 +34092,7 @@ public partial class CombatEngine
         {
             if (!who.CanEquipWithRoom(item, slot, who.Inventory.Count, out message)) return false;
             if (item.Id == 0) EquipmentDatabase.RegisterDynamic(item);
-            return who.EquipItem(item, slot, out message);
+            return who.EquipAndRecalculate(item, slot, out message);
         }
     }
 

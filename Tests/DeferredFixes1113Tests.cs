@@ -150,7 +150,7 @@ public class DeferredFixes1113Tests
     {
         string equip = MethodBody(file, method);
         int take = equip.IndexOf("if (!TakeFromPlayerForEquip(");
-        int eq = equip.IndexOf("target.EquipItem(");
+        int eq = equip.IndexOf("target.EquipAndRecalculate(");
         int give = equip.IndexOf("await SaveGearGivenToNpc(target)");
         int back = equip.IndexOf("currentPlayer.Inventory.Add(displaced)");
         int taken = equip.IndexOf("await SaveGearTakenFromNpc(target)");

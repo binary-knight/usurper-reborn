@@ -75,6 +75,8 @@ The backpack holds 50 items. Taking a drop needs one free space in the recipient
 
 With timed party loot, trying to take an item with a full pack passes it along. Unequip All stops when the pack fills.
 
+At home, the equipment menu uses the same space and slot checks as the backpack. A cloak goes into its own slot. When you swap gear from a pack, a party drop or a companion menu, your current HP and mana stay the same unless the new outfit lowers a maximum below what you have.
+
 ## Rings
 
 A ring fits either finger. When you equip one from your backpack, choose the finger to compare and replace. A dropped ring is compared with an empty finger first, or the weaker ring if both fingers are occupied. Armor power appears separately from the stat total.

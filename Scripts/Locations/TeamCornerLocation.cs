@@ -3373,8 +3373,7 @@ public class TeamCornerLocation : BaseLocation
             var targetInventoryBefore = target.Inventory.Count;
 
             // Equip to target - EquipItem adds displaced items to target's inventory
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {

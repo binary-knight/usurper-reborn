@@ -11476,6 +11476,7 @@ public abstract class BaseLocation
         terminal.WriteLine(Loc.Get("inn.equip_best_scanning", target.DisplayName));
         terminal.WriteLine("");
 
+        var (hp, mana) = (target.HP, target.Mana);
         int equippedCount = 0;
         var displacedAll = new List<Item>();
 
@@ -11571,6 +11572,8 @@ public abstract class BaseLocation
             }
         }
 
+        // Equip Best is one change. An early swap may lower a limit that a later one restores.
+        (target.HP, target.Mana) = (hp, mana);
         target.RecalculateStats();
         terminal.WriteLine("");
 
