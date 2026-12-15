@@ -15010,6 +15010,14 @@ public partial class CombatEngine
                 }
                 break;
 
+            case CombatActionType.HealAlly:
+                if (action.PotionAid is { } receipt)
+                {
+                    WritePotionAid(receipt.Recipient, receipt.Mana, receipt.Used, receipt.Amount, receipt.Full);
+                    await Pacing.Wait(GetCombatDelay(1000));
+                }
+                break;
+
             case CombatActionType.Rescue:   // 1.3.3 party survival
                 await ExecuteRescue(player, action.RescueTarget, result);
                 break;
@@ -19368,6 +19376,27 @@ public partial class CombatEngine
         }
     }
 
+    private void WritePotionAid(string recipient, bool mana, int used, long amount, bool full)
+    {
+        terminal.WriteLine("");
+        if (mana)
+        {
+            terminal.WriteLine(used == 1
+                ? Loc.Get("combat.aid_give_mana_potion", recipient)
+                : Loc.Get("combat.aid_give_mana_potions", used, recipient), "bright_blue");
+            terminal.WriteLine(Loc.Get("combat.aid_recover_mp", recipient, amount), "blue");
+            if (full) terminal.WriteLine(Loc.Get("combat.aid_mana_full", recipient), "bright_blue");
+        }
+        else
+        {
+            terminal.WriteLine(used == 1
+                ? Loc.Get("combat.aid_give_heal_potion", recipient)
+                : Loc.Get("combat.aid_give_heal_potions", used, recipient), "bright_green");
+            terminal.WriteLine(Loc.Get("combat.aid_recover_hp", recipient, amount), "green");
+            if (full) terminal.WriteLine(Loc.Get("combat.aid_fully_healed", recipient), "bright_green");
+        }
+    }
+
     /// <summary>
     /// Handle player aiding an ally. Prompt order: the aid option (HP potion, mana potion or heal
     /// spell); for a heal spell, the spell; then the ally. A party heal skips the ally pick and
@@ -19623,11 +19652,9 @@ public partial class CombatEngine
                 return null;
             }
 
-            // Apply mana potions
-            long totalRestore = 0;
             long oldMana = targetAlly.Mana;
-
-            for (int i = 0; i < potionsToUse && targetAlly.Mana < targetAlly.MaxMana; i++)
+            int used = 0;
+            for (; used < potionsToUse && targetAlly.Mana < targetAlly.MaxMana; used++)
             {
                 player.ManaPotions--;
                 int restoreAmount = 20 + player.Level * 3 + random.Next(5, 25);
@@ -19635,28 +19662,11 @@ public partial class CombatEngine
             }
 
             if (targetAlly.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(targetAlly);
-            totalRestore = targetAlly.Mana - oldMana;
-
-            terminal.WriteLine("");
-            terminal.SetColor("bright_blue");
-            if (potionsToUse == 1)
+            return new CombatAction
             {
-                terminal.WriteLine(Loc.Get("combat.aid_give_mana_potion", targetAlly.DisplayName));
-            }
-            else
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_mana_potions", potionsToUse, targetAlly.DisplayName));
-            }
-            terminal.WriteLine(Loc.Get("combat.aid_recover_mp", targetAlly.DisplayName, totalRestore), "blue");
-
-            if (targetAlly.Mana >= targetAlly.MaxMana)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_mana_full", targetAlly.DisplayName), "bright_blue");
-            }
-
-            await Pacing.Wait(GetCombatDelay(1000));
-
-            return new CombatAction { Type = CombatActionType.HealAlly };
+                Type = CombatActionType.HealAlly,
+                PotionAid = (targetAlly.DisplayName, true, used, targetAlly.Mana - oldMana, targetAlly.Mana >= targetAlly.MaxMana)
+            };
         }
         else if (selectedOption.type == "potion")
         {
@@ -19716,10 +19726,9 @@ public partial class CombatEngine
             }
 
             // Apply healing potions
-            long totalHeal = 0;
             long oldHP = targetAlly.HP;
-
-            for (int i = 0; i < potionsToUse && targetAlly.HP < targetAlly.MaxHP; i++)
+            int used = 0;
+            for (; used < potionsToUse && targetAlly.HP < targetAlly.MaxHP; used++)
             {
                 player.Healing--;
                 int healAmount = (int)PotionBonus.BaseHeal(player, random, receiver: targetAlly); // 1.2.8: at least 20% of the ally's MaxHP
@@ -19730,39 +19739,17 @@ public partial class CombatEngine
                 targetAlly.HP = Math.Min(targetAlly.MaxHP, targetAlly.HP + healAmount);
             }
 
-            totalHeal = targetAlly.HP - oldHP;
-
-            // Track statistics
+            long totalHeal = targetAlly.HP - oldHP;
             player.Statistics.RecordPotionUsed(totalHeal);
-
-            terminal.WriteLine("");
-            terminal.SetColor("bright_green");
-            if (potionsToUse == 1)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_heal_potion", targetAlly.DisplayName));
-            }
-            else
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_heal_potions", potionsToUse, targetAlly.DisplayName));
-            }
-            terminal.WriteLine(Loc.Get("combat.aid_recover_hp", targetAlly.DisplayName, totalHeal), "green");
-            if (totalHeal > 0) GodDeedSystem.Record(player, GodAct.AllyHealed, terminal);   // 1.2.0 Temple gods: Love deed
-
-            if (targetAlly.HP >= targetAlly.MaxHP)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_fully_healed", targetAlly.DisplayName), "bright_green");
-            }
-
-            // Sync companion HP if this is a companion
+            if (totalHeal > 0) GodDeedSystem.Record(player, GodAct.AllyHealed, terminal);
             if (targetAlly.IsCompanion && targetAlly.CompanionId.HasValue)
-            {
                 CompanionSystem.Instance.SyncCompanionHP(targetAlly);
-            }
 
-            await Pacing.Wait(GetCombatDelay(1000));
-
-            // Return a "no action" since healing used the turn but isn't an attack
-            return new CombatAction { Type = CombatActionType.HealAlly };
+            return new CombatAction
+            {
+                Type = CombatActionType.HealAlly,
+                PotionAid = (targetAlly.DisplayName, false, used, totalHeal, targetAlly.HP >= targetAlly.MaxHP)
+            };
         }
         else // spell
         {
@@ -32924,6 +32911,10 @@ public partial class CombatEngine
             return;
         }
 
+        // The previous action is queued, but this player's burn and other
+        // status ticks are printed directly, even when they lose their turn.
+        remoteTerminal.FlushIncomingMessages();
+
         // Tick statuses and honor control effects, mirroring the NPC-teammate path
         // (ProcessTeammateActionMultiMonster). Connected grouped players used to skip
         // both: poison never dealt damage, durations never decayed, and stun/freeze
@@ -34111,6 +34102,9 @@ public partial class CombatEngine
         ["base.poison_cleared"] = "combat.poison_cleared_third",
         ["combat.quick_heal_potion"] = "combat.pvp_ai_heals",
         ["combat.aid_give_heal_potion"] = "combat.teammate_gives_potion",
+        ["combat.aid_give_heal_potions"] = "combat.aid_give_heal_potions_third",
+        ["combat.aid_give_mana_potion"] = "combat.aid_give_mana_potion_third",
+        ["combat.aid_give_mana_potions"] = "combat.aid_give_mana_potions_third",
         // 1.2.8: "You are stunned and cannot act!" reads "Name is stunned and cannot act!" for another reader
         ["combat.you_status_prevented"] = "combat.teammate_status_prevented",
         ["combat.cannot_act"] = "combat.teammate_status_prevented",
@@ -34524,6 +34518,10 @@ public class CombatAction
     // Multi-monster combat support
     public int? TargetIndex { get; set; }         // Which monster (0-based index) or null for random
     public bool TargetAllMonsters { get; set; }   // True for AoE abilities
+
+    // Leader aid commits during menu selection. Only its receipt belongs in
+    // the party action capture, never the method, target or quantity prompts.
+    internal (string Recipient, bool Mana, int Used, long Amount, bool Full)? PotionAid { get; set; }
 
     // Ally targeting for heal spells
     public int? AllyTargetIndex { get; set; }     // Which teammate to heal (null = self)
