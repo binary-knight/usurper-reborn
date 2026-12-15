@@ -12939,7 +12939,7 @@ public class DungeonLocation : BaseLocation
                     break;
 
                 case "G":
-                    if (player.ManaPotions > 0 && allPartyMembers.Count > 0)
+                    if (player.ManaPotions > 0)
                     {
                         await GiveManaPotsToTeammate(player, GetAllPartyMembers());
                     }
@@ -13061,9 +13061,15 @@ public class DungeonLocation : BaseLocation
         var (target, remote, channel) = manaTeammates[idx - 1];
         bool StillEligible() => player.ManaPotions > 0 && CanReceiveManaPotion(player, target)
             && target.RemoteTerminal == remote && target.CombatInputChannel == channel
-            && (remote == null || teammates.Contains(target));
-        lock (teammates)
-            if (!StillEligible()) return;
+            && (target.IsCompanion || teammates.Contains(target));
+        async Task Unavailable()
+        {
+            terminal.WriteLine(Loc.Get("combat.follower_aid_unavailable"), "yellow");
+            await Pacing.Wait(1000);
+        }
+        bool eligible;
+        lock (teammates) eligible = StillEligible();
+        if (!eligible) { await Unavailable(); return; }
         long missingMP = target.MaxMana - target.Mana;
         int restorePerPotion = 20 + player.Level * 3 + 15;
         int potionsNeeded = (int)Math.Ceiling((double)missingMP / restorePerPotion);
@@ -13097,9 +13103,9 @@ public class DungeonLocation : BaseLocation
         long totalRestore;
         lock (teammates)
         {
-            if (!StillEligible()) return;
+            eligible = StillEligible();
             long oldMana = target.Mana;
-            while (used < potionsToUse && player.ManaPotions > 0 && target.Mana < target.MaxMana)
+            while (eligible && used < potionsToUse && player.ManaPotions > 0 && target.Mana < target.MaxMana)
             {
                 player.ManaPotions--;
                 used++;
@@ -13108,6 +13114,7 @@ public class DungeonLocation : BaseLocation
             }
             totalRestore = target.Mana - oldMana;
         }
+        if (used == 0) { await Unavailable(); return; }
         if (target.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(target);
 
         string receipt = used > 1

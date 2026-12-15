@@ -147,7 +147,7 @@ public partial class CA140Carries
         remote.MaxMana = 200;
         remote.Mana = 12;
         var room = RecoveryRoom(player, remote);
-        await SuppliesMenu(room, index =>
+        string menu = await SuppliesMenu(room, index =>
         {
             if (index != prompt) return;
             switch (change)
@@ -160,6 +160,7 @@ public partial class CA140Carries
                 case "empty pack": player.ManaPotions = 0; break;
             }
         }, "G", "1", "1", "Q");
+        Assert.Equal(change != "present", menu.Contains(Loc.Get("combat.follower_aid_unavailable")));
         Assert.Equal(change == "present" ? 131 : change == "full" ? 200 : 12, remote.Mana);
         Assert.Equal(change == "present" ? 2 : change == "empty pack" ? 0 : 3, player.ManaPotions);
     }
