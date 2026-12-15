@@ -177,6 +177,63 @@ public sealed class StoryTrackers1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("en", true)]
+    [InlineData("hu", false)]
+    public async Task Named_ProgressKeepsTheObjectiveSeparateFromMeetingsAndFates(string lang, bool screenReader)
+    {
+        GameConfig.Language = lang;
+        GameConfig.ScreenReaderMode = screenReader;
+        var story = StoryProgressionSystem.Instance;
+        var war = story.OldGodStates[OldGodType.Maelketh];
+        string hint = Loc.Get("main_street.god_named");
+        string met = Loc.Get("main_street.god_encountered");
+        var street = new MainStreetLocation();
+        hero.Level = 23;
+        Assert.Equal("journal.next_seal", JournalSystem.NextStoryStep(hero)!.LocKey);
+        Assert.DoesNotContain(hint, await Render(street, "ShowStoryProgress"));
+        hero.ClearedSpecialFloors.Add(15);
+        hero.Level = 14;
+        Assert.DoesNotContain(hint, await Render(street, "ShowStoryProgress"));
+        hero.Level = 23;
+        var step = JournalSystem.NextStoryStep(hero)!;
+        Assert.Equal("journal.next_god", step.LocKey);
+        Assert.Contains("Maelketh", step.Text(hero));
+        var progress = await Render(street, "ShowStoryProgress");
+        string row = Assert.Single(progress.Split('\n'), r => r.Contains($"[{hint}]"));
+        Assert.Contains("Maelketh", row);
+        Assert.Contains(Loc.Get("main_street.god_floor", 25), row);
+        Assert.DoesNotContain("Veloura", progress);
+        Assert.False(war.HasBeenEncountered);
+        Assert.False(story.IsGodResolved(OldGodType.Maelketh));
+        war.HasBeenEncountered = true;
+        progress = await Render(street, "ShowStoryProgress");
+        Assert.DoesNotContain(hint, progress);
+        Assert.Contains("Maelketh", Assert.Single(progress.Split('\n'), r => r.Contains($"[{met}]")));
+        war.Status = GodStatus.Defeated;
+        progress = await Render(street, "ShowStoryProgress");
+        Assert.Contains("Maelketh", Assert.Single(progress.Split('\n'), r => r.Contains(Loc.Get("main_street.god_defeated"))));
+        Assert.DoesNotContain(hint, progress);
+    }
+
+    [Fact]
+    public async Task Named_TheTempleObjectiveUsesTheTempleAndKeepsTheFinalGodSecret()
+    {
+        hero.Level = 80;
+        var story = StoryProgressionSystem.Instance;
+        foreach (int floor in new[] { 15, 30, 45, 60, 80 }) hero.ClearedSpecialFloors.Add(floor);
+        foreach (var god in new[] { OldGodType.Maelketh, OldGodType.Veloura, OldGodType.Thorgrim, OldGodType.Noctura })
+            story.OldGodStates[god].Status = GodStatus.Saved;
+        var step = JournalSystem.NextStoryStep(hero)!;
+        Assert.Equal("journal.next_god_temple", step.LocKey);
+        var text = await Render(new MainStreetLocation(), "ShowStoryProgress");
+        var row = Assert.Single(text.Split('\n'), r => r.Contains(Loc.Get("main_street.god_named")));
+        Assert.Contains("Aurelion", row);
+        Assert.Contains(Loc.Get("temple.room.deep"), row);
+        Assert.DoesNotContain("Manwe", text);
+        Assert.False(story.OldGodStates[OldGodType.Aurelion].HasBeenEncountered);
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("hu")]
     public async Task ProgressAndJournalUseTheDiscoveredSealNames(string lang)

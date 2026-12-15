@@ -2057,6 +2057,7 @@ public partial class MainStreetLocation : BaseLocation
             (OldGodType.Manwe,    "Manwe",    100),
         };
 
+        var namedGod = JournalSystem.NextStoryStep(currentPlayer)?.NamedGod;
         foreach (var (godType, godName, floor) in allGods)
         {
             string site = godType == OldGodType.Aurelion ? Loc.Get("temple.room.deep") : Loc.Get("main_street.god_floor", floor);
@@ -2081,6 +2082,11 @@ public partial class MainStreetLocation : BaseLocation
                 };
                 terminal.SetColor(color);
                 terminal.WriteLine($"    {site,-7} {godName,-10} [{statusText}]");
+            }
+            else if (namedGod == godType)
+            {
+                terminal.SetColor("gray");
+                terminal.WriteLine($"    {site,-7} {godName,-10} [{Loc.Get("main_street.god_named")}]");
             }
             else
             {
