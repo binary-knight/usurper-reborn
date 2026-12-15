@@ -7528,17 +7528,7 @@ public class DungeonLocation : BaseLocation
         if (player.MurderWeight >= 6f) restEfficiency = 0.50f;
         else if (player.MurderWeight >= 3f) restEfficiency = 0.75f;
 
-        // Heal 25% of max HP (reduced by murder weight)
-        long healAmount = (long)(player.MaxHP / 4 * restEfficiency);
-        player.HP = Math.Min(player.MaxHP, player.HP + healAmount);
-
-        // Recover 25% of max Mana
-        long manaAmount = (long)(player.MaxMana / 4 * restEfficiency);
-        player.Mana = Math.Min(player.MaxMana, player.Mana + manaAmount);
-
-        // Recover 25% of max Combat Stamina
-        long staminaAmount = (long)(player.MaxCombatStamina / 4 * restEfficiency);
-        player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + staminaAmount);
+        var (healAmount, manaAmount, staminaAmount) = DungeonRecovery.Rest(player, sanctuary: false, efficiency: restEfficiency);
 
         terminal.WriteLine(Loc.Get("dungeon.recover_hp", healAmount));
         if (manaAmount > 0)
@@ -7555,13 +7545,7 @@ public class DungeonLocation : BaseLocation
             {
                 if (mate == null || !mate.IsAlive) continue;
 
-                long mateHeal = mate.MaxHP / 4;
-                long mateMana = mate.MaxMana / 4;
-                long mateSta = mate.MaxCombatStamina / 4;
-
-                mate.HP = Math.Min(mate.MaxHP, mate.HP + mateHeal);
-                mate.Mana = Math.Min(mate.MaxMana, mate.Mana + mateMana);
-                mate.CurrentCombatStamina = Math.Min(mate.MaxCombatStamina, mate.CurrentCombatStamina + mateSta);
+                var (mateHeal, mateMana, mateSta) = DungeonRecovery.Rest(mate, sanctuary: false);
                 GmcpBridge.EmitVitalsToFollower(mate);   // 1.3.9: a grouped player's own client sees the rest
 
                 if (mate.IsGroupedPlayer)
@@ -7569,14 +7553,17 @@ public class DungeonLocation : BaseLocation
                     var session = GroupSystem.GetSession(mate.GroupPlayerUsername ?? "");
                     if (session != null)
                     {
+                        var lang = session.Context?.Language ?? "en";
                         var sb = new System.Text.StringBuilder();
-                        sb.AppendLine("\u001b[32m  The group makes camp in a defensible position...\u001b[0m");
-                        sb.AppendLine($"\u001b[32m  You recover {mateHeal:N0} hit points.\u001b[0m");
+                        sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.make_camp")}\u001b[0m");
+                        sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_hp", mateHeal)}\u001b[0m");
                         if (mateMana > 0)
-                            sb.AppendLine($"\u001b[32m  You recover {mateMana:N0} mana.\u001b[0m");
+                            sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_mana", mateMana)}\u001b[0m");
                         if (mateSta > 0)
-                            sb.AppendLine($"\u001b[32m  You recover {mateSta:N0} stamina.\u001b[0m");
-                        sb.Append($"\u001b[36m  HP: {mate.HP}/{mate.MaxHP}  MP: {mate.Mana}/{mate.MaxMana}  ST: {mate.CurrentCombatStamina}/{mate.MaxCombatStamina}\u001b[0m");
+                            sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_stamina", mateSta)}\u001b[0m");
+                        sb.Append($"\u001b[36m  {Loc.GetIn(lang, "dungeon.hp_label")}: {mate.HP}/{mate.MaxHP}  " +
+                            $"{Loc.GetIn(lang, "dungeon.mp_label")}: {mate.Mana}/{mate.MaxMana}  " +
+                            $"{Loc.GetIn(lang, "stats.sta")}: {mate.CurrentCombatStamina}/{mate.MaxCombatStamina}\u001b[0m");
                         session.EnqueueMessage(sb.ToString());
                     }
                 }
@@ -16094,17 +16081,10 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine(Loc.Get("dungeon.sanctuary_camp"), "green");
 
             // Sanctuary provides better recovery - 33% of max stats
-            long healAmount = player.MaxHP / 3;
-            player.HP = Math.Min(player.MaxHP, player.HP + healAmount);
+            var (healAmount, manaAmount, staminaAmount) = DungeonRecovery.Rest(player, sanctuary: true);
             terminal.WriteLine(Loc.Get("dungeon.sanctuary_hp", healAmount));
-
-            long manaAmount = player.MaxMana / 3;
-            player.Mana = Math.Min(player.MaxMana, player.Mana + manaAmount);
             if (manaAmount > 0)
                 terminal.WriteLine(Loc.Get("dungeon.sanctuary_mana", manaAmount));
-
-            long staminaAmount = player.MaxCombatStamina / 3;
-            player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + staminaAmount);
             if (staminaAmount > 0)
                 terminal.WriteLine(Loc.Get("dungeon.sanctuary_stamina", staminaAmount));
 
@@ -16144,12 +16124,7 @@ public class DungeonLocation : BaseLocation
                 {
                     if (mate == null || !mate.IsAlive) continue;
 
-                    long mateHeal = mate.MaxHP / 3;
-                    mate.HP = Math.Min(mate.MaxHP, mate.HP + mateHeal);
-                    long mateMana = mate.MaxMana / 3;
-                    mate.Mana = Math.Min(mate.MaxMana, mate.Mana + mateMana);
-                    long mateSta = mate.MaxCombatStamina / 3;
-                    mate.CurrentCombatStamina = Math.Min(mate.MaxCombatStamina, mate.CurrentCombatStamina + mateSta);
+                    var (mateHeal, mateMana, mateSta) = DungeonRecovery.Rest(mate, sanctuary: true);
                     if (mate.Poison > 0) { mate.Poison = 0; mate.PoisonTurns = 0; }
                     anyTeammateHealed = true;
                     GmcpBridge.EmitVitalsToFollower(mate);   // 1.3.9: a grouped player's own client sees the rest
