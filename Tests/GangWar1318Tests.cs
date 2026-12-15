@@ -348,8 +348,47 @@ public class GangWar1318Tests
         int start = src.IndexOf("private async Task StartGangWar()");
         string body = src.Substring(start, src.IndexOf("private async Task<bool> AskGangWarSpeed()") - start);
         body.Should().Contain("await AskGangWarSpeed()").And.Contain("GangWar.Fight(").And.Contain("GangWar.Sides(")
-            .And.Contain("allowSurrender: false").And.Contain("onDeath: GangWar.MarkDead");
+            .And.Contain("allowSurrender: false").And.Contain("onDeath: GangWar.MarkDead")
+            .And.Contain("new CombatEngine(terminal) { PvpDeathNewsPlace = GangWar.Place }", "the player's kills are in the news at Anchor Road");
         body.Should().NotContain("breath_recover", "no healing between fights");
         body.IndexOf("await AskGangWarSpeed()").Should().BeGreaterThan(body.IndexOf("ghost_takeover"), "the unopposed takeover asks nothing");
+    }
+
+    /// <summary>The PvP fight's outcome step (where PlayerVsPlayer writes its death line), on the given engine.</summary>
+    private static Task PvPOutcome(CombatEngine engine, Character player, NPC opponent) =>
+        (Task)typeof(CombatEngine).GetMethod("DeterminePvPOutcome", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .Invoke(engine, new object[] { new CombatResult { Player = player, Opponent = opponent, Outcome = CombatOutcome.Victory } })!;
+
+    private static CombatEngine Engine() => new(new TerminalEmulator(new MemoryStream(), new MemoryStream()));
+
+    /// <summary>
+    /// The player's own kill in the gang war is in the news at Anchor Road, the place GangWar.MarkDead gives its
+    /// other deaths, wherever the enemy last stood; an engine without the place (every other duel) names the
+    /// opponent's own location, as before.
+    /// </summary>
+    [Fact]
+    public async Task ThePlayersKill_IsInTheNews_AtAnchorRoad_AndOtherDuels_KeepTheOpponentsPlace()
+    {
+        var news = new List<string>();
+        var hero = Hero();
+        var foe = Npc("News Foe", "News Foes");
+        var other = Npc("Duel Foe", "News Foes");
+        foe.CurrentLocation = "Inn";
+        other.CurrentLocation = "Inn";
+        NewsSystem.Instance.SetCatchUpBuffer(news);
+        try
+        {
+            GangWar.Place.Should().Be("Anchor Road");
+            foe.HP = 0;
+            await PvPOutcome(new CombatEngine(new TerminalEmulator(new MemoryStream(), new MemoryStream())) { PvpDeathNewsPlace = GangWar.Place }, hero, foe);
+            news.Should().Contain(s => s.Contains(Loc.Get("news.death", foe.Name, hero.DisplayName, GangWar.Place)));
+            news.Should().NotContain(s => s.Contains(Loc.Get("news.death", foe.Name, hero.DisplayName, "Inn")));
+            foe.CurrentLocation.Should().Be("Inn", "the enemy's own location is not touched");
+
+            other.HP = 0;
+            await PvPOutcome(Engine(), hero, other);
+            news.Should().Contain(s => s.Contains(Loc.Get("news.death", other.Name, hero.DisplayName, "Inn")), "any other duel is unchanged");
+        }
+        finally { NewsSystem.Instance.ClearCatchUpBuffer(); }
     }
 }

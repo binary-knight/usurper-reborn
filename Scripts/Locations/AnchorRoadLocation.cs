@@ -705,7 +705,8 @@ public class AnchorRoadLocation : BaseLocation
             var war = await GangWar.Fight(currentPlayer, mates, enemies, random,
                 playerBout: async enemy =>
                 {
-                    var combatEngine = new CombatEngine(terminal);
+                    // 1.3.18: the kill's death line names Anchor Road, as the teammates' kills do (GangWar.MarkDead)
+                    var combatEngine = new CombatEngine(terminal) { PvpDeathNewsPlace = GangWar.Place };
                     var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
                     return (result.Outcome, result.CurrentRound);
                 },

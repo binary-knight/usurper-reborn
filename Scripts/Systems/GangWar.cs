@@ -19,6 +19,9 @@ public static class GangWar
     /// <summary>The exchanges an engine bout may last; then the fighter with the lower share of HP left loses.</summary>
     public const int ExchangeCap = 60;
 
+    /// <summary>Where a gang war is fought: the place its death lines name, the player's kills and the others alike.</summary>
+    public const string Place = "Anchor Road";
+
     public enum Ending { Victory, Halted }
 
     /// <summary>One strike of an engine bout, for the detailed view.</summary>
@@ -81,7 +84,7 @@ public static class GangWar
         bool permanent;
         try
         {
-            permanent = sim.MarkNPCDead(fallen, GameConfig.PermadeathChanceTeamWar, killer.DisplayName, "Anchor Road",
+            permanent = sim.MarkNPCDead(fallen, GameConfig.PermadeathChanceTeamWar, killer.DisplayName, Place,
                 atPlayersSide: true, writeDeathNews: !byPlayer);
         }
         finally
