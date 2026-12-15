@@ -35,6 +35,8 @@ namespace UsurperReborn.Tests;
 /// 1.3.10 (fix/game-small-1310) re-captured them: the map legend rows below the map's last row start at the map's
 /// width (13 columns here), not at column 50, beside the rows above (R13); six rows, 222 bytes, the same in every
 /// session but the screen reader's, whose map has no legend column; nothing else.
+/// 1.3.18: the three faction standings have one pair of parentheses each. The screen reader also starts
+/// Mental Health on its own line and calls a single step one room away. Every other byte is unchanged.
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class WebFlagOff3aTests

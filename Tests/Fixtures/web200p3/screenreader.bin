@@ -79,16 +79,17 @@ What this means:
     Most folk treat you as just another stranger.
     Faction: unaffiliated -- you owe no oath; free to take any work.
 
-Loyalty: 0%Stable, Mental Health 80 of 100
+Loyalty: 0%
+Stable, Mental Health 80 of 100
 
 FACTION
 You have not pledged allegiance to any faction.
   Visit the Castle, Temple, or Dark Alley to learn more.
 
 Faction Standing:
-  The Crown      :    0 ( (Neutral))
-  The Faith      :    0 ( (Neutral))
-  The Shadows    :    0 ( (Neutral))
+  The Crown      :    0 (Neutral)
+  The Faith      :    0 (Neutral)
+  The Shadows    :    0 (Neutral)
 
 Press Enter to continue...
 BATTLE RECORD
@@ -114,7 +115,7 @@ Exits: North, South, East, West
 4/6 explored, 2/6 cleared.
 
 Directions to:
-   Nearest unexplored room - Secret Treasury, 1 rooms away
+   Nearest unexplored room - Secret Treasury, 1 room away
    Return to dungeon
 
 Navigate to: ÿúÉChar.Combat.Start {"enemies":[{"name":"Bone Guard A","level":8,"hp":260,"maxHp":260,"isBoss":false},{"name":"Bone Guard B","level":8,"hp":260,"maxHp":260,"isBoss":false}],"ambush":false}ÿð
