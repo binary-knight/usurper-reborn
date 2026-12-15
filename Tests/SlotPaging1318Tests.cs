@@ -119,7 +119,7 @@ public class SlotPaging1318Tests : IDisposable
     {
         Pack();
         await Menu(new LineStream(new[] { ">", "1", ">", "Q", "B16", "Q", "Q" }));
-        var item = Text.Split(Loc.Get("inventory.manage_item")).Last().Split(Loc.Get("inventory.prompt"))[0];
+        var item = Text.Split(Loc.Get("inventory.manage_item")).Last().Split(Loc.Get("inventory.equip_item"))[0];
         item.Should().Contain("Marker Axe").And.Contain("10,200").And.NotContain("Marker Greatsword");
         Text.Split(Loc.Get("inventory.prompt"))[2].Should().Contain("[B16] Marker Axe");
     }
