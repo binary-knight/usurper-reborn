@@ -11301,6 +11301,7 @@
   "quest.objective.defeat_monsters_expedition": "Győzz le {0} szörnyet az expedíció során",
   "quest.title.clear_floor": "Tisztítsd meg a(z) {0}. szintet",
   "quest.objective.clear_monsters": "Irtsd ki az összes szörnyet a(z) {0}. szinten",
+  "quest.objective.counted_clears": "Tisztíts meg összesen {0} szintet",
   "quest.title.rescue": "{0} Megmentése",
   "quest.objective.reach_rescue_floor": "Érj el a(z) {0}. szintre, ahol {1} csapdába esett",
   "quest.objective.find_rescue": "Találd meg és mentsd ki: {0}",

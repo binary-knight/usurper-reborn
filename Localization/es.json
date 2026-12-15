@@ -11293,6 +11293,7 @@
   "quest.objective.defeat_monsters_expedition": "Derrota {0} monstruos en la expedición",
   "quest.title.clear_floor": "Limpia el Piso {0}",
   "quest.objective.clear_monsters": "Elimina todos los monstruos del piso {0}",
+  "quest.objective.counted_clears": "Completa tu cuenta de {0} pisos despejados",
   "quest.title.rescue": "Rescata a {0}",
   "quest.objective.reach_rescue_floor": "Alcanza el piso {0} donde {1} está atrapado",
   "quest.objective.find_rescue": "Encuentra y rescata a {0}",

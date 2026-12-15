@@ -11502,6 +11502,7 @@
   "quest.objective.defeat_monsters_expedition": "在远征途中击败 {0} 只怪物",
   "quest.title.clear_floor": "清扫第 {0} 层",
   "quest.objective.clear_monsters": "清除第 {0} 层的所有怪物",
+  "quest.objective.counted_clears": "累计完成 {0} 次楼层清理",
   "quest.title.rescue": "营救{0}",
   "quest.objective.reach_rescue_floor": "抵达第 {0} 层，{1}正被困在那里",
   "quest.objective.find_rescue": "找到并营救{0}",

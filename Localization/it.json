@@ -11293,6 +11293,7 @@
   "quest.objective.defeat_monsters_expedition": "Sconfiggi {0} mostri durante la spedizione",
   "quest.title.clear_floor": "Bonifica il Piano {0}",
   "quest.objective.clear_monsters": "Elimina tutti i mostri al piano {0}",
+  "quest.objective.counted_clears": "Completa il conteggio di {0} piani ripuliti",
   "quest.title.rescue": "Salva {0}",
   "quest.objective.reach_rescue_floor": "Raggiungi il piano {0} dove {1} è intrappolato",
   "quest.objective.find_rescue": "Trova e salva {0}",

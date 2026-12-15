@@ -70,7 +70,7 @@ A monster bounty asks you to kill one named criminal: a Bandit Leader, an Escape
 
 A royal quest comes from an audience at the [Castle](/wiki/en/world/castle/#royal-quests); you can hold one at a time. Its difficulty is 1 + your level / 15, at most 4, and it gives you 7 + 2 x difficulty days. The offer shows what it pays: when you accept, a quarter of (500 to 999) x your level x (difficulty + 1) gold and a quarter of (100 to 199) x your level x (difficulty + 1) experience; when you complete it, your level x 1,000 gold.
 
-Its goal is one of: kill 5 + 3 x difficulty monsters; recover the stolen artifact by killing the Relic Thief, who waits in one room of a floor at your level + 3 x difficulty; investigate by reaching a floor at your level + 3 x difficulty; clear a floor at your level - 5 + 5 x difficulty; or slay any dungeon floor boss. Floors are kept between 1 and your level + 10.
+Its goal is one of: kill 5 + 3 x difficulty monsters; recover the stolen artifact by killing the Relic Thief, who waits in one room of a floor at your level + 3 x difficulty; investigate by reaching a floor at your level + 3 x difficulty; clear a floor at your level - 5 + 5 x difficulty; or slay any dungeon floor boss. Floors are kept between 1 and your level + 10. Clear the floor named in the Journal once. Older royal commissions with a tally already in progress keep the original count and your credit toward it.
 
 ## Keep story discoveries in context
 

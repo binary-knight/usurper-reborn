@@ -485,11 +485,7 @@ public partial class QuestSystem
                     "quest.objective.descend_floor",
                     new object[] { clearFloor },
                     clearFloor, "", $"Floor {clearFloor}"));
-                quest.Objectives.Add(QuestObjective.Localized(
-                    QuestObjectiveType.ClearDungeonFloor,
-                    "quest.objective.clear_monsters",
-                    new object[] { clearFloor },
-                    1, clearFloor.ToString(), $"Floor {clearFloor}"));
+                quest.Objectives.Add(ClearFloorObjective(clearFloor));
                 quest.Title = Loc.Get("quest.title.clear_floor", clearFloor);
                 quest.TitleKey = "quest.title.clear_floor";
                 quest.TitleArgs = new List<string> { clearFloor.ToString() };
@@ -1197,6 +1193,51 @@ public partial class QuestSystem
             questDatabase.Where(q => !q.Deleted).ToList();
     }
 
+    private static QuestObjective ClearFloorObjective(int floor) =>
+        QuestObjective.Localized(QuestObjectiveType.ClearDungeonFloor, "quest.objective.clear_monsters",
+            new object[] { floor }, 1, floor.ToString(), $"Floor {floor}");
+
+    private static QuestObjective RestoreObjective(Quest quest, QuestObjectiveData data)
+    {
+        var objective = new QuestObjective
+        {
+            Id = data.Id,
+            Description = data.Description,
+            DescriptionKey = data.DescriptionKey ?? "",
+            DescriptionArgs = data.DescriptionArgs != null ? new List<string>(data.DescriptionArgs) : new List<string>(),
+            ObjectiveType = (QuestObjectiveType)data.ObjectiveType,
+            TargetId = data.TargetId,
+            TargetName = data.TargetName,
+            RequiredProgress = data.RequiredProgress,
+            CurrentProgress = data.CurrentProgress,
+            IsOptional = data.IsOptional,
+            BonusReward = data.BonusReward,
+            TargetFloor = data.TargetFloor
+        };
+
+        // Older commissions put the floor number in the required count and
+        // accepted any floor. Keep earned counts, including completed jobs.
+        if (quest.QuestTarget == QuestTarget.ClearFloor && IsRoyalCommission(quest)
+            && objective.ObjectiveType == QuestObjectiveType.ClearDungeonFloor
+            && string.IsNullOrEmpty(objective.TargetId) && objective.RequiredProgress > 0
+            && objective.TargetFloor == 0 && objective.TargetName == $"Floor {objective.RequiredProgress}"
+            && string.IsNullOrEmpty(objective.DescriptionKey))
+        {
+            int floor = objective.RequiredProgress;
+            if (objective.CurrentProgress == 0)
+            {
+                var named = ClearFloorObjective(floor);
+                named.Id = objective.Id;
+                named.IsOptional = objective.IsOptional;
+                named.BonusReward = objective.BonusReward;
+                return named;
+            }
+            objective.DescriptionKey = "quest.objective.counted_clears";
+            objective.DescriptionArgs = new List<string> { floor.ToString() };
+        }
+        return objective;
+    }
+
     /// <summary>
     /// Restore quests from save data
     /// </summary>
@@ -1256,23 +1297,7 @@ public partial class QuestSystem
             // Restore objectives
             foreach (var objData in questData.Objectives)
             {
-                quest.Objectives.Add(new QuestObjective
-                {
-                    Id = objData.Id,
-                    Description = objData.Description,
-                    DescriptionKey = objData.DescriptionKey ?? "",
-                    DescriptionArgs = objData.DescriptionArgs != null
-                        ? new List<string>(objData.DescriptionArgs)
-                        : new List<string>(),
-                    ObjectiveType = (QuestObjectiveType)objData.ObjectiveType,
-                    TargetId = objData.TargetId,
-                    TargetName = objData.TargetName,
-                    RequiredProgress = objData.RequiredProgress,
-                    CurrentProgress = objData.CurrentProgress,
-                    IsOptional = objData.IsOptional,
-                    BonusReward = objData.BonusReward,
-                    TargetFloor = objData.TargetFloor   // 1.3.10: 0 in a save made before it
-                });
+                quest.Objectives.Add(RestoreObjective(quest, objData));
             }
 
             // Restore monsters
@@ -1349,23 +1374,7 @@ public partial class QuestSystem
 
             foreach (var objData in questData.Objectives)
             {
-                quest.Objectives.Add(new QuestObjective
-                {
-                    Id = objData.Id,
-                    Description = objData.Description,
-                    DescriptionKey = objData.DescriptionKey ?? "",
-                    DescriptionArgs = objData.DescriptionArgs != null
-                        ? new List<string>(objData.DescriptionArgs)
-                        : new List<string>(),
-                    ObjectiveType = (QuestObjectiveType)objData.ObjectiveType,
-                    TargetId = objData.TargetId,
-                    TargetName = objData.TargetName,
-                    RequiredProgress = objData.RequiredProgress,
-                    CurrentProgress = objData.CurrentProgress,
-                    IsOptional = objData.IsOptional,
-                    BonusReward = objData.BonusReward,
-                    TargetFloor = objData.TargetFloor   // 1.3.10: 0 in a save made before it
-                });
+                quest.Objectives.Add(RestoreObjective(quest, objData));
             }
 
             foreach (var monsterData in questData.Monsters)
@@ -1540,23 +1549,7 @@ public partial class QuestSystem
 
             foreach (var objData in questData.Objectives)
             {
-                quest.Objectives.Add(new QuestObjective
-                {
-                    Id = objData.Id,
-                    Description = objData.Description,
-                    DescriptionKey = objData.DescriptionKey ?? "",
-                    DescriptionArgs = objData.DescriptionArgs != null
-                        ? new List<string>(objData.DescriptionArgs)
-                        : new List<string>(),
-                    ObjectiveType = (QuestObjectiveType)objData.ObjectiveType,
-                    TargetId = objData.TargetId,
-                    TargetName = objData.TargetName,
-                    RequiredProgress = objData.RequiredProgress,
-                    CurrentProgress = objData.CurrentProgress,
-                    IsOptional = objData.IsOptional,
-                    BonusReward = objData.BonusReward,
-                    TargetFloor = objData.TargetFloor   // 1.3.10: 0 in a save made before it
-                });
+                quest.Objectives.Add(RestoreObjective(quest, objData));
             }
 
             foreach (var monsterData in questData.Monsters)
@@ -2737,6 +2730,10 @@ public partial class QuestSystem
             // 1.3.10: the thief, placed on its floor now (the quest is taken as it is made)
             quest.Objectives.Add(NamedTargetObjective(RelicThiefKey));
             PlaceTargets(quest, player);
+        }
+        else if (objectiveType == QuestObjectiveType.ClearDungeonFloor)
+        {
+            quest.Objectives.Add(ClearFloorObjective(targetValue));
         }
         else
         {

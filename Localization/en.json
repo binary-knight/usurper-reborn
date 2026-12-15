@@ -11531,6 +11531,7 @@
   "quest.objective.defeat_monsters_expedition": "Defeat {0} monsters on the expedition",
   "quest.title.clear_floor": "Clear Floor {0}",
   "quest.objective.clear_monsters": "Clear all monsters on floor {0}",
+  "quest.objective.counted_clears": "Finish your tally of {0} floor clears",
   "quest.title.rescue": "Rescue {0}",
   "quest.objective.reach_rescue_floor": "Reach floor {0} where {1} is trapped",
   "quest.objective.find_rescue": "Find and rescue {0}",

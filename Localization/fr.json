@@ -11293,6 +11293,7 @@
   "quest.objective.defeat_monsters_expedition": "Vaincre {0} monstres lors de l'expédition",
   "quest.title.clear_floor": "Nettoyer l'étage {0}",
   "quest.objective.clear_monsters": "Éliminer tous les monstres à l'étage {0}",
+  "quest.objective.counted_clears": "Termine ton décompte de {0} étages nettoyés",
   "quest.title.rescue": "Secourir {0}",
   "quest.objective.reach_rescue_floor": "Atteindre l'étage {0} où {1} est piégé(e)",
   "quest.objective.find_rescue": "Trouver et secourir {0}",
