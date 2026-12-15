@@ -11325,7 +11325,7 @@ public class DungeonLocation : BaseLocation
                 isManaClass = tm.IsManaClass,
                 weapon = tm.GetEquipment(EquipmentSlot.MainHand)?.Name ?? "(none)",
                 armor = tm.GetEquipment(EquipmentSlot.Body)?.Name ?? "(none)",
-                isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho,
+                isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho && !tm.IsMercenary && !tm.IsPet,
             }).ToList();
 
             ElectronBridge.Emit("party_status", new { members = partyData });
@@ -11346,7 +11346,6 @@ public class DungeonLocation : BaseLocation
             for (int i = 0; i < teammates.Count; i++)
             {
                 var tm = teammates[i];
-                bool isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho;
                 string hpColor = tm.HP < tm.MaxHP * 0.3 ? "red" : tm.HP < tm.MaxHP * 0.7 ? "yellow" : "bright_green";
 
                 terminal.SetColor("bright_yellow");
@@ -11458,7 +11457,7 @@ public class DungeonLocation : BaseLocation
             {
                 var selectedMember = teammates[idx - 1];
 
-                // Don't allow managing grouped player equipment or echo characters or mercenaries
+                // Other players manage their own gear. Temporary allies cannot keep it.
                 if (selectedMember.IsGroupedPlayer)
                 {
                     terminal.SetColor("yellow");
@@ -11473,10 +11472,11 @@ public class DungeonLocation : BaseLocation
                     await Pacing.Wait(1500);
                     continue;
                 }
-                if (selectedMember.IsMercenary)
+                if (selectedMember.IsMercenary || selectedMember.IsPet)
                 {
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("dungeon.bodyguard_cannot_equip"));
+                    UIHelper.WriteRow(terminal, Loc.Get(selectedMember.IsPet
+                        ? "dungeon.beast_cannot_equip" : "dungeon.bodyguard_cannot_equip"));
                     await Pacing.Wait(1500);
                     continue;
                 }

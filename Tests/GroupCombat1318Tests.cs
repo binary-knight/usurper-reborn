@@ -44,7 +44,12 @@ public partial class GroupCombat1318Tests : IDisposable
             var session = new PlayerSession(user, "Web", null!, Stream.Null, null!, server, default);
             server.ActiveSessions[user] = session;
             typeof(PlayerSession).GetProperty("Context")!.SetValue(session,
-                new SessionContext { Username = user, Language = lang, Terminal = term });
+                new SessionContext
+                {
+                    Username = user, Language = lang, Terminal = term,
+                    // Normal sessions create this before the equipment check at a loot offer.
+                    Alignment = new AlignmentSystem()
+                });
             term.MessageSource = () => session.IncomingMessages.TryDequeue(out var msg) ? msg : null;
             if (!group.IsLeader(user))
             {

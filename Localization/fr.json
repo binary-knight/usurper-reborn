@@ -24734,6 +24734,7 @@
   "dungeon.back": "Retour",
   "dungeon.other_players_manage_own": "  Les autres joueurs gèrent leur propre équipement.",
   "dungeon.echo_cannot_manage": "  Les personnages écho ne peuvent pas être gérés.",
+  "dungeon.beast_cannot_equip": "Les bêtes de combat ne peuvent ni porter ni transporter d'équipement.",
   "dungeon.bodyguard_cannot_equip": "  Les gardes du corps royaux utilisent leur propre équipement et ne peuvent pas être rééquipés.",
   "dungeon.equipment_header": "ÉQUIPEMENT",
   "dungeon.class_label": "Classe",

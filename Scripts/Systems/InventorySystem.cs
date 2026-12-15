@@ -143,13 +143,17 @@ namespace UsurperRemake.Systems
         /// </summary>
         private async Task RunElectronInventory()
         {
+            Item? pickingSlot = null;
             while (true)
             {
+                var offered = player.Inventory.ToArray();
                 EmitInventoryEvent();
-                var input = (await terminal.GetInput("")).Trim().ToUpper();
+                var input = (await terminal.GetInput("")).Trim().ToUpperInvariant();
 
                 if (input == "Q" || input == "") return;
 
+                var pending = pickingSlot;
+                pickingSlot = null;
                 string resultMessage = "";
                 string resultType = "info"; // info, success, error
 
@@ -158,9 +162,16 @@ namespace UsurperRemake.Systems
                     if (input.StartsWith("EQUIP:"))
                     {
                         var parts = input.Substring(6).Split(':');
-                        if (int.TryParse(parts[0], out var idx) && idx >= 0 && idx < player.Inventory.Count)
+                        if (!int.TryParse(parts[0], out var idx) || idx < 0 || idx >= offered.Length ||
+                            idx >= player.Inventory.Count || !ReferenceEquals(offered[idx], player.Inventory[idx]) ||
+                            (parts.Length > 1 && pending != null && !ReferenceEquals(pending, offered[idx])))
                         {
-                            var item = player.Inventory[idx];
+                            resultMessage = Loc.Get("inventory.invalid_item");
+                            resultType = "error";
+                        }
+                        else
+                        {
+                            var item = offered[idx];
 
                             // Check for non-equippable types
                             bool isMagicEquipment = item.Type == ObjType.Magic &&
@@ -175,7 +186,7 @@ namespace UsurperRemake.Systems
                             {
                                 // Determine target slot
                                 EquipmentSlot targetSlot;
-                                if (parts.Length > 1 && Enum.TryParse<EquipmentSlot>(parts[1], out var explicitSlot))
+                                if (parts.Length > 1 && Enum.TryParse<EquipmentSlot>(parts[1], true, out var explicitSlot))
                                     targetSlot = explicitSlot;
                                 else
                                     targetSlot = InferSlotFromItem(item);
@@ -187,15 +198,13 @@ namespace UsurperRemake.Systems
                                 }
                                 else
                                 {
-                                    // Convert Item → Equipment with full metadata
-                                    GetHandedness(item, out var handedness, out var weaponType);
-                                    // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
-                                    var equipment = Character.BuildEquipmentFromItem(item, targetSlot, handedness, weaponType);
+                                    // Keep the natural slot for validation even when the user chooses a hand.
+                                    var equipment = PreviewEquipment(item);
 
                                     // Check if this needs slot selection (1H weapon or ring)
                                     bool needsSlotPick = parts.Length <= 1 &&
                                         ((item.Type == ObjType.Fingers || (int)item.MagicType == 5) ||
-                                         (item.Type == ObjType.Weapon && handedness == WeaponHandedness.OneHanded));
+                                         (item.Type == ObjType.Weapon && equipment.Handedness == WeaponHandedness.OneHanded));
 
                                     if (needsSlotPick)
                                     {
@@ -212,6 +221,7 @@ namespace UsurperRemake.Systems
                                             options.Add(new { slot = "MainHand", label = Loc.Get("equip.slot.MainHand"), current = SlotPickCurrent(player, EquipmentSlot.MainHand) });
                                             options.Add(new { slot = "OffHand", label = Loc.Get("equip.slot.OffHand"), current = SlotPickCurrent(player, EquipmentSlot.OffHand) });
                                         }
+                                        pickingSlot = item;
                                         ElectronBridge.Emit("inventory_slot_pick", new
                                         {
                                             itemIndex = idx,
@@ -221,20 +231,8 @@ namespace UsurperRemake.Systems
                                         continue; // Wait for next input (EQUIP:idx:SlotName)
                                     }
 
-                                    // Validate with CanEquip
-                                    EquipmentDatabase.RegisterDynamic(equipment);
-                                    if (!equipment.CanEquip(player, out string reason))
+                                    if (TryEquipFromPack(player, item, equipment, targetSlot, out string equipMsg))
                                     {
-                                        resultMessage = reason;
-                                        resultType = "error";
-                                    }
-                                    else if (player.EquipItem(equipment, targetSlot, out string equipMsg))
-                                    {
-                                        // Find and remove original Item
-                                        int removeIdx = player.Inventory.IndexOf(item);
-                                        if (removeIdx >= 0)
-                                            player.Inventory.RemoveAt(removeIdx);
-                                        player.RecalculateStats();
                                         resultMessage = Loc.Get("inventory.equipped_item", ItemNames.Display(item)) + (equipMsg != "" ? $" ({equipMsg})" : "");
                                         resultType = "success";
                                     }
@@ -250,28 +248,23 @@ namespace UsurperRemake.Systems
                     else if (input.StartsWith("UNEQUIP:"))
                     {
                         var slotName = input.Substring(8);
-                        if (Enum.TryParse<EquipmentSlot>(slotName, out var slot))
+                        if (Enum.TryParse<EquipmentSlot>(slotName, true, out var slot))
                         {
                             var equipped = player.GetEquipment(slot);
                             if (equipped == null)
                             {
-                                // Slot might have an ID that's not in the database — force clear it
-                                if (player.EquippedItems.TryGetValue(slot, out var rawId) && rawId != 0)
-                                {
-                                    player.EquippedItems.Remove(slot);
-                                    player.RecalculateStats();
-                                    resultMessage = Loc.Get("inventory.slot_cleared");
-                                    resultType = "success";
-                                }
-                                else
-                                {
-                                    resultMessage = Loc.Get("inventory.nothing_equipped");
-                                    resultType = "error";
-                                }
+                                resultMessage = player.EquippedItems.TryGetValue(slot, out var id) && id > 0
+                                    ? Loc.Get("item.unknown_id", id) : Loc.Get("inventory.nothing_equipped");
+                                resultType = "error";
                             }
                             else if (equipped.IsCursed)
                             {
                                 resultMessage = Loc.Get("inventory.cannot_remove_cursed");
+                                resultType = "error";
+                            }
+                            else if (player.IsInventoryFull)
+                            {
+                                resultMessage = Loc.Get("party_inv.player_inventory_full");
                                 resultType = "error";
                             }
                             else
@@ -287,10 +280,8 @@ namespace UsurperRemake.Systems
                                 }
                                 else
                                 {
-                                    // UnequipSlot cleared the slot but couldn't find the Equipment
-                                    player.RecalculateStats();
-                                    resultMessage = Loc.Get("inventory.slot_cleared_data_lost");
-                                    resultType = "success";
+                                    resultMessage = Loc.Get("inventory.nothing_equipped");
+                                    resultType = "error";
                                 }
                             }
                         }
@@ -1104,20 +1095,8 @@ namespace UsurperRemake.Systems
 
             // Stream terminals can leave the confirmation on the current line.
             if (terminal.Column > 0) terminal.WriteLine("");
-            itemIndex = player.Inventory.IndexOf(item);
-            if (itemIndex < 0)
+            if (TryEquipFromPack(player, item, equipment, finalSlot, out string message))
             {
-                terminal.WriteLine(Loc.Get("inventory.invalid_item"), "red");
-                await Pacing.Wait(1000);
-                return;
-            }
-            // A cancelled preview must not consume an ID or enter the name lookup.
-            EquipmentDatabase.RegisterDynamic(equipment);
-            if (player.EquipItem(equipment, finalSlot, out string message))
-            {
-                // Remove from backpack
-                player.Inventory.RemoveAt(itemIndex);
-
                 terminal.SetColor("green");
                 UIHelper.WriteRow(terminal, Loc.Get("inventory.equipped", ItemNames.Display(item)));
                 if (!string.IsNullOrEmpty(message))
@@ -1129,11 +1108,29 @@ namespace UsurperRemake.Systems
             else
             {
                 terminal.SetColor("red");
-                UIHelper.WriteRow(terminal, Loc.Get("inventory.cannot_equip", message));
+                UIHelper.WriteRow(terminal, message);
             }
 
-            player.RecalculateStats();
             await Pacing.Wait(1500);
+        }
+
+        // The chosen source frees one place. Check identity and room after the last
+        // prompt, before allocating an equipment ID or moving either hand.
+        internal static bool TryEquipFromPack(Character player, Item item, Equipment equipment, EquipmentSlot? slot, out string message)
+        {
+            int index = player.Inventory.IndexOf(item);
+            if (index < 0)
+            {
+                message = Loc.Get("inventory.invalid_item");
+                return false;
+            }
+            if (!player.CanEquipWithRoom(equipment, slot, player.Inventory.Count - 1, out message))
+                return false;
+            EquipmentDatabase.RegisterDynamic(equipment);
+            if (!player.EquipItem(equipment, slot, out message)) return false;
+            player.Inventory.RemoveAt(index);
+            player.RecalculateStats();
+            return true;
         }
 
         /// <summary>v1.2.5: what the Electron slot picker shows as worn in a slot, in the reader's language.</summary>
@@ -1324,6 +1321,12 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("gray");
                 terminal.WriteLine(Loc.Get("inventory.visit_healer_curse"));
                 await Pacing.Wait(2000);
+                return;
+            }
+            if (player.IsInventoryFull)
+            {
+                terminal.WriteLine(Loc.Get("party_inv.player_inventory_full"), "yellow");
+                await Pacing.Wait(1000);
                 return;
             }
             var unequipped = player.UnequipSlot(slot);
@@ -1546,9 +1549,16 @@ namespace UsurperRemake.Systems
             terminal.WriteLine(Loc.Get("inventory.unequipping_all"));
 
             int count = 0;
+            bool stopped = false;
             foreach (var slot in Enum.GetValues<EquipmentSlot>())
             {
-                if (slot == EquipmentSlot.None) continue;
+                if (slot == EquipmentSlot.None || player.GetEquipment(slot) is not { IsCursed: false }) continue;
+                if (player.IsInventoryFull)
+                {
+                    terminal.WriteLine(Loc.Get("party_inv.player_inventory_full"), "yellow");
+                    stopped = true;
+                    break;
+                }
                 var equipment = player.UnequipSlot(slot);
                 if (equipment != null)
                 {
@@ -1564,7 +1574,7 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("green");
                 terminal.WriteLine(Loc.Get("inventory.unequipped_count", count));
             }
-            else
+            else if (!stopped)
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine(Loc.Get("inventory.no_items_unequip"));

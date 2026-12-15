@@ -427,7 +427,7 @@ public class CombatLocA122Tests
     public async Task LootPromptOnTheWinnersTerminal_IsInTheirLanguage(string winnerLang)
     {
         string text = await WithLanguage("en", () => RenderLootWinnerInventoryFull(winnerLang));
-        text.Should().Contain(Loc.GetIn(winnerLang, "combat.loot_won_roll", "Kobold")).And.Contain(Loc.GetIn(winnerLang, "combat.loot_take_option"));
+        text.Should().Contain(Loc.GetIn(winnerLang, "combat.loot_won_roll", "Kobold")).And.Contain(Loc.GetIn(winnerLang, "combat.loot_take_inventory_full", GameConfig.MaxInventoryItems, GameConfig.MaxInventoryItems).Trim());
         text.Should().NotContain("You won the roll");
     }
 

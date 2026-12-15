@@ -24734,6 +24734,7 @@
   "dungeon.back": "Indietro",
   "dungeon.other_players_manage_own": "  Gli altri giocatori gestiscono il proprio equipaggiamento.",
   "dungeon.echo_cannot_manage": "  I personaggi eco non possono essere gestiti.",
+  "dungeon.beast_cannot_equip": "Le bestie da combattimento non possono indossare né trasportare equipaggiamento.",
   "dungeon.bodyguard_cannot_equip": "  Le guardie del corpo reali usano il proprio equipaggiamento e non possono essere riequipaggiate.",
   "dungeon.equipment_header": "EQUIPAGGIAMENTO",
   "dungeon.class_label": "Classe",

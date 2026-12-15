@@ -25050,6 +25050,7 @@
   "dungeon.back": "Vissza",
   "dungeon.other_players_manage_own": "  A többi játékos a saját felszerelését kezeli.",
   "dungeon.echo_cannot_manage": "  A visszhang karaktereket nem lehet kezelni.",
+  "dungeon.beast_cannot_equip": "A harci állatok nem viselhetnek és nem cipelhetnek felszerelést.",
   "dungeon.bodyguard_cannot_equip": "  A királyi testőrök a saját felszerelésüket használják, nem lehet átszerelni.",
   "dungeon.equipment_header": "FELSZERELÉS",
   "dungeon.class_label": "Kaszt",

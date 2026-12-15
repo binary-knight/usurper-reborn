@@ -25279,6 +25279,7 @@
   "dungeon.back": "Back",
   "dungeon.other_players_manage_own": "  Other players manage their own equipment.",
   "dungeon.echo_cannot_manage": "  Echo characters cannot be managed.",
+  "dungeon.beast_cannot_equip": "Fighting beasts cannot wear or carry gear.",
   "dungeon.bodyguard_cannot_equip": "  Royal bodyguards use their own equipment and cannot be re-equipped.",
   "dungeon.equipment_header": "EQUIPMENT",
   "dungeon.class_label": "Class",

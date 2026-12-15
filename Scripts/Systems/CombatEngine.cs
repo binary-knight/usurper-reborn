@@ -10745,6 +10745,26 @@ public partial class CombatEngine
         return (true, null);
     }
 
+    private static EquipmentSlot? TimedLootSlot(Character who, Equipment item) =>
+        item.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger ? GetBestRingSlotForComparison(who) : null;
+
+    private static bool CanWearTimedLoot(string lang, Character who, Item drop, bool inferArmorWeight, out string reason)
+    {
+        using (Loc.RenderLanguage(lang))
+        {
+            var item = ConvertLootItemToEquipment(drop, inferArmorWeight);
+            return who.CanEquipWithRoom(item, TimedLootSlot(who, item), who.Inventory.Count, out reason);
+        }
+    }
+
+    private static void ShowTakeChoice(TerminalEmulator term, string lang, Character who, string key)
+    {
+        if (who.IsInventoryFull)
+            UIHelper.WriteRow(term, Loc.GetIn(lang, "combat.loot_take_inventory_full", who.Inventory.Count, GameConfig.MaxInventoryItems));
+        else
+            term.WriteLine(Loc.GetIn(lang, key));
+    }
+
     private async Task<(string choice, Character selectedCharacter)> GetEquipmentDropInput(Item lootItem, Monster monster, Character player, LocalizedLines lootBroadcastSb)
     {
         // Ask player what to do — loop until we get valid E/T/P input
@@ -10753,9 +10773,15 @@ public partial class CombatEngine
         // handed to one during the run is lost on reload. Exclude them from the loot recipient
         // cycler so </> can never land on an echo (mirrors the auto-pickup skip in
         // TryTeammatePickupItem and the party-equipment manager's existing echo block).
-        List<Character> party = [currentPlayer, .. (this.currentTeammates ?? []).Where(t => !t.IsEcho)];
-        // Reset index to 0 (player) at start of each loot drop to avoid stale/out-of-bounds index
-        _droppedEquipmentPartyIdx = 0;
+        // Royal bodyguards and beasts have no saved inventory or equipment slots.
+        List<Character> party = [currentPlayer, .. (this.currentTeammates ?? []).Where(t => !t.IsEcho && !t.IsMercenary && !t.IsPet)];
+        // A cancelled hand choice or refused swap returns to the same comparison.
+        _droppedEquipmentPartyIdx = party.IndexOf(player);
+        if (_droppedEquipmentPartyIdx < 0 || DetachedFollower(player))
+        {
+            _droppedEquipmentPartyIdx = 0;
+            await RenderEquipment(lootItem, monster, currentPlayer, lootBroadcastSb);
+        }
         Character selectedCharacter = party[_droppedEquipmentPartyIdx];
 
         var equipment = lootItem.IsIdentified ? ConvertLootItemToEquipment(lootItem, inferArmorWeight: false) : null;
@@ -10764,14 +10790,15 @@ public partial class CombatEngine
             // The selected bag takes transfers. Displaced equipment goes to the owner.
             var (canPlayerUseItem, cantUseReason) = equipment == null
                 ? (true, (string?)null) : GetLootEquipEligibility(selectedCharacter, lootItem);
-            if (canPlayerUseItem && equipment != null && selectedCharacter != GearOwner(selectedCharacter) &&
-                !selectedCharacter.CanEquipWithRoom(equipment, null, currentPlayer.Inventory.Count, out var reason))
+            int packCount = GearOwner(selectedCharacter).Inventory.Count;
+            if (canPlayerUseItem && equipment != null &&
+                !selectedCharacter.CanEquipWithRoom(equipment, null, packCount, out var reason))
             {
                 // An explicit hand or finger can still be legal if the default one is bound.
                 EquipmentSlot? alternative = Character.RequiresSlotSelection(equipment) ? EquipmentSlot.OffHand
                     : equipment.Slot == EquipmentSlot.LFinger ? EquipmentSlot.RFinger : null;
                 canPlayerUseItem = alternative.HasValue &&
-                    selectedCharacter.CanEquipWithRoom(equipment, alternative, currentPlayer.Inventory.Count, out _);
+                    selectedCharacter.CanEquipWithRoom(equipment, alternative, packCount, out _);
                 cantUseReason = reason;
             }
 
@@ -11008,7 +11035,7 @@ public partial class CombatEngine
     private bool TryEquipPartyDrop(Character target, Equipment equipment, EquipmentSlot? slot, out string message)
     {
         var owner = GearOwner(target);
-        if (owner != target && !target.CanEquipWithRoom(equipment, slot, owner.Inventory.Count, out message)) return false;
+        if (!target.CanEquipWithRoom(equipment, slot, owner.Inventory.Count, out message)) return false;
         int before = target.Inventory.Count;
         var hp = target.HP;
         var mana = target.Mana;
@@ -11323,6 +11350,8 @@ public partial class CombatEngine
             if (lootItem.IsIdentified)
             {
                 (followerCanUse, followerCantUseReason) = InLanguage(followerLang, () => GetLootEquipEligibility(player, lootItem));
+                if (followerCanUse && !CanWearTimedLoot(followerLang, player, lootItem, true, out var refusal))
+                    (followerCanUse, followerCantUseReason) = (false, refusal);
             }
 
             // Always show the level requirement on the follower's terminal when
@@ -11340,7 +11369,7 @@ public partial class CombatEngine
             if (!followerCanUse && followerCantUseReason != null)
             {
                 followerTerm.SetColor("red");
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_cannot_equip", followerCantUseReason));
+                UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_cannot_equip", followerCantUseReason));
                 followerTerm.SetColor("white");
                 followerTerm.WriteLine("");
             }
@@ -11349,7 +11378,7 @@ public partial class CombatEngine
             {
                 if (lootItem.IsIdentified && followerCanUse)
                     followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_option"));
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_take_option"));
+                ShowTakeChoice(followerTerm, followerLang, player, "combat.loot_take_option");
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_pass_option"));
                 followerTerm.WriteLine("");
             }
@@ -11392,7 +11421,6 @@ public partial class CombatEngine
                 var equipResult = ConvertLootItemToEquipment(lootItem);
                 if (equipResult != null)
                 {
-                    EquipmentDatabase.RegisterDynamic(equipResult);
                     if (EquipIn(followerLang, player, equipResult, out string equipMsg))
                     {
                         player.RecalculateStats();
@@ -11401,21 +11429,29 @@ public partial class CombatEngine
                         terminal.SetColor("bright_green");
                         ReportChoice("combat.loot_teammate_equips");
                     }
-                    else
+                    else if (!player.IsInventoryFull)
                     {
-                        player.Inventory?.Add(lootItem);
+                        player.Inventory.Add(lootItem);
                         followerTerm.SetColor("yellow");
                         followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         ReportChoice("combat.loot_teammate_takes");
                     }
+                    else
+                    {
+                        UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_equip_failed", equipMsg));
+                        followerChoice = "P";
+                    }
                 }
-                await Pacing.Wait(GetCombatDelay(1500));
-                return;
+                if (followerChoice != "P")
+                {
+                    await Pacing.Wait(GetCombatDelay(1500));
+                    return;
+                }
             }
-            else if (followerChoice == "T")
+            if (followerChoice == "T" && !player.IsInventoryFull)
             {
-                player.Inventory?.Add(lootItem);
+                player.Inventory.Add(lootItem);
                 followerTerm.SetColor("cyan");
                 string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(followerLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(followerLang, lootItem);
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_added_inventory", invName));
@@ -11426,6 +11462,8 @@ public partial class CombatEngine
             }
             else
             {
+                if (followerChoice == "T")
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "adv_magic.inventory_full"), "yellow");
                 // Follower passed — try NPC auto-pickup first, then cascade to other players
                 if (player.CombatInputChannel == originalChannel && !DetachedFollower(player))
                     followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_you_pass"), "gray");
@@ -11537,8 +11575,13 @@ public partial class CombatEngine
         void ShowWinnerChoices()
         {
             if (lootItem.IsIdentified)
-                winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
-            winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_take_option"));
+            {
+                if (CanWearTimedLoot(winnerLang, winner, lootItem, false, out var refusal))
+                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
+                else
+                    UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_cannot_equip", refusal));
+            }
+            ShowTakeChoice(winnerTerm, winnerLang, winner, "combat.loot_take_option");
             winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_pass_option"));
             winnerTerm.WriteLine("");
         }
@@ -11591,8 +11634,6 @@ public partial class CombatEngine
                 }
 
                 var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
-                EquipmentDatabase.RegisterDynamic(equipment);
-
                 if (EquipIn(winnerLang, winner, equipment, out string equipMsg))
                 {
                     if (lootItem.IsCursed)
@@ -11693,8 +11734,8 @@ public partial class CombatEngine
             // so the item would be silently lost. Echoes are never eligible loot recipients.
             if (teammate.IsEcho) continue;
 
-            // Skip mercenaries (royal bodyguards) — they use baked-in stats, no equipment
-            if (teammate.IsMercenary) continue;
+            // Temporary allies have no saved inventory or equipment slots.
+            if (teammate.IsMercenary || teammate.IsPet) continue;
 
             // Check class restrictions — companions can't grab weapons/shields their class can't use
             var (canUseClass, _) = LootGenerator.CanClassUseLootItem(teammate.Class, lootItem);
@@ -12048,6 +12089,8 @@ public partial class CombatEngine
             if (lootItem.IsIdentified)
             {
                 (otherCanUse, otherCantUseReason) = InLanguage(otherLang, () => GetLootEquipEligibility(otherPlayer, lootItem));
+                if (otherCanUse && !CanWearTimedLoot(otherLang, otherPlayer, lootItem, true, out var refusal))
+                    (otherCanUse, otherCantUseReason) = (false, refusal);
             }
 
             // Show item on their terminal
@@ -12093,7 +12136,7 @@ public partial class CombatEngine
             if (!otherCanUse && otherCantUseReason != null)
             {
                 otherTerm.SetColor("red");
-                otherTerm.WriteLine($"  {Loc.GetIn(otherLang, "combat.cant_equip_reason", otherCantUseReason)}");
+                UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.cant_equip_reason", otherCantUseReason));
                 otherTerm.SetColor("white");
                 otherTerm.WriteLine("");
             }
@@ -12102,7 +12145,7 @@ public partial class CombatEngine
             {
                 if (lootItem.IsIdentified && otherCanUse)
                     otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.equip_immediately"));
-                otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.take_inventory"));
+                ShowTakeChoice(otherTerm, otherLang, otherPlayer, "combat.take_inventory");
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_loot"));
                 otherTerm.WriteLine("");
             }
@@ -12140,7 +12183,6 @@ public partial class CombatEngine
                 var equipResult = ConvertLootItemToEquipment(lootItem);
                 if (equipResult != null)
                 {
-                    EquipmentDatabase.RegisterDynamic(equipResult);
                     if (EquipIn(otherLang, otherPlayer, equipResult, out string equipMsg))
                     {
                         otherPlayer.RecalculateStats();
@@ -12150,20 +12192,21 @@ public partial class CombatEngine
                         terminal.WriteLine(Loc.Get("combat.other_equips", otherName, ItemNames.Display(lootItem)));
                         return true;
                     }
-                    else
+                    else if (!otherPlayer.IsInventoryFull)
                     {
-                        otherPlayer.Inventory?.Add(lootItem);
+                        otherPlayer.Inventory.Add(lootItem);
                         otherTerm.SetColor("yellow");
                         otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         UIHelper.WriteRow(terminal, Loc.Get("combat.other_takes_to_inventory", otherName, ItemNames.Display(lootItem)));
                         return true;
                     }
+                    UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.loot_equip_failed", equipMsg));
                 }
             }
-            else if (otherChoice == "T")
+            if (otherChoice == "T" && !otherPlayer.IsInventoryFull)
             {
-                otherPlayer.Inventory?.Add(lootItem);
+                otherPlayer.Inventory.Add(lootItem);
                 otherTerm.SetColor("cyan");
                 string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(otherLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(otherLang, lootItem);
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.added_to_inventory", invName));
@@ -12173,6 +12216,8 @@ public partial class CombatEngine
             }
             else
             {
+                if (otherChoice == "T")
+                    otherTerm.WriteLine(Loc.GetIn(otherLang, "adv_magic.inventory_full"), "yellow");
                 otherTerm.SetColor("gray");
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_on_item"));
                 terminal.SetColor("gray");
@@ -34016,10 +34061,13 @@ public partial class CombatEngine
     /// </summary>
     internal static bool EquipIn(string lang, Character who, Equipment item, out string message)
     {
-        EquipmentSlot? ring = item.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger
-            ? GetBestRingSlotForComparison(who) : null;
+        var slot = TimedLootSlot(who, item);
         using (Loc.RenderLanguage(lang))
-            return who.EquipItem(item, ring, out message);
+        {
+            if (!who.CanEquipWithRoom(item, slot, who.Inventory.Count, out message)) return false;
+            if (item.Id == 0) EquipmentDatabase.RegisterDynamic(item);
+            return who.EquipItem(item, slot, out message);
+        }
     }
 
     /// <summary>

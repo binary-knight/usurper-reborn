@@ -25104,6 +25104,7 @@
   "dungeon.back": "返回",
   "dungeon.other_players_manage_own": "  其他玩家自行管理自己的装备。",
   "dungeon.echo_cannot_manage": "  回声角色无法管理。",
+  "dungeon.beast_cannot_equip": "战斗野兽无法穿戴或携带装备。",
   "dungeon.bodyguard_cannot_equip": "  皇家卫队使用自己的装备，无法重新装备。",
   "dungeon.equipment_header": "装备",
   "dungeon.class_label": "职业",

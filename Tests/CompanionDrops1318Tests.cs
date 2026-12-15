@@ -430,4 +430,243 @@ public sealed class CompanionDrops1318Tests : IDisposable
         Assert.DoesNotContain("your main hand", text);
         Assert.All(text.Split('\n'), row => Assert.True(row.Length <= 79, row));
     }
+
+    private static void WieldBoth(Character who)
+    {
+        foreach (var slot in new[] { EquipmentSlot.MainHand, EquipmentSlot.OffHand })
+        {
+            var weapon = Equipment.CreateWeapon(0, $"Dagger {slot}", WeaponHandedness.OneHanded, WeaponType.Dagger, 4, 10);
+            who.EquippedItems[slot] = EquipmentDatabase.RegisterDynamic(weapon);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, 49, false)]
+    [InlineData(true, 49, false)]
+    [InlineData(false, 48, true)]
+    [InlineData(true, 48, true)]
+    [InlineData(false, 48, false)]
+    [InlineData(true, 48, false)]
+    public async Task PickerCapacity_ChecksTheWearersOwnPackAgainAtCommit(bool grouped, int count, bool late)
+    {
+        var ally = TeamCornerRig.Hero("Scout");
+        ally.RemoteTerminal = new TerminalEmulator(Stream.Null, Stream.Null);
+        var wearer = grouped ? ally : owner;
+        WieldBoth(wearer);
+        while (wearer.Inventory.Count < count) wearer.Inventory.Add(new Item { Name = "Filler" });
+        var output = await Show(ally, Bow(), grouped ? ">ETP" : "ETP", before: i =>
+        {
+            if (late && i == (grouped ? 1 : 0)) wearer.Inventory.Add(new Item { Name = "Last" });
+        });
+        bool equipped = count == 48 && !late;
+        Assert.Equal(equipped, wearer.IsTwoHanding);
+        Assert.Equal(!equipped, wearer.IsDualWielding);
+        Assert.Equal(50, wearer.Inventory.Count);
+        Assert.Empty((grouped ? owner : ally).Inventory);
+        if (!equipped)
+        {
+            Assert.Equal("Short Bow", wearer.Inventory.Last().Name);
+            if (!grouped && !late) Assert.DoesNotContain(Loc.Get("combat.loot_equip_option"), output);
+            Assert.Contains(Loc.Get("equip.swap_space", 2, 1), Regex.Replace(output, @"\s+", " "));
+        }
+        else Assert.Equal(2, wearer.Inventory.Count(i => i.Name.StartsWith("Dagger ")));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PickerCapacity_AFullPackAllowsAShiftButNoDisplacedShield(bool shield)
+    {
+        var ally = Ally(CompanionId.Lyris);
+        var held = Equipment.CreateWeapon(0, "Held Dagger", WeaponHandedness.OneHanded, WeaponType.Dagger, 5, 10);
+        owner.EquippedItems[EquipmentSlot.MainHand] = EquipmentDatabase.RegisterDynamic(held);
+        if (shield)
+            owner.EquippedItems[EquipmentSlot.OffHand] = EquipmentDatabase.RegisterDynamic(new Equipment
+                { Name = "Oak Shield", Slot = EquipmentSlot.OffHand, Handedness = WeaponHandedness.OffHandOnly,
+                    WeaponType = WeaponType.Shield, ShieldBonus = 6 });
+        Fill(50);
+        var drop = new Item { Name = "Fresh Dagger", Type = ObjType.Weapon, Attack = 7 };
+        await Show(ally, drop, "EMPN");
+        Assert.Equal(50, owner.Inventory.Count);
+        Assert.Equal(shield ? held.Name : drop.Name, owner.GetEquipment(EquipmentSlot.MainHand)?.Name);
+        Assert.Equal(shield ? "Oak Shield" : held.Name, owner.GetEquipment(EquipmentSlot.OffHand)?.Name);
+    }
+
+    [Fact]
+    public async Task FullPackCancel_KeepsSelectedRecipientForTheNextChoice()
+    {
+        var ally = Ally(CompanionId.Lyris);
+        Fill(50);
+        var item = new Item { Type = ObjType.Weapon, Name = "Iron Dagger", Attack = 5 };
+        await Show(ally, item, ">E0TPN");
+        Assert.Same(item, Assert.Single(ally.Inventory));
+        Assert.Null(ally.GetEquipment(EquipmentSlot.MainHand));
+        Assert.DoesNotContain(item, owner.Inventory);
+    }
+
+    private async Task<string> Pack(string method, string reply, Action<int>? before, params object[] args)
+    {
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { reply }, before), output);
+        var inventory = new InventorySystem(term, owner);
+        await (Task)typeof(InventorySystem).GetMethod(method, Hidden)!.Invoke(inventory, args)!;
+        return Plain(term, output);
+    }
+
+    [Theory]
+    [InlineData(50, "Y", false)]
+    [InlineData(49, "Y", true)]
+    [InlineData(49, "Y", false)]
+    [InlineData(49, "N", false)]
+    public async Task PackCapacity_CreditsOneConfirmedSourceAndRechecksAfterInput(int count, string reply, bool late)
+    {
+        WieldBoth(owner);
+        var bow = Bow();
+        owner.Inventory.Add(bow);
+        Fill(count);
+        var text = await Pack("EquipFromBackpack", reply, _ => { if (late) Fill(50); }, 0, EquipmentSlot.MainHand);
+        bool equipped = count == 49 && reply == "Y" && !late;
+        Assert.Equal(equipped, owner.IsTwoHanding);
+        Assert.Equal(!equipped, owner.Inventory.Contains(bow));
+        Assert.Equal(!equipped, owner.IsDualWielding);
+        Assert.Equal(reply == "Y" ? 50 : count, owner.Inventory.Count);
+        if (!equipped && reply == "Y") Assert.Contains(Loc.Get("equip.swap_space", 2, 1), text);
+    }
+
+    [Theory]
+    [InlineData(false, 50)]
+    [InlineData(true, 50)]
+    [InlineData(true, 49)]
+    public async Task RemoveCapacity_StopsBeforeRemovingAnotherHeldPiece(bool all, int count)
+    {
+        WieldBoth(owner);
+        Fill(count);
+        string text = all ? await Pack("UnequipAll", "", null)
+            : await Pack("HandleUnequipItem", "", null, EquipmentSlot.OffHand);
+        Assert.Equal(50, owner.Inventory.Count);
+        Assert.Equal(2 - (50 - count), owner.EquippedItems.Values.Count(id => id > 0));
+        Assert.Equal(50 - count, owner.Inventory.Count(i => i.Name.StartsWith("Dagger ")));
+        Assert.Contains(Loc.Get("party_inv.player_inventory_full"), text);
+    }
+
+    [Theory]
+    [InlineData("E")]
+    [InlineData("T")]
+    public async Task TemporaryBodyguard_CannotReceiveAnItemItsRosterWillLose(string choice)
+    {
+        owner.King = true;
+        owner.RoyalMercenaries.Add(new RoyalMercenary
+            { Name = "Watchman", Class = CharacterClass.Warrior, Level = 60, HP = 200, MaxHP = 200 });
+        var dungeon = new DungeonLocation();
+        typeof(DungeonLocation).GetMethod("AddRoyalMercenariesToParty", Hidden)!.Invoke(dungeon,
+            new object[] { owner, new TerminalEmulator(Stream.Null, Stream.Null) });
+        var guard = Assert.Single(dungeon.teammates);
+        Assert.True(guard.IsMercenary);
+        var item = Belt();
+        await Show(guard, item, ">" + choice + "P");
+        Assert.Empty(guard.Inventory);
+        Assert.Null(guard.GetEquipment(EquipmentSlot.Waist));
+        if (choice == "E") Assert.Equal(item.Name, owner.GetEquipment(EquipmentSlot.Waist)?.Name);
+        else Assert.Same(item, Assert.Single(owner.Inventory));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UncommittedPackSwap_DoesNotAllocateAnEquipmentId(bool missing)
+    {
+        WieldBoth(owner);
+        var bow = Bow();
+        if (!missing) owner.Inventory.Add(bow);
+        Fill(missing ? 1 : 50);
+        var preview = InventorySystem.PreviewEquipment(bow);
+        Assert.False(InventorySystem.TryEquipFromPack(owner, bow, preview, EquipmentSlot.MainHand, out string message));
+        Assert.Equal(missing ? Loc.Get("inventory.invalid_item") : Loc.Get("equip.swap_space", 2, 1), message);
+        Assert.Equal(0, preview.Id);
+        Assert.True(owner.IsDualWielding);
+    }
+
+    [Theory]
+    [InlineData(">E")]
+    [InlineData(">T")]
+    [InlineData("PY")]
+    public async Task TemporaryBeast_CannotReceiveDropsOrSuggestedUpgrades(string keys)
+    {
+        var wolf = UsurperRemake.Data.BeastData.BuildCombatWrapper(
+            UsurperRemake.Data.BeastData.GetById("dire_wolf")!, 60, "Wolf");
+        var item = Belt();
+        await Show(wolf, item, keys + "P");
+        Assert.Empty(wolf.Inventory);
+        Assert.Null(wolf.GetEquipment(EquipmentSlot.Waist));
+        if (keys == ">E") Assert.Equal(item.Name, owner.GetEquipment(EquipmentSlot.Waist)?.Name);
+        else if (keys == ">T") Assert.Same(item, Assert.Single(owner.Inventory));
+        else Assert.Empty(owner.Inventory);
+    }
+
+    [Fact]
+    public async Task PackCapacity_OneForOneSwapFitsInAFullBag()
+    {
+        WieldBoth(owner);
+        owner.Inventory.Add(new Item { Type = ObjType.Shield, Name = "Wooden Shield", ShieldBonus = 4 });
+        Fill(50);
+        await Pack("EquipFromBackpack", "Y", null, 0, EquipmentSlot.OffHand);
+        Assert.Equal(50, owner.Inventory.Count);
+        Assert.Equal("Dagger OffHand", owner.Inventory.Last().Name);
+        Assert.Equal("Dagger MainHand", owner.GetEquipment(EquipmentSlot.MainHand)?.Name);
+        Assert.Equal("Wooden Shield", owner.GetEquipment(EquipmentSlot.OffHand)?.Name);
+    }
+
+    [Fact]
+    public async Task ElectronCapacity_UnresolvedWornIdSurvivesRemoval()
+    {
+        owner.EquippedItems[EquipmentSlot.OffHand] = int.MaxValue;
+        await Electron(null, "UNEQUIP:OffHand");
+        Assert.Equal(int.MaxValue, owner.EquippedItems[EquipmentSlot.OffHand]);
+        Assert.Empty(owner.Inventory);
+    }
+
+    private async Task Electron(Action<int>? before, params string[] lines)
+    {
+        var term = new TerminalEmulator(new LineStream(lines.Append("Q"), before), Stream.Null);
+        var inventory = new InventorySystem(term, owner);
+        await (Task)typeof(InventorySystem).GetMethod("RunElectronInventory", Hidden)!.Invoke(inventory, null)!;
+    }
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task ElectronCapacity_BothHandsMoveTogetherAndTheFullPackBlocksRemoval(int count)
+    {
+        WieldBoth(owner);
+        var bow = Bow();
+        owner.Inventory.Add(bow);
+        Fill(count);
+        await Electron(null, "EQUIP:0", "UNEQUIP:MainHand");
+        Assert.Equal(50, owner.Inventory.Count);
+        Assert.Equal(count == 50, owner.Inventory.Contains(bow));
+        Assert.Equal(count == 49, owner.IsTwoHanding);
+        Assert.Equal(count == 50, owner.IsDualWielding);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ElectronCapacity_AnOffHandChoiceCannotEquipAChangedRow(bool changed)
+    {
+        var item = new Item { Name = "Iron Dagger", Type = ObjType.Weapon, Attack = 5 };
+        owner.Inventory.Add(item);
+        owner.Inventory.Add(new Item { Name = "Next Dagger", Type = ObjType.Weapon, Attack = 7 });
+        Fill(50);
+        await Electron(i => { if (changed && i == 1) owner.Inventory.Remove(item); }, "EQUIP:0", "EQUIP:0:OffHand");
+        Assert.Equal(49, owner.Inventory.Count);
+        Assert.Equal("Next Dagger", owner.Inventory[0].Name);
+        Assert.Null(owner.GetEquipment(EquipmentSlot.MainHand));
+        Assert.Equal(changed ? null : item.Name, owner.GetEquipment(EquipmentSlot.OffHand)?.Name);
+        if (!changed)
+        {
+            await Electron(null, "UNEQUIP:OffHand");
+            Assert.Null(owner.GetEquipment(EquipmentSlot.OffHand));
+            Assert.Equal(item.Name, owner.Inventory.Last().Name);
+        }
+    }
 }

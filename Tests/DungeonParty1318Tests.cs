@@ -55,6 +55,21 @@ public class DungeonParty1318Tests : IDisposable
     private Task<string> Join(NPC npc, Action<int>? before = null) =>
         Screen("AddTeammateToParty", new[] { "1", "y" }, new List<NPC> { npc }, before);
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task TemporaryBeast_CannotReceiveGearThroughThePartyMenu(string lang)
+    {
+        using var scope = Loc.RenderLanguage(lang);
+        var wolf = UsurperRemake.Data.BeastData.BuildCombatWrapper(
+            UsurperRemake.Data.BeastData.GetById("dire_wolf")!, 25, "Wolf");
+        dungeon.teammates.Add(wolf);
+        var view = await Screen("ManagePartyInDungeon", new[] { "1", "Q", "Q" });
+        var refusal = Loc.Get("dungeon.beast_cannot_equip");
+        view.Should().Contain(refusal);
+        refusal.Length.Should().BeLessOrEqualTo(79);
+    }
+
     private static NPC Sage(int level = 20) => TeamCornerRig.Npc("dungeon_1318_sage", "Sage", Team, level);
 
     [Theory]

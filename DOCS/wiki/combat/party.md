@@ -100,6 +100,8 @@ A rest at Home, a night at the Inn and the daily reset refill the potions of you
 
 When several pieces of gear drop in an online fight, the leader and the other living players take turns getting the first offer. If someone leaves while deciding, the next player in line still gets their turn.
 
+Fighting beasts, royal bodyguards and player echoes cannot keep gear. The loot picker skips them.
+
 NPCs in your party keep the gear you give them. The world does not re-gear or sell from an NPC on your team, an NPC in your dungeon party, your spouse or your lovers: only your own actions change their gear. NPCs on your team or in your dungeon party also stay out of the town's errands; your spouse and lovers still go about town and come home to you, but never to buy gear. Other NPCs do not attack an NPC on your team or in your dungeon party; a spouse or lover who is not in your dungeon party can still be attacked in town. Online, this covers your team, and your dungeon party while it is in the dungeon. NPCs outside a party shop for gear their class can use and replace a piece only with one that is stronger and worth more; the piece they replace goes to their stock for sale.
 
 ## Hiring NPCs

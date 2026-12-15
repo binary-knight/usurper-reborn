@@ -24745,6 +24745,7 @@
   "dungeon.back": "Atras",
   "dungeon.other_players_manage_own": "  Los otros jugadores gestionan su propio equipo.",
   "dungeon.echo_cannot_manage": "  Los personajes eco no se pueden gestionar.",
+  "dungeon.beast_cannot_equip": "Las bestias de combate no pueden usar ni llevar equipo.",
   "dungeon.bodyguard_cannot_equip": "  Los guardaespaldas reales usan su propio equipo y no se les puede reequipar.",
   "dungeon.equipment_header": "EQUIPO",
   "dungeon.class_label": "Clase",
