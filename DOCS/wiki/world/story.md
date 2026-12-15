@@ -99,6 +99,8 @@ Four events move the story's chapter forward: meeting the Stranger, a first visi
 
 Five moral choices are written, each offered once. Four are offered on any visit to their floor once their condition is met, whatever the chapter: the possessed child on floor 25 once you hold the seal of floor 15; Veloura's cure on floor 65 once you hold the Soulweaver's Loom, Veloura is saved and Lyris travels with you; freeing Terravok on floor 80 while Terravok still sleeps; destroying the darkness on floor 95 once you hold the Sunforged Blade. Waking Terravok on floor 80 does not settle his fate: he is still met on floor 95. The fifth, a final choice on floor 100, waits for a chapter, and no code offers it.
 
+Offering yourself as the vessel on floor 25 saves the child. You gain 500 Chivalry and 300 Darkness, each capped at 1,000, and 5 permanent Wisdom. Even a Good character can be wanted when Darkness exceeds 100. Crown guards let members pass and may come to their aid in street fights over a grudge.
+
 The ending screen gives one line for the answer to each of the four choices you made, and one for what you told Mira in her quest of mercy.
 :::
 

@@ -319,7 +319,7 @@ namespace UsurperRemake.Systems
                 await BetrayalSystem.Instance.RunLyrisSacrifice(player, terminal);
 
             // Display outcome
-            await DisplayOutcome(choice, terminal);
+            await DisplayOutcome(choice, player, terminal);
 
             // Apply effects
             ApplyChoiceEffects(choice, player);
@@ -427,7 +427,7 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Display the outcome
         /// </summary>
-        private async Task DisplayOutcome(ParadoxOption choice, TerminalEmulator terminal)
+        private async Task DisplayOutcome(ParadoxOption choice, Character player, TerminalEmulator terminal)
         {
             terminal.Clear();
             terminal.WriteLine("");
@@ -447,6 +447,18 @@ namespace UsurperRemake.Systems
                     terminal.WriteLine($"  {line}", "white");
                 }
                 await Pacing.Wait(200);
+            }
+
+            if (choice.HasDemonPassenger)
+            {
+                // The choice takes effect after this pause. Show only the gains the
+                // character can keep, including zero at the alignment cap.
+                static string Gain(long current, long change) =>
+                    Math.Min(GameConfig.AlignmentCap - current, change).ToString("+0;-0;0");
+                terminal.WriteLine("");
+                terminal.WriteLine($"  {Loc.Get("moral.vessel_rescue", Gain(player.Chivalry, choice.ChivalryChange))}", "bright_green");
+                terminal.WriteLine($"  {Loc.Get("moral.vessel_cost", Gain(player.Darkness, choice.DarknessChange))}", "red");
+                terminal.WriteLine($"  {Loc.Get("moral.vessel_wisdom", choice.WisdomChange.ToString("+0;-0;0"))}", "cyan");
             }
 
             terminal.WriteLine("");

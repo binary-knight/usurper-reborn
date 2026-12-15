@@ -58,6 +58,95 @@ public class TownGuidance1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("en", 220, false)]
+    [InlineData("en", 100, false)]
+    [InlineData("en", 101, true)]
+    [InlineData("es", 220, true)]
+    [InlineData("fr", 220, false)]
+    [InlineData("hu", 220, true)]
+    [InlineData("hu", 220, false)]
+    [InlineData("it", 220, false)]
+    [InlineData("zh", 220, true)]
+    public async Task Patrols_UseDarknessAndCrownMembershipRegardlessOfAlignment(string lang, int darkness, bool crown)
+    {
+        GameConfig.Language = lang;
+        player.Chivalry = 1000;
+        player.Darkness = darkness;
+        var field = typeof(FactionSystem).GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!;
+        var previous = field.GetValue(null);
+        try
+        {
+            var faction = new FactionSystem();
+            var data = faction.Serialize();
+            data.PlayerFaction = crown ? (int)Faction.TheCrown : (int)Faction.TheFaith;
+            data.FactionRank = 1;
+            faction.Deserialize(data);
+            var inn = new InnLocation();
+            Bind(inn);
+            await (Task)typeof(BaseLocation).GetMethod("ShowStatus", Private)!.Invoke(inn, null)!;
+            string text = Text();
+            text.Should().NotContain("Guards help you in combat").And.NotContain("alignment.ability_guard_respect");
+            var wanted = Loc.Get("reputation.wanted");
+            var pass = Loc.Get("reputation.crown_pass");
+            var aid = Loc.Get("reputation.crown_grudge");
+            wanted.Should().Contain("100");
+            text.Contains(wanted).Should().Be(darkness > 100 && !crown);
+            text.Contains(pass).Should().Be(darkness > 100 && crown);
+            text.Contains(aid).Should().Be(crown);
+            text.Split('\n').Where(r => r.Contains(wanted) || r.Contains(pass) || r.Contains(aid))
+                .Should().NotContain(row => row.Length > 79);
+        }
+        finally
+        {
+            field.SetValue(null, previous);
+        }
+    }
+
+    [Theory]
+    [InlineData("en", 900, 0, "+100", "+300")]
+    [InlineData("en", 1000, 1000, "0", "0")]
+    [InlineData("es", 547, 0, "+453", "+300")]
+    [InlineData("fr", 0, 950, "+500", "+50")]
+    [InlineData("hu", 0, 950, "+500", "+50")]
+    [InlineData("it", 900, 0, "+100", "+300")]
+    [InlineData("zh", 900, 0, "+100", "+300")]
+    public async Task Vessel_ExplainsTheCostAndAppliesTheCappedGainsOnce(string lang, int chivalry, int darkness,
+        string good, string dark)
+    {
+        GameConfig.Language = lang;
+        var systems = new[] { typeof(StoryProgressionSystem), typeof(OceanPhilosophySystem), typeof(MoralParadoxSystem) };
+        var old = systems.Select(t => t.GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!)
+            .Select(f => (field: f, value: f.GetValue(null))).ToArray();
+        try
+        {
+            foreach (var t in systems)
+                t.GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!.SetValue(null, Activator.CreateInstance(t));
+            var screen = new TerminalEmulator(new LineStream(new[] { "3", "", "", "" }), output);
+            player.Chivalry = chivalry;
+            player.Darkness = darkness;
+            player.BaseWisdom = player.Wisdom = 20;
+            var moral = MoralParadoxSystem.Instance;
+            var choice = await moral.PresentParadox("possessed_child", player, screen);
+            choice!.OptionId.Should().Be("sacrifice_self");
+            await moral.PresentParadox("possessed_child", player, screen);
+            screen.StreamWriterInternal!.Flush();
+            string[] rows = Text().Split('\n');
+            foreach (string line in new[] { Loc.Get("moral.vessel_rescue", good), Loc.Get("moral.vessel_cost", dark),
+                                          Loc.Get("moral.vessel_wisdom", "+5") })
+                rows.Single(r => r.Contains(line)).Length.Should().BeLessThanOrEqualTo(79);
+            player.Chivalry.Should().Be(chivalry + int.Parse(good));
+            player.Darkness.Should().Be(darkness + int.Parse(dark));
+            player.BaseWisdom.Should().Be(25);
+            StoryProgressionSystem.Instance.HasStoryFlag("carries_demon").Should().BeTrue();
+            StoryProgressionSystem.Instance.HasStoryFlag("has_demon_passenger").Should().BeTrue();
+        }
+        finally
+        {
+            foreach (var (field, value) in old) field.SetValue(null, value);
+        }
+    }
+
+    [Theory]
     [InlineData("en", "simulated")]
     [InlineData("es", "simuladas")]
     [InlineData("fr", "simulés")]

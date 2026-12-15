@@ -7776,13 +7776,15 @@ public abstract class BaseLocation
             };
             terminal.WriteLine($"    {Loc.Get(reactKey)}");
 
+            var faction = FactionSystem.Instance;
             if (currentPlayer.Darkness > 100)
-                terminal.WriteLine($"    {Loc.Get("reputation.wanted")}");
+                terminal.WriteLine($"    {Loc.Get(faction.HasGuardFavor() ? "reputation.crown_pass" : "reputation.wanted")}");
+            if (faction.GetGuardInterventionChance() > 0)
+                terminal.WriteLine($"    {Loc.Get("reputation.crown_grudge")}");
             var (churchOk, _) = AlignmentSystem.Instance.CanAccessLocation(currentPlayer, GameLocation.Church);   // 1.2.0: the Temple is open to all
             if (!churchOk)
                 terminal.WriteLine($"    {Loc.Get("reputation.holy_barred")}");
 
-            var faction = FactionSystem.Instance;
             if (faction.PlayerFaction != null)
             {
                 string facName = faction.PlayerFaction switch
