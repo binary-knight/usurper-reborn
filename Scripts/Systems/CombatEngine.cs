@@ -22819,6 +22819,11 @@ public partial class CombatEngine
     private async Task HandleVictoryMultiMonster(CombatResult result, bool offerMonkEncounter)
     {
         PruneDetachedFollowers();
+        // A follower's finishing blow reaches the leader through the session queue.
+        // The next input can be a loot choice, well after the victory and awards.
+        if (result.Teammates?.Any(t => t.IsGroupedPlayer) == true)
+            terminal.FlushIncomingMessages();
+
         // 1.2.8: before any reward, loot screen or the victory autosave below
         RunVictoryPreSaveHook(result);
 
