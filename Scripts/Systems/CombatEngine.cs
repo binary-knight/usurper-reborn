@@ -115,7 +115,10 @@ public partial class CombatEngine
                 ? $"{s.PotionsDrunk} ({s.PotionsFromPlayer} {Loc.Get("combat.party_summary_yours")})"
                 : s.PotionsDrunk.ToString();
             terminal.SetColor(!ally.IsAlive ? "red" : (ally.HP * 10 < ally.MaxHP * 3 ? "yellow" : "white"));
-            terminal.WriteLine($"  {Loc.Get("combat.party_summary_line", ally.DisplayName, ally.HP, ally.MaxHP, s.Targeted, s.HitsLanded, s.HpLost, potions)}");
+            string row = Loc.Get("combat.party_summary_line", ally.DisplayName, ally.HP, ally.MaxHP, s.Targeted, s.HitsLanded, s.HpLost, potions);
+            if (s.ManaPotionsDrunk > 0)
+                row += $"  {Loc.Get("combat.party_summary_mana", s.ManaPotionsDrunk)}";
+            UIHelper.WriteRow(terminal, $"  {row}");
             if (s.Downs > 0)   // 1.3.3 party survival
                 terminal.WriteLine($"    {Loc.Get(s.Finished ? "combat.party_summary_downs_fell" : "combat.party_summary_downs", s.Downs, s.Rescues)}");
         }
@@ -128,7 +131,7 @@ public partial class CombatEngine
     // v1.1.3 (council ruling 5): per-fight party bookkeeping for the fight summary
     internal sealed class AllyFightStats
     {
-        public int Targeted, HitsLanded, PotionsDrunk, PotionsFromPlayer;
+        public int Targeted, HitsLanded, PotionsDrunk, PotionsFromPlayer, ManaPotionsDrunk;
         public long HpLost;
         public int Downs, Rescues;   // 1.3.3 party survival
         public bool Finished;
@@ -21040,6 +21043,7 @@ public partial class CombatEngine
             teammate.Mana = Math.Min(teammate.MaxMana, teammate.Mana + restoreAmount);
         }
 
+        StatsFor(teammate).ManaPotionsDrunk += potionsUsed;
         long actualRestore = teammate.Mana - oldMana;
 
         terminal.WriteLine("");
