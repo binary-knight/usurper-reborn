@@ -62,6 +62,73 @@ public class CompanionGear1318Tests : IDisposable
         return blade;
     }
 
+    [Fact]
+    public void ScaledVex_InnAndDungeonAgreeAcrossAChangeOfBootsAndAnInjury()
+    {
+        var thief = companions.GetCompanion(CompanionId.Vex)!;
+        thief.Level = 30;
+        thief.BaseStats.Speed = 79;
+        thief.BaseStats.HealingPower = 0;
+        thief.BaseStats.HP = 795;
+        thief.BaseStats.Attack = 93;
+        thief.BaseStats.Defense = 44;
+        thief.Dexterity = 184;
+        thief.Agility = 126;
+        thief.Wisdom = 10;
+        thief.Constitution = 40;
+        thief.EquippedItems.Clear();
+
+        void Wear(EquipmentSlot slot, string family, int dex = 0, int agi = 0, int con = 0, int def = 0, int str = 0)
+        {
+            var piece = new Equipment { Name = "Vex " + family, Family = family, Slot = slot, DexterityBonus = dex,
+                AgilityBonus = agi, ConstitutionBonus = con, DefenceBonus = def, StrengthBonus = str };
+            thief.EquippedItems[slot] = EquipmentDatabase.RegisterDynamic(piece);
+        }
+
+        Wear(EquipmentSlot.MainHand, "Trick Blade", dex: 1);
+        Wear(EquipmentSlot.OffHand, "Steel Buckler", dex: 15, con: 13, str: 8);
+        Wear(EquipmentSlot.Head, "Steel Helm", con: 2);
+        Wear(EquipmentSlot.Body, "War Paint Armor", con: 2, def: 7, str: 10);
+        Wear(EquipmentSlot.Hands, "Leather Gloves", dex: 1, agi: 1, def: 1);
+        Wear(EquipmentSlot.Legs, "Iron Greaves", con: 2, def: 3);
+        Wear(EquipmentSlot.Feet, "Leather Boots", dex: 2, agi: 1, def: 1);
+        Wear(EquipmentSlot.Waist, "Leather Belt", dex: 1, agi: 1, def: 1);
+        Wear(EquipmentSlot.Cloak, "Traveler's Cloak", dex: 1, agi: 1, def: 5);
+
+        Character Dungeon()
+        {
+            var sheet = CompanionSystem.BuildCombatCharacter(thief);
+            sheet.IsCompanion = true;
+            sheet.CompanionId = CompanionId.Vex;
+            sheet.HP = companions.GetCompanionHP(CompanionId.Vex);
+            return sheet;
+        }
+
+        var injured = Dungeon();
+        injured.HP = 1036;
+        companions.SyncCompanionHP(injured);
+        foreach (var sheet in new[] { injured, Wrapper(thief), Dungeon() })
+        {
+            sheet.Dexterity.Should().Be(205);
+            sheet.Agility.Should().Be(130);
+            sheet.Wisdom.Should().Be(10);
+            sheet.Defence.Should().Be(102);
+            sheet.HP.Should().Be(1036);
+            sheet.MaxHP.Should().Be(1042);
+        }
+
+        Wear(EquipmentSlot.Feet, "Leather Boots", dex: 7, agi: 4, def: 2);
+        var inn = Wrapper(thief);
+        var back = Dungeon();
+        inn.Dexterity.Should().Be(210);
+        inn.Agility.Should().Be(133);
+        inn.Dexterity.Should().Be(back.Dexterity);
+        inn.Agility.Should().Be(back.Agility);
+        inn.Defence.Should().Be(back.Defence);
+        inn.HP.Should().Be(1036);
+        back.HP.Should().Be(1036);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

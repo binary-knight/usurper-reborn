@@ -135,12 +135,21 @@ public class CombatText1318Tests : IDisposable
     {
         var p = Cleric(2);
         p.ApplyStatus(StatusEffect.Blessed, 999);
-        p.ProcessStatusEffects();
-        p.ActiveStatuses[StatusEffect.Blessed].Should().Be(998);
-        var lines = CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text);
-        lines.Should().Contain("BLS (" + Loc.Get("combat.whole_fight") + ")");
+        for (int turn = 0; turn <= 8; turn++)
+        {
+            p.ActiveStatuses[StatusEffect.Blessed].Should().Be(999 - turn);
+            CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text)
+                .Should().Contain("BLS (" + Loc.Get("combat.whole_fight") + ")");
+            p.ProcessStatusEffects();
+        }
         p.ApplyStatus(StatusEffect.Blessed, 3);
-        CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text).Should().Contain(Loc.Get("combat.status_turns", "BLS", 3));
+        for (int turns = 3; turns > 0; turns--)
+        {
+            CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text)
+                .Should().Contain(Loc.Get("combat.status_turns", "BLS", turns));
+            p.ProcessStatusEffects();
+        }
+        p.HasStatus(StatusEffect.Blessed).Should().BeFalse();
     }
 
     [Theory]
