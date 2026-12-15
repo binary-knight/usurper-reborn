@@ -1727,6 +1727,22 @@ public partial class QuestSystem
         objective.TargetId = floorNumber.ToString();
     }
 
+    // A contract for one named floor can be checked off before departure.
+    // Leave counted objectives on the exit event so a clear never counts twice.
+    internal static void OnLastMonsterRoomWon(Character player, int floorNumber)
+    {
+        string target = floorNumber.ToString();
+        foreach (var quest in GetPlayerQuests(player.Name2))
+        {
+            foreach (var objective in quest.Objectives)
+            {
+                if (objective.ObjectiveType == QuestObjectiveType.ClearDungeonFloor &&
+                    objective.TargetId == target && objective.RequiredProgress == 1 && !objective.IsComplete)
+                    objective.CurrentProgress = 1;
+            }
+        }
+    }
+
     /// <summary>
     /// Update quest progress when a dungeon floor is fully cleared (all monsters defeated)
     /// Call this from DungeonLocation when IsFloorCleared() becomes true

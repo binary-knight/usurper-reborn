@@ -38,7 +38,7 @@ The board keeps 5 open dungeon quests for your level and refreshes each day; an 
 
 - **Defeat a boss:** kill a monster type's champion of about your level + 3 x difficulty. When you take it, the champion waits in one room of a floor at your level + 3 x difficulty, kept within its type's levels and the floors you can reach; the quest names the floor, and any other champion of that type also counts.
 - **Expedition:** reach a floor about your level + 2 x difficulty + 1 to 3 and defeat 3 + 2 x difficulty monsters.
-- **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little.
+- **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little. On an ordinary floor, the Journal checks off the objective when you win the last monster fight. Take the stairs down to collect the separate first-clear bonus.
 - **Survive the depths:** after you take it, descend 3 x difficulty + 2 to 4 floors (at most 15; each floor down counts) and defeat 10 monsters.
 
 ## Quest reward by tier

@@ -5904,19 +5904,13 @@ public class DungeonLocation : BaseLocation
         bool roomClearedAtVictory = false;
         var fightFloor = currentFloor;
         int fightLevel = currentDungeonLevel;
-        combatEngine.VictoryPreSaveHook = _ =>
+        void RecordVictory()
         {
-            if (player.HP <= 0) return;
-            room.IsCleared = true;
-            fightFloor.MonstersKilled += monsters.Count;
-            if (room.IsBossRoom)
-            {
-                fightFloor.BossDefeated = true;
-                if (player.DungeonFloorStates.TryGetValue(fightLevel, out var bossFloorState))
-                    bossFloorState.BossDefeated = true;
-            }
+            if (roomClearedAtVictory || player.HP <= 0) return;
             roomClearedAtVictory = true;
-        };
+            RecordRoomVictory(player, fightFloor, fightLevel, room, monsters.Count);
+        }
+        combatEngine.VictoryPreSaveHook = _ => RecordVictory();
         var combatResult = await combatEngine.PlayerVsMonsters(player, monsters, teammates, offerMonkEncounter: true, isAmbush: isAmbush);
         DropFallenGroupedPlayers(); // v1.2 (design item B)
 
@@ -5933,11 +5927,7 @@ public class DungeonLocation : BaseLocation
         // Check if player survived AND won (fleeing doesn't clear the room)
         if (player.HP > 0 && combatResult.Outcome == CombatOutcome.Victory)
         {
-            if (!roomClearedAtVictory)
-            {
-                room.IsCleared = true;
-                currentFloor.MonstersKilled += monsters.Count;
-            }
+            RecordVictory();
 
             terminal.SetColor("green");
             terminal.WriteLine(Loc.Get("dungeon.room_cleared"));
@@ -5945,17 +5935,6 @@ public class DungeonLocation : BaseLocation
 
             if (room.IsBossRoom)
             {
-                if (!roomClearedAtVictory)   // 1.2.8: else the win already set both flags
-                {
-                    currentFloor.BossDefeated = true;
-
-                    // Also set the persistent flag in floor state
-                    if (player.DungeonFloorStates.TryGetValue(currentDungeonLevel, out var floorState))
-                    {
-                        floorState.BossDefeated = true;
-                    }
-                }
-
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("dungeon.boss_defeated"));
                 terminal.WriteLine("");
@@ -7124,6 +7103,26 @@ public class DungeonLocation : BaseLocation
         return floorState;
     }
 
+    private static bool AllMonsterRoomsCleared(DungeonFloor floor) =>
+        floor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
+
+    // Called once per won fight, before the victory save when possible. Only the
+    // Journal changes here. The stairs still own the one-time completion bonus.
+    internal static void RecordRoomVictory(Character player, DungeonFloor floor, int level, DungeonRoom room, int killed)
+    {
+        room.IsCleared = true;
+        floor.MonstersKilled += killed;
+        if (room.IsBossRoom)
+        {
+            floor.BossDefeated = true;
+            if (player.DungeonFloorStates.TryGetValue(level, out var state))
+                state.BossDefeated = true;
+        }
+
+        if (!AllSpecialFloors.Contains(level) && AllMonsterRoomsCleared(floor))
+            QuestSystem.OnLastMonsterRoomWon(player, level);
+    }
+
     /// <summary>1.2.8: the clear step of SaveFloorState: the cleared flags and the quest notice.</summary>
     private void RecordFloorClear(DungeonFloorState floorState, int floorLevel)
     {
@@ -7279,7 +7278,7 @@ public class DungeonLocation : BaseLocation
         }
 
         // Default: all monster rooms must be cleared
-        return currentFloor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
+        return AllMonsterRoomsCleared(currentFloor);
     }
 
     /// <summary>

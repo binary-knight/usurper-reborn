@@ -453,6 +453,55 @@ public class FloorFlush128Tests : IDisposable
     }
 
     [Fact]
+    public async Task SingleFloor1318_LastFightIsInTheVictorySaveBeforeLeaving()
+    {
+        var hero = Fighter("flushjournal");
+        var quest = new Quest
+        {
+            Title = "One floor", Initiator = "Test", QuestTarget = QuestTarget.ClearFloor,
+            Occupier = hero.Name2, Date = DateTime.Now, DaysToComplete = 30
+        };
+        quest.Objectives.Add(new QuestObjective(QuestObjectiveType.ReachDungeonFloor, "Reach floor", Floor));
+        quest.Objectives.Add(new QuestObjective(QuestObjectiveType.ClearDungeonFloor, "Clear floor", 1, Floor.ToString()));
+        QuestSystem.AddQuestToDatabase(quest);
+        try
+        {
+            var (dungeon, room, _) = RoomFight(hero);
+            QuestSystem.OnDungeonFloorReached(hero, Floor);
+            foreach (var r in CurrentFloor(dungeon).Rooms.Where(r => r.HasMonsters && r != room))
+                r.IsCleared = true;
+            CurrentFloor(dungeon).BossDefeated = true;
+            hero.DungeonFloorStates[Floor].BossDefeated = true;
+            quest.AreAllObjectivesComplete().Should().BeFalse();
+
+            await Fight(dungeon, room);
+            quest.AreAllObjectivesComplete().Should().BeTrue();
+            var save = await ReadBack(hero.Name2);
+            save.Player.ActiveQuests.Single(q => q.Id == quest.Id).Objectives[1].CurrentProgress.Should().Be(1);
+            hero.DungeonFloorStates[Floor].CompletionBonusAwarded.Should().BeFalse();
+
+            // Town and L use the same departure save. Only the stairs pay.
+            SaveFloorStateOnLeaving(dungeon, hero);
+            hero.DungeonFloorStates[Floor].CompletionBonusAwarded.Should().BeFalse();
+            var term = new TerminalEmulator(new LineStream(new[] { "2", "" }), new MemoryStream());
+            typeof(BaseLocation).GetField("terminal", F)!.SetValue(dungeon, term);
+            Task Travel(string method) => (Task)typeof(DungeonLocation).GetMethod(method, F)!.Invoke(dungeon, null)!;
+            long gold = hero.Gold;
+            await Travel("DescendStairs");
+            hero.Gold.Should().BeGreaterThan(gold);
+            hero.DungeonFloorStates[Floor].CompletionBonusAwarded.Should().BeTrue();
+            gold = hero.Gold;
+            await Travel("ChangeDungeonLevel");
+            CurrentFloor(dungeon).Level.Should().Be(Floor);
+            await Travel("DescendStairs");
+            CurrentFloor(dungeon).Level.Should().Be(Floor + 1);
+            hero.Gold.Should().Be(gold);
+            quest.Objectives[1].CurrentProgress.Should().Be(1);
+        }
+        finally { quest.Deleted = true; }
+    }
+
+    [Fact]
     public async Task TheLastRoomOfAFloorWon_NotifiesTheFloorClearQuestOnce()
     {
         var hero = Fighter("flushlast");
