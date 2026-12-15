@@ -30,6 +30,8 @@ Your character wears equipment in named slots. Open your inventory from a locati
 
 The inventory screen groups the slots in three sections. The key before each slot selects it.
 
+Select a slot to see only the items that fit it. Use `<` or `>` to turn pages and enter the number shown, such as `B16`, to inspect an item. The numbers belong to the current list. After `Q` takes you back to the full backpack, the same number may refer to a different item.
+
 **Weapons**
 
 - 1, Main Hand: your main weapon.
