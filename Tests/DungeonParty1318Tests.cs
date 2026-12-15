@@ -311,6 +311,65 @@ public class DungeonParty1318Tests : IDisposable
         (await Screen("TryCompanionBacktrackComment", Array.Empty<string>())).Should().BeEmpty();
     }
 
+    private DungeonRoom Outpost(bool known = true, bool spent = false)
+    {
+        var hall = Route(true);
+        var floor = (DungeonFloor)typeof(DungeonLocation).GetField("currentFloor", Private)!.GetValue(dungeon)!;
+        floor.Level = 10;
+        var room = new DungeonRoom
+        {
+            Type = RoomType.Settlement, Id = "forge", Name = "Forge", IsExplored = known,
+            IsCleared = true, HasEvent = true, EventType = DungeonEventType.Settlement, EventCompleted = spent
+        };
+        hall.Exits[Direction.North] = new RoomExit(room.Id, "north");
+        floor.Rooms.Add(room);
+        return room;
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task Guide_WalksToAKnownSettlementWithoutSpendingTheEvent(string language)
+    {
+        var old = GameConfig.Language;
+        try
+        {
+            GameConfig.Language = language;
+            var forge = Outpost();
+            string text = await Screen("ShowDungeonNavigator", new[] { "O" });
+            text.Should().Contain($"[O] {Loc.Get("dungeon.nav_outpost")} - Forge, {Loc.Get("dungeon.nav_room_away", 1)}");
+            text.Should().Contain(Loc.Get("dungeon.nav_rooms_away", 2));
+            if (language == "en") text.Should().Contain("1 room away").And.NotContain("1 rooms away");
+            dungeon.CurrentRoom.Should().BeSameAs(forge);
+            forge.EventCompleted.Should().BeFalse();
+        }
+        finally { GameConfig.Language = old; }
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Guide_HidesTheOutpostShortcutForUndiscoveredAndSpentEvents(bool known, bool spent)
+    {
+        Outpost(known, spent);
+        var shown = await Screen("ShowDungeonNavigator", new[] { "" });
+        shown.Should().NotContain("[O]");
+        dungeon.CurrentRoom!.Id.Should().Be("hall");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Guide_EmptyRouteListDistinguishesACompleteFloor(bool cleared)
+    {
+        Route(cleared);
+        var floor = (DungeonFloor)typeof(DungeonLocation).GetField("currentFloor", Private)!.GetValue(dungeon)!;
+        floor.CurrentRoomId = "stairs";
+        var shown = await Screen("ShowDungeonNavigator", new[] { "" });
+        shown.Contains(Loc.Get("dungeon.floor_cleared")).Should().Be(cleared);
+        shown.Contains(Loc.Get("dungeon.no_known_destinations")).Should().Be(!cleared);
+    }
+
     [Fact]
     public async Task GuidedSteps_SkipBacktracking_ManualCommentsDoNotRepeat()
     {

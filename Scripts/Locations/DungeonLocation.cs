@@ -14377,6 +14377,7 @@ public class DungeonLocation : BaseLocation
         string? bossRoomId = null;
         string? nearestUnexploredId = null;
         string? nearestUnclearedId = null;
+        string? outpostId = null;
 
         // BFS order guarantees nearest first, so iterate parentMap keys in insertion order
         foreach (var roomId in bfsVisited)
@@ -14393,6 +14394,9 @@ public class DungeonLocation : BaseLocation
                 nearestUnexploredId = roomId;
             if (nearestUnclearedId == null && room.IsExplored && !room.IsCleared && room.HasMonsters)
                 nearestUnclearedId = roomId;
+            if (outpostId == null && room.IsExplored && room.HasEvent && !room.EventCompleted
+                && room.EventType == DungeonEventType.Settlement)
+                outpostId = roomId;
         }
 
         // Menu
@@ -14405,10 +14409,13 @@ public class DungeonLocation : BaseLocation
             options.Add(("S", Loc.Get("dungeon.nav_stairs"), stairsRoomId));
         if (bossRoomId != null)
             options.Add(("B", Loc.Get("dungeon.nav_boss"), bossRoomId));
+        if (outpostId != null)
+            options.Add(("O", Loc.Get("dungeon.nav_outpost"), outpostId));
 
         if (options.Count == 0)
         {
-            terminal.WriteLine(Loc.Get("dungeon.no_known_destinations"), "gray");
+            bool finished = explored == total && cleared == total && currentFloor.BossDefeated;
+            terminal.WriteLine(Loc.Get(finished ? "dungeon.floor_cleared" : "dungeon.no_known_destinations"), "gray");
             terminal.WriteLine("");
             await terminal.PressAnyKey();
             return;
@@ -14420,9 +14427,10 @@ public class DungeonLocation : BaseLocation
             var path = BuildDirectionPath(opt.targetId!, startId, parentMap);
             var room = currentFloor.Rooms.FirstOrDefault(r => r.Id == opt.targetId);
             string roomName = room?.Name ?? "unknown";
-            string dist = path != null ? Loc.Get("dungeon.nav_rooms_away", path.Count) : "?";
-            terminal.Write($"  [{opt.key}] {opt.label}", "bright_cyan");
-            terminal.WriteLine($" - {roomName}, {dist}", "gray");
+            string dist = path != null
+                ? Loc.Get(path.Count == 1 ? "dungeon.nav_room_away" : "dungeon.nav_rooms_away", path.Count)
+                : "?";
+            UIHelper.WriteRow(terminal, $"  [{opt.key}] {opt.label} - {roomName}, {dist}", "bright_cyan");
         }
         terminal.WriteLine($"  [{Loc.Get("dungeon.enter_key")}] {Loc.Get("dungeon.return_to_dungeon")}", "gray");
         terminal.WriteLine("");

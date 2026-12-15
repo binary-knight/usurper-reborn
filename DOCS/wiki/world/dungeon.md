@@ -80,6 +80,8 @@ When you enter a new room, a story companion has a 15% chance to make a remark. 
 
 Five floors have a safe outpost room with no monsters or traps: floors 10, 20, 35, 65 and 85. An outpost can heal, sell supplies and tell its lore; not every outpost does all three.
 
+If a route to a revealed outpost is known and its event is still available, press G then O to walk there. Press V in the room to visit.
+
 {{table:outposts}}
 
 ### Outpost healing
