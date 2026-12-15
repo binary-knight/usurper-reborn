@@ -539,6 +539,13 @@ public class GangWarAbsent1318Tests : IDisposable
     }
 
     [Fact]
+    public void StartGangWar_CountsOnlyFreeEnemyNpcs_AsLiving()
+    {
+        StartGangWarBody().Should().Contain("var enemyTeamMembers = GangWar.FreeMembers(allNPCs, targetTeam.TeamName);",
+            "an all-jailed NPC team counts 0 living when the war opens");
+    }
+
+    [Fact]
     public async Task AJailedAbsentPlayer_SitsOut_OnEitherSide()
     {
         var store = new FakeStore();
