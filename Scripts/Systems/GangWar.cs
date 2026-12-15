@@ -140,10 +140,12 @@ public static class GangWar
     /// <summary>
     /// 1.3.18: the war is fought when a living enemy NPC or an absent enemy player who may fight stands. With neither,
     /// a team that holds the town and has no player member either is a ghost, taken unopposed as before; any other
-    /// is refused (no Victory, no plunder, no turf), as when every member left is a player who sits out.
+    /// is refused (no Victory, no plunder, no turf), as when every member left is a player who sits out. A team's
+    /// member list that could not be read (either side) refuses the war too: the reads fail closed.
     /// </summary>
-    public static Opening Open(int livingNpcs, int playerMembers, int playerFighters, bool controlsTurf)
+    public static Opening Open(int livingNpcs, int playerMembers, int playerFighters, bool controlsTurf, bool readFailed = false)
     {
+        if (readFailed) return Opening.Refused;
         if (livingNpcs > 0 || playerFighters > 0) return Opening.Fight;
         if (playerMembers == 0 && controlsTurf) return Opening.Ghost;
         return Opening.Refused;

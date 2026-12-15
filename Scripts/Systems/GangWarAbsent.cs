@@ -54,7 +54,8 @@ public static class GangWarAbsent
             this.sessions = sessions ?? (() => (IReadOnlyCollection<string>?)UsurperRemake.Server.MudServer.Instance?.GetOnlinePlayerNames() ?? Array.Empty<string>());
         }
 
-        public Task<List<PlayerSummary>> TeamMembers(string team) => backend.GetPlayerTeamMembers(team);
+        // the throwing read: a failure must refuse the war, not read as a team with no players (a ghost takeover)
+        public Task<List<PlayerSummary>> TeamMembers(string team) => backend.ReadPlayerTeamMembers(team);
         public Task<bool> HeartbeatOnline(string key) => backend.IsPlayerOnline(key);
         public IReadOnlyCollection<string> SessionNames() => sessions();
         public Task<SleepingPlayerInfo?> SleeperInfo(string key) => backend.GetSleepingPlayerInfo(key);
@@ -74,6 +75,8 @@ public static class GangWarAbsent
         public List<Absentee> Enemies { get; } = new();
         /// <summary>The target team's player members, before any sits out (none: a ghost team may be taken).</summary>
         public int EnemyPlayerMembers { get; set; }
+        /// <summary>A team's member list could not be read, on either side: the war is refused (fail closed).</summary>
+        public bool ReadFailed { get; set; }
         internal HashSet<string> Held { get; } = new(StringComparer.OrdinalIgnoreCase);
 
         public static Gathered None() => new();
@@ -163,12 +166,17 @@ public static class GangWarAbsent
         foreach (var (team, leadersSide) in new[] { (myTeam, true), (theirTeam, false) })
         {
             if (string.IsNullOrEmpty(team)) continue;
-            List<PlayerSummary> members;
-            try { members = await store.TeamMembers(team) ?? new(); }
+            List<PlayerSummary>? members;
+            try { members = await store.TeamMembers(team); }
             catch (Exception ex)
             {
-                DebugLogger.Instance.LogError("GANGWAR", $"Team members read failed for {team}: {ex.Message}");
-                members = new();
+                DebugLogger.Instance.LogError("GANGWAR", $"Team members read failed for {team}, the war is refused: {ex.Message}");
+                members = null;
+            }
+            if (members == null)
+            {
+                gathered.ReadFailed = true;
+                continue;
             }
             if (!leadersSide) gathered.EnemyPlayerMembers = members.Count;
 

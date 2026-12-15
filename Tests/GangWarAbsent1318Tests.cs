@@ -49,6 +49,7 @@ public class GangWarAbsent1318Tests : IDisposable
         public readonly Dictionary<string, SleepingPlayerInfo> Sleepers = new(StringComparer.OrdinalIgnoreCase);
         public readonly Dictionary<string, SaveGameData?> Saves = new(StringComparer.OrdinalIgnoreCase);
         public readonly HashSet<string> ReadThrows = new(StringComparer.OrdinalIgnoreCase);
+        public readonly HashSet<string> TeamThrows = new(StringComparer.OrdinalIgnoreCase);
         public readonly List<string> Writes = new();
 
         public void Member(string team, string key, bool online = false, SaveGameData? save = null)
@@ -58,8 +59,11 @@ public class GangWarAbsent1318Tests : IDisposable
             Saves[key] = save ?? Save(key.ToUpperInvariant(), team);
         }
 
-        public Task<List<PlayerSummary>> TeamMembers(string team) =>
-            Task.FromResult(Teams.TryGetValue(team, out var l) ? l.ToList() : new List<PlayerSummary>());
+        public Task<List<PlayerSummary>> TeamMembers(string team)
+        {
+            if (TeamThrows.Contains(team)) throw new InvalidOperationException("team read failed");
+            return Task.FromResult(Teams.TryGetValue(team, out var l) ? l.ToList() : new List<PlayerSummary>());
+        }
         public Task<bool> HeartbeatOnline(string key) => Task.FromResult(Heartbeat.Contains(key));
         public IReadOnlyCollection<string> SessionNames() => Sessions.ToList();
         public Task<SleepingPlayerInfo?> SleeperInfo(string key) => Task.FromResult(Sleepers.TryGetValue(key, out var s) ? s : null);
@@ -406,6 +410,58 @@ public class GangWarAbsent1318Tests : IDisposable
         back.Should().BeLessThan(body.IndexOf("currentPlayer.TFights--"), "a refused war spends no team fight");
         back.Should().BeLessThan(body.IndexOf("GangWar.Fight("));
         back.Should().BeLessThan(body.IndexOf("anchor_road.ghost_takeover"));
+    }
+
+    // ---------- a failed team read ----------
+
+    /// <summary>A team list that cannot be read, on either side, refuses the war; a ghost takeover is never the result.</summary>
+    [Fact]
+    public async Task AFailedTeamRead_OnEitherSide_RefusesTheWar()
+    {
+        foreach (var failing in new[] { TheirTeam, MyTeam })
+        {
+            var store = new FakeStore();
+            store.Member(MyTeam, "steady_mate");
+            store.TeamThrows.Add(failing);
+            var g = await GangWarAbsent.Gather(store, Leader, MyTeam, TheirTeam);
+            try
+            {
+                g.ReadFailed.Should().BeTrue("the {0} list failed", failing);
+                GangWar.Open(livingNpcs: 0, g.EnemyPlayerMembers, g.Enemies.Count, controlsTurf: true, g.ReadFailed)
+                    .Should().Be(GangWar.Opening.Refused, "not a ghost takeover");
+                GangWar.Open(livingNpcs: 3, g.EnemyPlayerMembers, g.Enemies.Count, controlsTurf: true, g.ReadFailed)
+                    .Should().Be(GangWar.Opening.Refused, "nor a war with the team half read");
+            }
+            finally { g.Release(); }
+        }
+
+        var fine = new FakeStore();
+        var ok = await GangWarAbsent.Gather(fine, Leader, MyTeam, TheirTeam);
+        ok.ReadFailed.Should().BeFalse("an empty list read cleanly is no failure");
+        GangWar.Open(0, ok.EnemyPlayerMembers, 0, true, ok.ReadFailed).Should().Be(GangWar.Opening.Ghost);
+        StartGangWarBody().Should().Contain("absent.ReadFailed", "StartGangWar passes the failure to GangWar.Open");
+    }
+
+    /// <summary>On the game's backend the read that fails throws (ReadPlayerTeamMembers), so it is seen as failed.</summary>
+    [Fact]
+    public async Task AFailedTeamRead_OnTheDatabase_IsSeenAsFailed()
+    {
+        var db = new SqlSaveBackend(_path);
+        (await db.WriteGameData("member", Save("Member", TheirTeam))).Should().BeTrue();
+        using (var c = new SqliteConnection($"Data Source={_path}"))
+        {
+            c.Open();
+            using var drop = c.CreateCommand();
+            drop.CommandText = "DROP TABLE online_players;";
+            drop.ExecuteNonQuery();
+        }
+        var g = await GangWarAbsent.Gather(new GangWarAbsent.SqlStore(db, () => Array.Empty<string>()), Leader, MyTeam, TheirTeam);
+        try
+        {
+            g.ReadFailed.Should().BeTrue();
+            g.Enemies.Should().BeEmpty();
+        }
+        finally { g.Release(); }
     }
 
     private static string StartGangWarBody()

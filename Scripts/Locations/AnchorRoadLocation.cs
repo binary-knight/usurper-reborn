@@ -621,9 +621,10 @@ public class AnchorRoadLocation : BaseLocation
                     .OrderBy(n => n.Level)
                     .ToList();
 
-                // 1.3.18: who fights besides: no living enemy NPC and no absent player who may fight is no war at all
-                // (GangWar.Open); a ghost team (turf, no living member of any kind) is taken unopposed, as before.
-                var opening = GangWar.Open(enemyTeamMembers.Count, absent.EnemyPlayerMembers, absent.Enemies.Count, targetTeam.ControlsTurf);
+                // 1.3.18: who fights besides: no living enemy NPC and no absent player who may fight is no war at all,
+                // nor is a war whose team lists could not be read (GangWar.Open); a ghost team (turf, no living member
+                // of any kind) is taken unopposed, as before.
+                var opening = GangWar.Open(enemyTeamMembers.Count, absent.EnemyPlayerMembers, absent.Enemies.Count, targetTeam.ControlsTurf, absent.ReadFailed);
                 if (opening == GangWar.Opening.Refused)
                 {
                     terminal.SetColor("yellow");
