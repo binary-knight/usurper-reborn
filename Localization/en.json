@@ -14794,7 +14794,7 @@
   "inn.gift_jewelry": "a fine piece of jewelry",
   "inn.gift_artifact": "a rare artifact",
   "inn.history_with": "History with {0}",
-  "inn.journey_begun": "Your journey together has just begun...",
+  "inn.journey_begun": "No history recorded yet.",
   "inn.days_together": "Days together: {0}",
   "inn.total_loyalty": "Total loyalty gained: {0}%",
   "inn.current_equipment": "Current Equipment:",

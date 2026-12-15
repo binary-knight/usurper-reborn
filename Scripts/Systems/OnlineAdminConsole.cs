@@ -1381,46 +1381,7 @@ namespace UsurperRemake.Systems
             // --- Sync companions ---
             try
             {
-                var companionSystemData = new CompanionSystemData
-                {
-                    CompanionStates = ss.Companions?.Select(c => new CompanionSaveData
-                    {
-                        Id = (CompanionId)c.Id,
-                        IsRecruited = c.IsRecruited,
-                        IsActive = c.IsActive,
-                        IsDead = c.IsDead,
-                        LoyaltyLevel = c.LoyaltyLevel,
-                        TrustLevel = c.TrustLevel,
-                        RomanceLevel = c.RomanceLevel,
-                        PersonalQuestStarted = c.PersonalQuestStarted,
-                        PersonalQuestCompleted = c.PersonalQuestCompleted,
-                        RecruitedDay = c.RecruitedDay,
-                        Level = c.Level,
-                        Experience = c.Experience,
-                        BaseStatsHP = c.BaseStatsHP,
-                        BaseStatsAttack = c.BaseStatsAttack,
-                        BaseStatsDefense = c.BaseStatsDefense,
-                        BaseStatsMagicPower = c.BaseStatsMagicPower,
-                        BaseStatsSpeed = c.BaseStatsSpeed,
-                        BaseStatsHealingPower = c.BaseStatsHealingPower,
-                        EquippedItemsSave = c.EquippedItemsSave ?? new Dictionary<int, int>(),
-                        DisabledAbilities = c.DisabledAbilities ?? new List<string>()
-                    }).ToList() ?? new List<CompanionSaveData>(),
-
-                    ActiveCompanions = ss.ActiveCompanionIds?.Select(id => (CompanionId)id).ToList()
-                        ?? new List<CompanionId>(),
-
-                    FallenCompanions = ss.FallenCompanions?.Select(d => new CompanionDeath
-                    {
-                        CompanionId = (CompanionId)d.CompanionId,
-                        Type = (DeathType)d.DeathType,
-                        Circumstance = d.Circumstance,
-                        LastWords = d.LastWords,
-                        DeathDay = d.DeathDay
-                    }).ToList() ?? new List<CompanionDeath>()
-                };
-
-                ctx.Companions.Deserialize(companionSystemData);
+                ctx.Companions.Deserialize(SaveSystem.CompanionStateFromSave(ss));
             }
             catch (Exception ex)
             {
