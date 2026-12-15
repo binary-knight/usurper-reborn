@@ -16,11 +16,18 @@ public partial class GroupCombat1318Tests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task FinishingBlow_PrecedesVictoryGoldAndFirstLootRead(bool drop)
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task FinishingBlow_PrecedesVictoryGoldAndFirstLootRead(bool drop, bool lastFollowerLeaves)
     {
         lead.Context!.InitializeSystems();
+        if (lastFollowerLeaves)
+        {
+            result.Teammates.RemoveAt(1);
+            TrackVisit();
+        }
         var enemy = result.Monsters.Single();
         enemy.HP = 1;
         enemy.Gold = 200;
@@ -36,6 +43,8 @@ public partial class GroupCombat1318Tests
         string blow = UIHelper.StripAnsi(Assert.Single(lead.IncomingMessages)).Replace("\r", "").Trim();
         Assert.Contains("Ogre", blow);
 
+        if (lastFollowerLeaves) LeaveDungeon();
+
         int reads = 0;
         var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("T", 4), _ => reads++), leaderScreen)
         {
@@ -45,6 +54,11 @@ public partial class GroupCombat1318Tests
         typeof(CombatEngine).GetField("random", Private)!.SetValue(engine, new DropRoll(drop));
         result.Outcome = CombatOutcome.Victory;
         await Combat("HandleVictoryMultiMonster", result, false).WaitAsync(TimeSpan.FromSeconds(5));
+        if (lastFollowerLeaves)
+        {
+            Assert.Empty(result.Teammates);
+            Assert.Equal(0, follower.Gold);
+        }
         string text = Plain(leaderScreen);
         int hit = text.IndexOf(blow, StringComparison.Ordinal);
         int victory = text.IndexOf(Loc.Get("combat.victory_solo"), StringComparison.Ordinal);
