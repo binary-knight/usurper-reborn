@@ -1,8 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json;
+using System.Threading.Tasks;
 using FluentAssertions;
+using Microsoft.Data.Sqlite;
 using UsurperRemake;
 using UsurperRemake.Locations;
 using UsurperRemake.Systems;
@@ -186,6 +190,71 @@ public class TeamTrim1318Tests
             instanceField.SetValue(null, instanceBefore);
             roster.Clear();
             roster.AddRange(saved);
+        }
+    }
+
+    /// <summary>
+    /// 1.3.18: a trim that moved members out of a team asks for the world state save, and the world sim's tick runs
+    /// its periodic save in that tick (the save interval far off), so a login before the next periodic save loads
+    /// the trimmed roster. A team step with no trim asks for nothing, and its tick writes nothing. The simulator is
+    /// not active, so its own step does nothing; the team step runs as the tick's would, before the save check.
+    /// </summary>
+    [Fact]
+    public async Task ATrimThatMovedMembers_IsSavedInItsTick_AndATickWithoutOne_IsNot()
+    {
+        var big = Team("Trim Save", 14);
+        var fits = Team("Trim Save Fits", 10);
+        var roster = NPCSpawnSystem.Instance.ActiveNPCs;
+        var saved = roster.ToList();
+        var instanceField = typeof(WorldSimulator).GetField("_instance", SF)!;
+        var instanceBefore = instanceField.GetValue(null);
+        string path = Path.Combine(Path.GetTempPath(), $"usurper-trim-save-{Guid.NewGuid():N}.db");
+        roster.Clear();
+        roster.AddRange(fits);
+        WorldSimulator.UnregisterPlayerTeam("Trim Save");
+        OnlineStateManager.NoteRosterRestored(null);
+        NewsSystem.Instance.SetCatchUpBuffer(new List<string>());
+        try
+        {
+            var db = new SqlSaveBackend(path);
+            var sim = new WorldSimulator();
+            var service = new WorldSimService(db, saveIntervalMinutes: int.MaxValue);
+            typeof(WorldSimService).GetField("_lastWorldDailyReset", F)!.SetValue(service, DateTime.MaxValue);
+            typeof(WorldSimService).GetField("worldSimulator", F)!.SetValue(service, sim);
+            var teamStep = typeof(WorldSimulator).GetMethod("ProcessTeamDynamics", F)!;
+            long Stored() => db.GetWorldStateVersion(OnlineStateManager.KEY_NPCS);
+
+            // a team at the cap: no trim, no request, no save
+            teamStep.Invoke(sim, null);
+            (await service.RunOneTickAsync()).Should().BeTrue();
+            Stored().Should().Be(0, "no team was trimmed and the periodic save is far off");
+
+            // a team of 14: trimmed to 10, saved in the same tick
+            roster.AddRange(big);
+            teamStep.Invoke(sim, null);
+            big.Count(n => n.Team == "Trim Save").Should().Be(10);
+            (await service.RunOneTickAsync()).Should().BeTrue();
+            long afterTrim = Stored();
+            afterTrim.Should().BeGreaterThan(0, "the trim's tick saved the world state");
+            var stored = JsonSerializer.Deserialize<List<NPCData>>((await db.LoadWorldState(OnlineStateManager.KEY_NPCS))!,
+                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, IncludeFields = true })!;
+            stored.Count(d => d.Team == "Trim Save").Should().Be(10, "the stored roster is the trimmed one");
+            stored.Count(d => d.Name.StartsWith("Trim Save ") && !d.Name.StartsWith("Trim Save Fits") && d.Team == "").Should().Be(4);
+
+            // the request was taken: the next team step trims nothing and its tick writes nothing
+            teamStep.Invoke(sim, null);
+            (await service.RunOneTickAsync()).Should().BeTrue();
+            Stored().Should().Be(afterTrim, "one save for one trim");
+        }
+        finally
+        {
+            NewsSystem.Instance.ClearCatchUpBuffer();
+            OnlineStateManager.NoteRosterRestored(null);
+            instanceField.SetValue(null, instanceBefore);
+            roster.Clear();
+            roster.AddRange(saved);
+            SqliteConnection.ClearAllPools();
+            try { File.Delete(path); } catch { }
         }
     }
 }

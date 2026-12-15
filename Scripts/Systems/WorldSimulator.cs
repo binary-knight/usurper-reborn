@@ -7337,9 +7337,27 @@ public class WorldSimulator
         try
         {
             foreach (var (team, leavers) in TrimOverCapTeams(npcs, PlayerMembersOf, random))
+            {
+                if (leavers.Count > 0) _trimSaveRequested = true;
                 NewsSystem.Instance?.Newsy(true, Loc.Get("worldsim.news_team_over_cap", leavers.Count, team, GameConfig.MaxTeamMembers));
+            }
         }
         finally { TeamCornerLocation.TeamMembershipGate.Release(); }
+    }
+
+    /// <summary>
+    /// 1.3.18: set when the trim moved members out of a team. WorldSimService takes it in the same tick and runs its
+    /// periodic world state save then, so a login before the next periodic save loads the trimmed roster and not
+    /// the old one (which the next tick would trim again, with a new draw and a second news line).
+    /// </summary>
+    private bool _trimSaveRequested;
+
+    /// <summary>1.3.18: whether a trim asked for the world state save since the last call; the request is cleared.</summary>
+    internal bool TakeTrimSaveRequest()
+    {
+        bool requested = _trimSaveRequested;
+        _trimSaveRequested = false;
+        return requested;
     }
 
     /// <summary>

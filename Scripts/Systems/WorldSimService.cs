@@ -179,9 +179,12 @@ namespace UsurperRemake.Systems
                 DebugLogger.Instance.LogDebug("WORLDSIM", $"Tick {_tickCount}: {alive} alive, {dead} dead NPCs");
             }
 
-            // Check if it's time to persist state
-            if ((DateTime.UtcNow - lastSaveTime).TotalMinutes >= saveIntervalMinutes)
+            // Check if it's time to persist state. 1.3.18: a tick whose trim moved members out of a team over the cap
+            // saves now, so a login before the periodic save does not load the untrimmed roster back.
+            bool trimSave = worldSimulator?.TakeTrimSaveRequest() ?? false;
+            if (trimSave || (DateTime.UtcNow - lastSaveTime).TotalMinutes >= saveIntervalMinutes)
             {
+                if (trimSave) DebugLogger.Instance.LogInfo("WORLDSIM", "A team over the cap was trimmed: world state saved this tick.");
                 await SaveWorldState();
                 lastSaveTime = DateTime.UtcNow;
             }
