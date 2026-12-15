@@ -33,6 +33,8 @@ The party row shows your health, the leader's and each teammate's. Your action m
 
 When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
 
+Only the leader can discover a seal or read a fragment in a dungeon library. Lead a group or visit on your own to collect yours. A fragment awarded for a shared boss victory follows the rules for that fight.
+
 If you join an Old God fight as a follower, Progress records the meeting even if the party loses. Your own choices, seals and the god's fate in your story stay with you.
 
 ## Support roles

@@ -72,6 +72,20 @@ public class DuelAndFollower1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("en", "Only the leader")]
+    [InlineData("es", "Solo el líder")]
+    [InlineData("fr", "Seul le chef")]
+    [InlineData("hu", "Csak a vezető")]
+    [InlineData("it", "Solo il capo")]
+    [InlineData("zh", "只有队长")]
+    public void Invitation_MentionsPersonalSealsBeforeEntry(string lang, string warning)
+    {
+        string message = DungeonLocation.FollowerMessage(l => $"  {Loc.GetIn(l, "dungeon.grp_go_join")}")(lang);
+        Assert.Contains(warning, message);
+        Assert.All(message.Split('\n'), row => Assert.True(UIHelper.VisibleLength(row) <= 79, row));
+    }
+
+    [Theory]
     [InlineData("A", 0)]
     [InlineData("I", 1)]
     public async Task StreetChallenge_SmiteReportsTheActualOutcome(string answer, int kills)
@@ -285,6 +299,9 @@ public class DuelAndFollower1318Tests : IDisposable
             new object[] { hero, term, new DungeonGroup("captain"), follower, leader, dungeon })!;
         var join = Screen(term);
         static string Compact(string row) => Regex.Replace(row, @"\s+", "");
+        var clue = Compact(Loc.GetIn(lang, "group.follower_seals"));
+        Assert.Contains(clue, Compact(join));
+        Assert.Equal(2, Compact(join).Split(clue).Length);
         string rule = Loc.GetIn(lang, "group.follower_revive_rule");
         Assert.Equal(!permadeath, Compact(join).Contains(Compact(rule)));
         Assert.All(join.Split('\n'), row => Assert.True(UIHelper.VisibleLength(row) <= 79, row));

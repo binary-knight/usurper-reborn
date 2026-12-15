@@ -19512,7 +19512,9 @@ public class DungeonLocation : BaseLocation
     {
         try
         {
-            // The first room is already visible. Explain the follower rule once, before the first prompt.
+            // A late joiner can miss the invitation. Explain the personal discoveries before the first prompt.
+            term.SetColor("cyan");
+            UIHelper.WriteWrapped(term, Loc.Get("group.follower_seals"), "  ");
             if (!GameConfig.OnlinePermadeathEnabled)
             {
                 term.SetColor("yellow");
