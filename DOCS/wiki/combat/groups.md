@@ -2,7 +2,7 @@
 title: Groups, followers and support
 path: /wiki/en/combat/groups/
 checked: 1.3.17
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.17 | After a group loot pass where a follower passed and the leader's ally took the item, the leader's character is saved, not the follower's.
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -88,6 +88,8 @@ An NPC hired for your team, and an NPC friend who joins your dungeon party, carr
 Grouped followers pay their own dungeon strain and end-of-fight losses using their own race, class and HP. Camp and Safe Haven recovery is shared with grouped followers. Fear and hallucinations still follow the affected player's Mental.
 
 A follower who collapses may leave the group for rescue or die in deeper floors. Inspect group condition before another fight.
+
+If you die as a follower, you leave the fight. With [permanent death](/wiki/en/combat/death/) disabled, you return to the Temple at full HP without spending gold or a resurrection. Only solo fighters and leaders see the death menu. With permanent death enabled, followers and leaders follow the same resurrection rules.
 
 ## Devotion
 

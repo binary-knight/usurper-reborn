@@ -2,7 +2,7 @@
 title: Player combat and duels
 path: /wiki/en/combat/pvp/
 checked: 1.3.17
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/ArenaLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DormitoryLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/ArenaLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DormitoryLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -61,7 +61,11 @@ Gold: half of the gold the loser carries plus 10 to 29 gold per level of the los
 
 ## Duels with townspeople
 
-An honor duel in town and a duel at the Inn are fights with an NPC. The two share one daily cap of 3 wins. An NPC you beat in an honor duel keeps the HP it had before the fight and stays where it is, and a kill contract on it is not paid. In a duel, S shows your status and asks for your action again; it does not spend your turn.
+You can win up to 3 duels a day across challenges you issue to townspeople and ordinary Inn patrons. Accepting an NPC's challenge in the street leaves that allowance untouched. Insulting the challenger starts a hostile fight.
+
+A beaten duelist yields and keeps their original HP. You earn combat rewards and can fulfill a bounty to defeat the NPC. The win gives no monster kill credit and pays no kill contract. In a duel, S shows your status and asks for your action again without spending your turn.
+
+The wandering duelist in the dungeon can return for a rematch if you accept the challenge. Insulting the duelist makes the fight lethal. [Seth Able](/wiki/en/world/rest/) has his own challenge at the Inn.
 
 ## Salvage
 

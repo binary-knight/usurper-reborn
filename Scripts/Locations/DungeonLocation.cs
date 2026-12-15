@@ -8772,7 +8772,7 @@ public class DungeonLocation : BaseLocation
             duelistMonster.IsProperName = true;
             duelistMonster.CanSpeak = true;
 
-            var combatEngine = new CombatEngine(terminal);
+            var combatEngine = new CombatEngine(terminal) { DuelResult = CombatEngine.NpcDuelResult.Yield };
             var result = await combatEngine.PlayerVsMonster(currentPlayer, duelistMonster, null);
 
             // Check if player should return to temple after resurrection
@@ -8788,7 +8788,7 @@ public class DungeonLocation : BaseLocation
             duelist.TimesEncountered++;
             duelist.Level = Math.Max(duelist.Level, currentPlayer.Level); // Duelist keeps up
 
-            if (result.Victory)
+            if (result.Outcome == CombatOutcome.Victory)
             {
                 duelist.PlayerWins++;
                 terminal.SetColor("green");
@@ -8914,7 +8914,7 @@ public class DungeonLocation : BaseLocation
             }
 
             duelist.TimesEncountered++;
-            if (result.Victory)
+            if (result.Outcome == CombatOutcome.Victory)
             {
                 duelist.PlayerWins++;
                 terminal.SetColor("yellow");
@@ -19507,6 +19507,13 @@ public class DungeonLocation : BaseLocation
     {
         try
         {
+            // The first room is already visible. Explain the follower rule once, before the first prompt.
+            if (!GameConfig.OnlinePermadeathEnabled)
+            {
+                term.SetColor("yellow");
+                UIHelper.WriteWrapped(term, Loc.Get("group.follower_revive_rule"), "  ");
+            }
+
             while (mySession.IsGroupFollower && leaderSession.Context != null)
             {
                 // Active read from follower's own terminal — message pump is active,

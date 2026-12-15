@@ -57,7 +57,7 @@ L opens the Inn's games of chance. The Dark Alley has its own Gambling Den; see 
 
 ## Fights at the Inn
 
-Seth Able fights at the level his challenge screen shows. A win pays the Inn's flat reward and nothing else: no separate combat reward and no loot roll. Duels with NPCs at the Inn share one daily cap of 3 wins with honor duels in town. A companion who left you and was forgiven at the [Temple](/wiki/en/world/temple/) waits at the Inn.
+Seth Able fights at the level his challenge screen shows. Winning knocks Seth out and pays the Inn's flat reward. There is no monster kill credit, extra combat reward or loot roll. Duels you start with other Inn patrons and townspeople share one daily cap of 3 wins. A companion who left you and was forgiven at the [Temple](/wiki/en/world/temple/) waits at the Inn.
 
 ## Home
 

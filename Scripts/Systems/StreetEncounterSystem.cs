@@ -582,6 +582,8 @@ public class StreetEncounterSystem
             terminal.WriteLine(Loc.Get("street_encounter.challenge.accept_honor"));
             await Pacing.Wait(1000);
             await FightNPC(player, challenger, result, terminal, isHonorDuel: true);
+            if (result.Victory)
+                UIHelper.WriteRow(terminal, result.Message, "bright_green");
         }
         else if (choice == "D")
         {
@@ -1631,7 +1633,11 @@ public class StreetEncounterSystem
 
         // Include player's companions and bodyguards in street combat
         var teammates = GetStreetCombatTeammates(player);
-        var combatEngine = new CombatEngine(terminal) { IsStreetEncounter = true };
+        var combatEngine = new CombatEngine(terminal)
+        {
+            IsStreetEncounter = true,
+            DuelResult = isHonorDuel ? CombatEngine.NpcDuelResult.Yield : CombatEngine.NpcDuelResult.None
+        };
         var combatResult = await combatEngine.PlayerVsMonster(player, monster, teammates);
 
         result.RecordCombat(combatResult);

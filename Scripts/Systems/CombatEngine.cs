@@ -30,6 +30,12 @@ public partial class CombatEngine
     // A street fight interrupts a trip after the player already has the destination's location ID.
     internal bool IsStreetEncounter { get; init; }
 
+    // A duel uses one Monster copy. Its defeat earns combat rewards, but the NPC survives.
+    // Announce the outcome once at victory, regardless of which hit, spell or status ended the fight.
+    internal enum NpcDuelResult { None, Yield, Knockout }
+    internal NpcDuelResult DuelResult { get; init; }
+    private bool IsNpcDuel => DuelResult != NpcDuelResult.None;
+
     private TerminalEmulator terminal;
     private Random random = Random.Shared;
 
@@ -2625,7 +2631,7 @@ public partial class CombatEngine
             UsurperRemake.Server.GmcpBridge.Emit("Char.Combat.End", new
             {
                 outcome = outcomeStr,
-                kills = result.DefeatedMonsters?.Count ?? 0,
+                kills = IsNpcDuel ? 0 : result.DefeatedMonsters?.Count ?? 0,
                 xpGained = result.ExperienceGained,
                 goldGained = result.GoldGained
             });
@@ -5224,7 +5230,7 @@ public partial class CombatEngine
             UIHelper.WriteRow(terminal, Loc.Get("combat.fire_burn", MonsterNames.Display(monster), dmg), "red");
             if (!monster.IsAlive)
             {
-                terminal.WriteLine(Loc.Get("combat.monster_burn_death", MonsterNames.Display(monster)), "red");
+                if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.monster_burn_death", MonsterNames.Display(monster)), "red");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 return;
@@ -5245,7 +5251,7 @@ public partial class CombatEngine
             UIHelper.WriteRow(terminal, Loc.Get("combat.poison_burn", MonsterNames.Display(monster), dmg), "dark_green");
             if (!monster.IsAlive)
             {
-                terminal.WriteLine(Loc.Get("combat.monster_poison_death", MonsterNames.Display(monster)), "dark_green");
+                if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.monster_poison_death", MonsterNames.Display(monster)), "dark_green");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 return;
@@ -5272,7 +5278,7 @@ public partial class CombatEngine
             UIHelper.WriteRow(terminal, Loc.Get("combat.poison_burn", MonsterNames.Display(monster), poisonTick), "dark_green");
             if (!monster.IsAlive)
             {
-                terminal.WriteLine(Loc.Get("combat.monster_poison_death", MonsterNames.Display(monster)), "dark_green");
+                if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.monster_poison_death", MonsterNames.Display(monster)), "dark_green");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 return;
@@ -5300,7 +5306,7 @@ public partial class CombatEngine
             if (monster.CorruptingDotRounds == 0) monster.CorruptingDotTickDamage = 0;
             if (!monster.IsAlive)
             {
-                UIHelper.WriteRow(terminal, Loc.Get("combat.corrupting_kill", MonsterNames.Display(monster)), "dark_red");
+                if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.corrupting_kill", MonsterNames.Display(monster)), "dark_red");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 return;
@@ -6142,7 +6148,7 @@ public partial class CombatEngine
             UIHelper.WriteRow(terminal, Loc.Get("combat.scales_reflect", reflectedDamage, MonsterNames.Display(monster)), "gray");
             if (monster.HP <= 0)
             {
-                UIHelper.WriteRow(terminal, Loc.Get("combat.scales_destroy", MonsterNames.Display(monster)), "bright_white");
+                if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.scales_destroy", MonsterNames.Display(monster)), "bright_white");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
@@ -6162,7 +6168,7 @@ public partial class CombatEngine
             UIHelper.WriteRow(terminal, Loc.Get("combat.thorns_reflect", thornsDamage, MonsterNames.Display(monster)));
             if (monster.HP <= 0)
             {
-                terminal.WriteLine(Loc.Get("combat.thorns_kill", MonsterNames.Display(monster)), "bright_yellow");
+                if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.thorns_kill", MonsterNames.Display(monster)), "bright_yellow");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
@@ -6189,7 +6195,7 @@ public partial class CombatEngine
             }
             if (monster.HP <= 0)
             {
-                terminal.WriteLine(Loc.Get("combat.reflection_destroy", MonsterNames.Display(monster)), "bright_white");
+                if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.reflection_destroy", MonsterNames.Display(monster)), "bright_white");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
@@ -9155,7 +9161,10 @@ public partial class CombatEngine
         if (heal <= 0) return true;
         holder.HP += heal;
         terminal.SetColor("bright_red");
-        terminal.WriteLine(holder == result.Player ? Loc.Get(key, heal) : Loc.Get("combat.bloodlust_trigger_npc", holder.DisplayName, heal));
+        if (IsNpcDuel)
+            UIHelper.WriteRow(terminal, Loc.Get("combat.heals_hitpoints", holder.DisplayName, heal));
+        else
+            terminal.WriteLine(holder == result.Player ? Loc.Get(key, heal) : Loc.Get("combat.bloodlust_trigger_npc", holder.DisplayName, heal));
         return true;
     }
 
@@ -13826,7 +13835,7 @@ public partial class CombatEngine
             {
                 monster.HP = 0;
                 terminal.SetColor("bright_red");
-                terminal.WriteLine($"  {Loc.Get("combat.you_kill", MonsterNames.Display(monster))}");
+                if (!IsNpcDuel) terminal.WriteLine($"  {Loc.Get("combat.you_kill", MonsterNames.Display(monster))}");
                 result.DefeatedMonsters.Add(monster);
 
                 // Bloodlust heal-on-kill (1.3.6 G4, A F2: on the holder's own kill, not a teammate's; G5: the killer holds it)
@@ -13848,7 +13857,9 @@ public partial class CombatEngine
                     {
                         result.Player.HP += innateHeal;
                         terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.barbarian_innate_bloodlust", innateHeal));
+                        UIHelper.WriteRow(terminal, IsNpcDuel
+                            ? Loc.Get("combat.heals_hitpoints", result.Player.DisplayName, innateHeal)
+                            : Loc.Get("combat.barbarian_innate_bloodlust", innateHeal));
                     }
                 }
             }
@@ -14082,14 +14093,17 @@ public partial class CombatEngine
         {
             target.HP = 0;
 
-            // Use new colored death message
-            var deathMessage = CombatMessages.GetDeathMessage(MonsterNames.Display(target), target.MonsterColor, random);   // v1.1.14: the engine RNG
-            terminal.WriteLine(deathMessage);
+            if (!IsNpcDuel)
+            {
+                // Use new colored death message
+                var deathMessage = CombatMessages.GetDeathMessage(MonsterNames.Display(target), target.MonsterColor, random);   // v1.1.14: the engine RNG
+                terminal.WriteLine(deathMessage);
 
-            // Broadcast monster death to group
-            string? killerName = attacker?.DisplayName;
-            BroadcastGroupLocalized(result, lang => GroupLine(lang, "\u001b[1;32m", "combat.group_slays",
-                killerName ?? Loc.GetIn(lang, "combat.group_someone"), MonsterNames.DisplayIn(lang, target)));
+                // Broadcast monster death to group
+                string? killerName = attacker?.DisplayName;
+                BroadcastGroupLocalized(result, lang => GroupLine(lang, "\u001b[1;32m", "combat.group_slays",
+                    killerName ?? Loc.GetIn(lang, "combat.group_someone"), MonsterNames.DisplayIn(lang, target)));
+            }
 
             result.DefeatedMonsters.Add(target);
 
@@ -14110,7 +14124,9 @@ public partial class CombatEngine
                 {
                     result.Player.HP += innateHeal;
                     terminal.SetColor("red");
-                    terminal.WriteLine(Loc.Get("combat.barbarian_innate_bloodlust", innateHeal));
+                    UIHelper.WriteRow(terminal, IsNpcDuel
+                        ? Loc.Get("combat.heals_hitpoints", result.Player.DisplayName, innateHeal)
+                        : Loc.Get("combat.barbarian_innate_bloodlust", innateHeal));
                 }
             }
 
@@ -16224,7 +16240,7 @@ public partial class CombatEngine
                 {
                     target.HP = 0;
                     terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
+                    if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
                     result.DefeatedMonsters.Add(target);
                     BloodlustKillHeal(result, player, "combat.bloodlust_trigger");   // 1.3.6 G4 (A F2): an ability kill heals too
                 }
@@ -16660,7 +16676,7 @@ public partial class CombatEngine
                     {
                         target.HP = 0;
                         terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
+                        if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
                         if (!result.DefeatedMonsters.Contains(target))
                             result.DefeatedMonsters.Add(target);
                     }
@@ -16691,7 +16707,7 @@ public partial class CombatEngine
                         {
                             target.HP = 0;
                             terminal.SetColor("bright_green");
-                            terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
+                            if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
                             if (!result.DefeatedMonsters.Contains(target))
                                 result.DefeatedMonsters.Add(target);
                         }
@@ -16919,7 +16935,7 @@ public partial class CombatEngine
                         result.TotalDamageDealt += killDmg;
                         result.Player?.Statistics.RecordDamageDealt(killDmg, false);
                         terminal.SetColor("bright_red");
-                        terminal.WriteLine(Loc.Get("combat.ability_assassinated", MonsterNames.Display(target)));
+                        if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.ability_assassinated", MonsterNames.Display(target)));
                         if (!result.DefeatedMonsters.Contains(target))
                             result.DefeatedMonsters.Add(target);
                     }
@@ -17475,7 +17491,7 @@ public partial class CombatEngine
                         EvHit(player, target.HP);   // 1.2.6: instant kill, the HP it took
                         target.HP = 0;
                         terminal.SetColor("bright_cyan");
-                        UIHelper.WriteRow(terminal, Loc.Get("combat.ability_wrath_deep_kill", MonsterNames.Display(target).ToUpper()));
+                        if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.ability_wrath_deep_kill", MonsterNames.Display(target).ToUpper()));
                     }
                     else
                     {
@@ -18440,10 +18456,13 @@ public partial class CombatEngine
                     bool instantKill = !target.IsBoss && !target.IsMiniBoss && target.HP < (int)(target.MaxHP * 0.50);   // 1.3.6 (Q5): minis too
                     if (instantKill)
                     {
-                        EvHit(player, target.HP);   // 1.2.6: instant kill, the HP it took
+                        long damage = target.HP;
+                        EvHit(player, damage);
                         target.HP = 0;
                         terminal.SetColor("bright_red");
-                        UIHelper.WriteRow(terminal, Loc.Get("combat.ability_annihilation_kill", MonsterNames.Display(target).ToUpper(), hpCost));
+                        UIHelper.WriteRow(terminal, IsNpcDuel
+                            ? Loc.Get("combat.ability_annihilation", MonsterNames.Display(target), damage, hpCost)
+                            : Loc.Get("combat.ability_annihilation_kill", MonsterNames.Display(target).ToUpper(), hpCost));
                         if (!result.DefeatedMonsters.Contains(target))
                             result.DefeatedMonsters.Add(target);
                     }
@@ -19251,10 +19270,10 @@ public partial class CombatEngine
                 {
                     if (random.Next(100) < 30)
                     {
-                        UIHelper.WriteRow(terminal, Loc.Get("combat.spell_death_kill", MonsterNames.Display(target)), "dark_red");
+                        if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.spell_death_kill", MonsterNames.Display(target)), "dark_red");
                         EvHit(player, target.HP, CombatEventKind.Spell);   // 1.2.6: instant kill, the HP it took
                         target.HP = 0;
-                        result.CombatLog.Add($"Death spell instant kill on {target.Name}");
+                        result.CombatLog.Add(IsNpcDuel ? $"Death spell defeated {target.Name}" : $"Death spell instant kill on {target.Name}");
                     }
                     else
                     {
@@ -20953,7 +20972,7 @@ public partial class CombatEngine
                 {
                     monster.HP = 0;
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.target_destroyed", MonsterNames.Display(monster)));
+                    if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.target_destroyed", MonsterNames.Display(monster)));
                     result.DefeatedMonsters.Add(monster);
                 }
             }
@@ -20993,7 +21012,7 @@ public partial class CombatEngine
                 {
                     target.HP = 0;
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.target_destroyed_flat", MonsterNames.Display(target)));
+                    if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.target_destroyed_flat", MonsterNames.Display(target)));
                     result.DefeatedMonsters.Add(target);
                 }
 
@@ -21986,7 +22005,7 @@ public partial class CombatEngine
         UIHelper.WriteRow(terminal, Loc.Get("combat.thorns_reflect", thornsDamage, MonsterNames.Display(monster)), "yellow");
         if (monster.HP <= 0)
         {
-            UIHelper.WriteRow(terminal, Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster)), "bright_yellow");
+            if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster)), "bright_yellow");
             if (!result.DefeatedMonsters.Contains(monster))
                 result.DefeatedMonsters.Add(monster);
         }
@@ -22456,7 +22475,7 @@ public partial class CombatEngine
             if (monster.HP <= 0)
             {
                 terminal.SetColor("bright_white");
-                terminal.WriteLine($"  {Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster))}");
+                if (!IsNpcDuel) terminal.WriteLine($"  {Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster))}");
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
@@ -22938,7 +22957,9 @@ public partial class CombatEngine
             {
                 int manaRestore = Math.Max(1, (int)(player.MaxMana * GameConfig.VoidreaverSoulEaterManaPercent));
                 player.Mana = Math.Min(player.MaxMana, player.Mana + manaRestore);
-                UIHelper.WriteRow(terminal, Loc.Get("combat.soul_eater", manaRestore, MonsterNames.Display(monster)), "dark_magenta");
+                UIHelper.WriteRow(terminal, IsNpcDuel
+                    ? Loc.Get("combat.recover_mana", manaRestore, player.Mana, player.MaxMana)
+                    : Loc.Get("combat.soul_eater", manaRestore, MonsterNames.Display(monster)), "dark_magenta");
             }
         }
     }
@@ -22952,7 +22973,7 @@ public partial class CombatEngine
         RunVictoryPreSaveHook(result);
 
         // MUD mode: broadcast boss kills only (regular kills too spammy)
-        if (result.DefeatedMonsters.Count > 0)
+        if (!IsNpcDuel && result.DefeatedMonsters.Count > 0)
         {
             bool anyBoss = result.DefeatedMonsters.Any(m => m.IsBoss);
             if (anyBoss)
@@ -23002,14 +23023,15 @@ public partial class CombatEngine
         // Calculate total rewards from all defeated monsters
         long totalExp = 0;
         long totalGold = 0;
-        bool isFirstKillMulti = result.Player.MKills == 0;
+        bool isFirstKillMulti = !IsNpcDuel && result.Player.MKills == 0;
 
         foreach (var monster in result.DefeatedMonsters)
         {
             // Update quest progress for each monster killed
             // ONLY actual floor bosses count for boss-related tracking
             bool isBoss = monster.IsBoss;
-            QuestSystem.OnMonsterKilled(result.Player, monster.Name, isBoss, monster.TierName, monster.IsMiniBoss);
+            if (!IsNpcDuel)
+                QuestSystem.OnMonsterKilled(result.Player, monster.Name, isBoss, monster.TierName, monster.IsMiniBoss);
 
             // Calculate exp reward based on level difference
             long baseExp = monster.Experience;
@@ -23038,11 +23060,14 @@ public partial class CombatEngine
 
             // Void Hunger, Soul Eater and Corruption Harvest act at the kill, inside the fight (FeedVoidHunger), not again here
 
-            // Track monster kill stats
-            result.Player.MKills++;
-            RecordFirstKillFunnel(result.Player); // v1.0 B1a funnel
-            result.Player.Statistics.RecordMonsterKill(expReward, goldReward, isBoss, monster.IsUnique);
-            ArchetypeTracker.Instance.RecordMonsterKill(monster.Level, monster.IsUnique);
+            // A surviving opponent earns no kill credit. Keep the unique opponent Fame bonus.
+            if (!IsNpcDuel)
+            {
+                result.Player.MKills++;
+                RecordFirstKillFunnel(result.Player);
+                result.Player.Statistics.RecordMonsterKill(expReward, goldReward, isBoss, monster.IsUnique);
+                ArchetypeTracker.Instance.RecordMonsterKill(monster.Level, monster.IsUnique);
+            }
             if (isBoss)
             {
                 ArchetypeTracker.Instance.RecordBossDefeat(monster.Name, monster.Level);
@@ -23256,7 +23281,10 @@ public partial class CombatEngine
         await DistributeGroupRewards(result, totalExp, adjustedGold);
 
         // Record the balance only once the group has taken its shares.
-        DebugLogger.Instance.LogInfo("GOLD", $"COMBAT VICTORY (multi): {result.Player.DisplayName} +{result.GoldGained:N0}g from {result.DefeatedMonsters.Count} monsters (gold now {result.Player.Gold:N0})");
+        if (IsNpcDuel)
+            result.Player.Statistics.RecordCombatWin(result.ExperienceGained, result.GoldGained);
+        string victorySource = IsNpcDuel ? $"duel with {result.Monster?.Name}" : $"{result.DefeatedMonsters.Count} monsters";
+        DebugLogger.Instance.LogInfo("GOLD", $"COMBAT VICTORY (multi): {result.Player.DisplayName} +{result.GoldGained:N0}g from {victorySource} (gold now {result.Player.Gold:N0})");
         result.Player.Statistics.RecordGoldChange(result.Player.Gold);
 
         // Track gold collection for quests
@@ -23264,7 +23292,11 @@ public partial class CombatEngine
 
         // Display rewards
         terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("combat.defeated_count", result.DefeatedMonsters.Count.ToString()));
+        if (IsNpcDuel)
+            UIHelper.WriteRow(terminal, Loc.Get(DuelResult == NpcDuelResult.Knockout ? "combat.duel_knockout" : "combat.duel_yield",
+                MonsterNames.Display(result.Monster)));
+        else
+            terminal.WriteLine(Loc.Get("combat.defeated_count", result.DefeatedMonsters.Count.ToString()));
         bool callerPaysAll = result.DefeatedMonsters.All(m => m.CallerPaysReward);   // 1.2.8: the caller shows its own reward
         if (!callerPaysAll)
             terminal.WriteLine(Loc.Get("combat.xp_label", playerXPmm.ToString()));
@@ -23408,7 +23440,9 @@ public partial class CombatEngine
             await OfferMonkPotionPurchase(result.Player);
         }
 
-        result.CombatLog.Add($"Victory! Gained {adjustedExp} exp and {adjustedGold} gold from {result.DefeatedMonsters.Count} monsters");
+        result.CombatLog.Add(IsNpcDuel
+            ? $"Victory! Gained {result.ExperienceGained} exp and {result.GoldGained} gold from {victorySource}"
+            : $"Victory! Gained {adjustedExp} exp and {adjustedGold} gold from {victorySource}");
 
         // Log combat end
         DebugLogger.Instance.LogCombatEnd("Victory", adjustedExp, adjustedGold, result.CombatLog.Count);
@@ -29520,7 +29554,7 @@ public partial class CombatEngine
 
                 if (target.HP <= 0)
                 {
-                    terminal.WriteLine(Loc.Get("combat.slain_by_magic", MonsterNames.Display(target)), "dark_red");
+                    if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.slain_by_magic", MonsterNames.Display(target)), "dark_red");
                 }
             }
         }
@@ -30427,7 +30461,10 @@ public partial class CombatEngine
 
         // Show sacrifice flavor message
         terminal.SetColor("bright_yellow");
-        terminal.WriteLine(Loc.Get("combat.sacrifice_to_god", player.WorshippedGod, $"{godXP:N0}"));
+        if (IsNpcDuel)
+            UIHelper.WriteWrapped(terminal, Loc.Get("combat.duel_devotion", player.DisplayName, player.WorshippedGod, $"{godXP:N0}"), "  ");
+        else
+            terminal.WriteLine(Loc.Get("combat.sacrifice_to_god", player.WorshippedGod, $"{godXP:N0}"));
 
         // Persist to DB (works for both online and offline gods)
         try
@@ -30476,7 +30513,10 @@ public partial class CombatEngine
                         }
                         else
                         {
-                            var sacMsg = GodSacrificeLine(session.Context?.Language ?? "en", player.DisplayName, monsterDesc(session.Context?.Language ?? "en"), godXP);
+                            string lang = session.Context?.Language ?? "en";
+                            var sacMsg = IsNpcDuel
+                                ? UIHelper.AnsiRows("\u001b[33m", "  " + Loc.GetIn(lang, "combat.duel_devotion", player.DisplayName, player.WorshippedGod, $"{godXP:N0}"))
+                                : GodSacrificeLine(lang, player.DisplayName, monsterDesc(lang), godXP);
                             session.EnqueueMessage(session.ScreenReaderMode ? sacMsg.Replace("✦", "*") : sacMsg);
                         }
                         break;

@@ -2,7 +2,7 @@
 title: 群组、追随者与支援
 path: /wiki/zh/combat/groups/
 checked: 1.3.16
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -87,6 +87,8 @@ history: 1.2.4 | 追随者的回合界面、菜单、回合状态、组队文本
 组队追随者会用自己的种族、职业与生命来支付自身的地牢压力与战斗结束损失。扎营与安全避风港的恢复会与组队追随者共享。恐惧与幻觉仍取决于受影响玩家的精神。
 
 崩溃的追随者可能离队求援，或在更深的楼层死亡。再次战斗前请检查群体状况。
+
+作为追随者死亡时，你会离开战斗。服务器关闭[永久死亡](/wiki/zh/combat/death/)时，你会以满血状态回到神殿，不消耗金币或复活次数。只有独自战斗的玩家和队长会看到死亡菜单。开启永久死亡时，追随者和队长适用相同的复活规则。
 
 ## 虔诚
 

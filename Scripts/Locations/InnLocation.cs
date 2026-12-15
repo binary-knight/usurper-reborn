@@ -962,7 +962,7 @@ public class InnLocation : BaseLocation
 
         var sethMonster = CreateSethMonster();
 
-        var combatEngine = new CombatEngine(terminal);
+        var combatEngine = new CombatEngine(terminal) { DuelResult = CombatEngine.NpcDuelResult.Knockout };
         var result = await combatEngine.PlayerVsMonster(currentPlayer, sethMonster);
 
         if (DoorMode.IsOnlineMode)
@@ -1357,7 +1357,7 @@ public class InnLocation : BaseLocation
         npcMonster.IsProperName = true;
         npcMonster.CanSpeak = true;
 
-        var combatEngine = new CombatEngine(terminal);
+        var combatEngine = new CombatEngine(terminal) { DuelResult = CombatEngine.NpcDuelResult.Yield };
         var result = await combatEngine.PlayerVsMonster(currentPlayer, npcMonster);
 
         // Check if player should return to temple after resurrection
