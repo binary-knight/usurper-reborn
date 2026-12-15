@@ -32018,7 +32018,8 @@ public partial class CombatEngine
 
         terminal.WriteLine("");
         terminal.SetColor("bright_red");
-        terminal.WriteLine($"  {Loc.Get("combat.spectral_soldiers", count)}");
+        string arrival = count == 1 ? Loc.Get("combat.spectral_soldier") : Loc.Get("combat.spectral_soldiers", count);
+        terminal.WriteLine($"  {arrival}");
         return soldiers;
     }
 
