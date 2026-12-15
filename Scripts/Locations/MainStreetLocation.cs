@@ -2004,16 +2004,15 @@ public partial class MainStreetLocation : BaseLocation
         terminal.WriteLine("");
 
         // Seal status display
-        var sealTypes = new[] { SealType.Creation, SealType.FirstWar, SealType.Corruption, SealType.Imprisonment, SealType.Prophecy, SealType.Regret, SealType.Truth };
-        var sealNames = new[] { Loc.Get("main_street.seal_creation"), Loc.Get("main_street.seal_first_war"), Loc.Get("main_street.seal_corruption"), Loc.Get("main_street.seal_imprisonment"), Loc.Get("main_street.seal_prophecy"), Loc.Get("main_street.seal_regret"), Loc.Get("main_street.seal_truth") };
+        var seals = SevenSealsSystem.Instance.GetAllSeals().ToArray();
 
         int sealsCollected = story.CollectedSeals?.Count ?? 0;
         terminal.SetColor("white");
         terminal.Write($"  {Loc.Get("main_street.seals_collected", sealsCollected)}   ");
 
-        for (int i = 0; i < sealTypes.Length; i++)
+        foreach (var seal in seals)
         {
-            bool hasIt = story.CollectedSeals?.Contains(sealTypes[i]) ?? false;
+            bool hasIt = story.CollectedSeals?.Contains(seal.Type) ?? false;
             if (hasIt)
             {
                 terminal.SetColor("bright_green");
@@ -2028,14 +2027,14 @@ public partial class MainStreetLocation : BaseLocation
         terminal.WriteLine("");
 
         // Show detailed seal info (without floor numbers - let players discover them)
-        for (int i = 0; i < sealTypes.Length; i++)
+        foreach (var seal in seals)
         {
-            bool hasIt = story.CollectedSeals?.Contains(sealTypes[i]) ?? false;
+            bool hasIt = story.CollectedSeals?.Contains(seal.Type) ?? false;
             string status = hasIt ? "+" : " ";
             string color = hasIt ? "bright_green" : "darkgray";
             string locationHint = hasIt ? Loc.Get("main_street.story_seal_found") : Loc.Get("main_street.story_seal_hidden");
             terminal.SetColor(color);
-            terminal.WriteLine(Loc.Get("main_street.seal_display", status, sealNames[i], locationHint));
+            terminal.WriteLine(Loc.Get("main_street.seal_display", status, seal.Name, locationHint));
         }
         terminal.WriteLine("");
 

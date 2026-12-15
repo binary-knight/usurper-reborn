@@ -848,7 +848,7 @@ public class DungeonLocation : BaseLocation
             if (sealType.HasValue)
             {
                 term.SetColor("bright_yellow");
-                term.WriteLine(Loc.Get("dungeon.seal_on_floor"));
+                term.WriteLine(Loc.Get("dungeon.seal_on_floor", sealSystem.GetSeal(sealType.Value)!.Name));
                 term.WriteLine(Loc.Get("dungeon.seal_rooms_available", sealRoomCount));
                 term.SetColor("white");
             }
@@ -1017,7 +1017,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_battlefield_5"),
                         "",
-                        Loc.Get("dungeon.story_battlefield_6"),
+                        Loc.Get("dungeon.story_battlefield_6", SevenSealsSystem.Instance.GetSeal(SealType.FirstWar)!.Name),
                         Loc.Get("dungeon.story_battlefield_7")
                     }, "dark_red");
                 StoryProgressionSystem.Instance.SetStoryFlag("knows_about_seals", true);
@@ -1051,7 +1051,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_shrine_6"),
                         "",
-                        Loc.Get("dungeon.story_shrine_7")
+                        Loc.Get("dungeon.story_shrine_7", SevenSealsSystem.Instance.GetSeal(SealType.Corruption)!.Name)
                     }, "dark_magenta");
                 break;
 
@@ -1095,7 +1095,7 @@ public class DungeonLocation : BaseLocation
                         Loc.Get("dungeon.story_prison_5"),
                         Loc.Get("dungeon.story_prison_6"),
                         "",
-                        Loc.Get("dungeon.story_prison_7")
+                        Loc.Get("dungeon.story_prison_7", SevenSealsSystem.Instance.GetSeal(SealType.Imprisonment)!.Name)
                     }, "gray");
                 StoryProgressionSystem.Instance.AdvanceChapter(StoryChapter.TheWhispers);
                 break;
@@ -1113,7 +1113,7 @@ public class DungeonLocation : BaseLocation
                         Loc.Get("dungeon.story_oracle_6"),
                         Loc.Get("dungeon.story_oracle_7"),
                         "",
-                        Loc.Get("dungeon.story_oracle_8")
+                        Loc.Get("dungeon.story_oracle_8", SevenSealsSystem.Instance.GetSeal(SealType.Prophecy)!.Name)
                     }, "bright_cyan");
                 StoryProgressionSystem.Instance.SetStoryFlag("knows_prophecy", true);
 
@@ -1173,7 +1173,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_mourning_7"),
                         "",
-                        Loc.Get("dungeon.story_mourning_8")
+                        Loc.Get("dungeon.story_mourning_8", SevenSealsSystem.Instance.GetSeal(SealType.Regret)!.Name)
                     }, "bright_blue");
                 // 1.3.10: Free Terravok is offered in CheckQuestDependentFloorEvents (every entry)
                 break;
@@ -4371,7 +4371,7 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// 1.3.10: the journal rows of the artifact reveal: each artifact not yet held, with the floor of the Old God
+    /// The journal lists each artifact not yet held with the site of the Old God
     /// who gives it (as the wiki lists it), and the Void Key, which comes once the other six are held. Empty
     /// unless the NG+ cycle bonus set knows_artifact_locations or the Artifact Memory unlock is held.
     /// </summary>
@@ -4391,10 +4391,13 @@ public class DungeonLocation : BaseLocation
             }
             var god = gods.Where(g => g.Type != OldGodType.Manwe && g.ArtifactDropped == artifact.Type)
                 .OrderBy(g => g.DungeonFloor).FirstOrDefault();
-            if (god != null) rows.Add(Loc.Get("dungeon.artifact_location_row", artifact.LocName(), god.DungeonFloor));
+            if (god != null) rows.Add(Loc.Get("dungeon.artifact_location_row", artifact.LocName(), GodSite(god.Type, god.DungeonFloor)));
         }
         return rows;
     }
+
+    private static string GodSite(OldGodType god, int floor) =>
+        god == OldGodType.Aurelion ? Loc.Get("temple.room.deep") : Loc.Get("dungeon.floor", floor);
 
     private string GetChapterName(StoryChapter chapter)
     {
@@ -4403,6 +4406,7 @@ public class DungeonLocation : BaseLocation
             StoryChapter.Awakening => Loc.Get("dungeon.chapter_awakening"),
             StoryChapter.FirstBlood => Loc.Get("dungeon.chapter_first_blood"),
             StoryChapter.TheStranger => Loc.Get("dungeon.chapter_stranger"),
+            StoryChapter.TheFirstSeal => Loc.Get("dungeon.chapter_first_seal"),
             StoryChapter.FactionChoice => Loc.Get("dungeon.chapter_faction"),
             StoryChapter.RisingPower => Loc.Get("dungeon.chapter_rising"),
             StoryChapter.TheWhispers => Loc.Get("dungeon.chapter_whispers"),
@@ -4410,7 +4414,7 @@ public class DungeonLocation : BaseLocation
             StoryChapter.GodWar => Loc.Get("dungeon.chapter_god_war"),
             StoryChapter.TheChoice => Loc.Get("dungeon.chapter_choice"),
             StoryChapter.Ascension => Loc.Get("dungeon.chapter_ascension"),
-            StoryChapter.FinalConfrontation => Loc.Get("dungeon.chapter_final"),
+            StoryChapter.TheFinalConfrontation or StoryChapter.FinalConfrontation => Loc.Get("dungeon.chapter_final"),
             StoryChapter.Epilogue => Loc.Get("dungeon.chapter_epilogue"),
             _ => Loc.Get("dungeon.chapter_unknown")
         };
@@ -4600,7 +4604,7 @@ public class DungeonLocation : BaseLocation
                 };
 
                 terminal.SetColor(color);
-                terminal.WriteLine(Loc.Get("dungeon.god_floor_status", floor, godName, statusText));
+                terminal.WriteLine(Loc.Get("dungeon.god_floor_status", GodSite(godType, floor), godName, statusText));
             }
             else
             {
@@ -4616,54 +4620,34 @@ public class DungeonLocation : BaseLocation
 
         WriteSectionHeader(Loc.Get("dungeon.section_stories"), "bright_yellow");
 
-        // Define memorable NPCs and their story counts
-        var npcInfo = new (string id, string name, int totalStages)[]
-        {
-            ("Pip", "Pip the Urchin", 6),
-            ("Marcus", "Marcus the Guard", 5),
-            ("Elena", "Elena the Barmaid", 5),
-            ("Ezra", "Old Ezra the Sage", 5),
-            ("Greta", "Greta the Healer", 6),
-            ("Bartholomew", "Bartholomew the Scholar", 5)
-        };
-
         bool anyProgress = false;
-        foreach (var (id, name, totalStages) in npcInfo)
+        foreach (var (id, npc) in TownNPCStorySystem.MemorableNPCs)
         {
-            if (storySystem.NPCStates.TryGetValue(id, out var state))
-            {
-                int currentStage = state.CurrentStage;
-                bool isComplete = state.IsCompleted;
-                bool isFailed = currentStage == -1;
+            if (!storySystem.NPCStates.TryGetValue(id, out var state)) continue;
 
-                if (currentStage > 0 || isComplete || isFailed)
-                {
-                    anyProgress = true;
-                    if (isComplete)
-                    {
-                        terminal.SetColor("green");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_complete_sr", name));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_complete", name));
-                    }
-                    else if (isFailed)
-                    {
-                        terminal.SetColor("red");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_failed_sr", name));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_failed", name));
-                    }
-                    else
-                    {
-                        terminal.SetColor("yellow");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_in_progress_sr", name, currentStage, totalStages));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_in_progress", name, currentStage, totalStages));
-                    }
-                }
+            // Negative stages are alternate endings. Completing stage -1 sets
+            // CurrentStage back to zero, so read the recorded stages themselves.
+            bool failed = state.CompletedStages.Any(stage => stage < 0);
+            int total = npc.StoryStages.Count(stage => stage.StageId >= 0);
+            int completed = npc.StoryStages.Count(stage => stage.StageId >= 0 && state.CompletedStages.Contains(stage.StageId));
+            if (completed == 0 && !failed && !state.IsCompleted) continue;
+
+            anyProgress = true;
+            string name = TownNPCStorySystem.GetLocalizedName(id, npc);
+            if (failed)
+            {
+                terminal.SetColor("red");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_failed_sr" : "dungeon.story_failed", name));
+            }
+            else if (state.IsCompleted || completed == total)
+            {
+                terminal.SetColor("green");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_complete_sr" : "dungeon.story_complete", name));
+            }
+            else
+            {
+                terminal.SetColor("yellow");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_in_progress_sr" : "dungeon.story_in_progress", name, completed, total));
             }
         }
 

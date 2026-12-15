@@ -23,6 +23,13 @@ namespace UsurperRemake.Systems
             }
         }
 
+        // Use the same day as the character's save. Another online session can
+        // load a different day into the shared daily manager.
+        private static int StoryDay => UsurperRemake.Server.SessionContext.Current?.Engine?.SessionCurrentDay
+            ?? DailySystemManager.Instance.CurrentDay;
+
+        private const string Pip = "Pip_OrphanThief";
+
         // Track story progress for each memorable NPC
         public Dictionary<string, MemorableNPCState> NPCStates { get; private set; } = new();
 
@@ -355,7 +362,7 @@ namespace UsurperRemake.Systems
             },
 
             // ====== THE ORPHAN THIEF ======
-            ["Pip_OrphanThief"] = new MemorableNPCData
+            [Pip] = new MemorableNPCData
             {
                 Name = "Pip",
                 Title = "The Orphan Thief",
@@ -519,7 +526,7 @@ namespace UsurperRemake.Systems
             ["Elena_GrievingMother"] = "elena",
             ["Bartholomew_Drunk"] = "bartholomew",
             ["Greta_FormerAdventurer"] = "greta",
-            ["Pip_OrphanThief"] = "pip",
+            [Pip] = "pip",
             ["Ezra_DyingProphet"] = "ezra"
         };
 
@@ -700,13 +707,21 @@ namespace UsurperRemake.Systems
         public NPCStoryStage? GetNextStage(string npcId, Character player)
         {
             if (!MemorableNPCs.TryGetValue(npcId, out var npc)) return null;
-            if (!NPCStates.TryGetValue(npcId, out var state)) return null;
+            if (!NPCStates.TryGetValue(npcId, out var state) || state.IsCompleted) return null;
 
             foreach (var stage in npc.StoryStages)
             {
                 if (state.CompletedStages.Contains(stage.StageId)) continue;
 
-                // Check if trigger conditions are met
+                // Pip has one ordered path after the theft. A failed daily roll,
+                // a missed choice or a pending lesson must also block later stages.
+                if (npcId == Pip)
+                {
+                    if (stage.StageId >= 2 && state.ChoicesMade.GetValueOrDefault(1) != "mentor")
+                        return null;
+                    return IsTriggerMet(stage.Trigger, player, state) ? stage : null;
+                }
+
                 if (IsTriggerMet(stage.Trigger, player, state))
                     return stage;
             }
@@ -795,31 +810,14 @@ namespace UsurperRemake.Systems
                 return false;
             }
 
-            // Time-based triggers: "X+ days after Y"
+            // Pip's only timed scene starts at the mentorship choice, even
+            // if the student dialogue happens on a later visit.
             if (trigger.Contains("days after"))
             {
-                var parts = trigger.Split(' ');
-                int requiredDays = 0;
-                foreach (var p in parts)
-                {
-                    if (int.TryParse(p.Replace("+", ""), out int days))
-                    {
-                        requiredDays = days;
-                        break;
-                    }
-                }
-
-                // Find the most recently completed stage to measure time from
-                int lastCompletedDay = 0;
-                if (state.StageCompletedOnDay.Count > 0)
-                {
-                    lastCompletedDay = state.StageCompletedOnDay.Values.Max();
-                }
-
-                int currentDay = DailySystemManager.Instance?.CurrentDay ?? 0;
-                int daysSinceLastStage = currentDay - lastCompletedDay;
-
-                return daysSinceLastStage >= requiredDays;
+                return state.NPCId == Pip && state.ChoicesMade.GetValueOrDefault(1) == "mentor"
+                    && state.StageCompletedOnDay.TryGetValue(1, out int startDay)
+                    && int.TryParse(trigger.Split('+')[0], out int requiredDays)
+                    && StoryDay - startDay >= requiredDays;
             }
 
             // For compound triggers, we need to check ALL conditions
@@ -962,7 +960,7 @@ namespace UsurperRemake.Systems
                 hasAnyCondition = true;
                 if (allConditionsMet)
                 {
-                    int currentDay = DailySystemManager.Instance?.CurrentDay ?? 0;
+                    int currentDay = StoryDay;
                     if (state.LastRandomCheckDay == currentDay)
                     {
                         // Already rolled today - use cached result
@@ -999,7 +997,7 @@ namespace UsurperRemake.Systems
             state.CurrentStage = stageId + 1;
 
             // Track when this stage was completed for time-based triggers
-            state.StageCompletedOnDay[stageId] = DailySystemManager.Instance?.CurrentDay ?? 0;
+            state.StageCompletedOnDay[stageId] = StoryDay;
 
             if (choiceMade != null)
                 state.ChoicesMade[stageId] = choiceMade;
@@ -1017,12 +1015,12 @@ namespace UsurperRemake.Systems
             if (choiceMade != null)
             {
                 // Pip: Turning her in to guards ends her story
-                if (npcId == "Pip_OrphanThief" && choiceMade == "guards")
+                if (npcId == Pip && choiceMade == "guards")
                 {
                     state.CurrentStage = 99; // Mark as completed/gone
                 }
                 // Pip: Forgiving her also ends the story (no further stages for that path)
-                else if (npcId == "Pip_OrphanThief" && choiceMade == "forgive")
+                else if (npcId == Pip && choiceMade == "forgive")
                 {
                     state.CurrentStage = 99; // Mark as completed
                 }

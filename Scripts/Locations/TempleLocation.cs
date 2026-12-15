@@ -1275,7 +1275,8 @@ public partial class TempleLocation : BaseLocation
         // Manwe - The Weary Creator (final boss)
         if (story.OldGodStates.TryGetValue(OldGodType.Manwe, out var manweState))
         {
-            if (manweState.Status != GodStatus.Imprisoned)
+            // Match the final outcomes used by GameEngine.EndingToResumeOnLogin.
+            if (manweState.Status is GodStatus.Defeated or GodStatus.Allied or GodStatus.Saved or GodStatus.Consumed)
                 terminal.WriteLine(Loc.Get("temple.prophecy_manwe_resolved"), "bright_white");
             else
                 terminal.WriteLine(Loc.Get(OldGodsProphecyKeys[6]), "bright_magenta");
@@ -2403,12 +2404,21 @@ public partial class TempleLocation : BaseLocation
         await Pacing.Wait(1500);
 
         terminal.SetColor("bright_cyan");
+        if (factionSystem.PlayerFaction == Faction.TheFaith)
+        {
+            terminal.WriteLine(Loc.Get("temple.mirael_welcome"));
+            terminal.WriteLine(Loc.Get("temple.faith_your_standing", factionSystem.FactionStanding[Faction.TheFaith]));
+            await terminal.PressAnyKey();
+            refreshMenu = true;
+            return;
+        }
+
         terminal.WriteLine(Loc.Get("temple.mirael_intro"));
         terminal.WriteLine(Loc.Get("temple.mirael_watched"));
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
-        // Check if already in a faction
+        // Only members of a rival faction must renounce it first.
         if (factionSystem.PlayerFaction != null)
         {
             terminal.SetColor("yellow");

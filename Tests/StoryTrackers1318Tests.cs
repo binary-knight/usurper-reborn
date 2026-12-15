@@ -1,0 +1,321 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using UsurperRemake;
+using UsurperRemake.Server;
+using UsurperRemake.Systems;
+using Xunit;
+
+namespace UsurperReborn.Tests;
+
+[Collection("SharedGameSingletons")]
+public sealed class StoryTrackers1318Tests : IDisposable
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const string Pip = "Pip_OrphanThief";
+    private readonly SessionContext? previousSession = SessionContext.Current;
+    private readonly string language = GameConfig.Language;
+    private readonly bool reader = GameConfig.ScreenReaderMode;
+    private readonly List<(FieldInfo Field, object? Value)> previousSystems = new();
+    private readonly Character hero = new() { Level = 12, Gold = 100 };
+
+    public StoryTrackers1318Tests()
+    {
+        SessionContext.Current = null;
+        GameConfig.Language = "en";
+        GameConfig.ScreenReaderMode = false;
+        foreach (var type in new[] { typeof(StoryProgressionSystem), typeof(TownNPCStorySystem),
+                     typeof(FactionSystem), typeof(SevenSealsSystem) })
+        {
+            var field = type.GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!;
+            previousSystems.Add((field, field.GetValue(null)));
+            field.SetValue(null, Activator.CreateInstance(type));
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var (field, value) in previousSystems)
+            field.SetValue(null, value);
+        GameConfig.ScreenReaderMode = reader;
+        GameConfig.Language = language;
+        SessionContext.Current = previousSession;
+    }
+
+    private async Task<string> Render(BaseLocation location, string method, params object[] args)
+    {
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 10)), output);
+        typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(location, hero);
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(location, term);
+        if (location.GetType().GetMethod(method, Private)!.Invoke(location, args) is Task task)
+            await task;
+        term.StreamWriterInternal?.Flush();
+        return Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "").Replace("\r", "");
+    }
+
+    private static GameEngine StartSession(TownNPCStorySystem town)
+    {
+        var engine = (GameEngine)RuntimeHelpers.GetUninitializedObject(typeof(GameEngine));
+        engine.SessionCurrentDay = 100;
+        SessionContext.Current = new SessionContext { Engine = engine, TownNPCStories = town };
+        return engine;
+    }
+
+    [Fact]
+    public void PipStartsWithTheTheftEvenOnAnOldWorld()
+    {
+        var town = TownNPCStorySystem.Instance;
+        var engine = StartSession(town);
+        hero.Level = 50;
+        var state = town.NPCStates[Pip];
+        state.LastRandomCheckDay = engine.SessionCurrentDay;
+        state.RandomCheckPassedToday = false;
+        Assert.Null(town.GetAvailableNPCEncounter("MainStreet", hero));
+        state.RandomCheckPassedToday = true;
+        hero.Gold = 99;
+        Assert.Null(town.GetNextStage(Pip, hero));
+        hero.Gold = 100;
+        Assert.Equal(0, town.GetNextStage(Pip, hero)?.StageId);
+        town.CompleteStage(Pip, 0);
+        Assert.Equal(1, town.GetNextStage(Pip, hero)?.StageId);
+    }
+
+    [Theory]
+    [InlineData("guards")]
+    [InlineData("forgive")]
+    [InlineData(null)]
+    public void PipRequiresAnExplicitMentorship(string? choice)
+    {
+        var town = TownNPCStorySystem.Instance;
+        var engine = StartSession(town);
+        hero.Level = 50;
+        town.CompleteStage(Pip, 0);
+        town.CompleteStage(Pip, 1, choice);
+        engine.SessionCurrentDay += 30;
+        Assert.Null(town.GetNextStage(Pip, hero));
+        Assert.Null(town.GetNextNotification(hero));
+    }
+
+    [Fact]
+    public void PipWaitsTwentyDaysFromTheChoiceAndRequiresTheStudentVisit()
+    {
+        var town = TownNPCStorySystem.Instance;
+        var engine = StartSession(town);
+        hero.Level = 50;
+        town.CompleteStage(Pip, 0);
+        town.CompleteStage(Pip, 1, "mentor");
+        Assert.Equal(100, town.NPCStates[Pip].StageCompletedOnDay[1]);
+        engine.SessionCurrentDay = 110;
+        Assert.Equal(2, town.GetNextStage(Pip, hero)?.StageId);
+        town.CompleteStage(Pip, 2);
+        engine.SessionCurrentDay = 119;
+        Assert.Null(town.GetNextStage(Pip, hero));
+        engine.SessionCurrentDay = 120;
+        Assert.Equal(3, town.GetNextStage(Pip, hero)?.StageId);
+        town.NPCStates[Pip].StageCompletedOnDay.Clear();
+        Assert.Null(town.GetNextStage(Pip, hero));
+    }
+
+    [Fact]
+    public async Task MiraelWelcomesNewAndReturningFaithMembers()
+    {
+        var factions = FactionSystem.Instance;
+        factions.AddStanding(Faction.TheFaith, 100);
+        factions.JoinFaction(Faction.TheFaith, hero);
+        Assert.Equal(Faction.TheFaith, factions.PlayerFaction);
+        var saved = factions.Serialize();
+        for (int visit = 0; visit < 2; visit++)
+        {
+            var text = await Render(new TempleLocation(), "ShowFaithRecruitment");
+            Assert.Contains(Loc.Get("temple.mirael_welcome"), text);
+            Assert.DoesNotContain(Loc.Get("temple.renounce_seek_again"), text);
+            Assert.DoesNotContain(Loc.Get("temple.mirael_oath"), text);
+            factions.Reset();
+            factions.Deserialize(saved);
+        }
+    }
+
+    [Theory]
+    [InlineData(Faction.TheCrown)]
+    [InlineData(Faction.TheShadows)]
+    [InlineData(null)]
+    public async Task MiraelWarnsOnlyRivals(Faction? faction)
+    {
+        var factions = FactionSystem.Instance;
+        var saved = factions.Serialize();
+        saved.PlayerFaction = faction.HasValue ? (int)faction.Value : -1;
+        factions.Deserialize(saved);
+        var text = await Render(new TempleLocation(), "ShowFaithRecruitment");
+        Assert.Equal(faction.HasValue, text.Contains(Loc.Get("temple.no_divided_loyalties")));
+        Assert.Equal(!faction.HasValue, text.Contains(Loc.Get("temple.faith_benefits")));
+    }
+
+    [Theory]
+    [InlineData(GodStatus.Unknown, false)]
+    [InlineData(GodStatus.Imprisoned, false)]
+    [InlineData(GodStatus.Hostile, false)]
+    [InlineData(GodStatus.Awakened, false)]
+    [InlineData(GodStatus.Saved, true)]
+    [InlineData(GodStatus.Defeated, true)]
+    [InlineData(GodStatus.Allied, true)]
+    [InlineData(GodStatus.Consumed, true)]
+    public async Task ProphecyWaitsForManwesConclusion(GodStatus status, bool answered)
+    {
+        var story = StoryProgressionSystem.Instance;
+        if (status != GodStatus.Unknown)
+            story.UpdateGodState(OldGodType.Manwe, status);
+        var text = await Render(new TempleLocation(), "DisplayOldGodsProphecies");
+        Assert.Equal(answered, text.Contains(Loc.Get("temple.prophecy_manwe_resolved")));
+        Assert.Equal(!answered, text.Contains(Loc.Get("temple.prophecy.weary_creator")));
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task ProgressAndJournalUseTheDiscoveredSealNames(string lang)
+    {
+        GameConfig.Language = lang;
+        typeof(SevenSealsSystem).GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!
+            .SetValue(null, new SevenSealsSystem());
+        var seals = SevenSealsSystem.Instance;
+        var story = StoryProgressionSystem.Instance;
+        story.CollectedSeals.Add(SealType.Creation);
+        var progress = await Render(new MainStreetLocation(), "ShowStoryProgress");
+        var journal = await Render(new DungeonLocation(), "ShowStoryJournal");
+        foreach (var seal in seals.GetAllSeals())
+        {
+            var held = seal.Type == SealType.Creation;
+            var hint = Loc.Get(held ? "main_street.story_seal_found" : "main_street.story_seal_hidden");
+            var row = Loc.Get("main_street.seal_display", held ? "+" : " ", seal.Name, hint);
+            Assert.Contains(row, progress);
+            Assert.True(row.Length <= 79, row);
+            Assert.Contains(seal.Name, journal);
+            var notice = Loc.Get("dungeon.seal_on_floor", seal.Name);
+            Assert.Contains(seal.Name, notice);
+            Assert.True(notice.Length <= 79, notice);
+        }
+        Assert.Contains(Loc.Get("dungeon.step_seal_dungeon", seals.GetSeal(SealType.FirstWar)!.Name), journal);
+    }
+
+    [Theory]
+    [InlineData(15, SealType.FirstWar, "dungeon.story_battlefield_6")]
+    [InlineData(30, SealType.Corruption, "dungeon.story_shrine_7")]
+    [InlineData(45, SealType.Imprisonment, "dungeon.story_prison_7")]
+    [InlineData(60, SealType.Prophecy, "dungeon.story_oracle_8")]
+    [InlineData(80, SealType.Regret, "dungeon.story_mourning_8")]
+    public async Task FloorNoticeAndFirstVisitIdentifyTheSameSeal(int level, SealType seal, string key)
+    {
+        var story = StoryProgressionSystem.Instance;
+        story.UpdateGodState(OldGodType.Terravok, GodStatus.Saved);
+        story.UpdateGodState(OldGodType.Maelketh, GodStatus.Defeated);
+        var dungeon = new DungeonLocation();
+        var floor = new DungeonFloor { Level = level };
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor.Level);
+        typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, floor);
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 10)), output);
+        await (Task)typeof(DungeonLocation).GetMethod("CheckFloorStoryEvents", Private)!
+            .Invoke(dungeon, new object[] { hero, term })!;
+        term.StreamWriterInternal?.Flush();
+        Assert.Equal(seal, floor.SealType);
+        var text = Encoding.UTF8.GetString(output.ToArray());
+        string name = SevenSealsSystem.Instance.GetSeal(seal)!.Name;
+        Assert.Contains(Loc.Get("dungeon.seal_on_floor", name), text);
+        Assert.Contains(Loc.Get(key, name), text);
+        Assert.Contains(name, Loc.Get(key, name));
+    }
+
+    [Fact]
+    public async Task AurelionsJournalSiteIsTheDeepTemple()
+    {
+        var story = StoryProgressionSystem.Instance;
+        story.UpdateGodState(OldGodType.Aurelion, GodStatus.Hostile);
+        story.UpdateGodState(OldGodType.Maelketh, GodStatus.Defeated);
+        var text = await Render(new DungeonLocation(), "ShowOldGodStatus", story);
+        var line = Assert.Single(text.Split('\n').Where(row => row.Contains(Loc.Get("dungeon.god_name_aurelion"))));
+        Assert.Contains(Loc.Get("temple.room.deep"), line);
+        Assert.DoesNotContain("85", line);
+        Assert.Contains(Loc.Get("dungeon.floor", 25), text);
+    }
+
+    [Fact]
+    public void ArtifactMemoryPointsToTheDeepTempleForTheSunforgedBlade()
+    {
+        var story = StoryProgressionSystem.Instance;
+        story.SetStoryFlag("knows_artifact_locations", true);
+        var blade = ArtifactSystem.Instance.GetAllArtifacts().Single(a => a.Type == ArtifactType.SunforgedBlade);
+        var row = Assert.Single(DungeonLocation.ArtifactLocationRows(story).Where(r => r.Contains(blade.LocName())));
+        Assert.Contains(Loc.Get("temple.room.deep"), row);
+        Assert.DoesNotContain("85", row);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TownStoriesReadSavedStagesAndAlternateEndings(bool screenReader)
+    {
+        hero.ScreenReaderMode = GameConfig.ScreenReaderMode = screenReader;
+        var town = TownNPCStorySystem.Instance;
+        var dungeon = new DungeonLocation();
+        var fresh = await Render(dungeon, "ShowTownStoriesProgress");
+        Assert.Contains(Loc.Get("dungeon.no_story_progress"), fresh);
+
+        town.CompleteStage(Pip, 0);
+        var started = await Render(dungeon, "ShowTownStoriesProgress");
+        var partialKey = screenReader ? "dungeon.story_in_progress_sr" : "dungeon.story_in_progress";
+        Assert.Contains(Loc.Get(partialKey, Loc.Get("npc_story.pip.name"), 1, 5), started);
+        Assert.DoesNotContain(Loc.Get("dungeon.no_story_progress"), started);
+
+        town.CompleteStage(Pip, 1, "forgive");
+        const string marcus = "Marcus_WoundedSoldier";
+        town.CompleteStage(marcus, 0);
+        town.CompleteStage(marcus, 1);
+        town.CompleteStage(marcus, 2, "kill");
+        town.CompleteStage(marcus, -1);
+        for (int stage = 0; stage <= 3; stage++)
+            town.CompleteStage("Ezra_DyingProphet", stage);
+        town.CompleteStage("Elena_GrievingMother", 0);
+        var saved = town.Serialize();
+        town.Reset();
+        town.Deserialize(saved);
+        var loaded = await Render(dungeon, "ShowTownStoriesProgress");
+        var completeKey = screenReader ? "dungeon.story_complete_sr" : "dungeon.story_complete";
+        var failedKey = screenReader ? "dungeon.story_failed_sr" : "dungeon.story_failed";
+        Assert.Contains(Loc.Get(completeKey, Loc.Get("npc_story.pip.name")), loaded);
+        Assert.Contains(Loc.Get(completeKey, Loc.Get("npc_story.ezra.name")), loaded);
+        Assert.Contains(Loc.Get(failedKey, Loc.Get("npc_story.marcus.name")), loaded);
+        Assert.Contains(Loc.Get(partialKey, Loc.Get("npc_story.elena.name"), 1, 4), loaded);
+        Assert.DoesNotContain("Not started", loaded);
+    }
+
+    [Fact]
+    public async Task JournalRecognizesFirstSealSaveAndBothFinalChapters()
+    {
+        var story = StoryProgressionSystem.Instance;
+        story.RestoreProgress((int)StoryChapter.TheFirstSeal, 0, null);
+        story.CollectedSeals.Add(SealType.Creation);
+        var dungeon = new DungeonLocation();
+        var journal = await Render(dungeon, "ShowStoryJournal");
+        Assert.Contains(Loc.Get("dungeon.chapter_first_seal"), journal);
+        var method = typeof(DungeonLocation).GetMethod("GetChapterName", Private)!;
+        foreach (var lang in new[] { "en", "es", "fr", "hu", "it", "zh" })
+        {
+            GameConfig.Language = lang;
+            foreach (var chapter in Enum.GetValues<StoryChapter>())
+            {
+                var name = (string)method.Invoke(dungeon, new object[] { chapter })!;
+                Assert.NotEqual(Loc.Get("dungeon.chapter_unknown"), name);
+                Assert.DoesNotContain("dungeon.chapter_", name);
+                if (chapter is StoryChapter.TheFinalConfrontation or StoryChapter.FinalConfrontation)
+                    Assert.Equal(Loc.Get("dungeon.chapter_final"), name);
+            }
+        }
+    }
+}

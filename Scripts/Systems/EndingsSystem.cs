@@ -180,7 +180,7 @@ namespace UsurperRemake.Systems
             if (amnesia?.TruthRevealed != true)
                 return false;
 
-            // Must have all wave fragments
+            // At least seven of the ten Wave Fragments.
             if (ocean?.CollectedFragments == null || ocean.CollectedFragments.Count < 7)
                 return false;
 
