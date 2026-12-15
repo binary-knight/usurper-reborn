@@ -27,6 +27,8 @@ The Church is distinct from the Temple. Its menu offers donations (C), purchased
 
 The Church refuses an Evil character, and a Dark one with more than 600 Darkness. Every other alignment may enter. The alignments are explained under [alignment](/wiki/en/characters/stats/#alignment).
 
+The Bishop compares Chivalry with Darkness as a ratio. The alignment below his opinion is the one on your character sheet. With 247 Chivalry and no Darkness, for example, the Bishop calls you Saintly and your alignment is Neutral. At 400 Chivalry with no Darkness it becomes Good.
+
 ## What does donating to the Church give
 
 A donation gives Chivalry of the gold / 11, from 1 up to {{balance:MaxChivalryGainPerChurchAction}}, lowers your Darkness by 1, and gives Faith standing of the gold / 100, at least 1, with no upper limit. 275 gold gives 25 Chivalry and 2 Faith standing. A donation is not an offering to the god you worship and gives no Favor.

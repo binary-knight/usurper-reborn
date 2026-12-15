@@ -135,6 +135,8 @@ Joining raises your standing with that faction to at least 100, then 100 more, a
 
 Your rank rises with the reputation you earn in your faction after you join: Crown reputation from the royal purse, Faith reputation from Church donations and blessings and good Temple offerings, Shadows reputation from dark ones, and the like. A reputation gain also moves your standing with the other two factions.
 
+The points next to your rank on the status screen track that progress. The separate standing for each faction governs how its members treat you and whether you can join.
+
 {{table:faction-ranks}}
 
 ### What does each faction give
