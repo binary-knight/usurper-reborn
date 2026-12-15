@@ -232,6 +232,26 @@ public sealed class StoryTrackers1318Tests : IDisposable
         Assert.Contains(name, Loc.Get(key, name));
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    [InlineData("it")]
+    [InlineData("zh")]
+    [InlineData("hu")]
+    [InlineData("fr")]
+    public async Task MaelkethKeepsHisWarTitleInTheJournal(string language)
+    {
+        GameConfig.Language = language;
+        var story = StoryProgressionSystem.Instance;
+        story.UpdateGodState(OldGodType.Maelketh, GodStatus.Corrupted);
+        string text = await Render(new DungeonLocation(), "ShowOldGodStatus", story);
+        string name = Loc.Get("dungeon.god_name_maelketh");
+        Assert.Contains(Loc.Get("main_street.god_maelketh_title"), name, StringComparison.OrdinalIgnoreCase);
+        string line = Assert.Single(text.Split('\n').Where(row => row.Contains(name)));
+        Assert.Contains(Loc.Get("dungeon.god_status_corrupted"), line);
+        if (language == "en" || language == "hu") Assert.True(line.Length <= 79);
+    }
+
     [Fact]
     public async Task AurelionsJournalSiteIsTheDeepTemple()
     {
