@@ -11903,48 +11903,15 @@ public abstract class BaseLocation
         if (slot == EquipmentSlot.None)
             return null; // Unknown item type — can't convert to equipment
 
-        // Determine handedness
-        WeaponHandedness handedness = WeaponHandedness.None;
-        if (invItem.Type == ObjType.Weapon)
-        {
-            var knownEquip = EquipmentDatabase.GetByName(invItem.Name);
-            if (knownEquip != null)
-                handedness = knownEquip.Handedness;
-            else
-            {
-                string nameLower = invItem.Name.ToLower();
-                if (nameLower.Contains("two-hand") || nameLower.Contains("2h") ||
-                    nameLower.Contains("greatsword") || nameLower.Contains("greataxe") ||
-                    nameLower.Contains("halberd") || nameLower.Contains("pike") ||
-                    nameLower.Contains("longbow") || nameLower.Contains("crossbow") ||
-                    nameLower.Contains("staff") || nameLower.Contains("quarterstaff") ||
-                    nameLower.Contains("maul") || nameLower.Contains("spear") ||
-                    nameLower.Contains("glaive") || nameLower.Contains("bardiche") ||
-                    nameLower.Contains("lance") || nameLower.Contains("voulge"))
-                    handedness = WeaponHandedness.TwoHanded;
-                else
-                    handedness = WeaponHandedness.OneHanded;
-            }
-        }
-        else if (invItem.Type == ObjType.Shield)
-            handedness = WeaponHandedness.OffHandOnly;
+        // Use the same handedness as the player's inventory and slot picker.
+        InventorySystem.GetHandedness(invItem, out var handedness, out var weaponType);
+        if (invItem.Type == ObjType.Shield)
+            weaponType = ShopItemGenerator.InferShieldType(invItem.Name);
 
         // Infer weight class for armor pieces
         var weightClass = ArmorWeightClass.None;
         if (slot.IsArmorSlot() && invItem.Type != ObjType.Weapon && invItem.Type != ObjType.Shield)
             weightClass = ShopItemGenerator.InferArmorWeightClass(invItem.Name);
-
-        // Infer weapon type for weapons (needed for ability weapon requirements)
-        var weaponType = WeaponType.None;
-        if (invItem.Type == ObjType.Weapon)
-        {
-            var knownEquip = EquipmentDatabase.GetByName(invItem.Name);
-            weaponType = knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(invItem.Name);
-        }
-        else if (invItem.Type == ObjType.Shield)
-        {
-            weaponType = ShopItemGenerator.InferShieldType(invItem.Name);
-        }
 
         // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
         var equipment = Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);

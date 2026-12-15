@@ -442,7 +442,9 @@ public class DataChars125Tests
             string text = scene.Text + "\n" + inn.Text;
             all.AppendLine(text);
             EveryRowFits(Rows(text), $"{id} companion screens in {lang}");
-            foreach (var expected in new[] { InLang(lang, () => c.LocTitle), InLang(lang, () => c.LocQuestName), InLang(lang, () => c.LocQuestHint), InLang(lang, () => c.LocAbilities[0]) })
+            var recruit = new Character { Class = c.CombatClass, Level = c.StartingLevel };
+            string firstAbility = InLang(lang, () => ClassAbilitySystem.GetAvailableAbilities(recruit).First().DisplayName);
+            foreach (var expected in new[] { InLang(lang, () => c.LocTitle), InLang(lang, () => c.LocQuestName), InLang(lang, () => c.LocQuestHint), firstAbility })
                 text.Should().Contain(expected);
             string flat = Regex.Replace(text, "\\s+", " ");
             foreach (var expected in new[] { InLang(lang, () => c.LocDescription), InLang(lang, () => c.LocBackstory), InLang(lang, () => c.LocDialogueHint(0)) })

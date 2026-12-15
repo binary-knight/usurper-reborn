@@ -11331,34 +11331,17 @@ public partial class CombatEngine
                 lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_armor_power", lootItem.Armor)}\u001b[0m");
             }
 
-            int conFromEffects = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Item2) ?? 0;
-            int intFromEffects = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Item2) ?? 0;
-            // v1.2.2: built per language, for the reader's own terminal and for each group member
-            List<string> BonusesIn(string lang)
-            {
-                var list = new List<string>();
-                if (lootItem.Strength != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_str")} {lootItem.Strength:+#;-#;0}");
-                if (lootItem.Dexterity != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_dex")} {lootItem.Dexterity:+#;-#;0}");
-                if (lootItem.Agility != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_agi")} {lootItem.Agility:+#;-#;0}");
-                if (lootItem.Wisdom != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_wis")} {lootItem.Wisdom:+#;-#;0}");
-                if (lootItem.Charisma != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_cha")} {lootItem.Charisma:+#;-#;0}");
-                if (lootItem.Defence != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_def")} {lootItem.Defence:+#;-#;0}");
-                if (conFromEffects != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_con")} {conFromEffects:+#;-#;0}");
-                if (intFromEffects != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_int")} {intFromEffects:+#;-#;0}");
-                if (lootItem.HP != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_hp")} {lootItem.HP:+#;-#;0}");
-                if (lootItem.Mana != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mana")} {lootItem.Mana:+#;-#;0}");
-                if (lootItem.Stamina != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_sta")} {lootItem.Stamina:+#;-#;0}");
-                // v0.62.1 stat-order consistency.
-                list.Sort(System.StringComparer.Ordinal);
-                return list;
-            }
-
-            var bonuses = BonusesIn(GameConfig.Language);
+            var offered = LootBonusEquipment(lootItem);
+            var bonuses = LootBonusesIn(GameConfig.Language, offered);
             if (bonuses.Count > 0)
             {
                 terminal.SetColor("cyan");
-                terminal.WriteLine(Loc.Get("combat.loot_bonuses", string.Join(", ", bonuses)));
-                lootBroadcastSb.Add(lang => $"\u001b[36m  {Loc.GetIn(lang, "combat.loot_bonuses", string.Join(", ", BonusesIn(lang)))}\u001b[0m");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.loot_bonuses", string.Join(", ", bonuses)));
+                lootBroadcastSb.Add(lang =>
+                {
+                    string row = Loc.GetIn(lang, "combat.loot_bonuses", string.Join(", ", LootBonusesIn(lang, offered)));
+                    return $"\u001b[36m{string.Join("\r\n", UIHelper.MessageRows(row))}\u001b[0m";
+                });
             }
 
             // v0.65.1: weapon-class tag (One-Handed / Two-Handed / Shield / Buckler...)
@@ -12848,6 +12831,31 @@ public partial class CombatEngine
         }
     }
 
+    // Read effects through the equip conversion, including its rules for repeated effects.
+    // This is a preview only. It never registers or equips an item.
+    private static Equipment LootBonusEquipment(Item item) =>
+        Character.BuildEquipmentFromItem(item, EquipmentSlot.None, WeaponHandedness.None, WeaponType.None);
+
+    private static List<string> LootBonusesIn(string lang, Equipment item)
+    {
+        var list = new List<string>();
+        if (item.StrengthBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_str")} {item.StrengthBonus:+#;-#;0}");
+        if (item.DexterityBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_dex")} {item.DexterityBonus:+#;-#;0}");
+        if (item.AgilityBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_agi")} {item.AgilityBonus:+#;-#;0}");
+        if (item.WisdomBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_wis")} {item.WisdomBonus:+#;-#;0}");
+        if (item.CharismaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_cha")} {item.CharismaBonus:+#;-#;0}");
+        if (item.DefenceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_def")} {item.DefenceBonus:+#;-#;0}");
+        if (item.ConstitutionBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_con")} {item.ConstitutionBonus:+#;-#;0}");
+        if (item.IntelligenceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_int")} {item.IntelligenceBonus:+#;-#;0}");
+        if (item.MaxHPBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_hp")} {item.MaxHPBonus:+#;-#;0}");
+        if (item.MaxManaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mana")} {item.MaxManaBonus:+#;-#;0}");
+        if (item.StaminaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_sta")} {item.StaminaBonus:+#;-#;0}");
+        if (item.CriticalChanceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.crit_chance")} {item.CriticalChanceBonus}%");
+        if (item.LifeSteal != 0) list.Add($"{Loc.GetIn(lang, "ui.life_steal")} {item.LifeSteal}%");
+        list.Sort(StringComparer.Ordinal);
+        return list;
+    }
+
     /// <summary>
     /// Show comparison between dropped item and currently equipped item
     /// </summary>
@@ -13097,58 +13105,19 @@ public partial class CombatEngine
             }
 
             // Compare bonus stats if either item has them
-            var currentBonuses = new List<string>();
-            var newBonuses = new List<string>();
-
-            // Current item bonuses
-            if (currentEquip.StrengthBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_str")} {currentEquip.StrengthBonus:+#;-#;0}");
-            if (currentEquip.DexterityBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_dex")} {currentEquip.DexterityBonus:+#;-#;0}");
-            if (currentEquip.AgilityBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_agi")} {currentEquip.AgilityBonus:+#;-#;0}");
-            if (currentEquip.ConstitutionBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_con")} {currentEquip.ConstitutionBonus:+#;-#;0}");
-            if (currentEquip.IntelligenceBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_int")} {currentEquip.IntelligenceBonus:+#;-#;0}");
-            if (currentEquip.WisdomBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_wis")} {currentEquip.WisdomBonus:+#;-#;0}");
-            if (currentEquip.CharismaBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_cha")} {currentEquip.CharismaBonus:+#;-#;0}");
-            if (currentEquip.MaxHPBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_hp")} {currentEquip.MaxHPBonus:+#;-#;0}");
-            if (currentEquip.MaxManaBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_mana")} {currentEquip.MaxManaBonus:+#;-#;0}");
-            if (currentEquip.DefenceBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_def")} {currentEquip.DefenceBonus:+#;-#;0}");
-
-            // New item bonuses
-            if (lootItem.Strength != 0) newBonuses.Add($"{Loc.Get("ui.stat_str")} {lootItem.Strength:+#;-#;0}");
-            if (lootItem.Dexterity != 0) newBonuses.Add($"{Loc.Get("ui.stat_dex")} {lootItem.Dexterity:+#;-#;0}");
-            if (lootItem.Agility != 0) newBonuses.Add($"{Loc.Get("ui.stat_agi")} {lootItem.Agility:+#;-#;0}");
-            if (lootItem.Wisdom != 0) newBonuses.Add($"{Loc.Get("ui.stat_wis")} {lootItem.Wisdom:+#;-#;0}");
-            if (lootItem.Charisma != 0) newBonuses.Add($"{Loc.Get("ui.stat_cha")} {lootItem.Charisma:+#;-#;0}");
-            if (lootItem.Defence != 0) newBonuses.Add($"{Loc.Get("ui.stat_def")} {lootItem.Defence:+#;-#;0}");
-            int lootConBonus = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Item2) ?? 0;
-            int lootIntBonus = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Item2) ?? 0;
-            if (lootConBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_con")} {lootConBonus:+#;-#;0}");
-            if (lootIntBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_int")} {lootIntBonus:+#;-#;0}");
-            if (lootItem.HP != 0) newBonuses.Add($"{Loc.Get("ui.stat_hp")} {lootItem.HP:+#;-#;0}");
-            if (lootItem.Mana != 0) newBonuses.Add($"{Loc.Get("ui.stat_mana")} {lootItem.Mana:+#;-#;0}");
-
-            // v0.62.1 (player report Lv.6 Human Sage): the two bonus lists above are
-            // populated in different orders -- current item walks Str/Dex/Agi/Con/Int/Wis/Cha/HP/Mana/Def
-            // while the new item walks Str/Dex/Agi/Wis/Cha/Def then appends Con/Int/HP/Mana
-            // (Con and Int come from LootEffects, a different code path). That asymmetry made
-            // "current: Int, Def, Wis" line up against "new: Def, Int, Wis" and the player
-            // had to scan to find each stat. Sorting both alphabetically by leading stat
-            // label is the obvious, defensive fix and survives future additions to either
-            // list without re-introducing the asymmetry. Each entry starts with the 3-letter
-            // stat name (Str / Dex / Agi / Con / Int / Wis / Cha / Def / HP / Mana) so a
-            // plain Ordinal sort gives the right order: Agi, Cha, Con, Def, Dex, HP, Int, Mana, Str, Wis.
-            currentBonuses.Sort(System.StringComparer.Ordinal);
-            newBonuses.Sort(System.StringComparer.Ordinal);
+            var currentBonuses = LootBonusesIn(GameConfig.Language, currentEquip);
+            var newBonuses = LootBonusesIn(GameConfig.Language, LootBonusEquipment(lootItem));
 
             if (currentBonuses.Count > 0 || newBonuses.Count > 0)
             {
                 terminal.SetColor("gray");
                 if (currentBonuses.Count > 0)
-                    terminal.WriteLine($"  {Loc.Get("combat.current_bonuses", string.Join(", ", currentBonuses))}");
+                    UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.current_bonuses", string.Join(", ", currentBonuses))}");
                 else
                     terminal.WriteLine($"  {Loc.Get("combat.current_bonuses_none")}");
 
                 if (newBonuses.Count > 0)
-                    terminal.WriteLine($"  {Loc.Get("combat.new_bonuses", string.Join(", ", newBonuses))}");
+                    UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.new_bonuses", string.Join(", ", newBonuses))}");
                 else
                     terminal.WriteLine($"  {Loc.Get("combat.new_bonuses_none")}");
             }

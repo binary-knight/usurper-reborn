@@ -2905,7 +2905,7 @@ public class InnLocation : BaseLocation
         terminal.WriteLine("");
         terminal.SetColor("yellow");
         terminal.WriteLine(Loc.Get("inn.combat_role_label", RoleName(companion.CombatRole)));
-        WriteUnder("", Loc.Get("inn.abilities_label", string.Join(", ", companion.LocAbilities)));   // v1.2.5: fits 79 columns
+        WriteUnder("", Loc.Get("inn.abilities_label", companion.StartingAbilities));   // v1.2.5: fits 79 columns
         terminal.WriteLine("");
 
         terminal.SetColor("bright_yellow");
@@ -3141,8 +3141,8 @@ public class InnLocation : BaseLocation
     private void DisplayCompanionSummary(Companion companion, bool isActive)
     {
         var companionSystem = CompanionSystem.Instance;
-        int currentHP = companionSystem.GetCompanionHP(companion.Id);
         int maxHP = companionSystem.GetCompanionMaxHP(companion);
+        int currentHP = Math.Min(maxHP, companionSystem.GetCompanionHP(companion.Id));
 
         // Name and title
         terminal.SetColor(isActive ? "bright_white" : "white");
@@ -3347,28 +3347,9 @@ public class InnLocation : BaseLocation
         }
 
         // Show abilities from class ability system (matches toggle menu)
-        var abilityCharClass = companion.Id == UsurperRemake.Systems.CompanionId.Lyris ? CharacterClass.Ranger :
-        companion.CombatRole switch
-        {
-            CombatRole.Tank => CharacterClass.Warrior,
-            CombatRole.Healer => CharacterClass.Cleric,
-            CombatRole.Damage => CharacterClass.Assassin,
-            CombatRole.Hybrid => CharacterClass.Ranger,
-            CombatRole.Bard => CharacterClass.Bard,
-            _ => CharacterClass.Warrior
-        };
-        var abilityChar = new Character { Class = abilityCharClass, Level = companion.Level };
-        var companionAbilities = ClassAbilitySystem.GetAvailableAbilities(abilityChar);
-        if (companionAbilities.Count > 0)
-        {
-            terminal.SetColor("white");
-            WriteUnder("  ", Loc.Get("inn.abilities_count_label", companionAbilities.Count, string.Join(", ", companionAbilities.Select(a => a.DisplayName))));
-        }
-        else
-        {
-            terminal.SetColor("white");
-            WriteUnder("  ", Loc.Get("inn.abilities_label", string.Join(", ", companion.LocAbilities)));
-        }
+        var companionAbilities = ClassAbilitySystem.GetAvailableAbilities(tempChar);
+        terminal.SetColor("white");
+        WriteUnder("  ", Loc.Get("inn.abilities_count_label", companionAbilities.Count, string.Join(", ", companionAbilities.Select(a => a.DisplayName))));
         terminal.WriteLine("");
 
         // Menu options
@@ -3761,8 +3742,11 @@ public class InnLocation : BaseLocation
         else
         {
             terminal.SetColor("white");
-            // Show last 10 events
-            var recentHistory = companion.History.TakeLast(10).Reverse();
+            // Quest acceptance records both a visible quest start and a loyalty reason.
+            // Keep both in the save, counting the acceptance once in the ten displayed events.
+            var recentHistory = companion.History
+                .Where(e => e.Type != CompanionEventType.LoyaltyChange || e.Description != "accepted_personal_quest")
+                .TakeLast(10).Reverse();
             foreach (var evt in recentHistory)
             {
                 terminal.SetColor("gray");
@@ -3777,7 +3761,7 @@ public class InnLocation : BaseLocation
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("inn.total_loyalty", companion.LoyaltyLevel));
+        terminal.WriteLine($"{Loc.Get("inn.loyalty_label").TrimStart()}{companion.LoyaltyLevel}%");
 
         await terminal.PressAnyKey();
     }
@@ -3789,45 +3773,12 @@ public class InnLocation : BaseLocation
     /// </summary>
     private Character CreateCompanionCharacterWrapper(Companion companion)
     {
-        var wrapper = new Character
-        {
-            Name2 = companion.Name,
-            Level = companion.Level,
-            Class = companion.Id == UsurperRemake.Systems.CompanionId.Lyris ? CharacterClass.Ranger :
-            companion.CombatRole switch
-            {
-                CombatRole.Tank => CharacterClass.Warrior,
-                CombatRole.Healer => CharacterClass.Cleric,
-                CombatRole.Damage => CharacterClass.Assassin,
-                CombatRole.Hybrid => CharacterClass.Ranger,
-                CombatRole.Bard => CharacterClass.Bard,
-                _ => CharacterClass.Warrior
-            },
-            BaseStrength = companion.BaseStats.Attack,
-            BaseDefence = companion.BaseStats.Defense,
-            BaseDexterity = companion.BaseStats.Speed,
-            BaseAgility = companion.BaseStats.Speed,
-            BaseIntelligence = companion.BaseStats.MagicPower,
-            BaseWisdom = companion.BaseStats.HealingPower,
-            BaseCharisma = 10,
-            BaseConstitution = 10 + companion.Level,
-            BaseStamina = 10 + companion.Level,
-            BaseMaxHP = companion.BaseStats.HP,
-            BaseMaxMana = companion.BaseStats.MagicPower * 5
-        };
-
-        // Mark as companion so CanEquip enforces weapon restrictions
+        // Use combat's scaled stats and persistent bag. Displaced items stay in that bag
+        // until the transfer back to the player is saved.
+        var wrapper = CompanionSystem.BuildCombatCharacter(companion);
         wrapper.IsCompanion = true;
         wrapper.CompanionId = companion.Id;
-
-        // Copy companion's equipment
-        foreach (var kvp in companion.EquippedItems)
-            wrapper.EquippedItems[kvp.Key] = kvp.Value;
-
-        wrapper.RecalculateStats();
-
-        // Set current HP to max for display purposes
-        wrapper.HP = wrapper.MaxHP;
+        wrapper.HP = Math.Min(wrapper.MaxHP, CompanionSystem.Instance.GetCompanionHP(companion.Id));
         wrapper.Mana = wrapper.MaxMana;
 
         return wrapper;
@@ -3873,7 +3824,9 @@ public class InnLocation : BaseLocation
             WriteBoxHeader(Loc.Get("team.equip_header_label", target.DisplayName.ToUpper()), "bright_cyan");
             terminal.WriteLine("");
 
-            // Show target's stats
+            // Swapping gear may temporarily clamp the wrapper's HP while the old item is off.
+            if (target.CompanionId is CompanionId id)
+                target.HP = Math.Min(target.MaxHP, CompanionSystem.Instance.GetCompanionHP(id));
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("inn.npc_stat_line", target.Level, target.ClassName, target.Race));
             terminal.WriteLine(Loc.Get("inn.npc_hp_mp_line", target.HP, target.MaxHP, target.Mana, target.MaxMana));
@@ -4421,16 +4374,7 @@ public class InnLocation : BaseLocation
     private async Task ManageCompanionAbilities(Companion companion)
     {
         // Map CombatRole to CharacterClass (same as GetCompanionsAsCharacters)
-        var charClass = companion.Id == UsurperRemake.Systems.CompanionId.Lyris ? CharacterClass.Ranger :
-        companion.CombatRole switch
-        {
-            CombatRole.Tank => CharacterClass.Warrior,
-            CombatRole.Healer => CharacterClass.Cleric,
-            CombatRole.Damage => CharacterClass.Assassin,
-            CombatRole.Hybrid => CharacterClass.Ranger,
-            CombatRole.Bard => CharacterClass.Bard,
-            _ => CharacterClass.Warrior
-        };
+        var charClass = companion.CombatClass;
 
         while (true)
         {

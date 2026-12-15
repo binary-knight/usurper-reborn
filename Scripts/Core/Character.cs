@@ -1521,6 +1521,19 @@ public class Character
         // Handle two-handed weapons - must unequip BOTH main hand and off-hand
         if (item.Handedness == WeaponHandedness.TwoHanded)
         {
+            // Refuse before moving either item. UnequipSlotCore cannot remove a cursed item.
+            if (targetSlot.HasValue && targetSlot != EquipmentSlot.MainHand)
+            {
+                message = Loc.Get("equip.two_handed_must_mh");
+                return false;
+            }
+            if (GetEquipment(EquipmentSlot.MainHand)?.IsCursed == true ||
+                GetEquipment(EquipmentSlot.OffHand)?.IsCursed == true)
+            {
+                message = Loc.Get("inventory.cannot_remove_cursed");
+                return false;
+            }
+
             // Unequip main hand first
             if (EquippedItems.TryGetValue(EquipmentSlot.MainHand, out var mainId) && mainId > 0)
             {
@@ -1564,14 +1577,6 @@ public class Character
                     return false;
                 }
             }
-            else if (item.Handedness == WeaponHandedness.TwoHanded)
-            {
-                if (slot != EquipmentSlot.MainHand)
-                {
-                    message = Loc.Get("equip.two_handed_must_mh");
-                    return false;
-                }
-            }
             else if (item.Handedness == WeaponHandedness.OffHandOnly)
             {
                 if (slot != EquipmentSlot.OffHand)
@@ -1580,7 +1585,7 @@ public class Character
                     return false;
                 }
             }
-            else
+            else if (item.Handedness != WeaponHandedness.TwoHanded)
             {
                 // v0.60.0 beta: non-weapon items (Handedness == None) must go in
                 // their NATURAL slot. Without this check, a Chain Shirt (Body)

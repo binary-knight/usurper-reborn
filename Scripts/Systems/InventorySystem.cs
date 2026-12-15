@@ -1342,7 +1342,7 @@ namespace UsurperRemake.Systems
             return worn != null ? ItemNames.Display(worn) : Loc.Get("home.slot_empty");
         }
 
-        private static void GetHandedness(Item item, out WeaponHandedness handedness, out WeaponType weaponType)
+        internal static void GetHandedness(Item item, out WeaponHandedness handedness, out WeaponType weaponType)
         {
             // Determine handedness for weapons (default to None for non-weapons like armor)
             handedness = WeaponHandedness.None;
@@ -1361,11 +1361,12 @@ namespace UsurperRemake.Systems
                     // Fallback: guess from name when EquipmentDatabase has no matching entry
                     // (procedurally-named loot like "Blazing Archmage's Staff" that doesn't
                     // appear in the hand-crafted database).
-                    string nameLower = item.Name.ToLower();
+                    weaponType = ShopItemGenerator.InferWeaponType(item.Name);
+                    string nameLower = item.Name.ToLowerInvariant();
                     if (nameLower.Contains("two-hand") || nameLower.Contains("2h") ||
                         nameLower.Contains("greatsword") || nameLower.Contains("greataxe") ||
                         nameLower.Contains("halberd") || nameLower.Contains("pike") ||
-                        nameLower.Contains("longbow") || nameLower.Contains("crossbow") ||
+                        weaponType == WeaponType.Bow ||
                         nameLower.Contains("staff") || nameLower.Contains("quarterstaff") ||
                         nameLower.Contains("maul") || nameLower.Contains("spear") ||
                         nameLower.Contains("glaive") || nameLower.Contains("bardiche") ||
@@ -1377,13 +1378,6 @@ namespace UsurperRemake.Systems
                     {
                         handedness = WeaponHandedness.OneHanded;
                     }
-                    // v0.57.9 (Lumina): handedness was being inferred here but weaponType was
-                    // left as WeaponType.None, which broke Magician/Sage spell casting with
-                    // procedurally-named staves ("you need a staff" despite a staff being
-                    // equipped, because HasRequiredSpellWeapon checks WeaponType == Staff).
-                    // Use the same name-based inference that the dungeon-loot equip path uses
-                    // so the Equipment carries the correct WeaponType.
-                    weaponType = ShopItemGenerator.InferWeaponType(item.Name);
                 }
             }
             else if (item.Type == ObjType.Shield)
