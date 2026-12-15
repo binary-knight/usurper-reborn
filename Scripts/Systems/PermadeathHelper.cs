@@ -49,7 +49,7 @@ namespace UsurperRemake.Systems
                 player.HP = restoredHP;
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine("");
-                terminal.WriteLine($"  {Loc.Get("death.divine_restore", restoredHP, player.MaxHP)}");
+                UIHelper.WriteWrapped(terminal, Loc.Get("death.free_restore", restoredHP, player.MaxHP), "  ");
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("death.permadeath_disabled")}");
                 terminal.WriteLine("");

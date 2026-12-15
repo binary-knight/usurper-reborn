@@ -851,6 +851,13 @@ public partial class MagicShopLocation : BaseLocation
         }
     }
 
+    // Remove the 125% curse boost, then keep 80% of the original power.
+    // Keep the order and single precision of both steps before truncating.
+    private static int PurifiedPower(int power) => (int)(power / 1.25f * 0.80f);
+
+    private void PreviewPurification(string stat, int before, int after) =>
+        DisplayMessage(Loc.Get("magic_shop.curse_preview", stat, before, after), "yellow");
+
     private async Task RemoveCurseFromPlayerItem(Character player, Item targetItem)
     {
         long cost = CalculateCurseRemovalCost(targetItem, player);
@@ -870,6 +877,38 @@ public partial class MagicShopLocation : BaseLocation
 
         DisplayMessage("");
         CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("magic_shop.curse_removal"), cost);
+
+        // Quote the exact values we will apply on acceptance. A backpack shield
+        // keeps its separate shield bonus, even when its armor changes.
+        int penalty = Math.Max(5, targetItem.Attack / 10);
+        int attack = targetItem.Attack;
+        int armor = targetItem.Armor;
+        int strength = targetItem.Strength + penalty / 2;
+        int hp = targetItem.HP;
+        if (targetItem.Type == ObjType.Weapon)
+        {
+            attack = PurifiedPower(attack);
+            PreviewPurification(Loc.Get("ui.weapon_power"), targetItem.Attack, attack);
+        }
+        else if (targetItem.Type is ObjType.Body or ObjType.Shield
+                 or ObjType.Head or ObjType.Arms or ObjType.Hands or ObjType.Legs
+                 or ObjType.Feet or ObjType.Waist or ObjType.Face or ObjType.Abody)
+        {
+            armor = PurifiedPower(armor);
+            if (targetItem.Type != ObjType.Shield || targetItem.Armor != 0)
+                PreviewPurification(Loc.Get("ui.armor_class"), targetItem.Armor, armor);
+            if (targetItem.Type == ObjType.Shield && targetItem.ShieldBonus > 0)
+                PreviewPurification(Loc.Get("magic_shop.shield_bonus"), targetItem.ShieldBonus, targetItem.ShieldBonus);
+        }
+        else if (targetItem.Type is ObjType.Fingers or ObjType.Neck)
+        {
+            // A backpack accessory uses a different boost, after restoring Strength.
+            strength = (int)(strength / 1.3f * 0.80f);
+            hp = (int)(hp / 1.3f * 0.80f);
+            PreviewPurification(Loc.Get("ui.stat_strength"), targetItem.Strength, strength);
+            PreviewPurification(Loc.Get("ui.max_hp"), targetItem.HP, hp);
+        }
+
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (await terminal.AskYesNoAsync(UIHelper.PromptRows(terminal, Loc.Get("magic_shop.curse_confirm", ItemNames.Display(targetItem), $"{curseTotalWithTax:N0}"))))
         {
@@ -893,8 +932,10 @@ public partial class MagicShopLocation : BaseLocation
             targetItem.Cursed = false;
 
             // Reverse curse stat penalties (mirrors LootGenerator.ApplyCursePenalties)
-            int penalty = Math.Max(5, targetItem.Attack / 10);
-            targetItem.Strength += penalty / 2;
+            targetItem.Strength = strength;
+            targetItem.HP = hp;
+            targetItem.Attack = attack;
+            targetItem.Armor = armor;
             targetItem.Dexterity += penalty / 3;
             targetItem.Wisdom += penalty / 3;
             // Remove all negative stat LootEffects from curse (ApplyCursePenalties adds negative CON)
@@ -902,28 +943,6 @@ public partial class MagicShopLocation : BaseLocation
                 e.Item1 == (int)LootGenerator.SpecialEffect.Constitution ||
                 e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence ||
                 e.Item1 == (int)LootGenerator.SpecialEffect.AllStats));
-
-            // Purification penalty: the curse's dark power was intertwined with the item's strength.
-            // Removing the curse costs ~20% of the item's base power ON TOP of removing the curse boost.
-            // This makes equipping a cursed item a meaningful gamble:
-            //   Equip cursed:  125% power + stat penalties + can't unequip  (high risk, high reward)
-            //   Purify:         80% power, clean stats                     (safe but weaker)
-            //   Never cursed:  100% power                                  (baseline)
-            const float purificationPenalty = 0.80f; // 20% power loss from purification
-
-            if (targetItem.Type == ObjType.Weapon)
-                targetItem.Attack = (int)(targetItem.Attack / 1.25f * purificationPenalty);
-            else if (targetItem.Type is ObjType.Body or ObjType.Shield
-                     // 1.3.2: every armor slot's curse boosts Armor (LootGenerator.CreateArmorFromTemplate)
-                     or ObjType.Head or ObjType.Arms or ObjType.Hands or ObjType.Legs
-                     or ObjType.Feet or ObjType.Waist or ObjType.Face or ObjType.Abody)
-                targetItem.Armor = (int)(targetItem.Armor / 1.25f * purificationPenalty);
-            else if (targetItem.Type == ObjType.Fingers || targetItem.Type == ObjType.Neck)
-            {
-                // Accessories boosted Strength and HP by 1.3x before penalties were applied
-                targetItem.Strength = (int)(targetItem.Strength / 1.3f * purificationPenalty);
-                targetItem.HP = (int)(targetItem.HP / 1.3f * purificationPenalty);
-            }
 
             // Value partially restored (curse halved it, purification recovers most but not all)
             targetItem.Value = (long)(targetItem.Value * 1.6); // 80% of original value (was halved, now x1.6)
@@ -979,6 +998,35 @@ public partial class MagicShopLocation : BaseLocation
 
         DisplayMessage("");
         CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("magic_shop.curse_removal"), cost);
+
+        // Worn gear can have more than one power. Each positive one takes the cut.
+        int penalty = Math.Max(5, Math.Max(targetEquip.WeaponPower, targetEquip.ArmorClass) / 10);
+        int strength = targetEquip.StrengthBonus + penalty / 2;
+        int hp = targetEquip.MaxHPBonus + penalty * 2;
+        int weapon = targetEquip.WeaponPower;
+        int armor = targetEquip.ArmorClass;
+        int shield = targetEquip.ShieldBonus;
+        if (weapon > 0)
+        {
+            weapon = PurifiedPower(weapon);
+            PreviewPurification(Loc.Get("ui.weapon_power"), targetEquip.WeaponPower, weapon);
+        }
+        if (armor > 0)
+        {
+            armor = PurifiedPower(armor);
+            PreviewPurification(Loc.Get("ui.armor_class"), targetEquip.ArmorClass, armor);
+        }
+        if (shield > 0)
+        {
+            shield = PurifiedPower(shield);
+            PreviewPurification(Loc.Get("magic_shop.shield_bonus"), targetEquip.ShieldBonus, shield);
+        }
+        if (slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger or EquipmentSlot.Neck)
+        {
+            PreviewPurification(Loc.Get("ui.stat_strength"), targetEquip.StrengthBonus, strength);
+            PreviewPurification(Loc.Get("ui.max_hp"), targetEquip.MaxHPBonus, hp);
+        }
+
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (await terminal.AskYesNoAsync(UIHelper.PromptRows(terminal, Loc.Get("magic_shop.curse_confirm_team", ownerName, ItemNames.Display(targetEquip), $"{curseTotalWithTax:N0}"))))
         {
@@ -1001,21 +1049,13 @@ public partial class MagicShopLocation : BaseLocation
             targetEquip.IsCursed = false;
 
             // Reverse curse stat penalties (adapted for Equipment properties)
-            int penalty = Math.Max(5, Math.Max(targetEquip.WeaponPower, targetEquip.ArmorClass) / 10);
-            targetEquip.StrengthBonus += penalty / 2;
+            targetEquip.StrengthBonus = strength;
             targetEquip.DexterityBonus += penalty / 3;
             targetEquip.WisdomBonus += penalty / 3;
-            targetEquip.MaxHPBonus += penalty * 2;
-
-            // Purification penalty: 20% power loss
-            const float purificationPenalty = 0.80f;
-
-            if (targetEquip.WeaponPower > 0)
-                targetEquip.WeaponPower = (int)(targetEquip.WeaponPower / 1.25f * purificationPenalty);
-            if (targetEquip.ArmorClass > 0)
-                targetEquip.ArmorClass = (int)(targetEquip.ArmorClass / 1.25f * purificationPenalty);
-            if (targetEquip.ShieldBonus > 0)
-                targetEquip.ShieldBonus = (int)(targetEquip.ShieldBonus / 1.25f * purificationPenalty);
+            targetEquip.MaxHPBonus = hp;
+            targetEquip.WeaponPower = weapon;
+            targetEquip.ArmorClass = armor;
+            targetEquip.ShieldBonus = shield;
 
             // Value partially restored
             targetEquip.Value = (long)(targetEquip.Value * 1.6);

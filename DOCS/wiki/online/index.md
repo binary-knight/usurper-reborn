@@ -1,8 +1,9 @@
 ---
 title: The online world
 path: /wiki/en/online/
-checked: 1.3.15
+checked: 1.3.17
 sources: DOCS/MULTIPLAYER_ARCHITECTURE.md, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Systems/WorldBossSystem.cs
+history: 1.3.17 | none
 history: 1.3.15 | none
 history: 1.3.13 | none
 history: 1.3.12 | none
@@ -39,5 +40,7 @@ Online daily resets and sleep are not the same as single-player starting a new d
 ## Shared combat
 
 Arena and player fights differ from monster combat. [World bosses](/wiki/en/online/world-boss/) use their own shared encounter system and are not eligible for ordinary daily Miracles.
+
+If you qualify for a reward and land the final blow, you receive it at the end of the fight. Other qualifying players can collect their rewards by opening the world boss screen or logging in again.
 
 The wiki exports no player accounts, private messages or server database state.

@@ -31,7 +31,7 @@ Your Home is a private base with rest, storage, upgrades and family life. Online
 - **Z Sleep:** in single-player you sleep in the evening, recover fully and wake the next morning. Online, sleeping at home needs the Reinforced Door and logs you out safely.
 - **D, W, L:** deposit, withdraw and list items in your chest.
 - **A and J:** gather and use herbs from your garden.
-- **U Upgrades:** buy home improvements.
+- **U Renovations:** buy home improvements. Your bed and Living Quarters have separate levels. The quarters set your recovery and the number of rests you get each day.
 - **F, C, P, B:** your family, your children, your partner and the bedroom.
 - **X Resurrect:** raise a dead spouse or lover for the dead character's level x 1,000 gold.
 - **T, Y, G, V, H, I, S:** trophies, tamed beasts, partner gear, party inventories, a healing potion, your inventory and status.

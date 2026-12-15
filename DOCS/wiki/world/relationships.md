@@ -1,8 +1,9 @@
 ---
 title: Relationships and Love Street
 path: /wiki/en/world/relationships/
-checked: 1.3.15
+checked: 1.3.17
 sources: Scripts/Locations/LoveStreetLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs
+history: 1.3.17 | none
 history: 1.3.15 | none
 history: 1.3.11 | The Love Street menu rows fit within 79 columns in every language.
 history: 1.3.10 | none
@@ -24,6 +25,8 @@ The Gift Shop (G) sells nine gifts, from Red Roses at 100 gold to the Star of Et
 Marriage uses its own ceremony and conditions. Time with a spouse or lover at Home can restore Mental within the shared daily allowance. A spouse's or lover's death can cause grief and Mental loss.
 
 Amara recognizes marriage as a deed; Discordia treats it as a taboo. Your god choice can therefore affect how you experience the same social milestone.
+
+At Home, press U for Renovations. The bed affects fertility. Upgrading the Living Quarters changes recovery and daily rests without replacing the bed.
 
 For the Home menu, marriage paths and children, see [Home and family](/wiki/en/world/home/).
 

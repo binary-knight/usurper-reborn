@@ -2170,6 +2170,8 @@ namespace UsurperRemake.Systems
                     PersonalQuestSuccess = c.PersonalQuestSuccess,
                     PersonalQuestBeat = c.PersonalQuestBeat,
                     RecruitedDay = c.RecruitedDay,
+                    History = c.History?.ToList() ?? new(),
+                    DeathType = c.DeathType,
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
                     // Level and experience
@@ -2206,7 +2208,8 @@ namespace UsurperRemake.Systems
                     DeathType = (int)d.Type,
                     Circumstance = d.Circumstance,
                     LastWords = d.LastWords,
-                    DeathDay = d.DeathDay
+                    DeathDay = d.DeathDay,
+                    PlayerLevel = d.PlayerLevel
                 }).ToList();
             }
             catch (Exception ex) { DebugLogger.Instance.Log(DebugLogger.LogLevel.Debug, "SAVE", $"Companion system not initialized: {ex.Message}"); }
@@ -2575,6 +2578,71 @@ namespace UsurperRemake.Systems
             }
         }
 
+        // Login and an online edit both replace the whole companion state.
+        // Keep a single conversion so either path retains the same history and inventory.
+        internal static CompanionSystemData CompanionStateFromSave(StorySystemsData data)
+        {
+            return new CompanionSystemData
+            {
+                CompanionStates = data.Companions?.Select(c => new CompanionSaveData
+                {
+                    Id = (CompanionId)c.Id,
+                    IsRecruited = c.IsRecruited,
+                    IsActive = c.IsActive,
+                    IsDead = c.IsDead,
+                    LoyaltyLevel = c.LoyaltyLevel,
+                    TrustLevel = c.TrustLevel,
+                    RomanceLevel = c.RomanceLevel,
+                    PersonalQuestStarted = c.PersonalQuestStarted,
+                    PersonalQuestCompleted = c.PersonalQuestCompleted,
+                    PersonalQuestSuccess = c.PersonalQuestSuccess,
+                    PersonalQuestBeat = c.PersonalQuestBeat,
+                    RecruitedDay = c.RecruitedDay,
+                    History = c.History?.ToList() ?? new(),
+                    DeathType = c.DeathType,
+                    HealingPotions = c.HealingPotions,
+                    ManaPotions = c.ManaPotions,
+                    // Level and experience
+                    Level = c.Level,
+                    Experience = c.Experience,
+                    // Base stats (preserves level-up gains)
+                    BaseStatsHP = c.BaseStatsHP,
+                    BaseStatsAttack = c.BaseStatsAttack,
+                    BaseStatsDefense = c.BaseStatsDefense,
+                    BaseStatsMagicPower = c.BaseStatsMagicPower,
+                    BaseStatsSpeed = c.BaseStatsSpeed,
+                    BaseStatsHealingPower = c.BaseStatsHealingPower,
+                    // Secondary stats
+                    Constitution = c.Constitution,
+                    Intelligence = c.Intelligence,
+                    Wisdom = c.Wisdom,
+                    Charisma = c.Charisma,
+                    Dexterity = c.Dexterity,
+                    Agility = c.Agility,
+                    EquippedItemsSave = c.EquippedItemsSave ?? new Dictionary<int, int>(),
+                    DisabledAbilities = c.DisabledAbilities ?? new List<string>(),
+                    // 1.3.8: a save without these loads as before (no spell off; the date is stamped by Deserialize)
+                    DisabledSpells = c.DisabledSpells ?? new List<string>(),
+                    RecruitedDate = c.RecruitedDate,
+                    SkillProficiencies = c.SkillProficiencies ?? new(),
+                    SkillTrainingProgress = c.SkillTrainingProgress ?? new(),
+                    Inventory = c.Inventory ?? new List<InventoryItemData>()
+                }).ToList() ?? new List<CompanionSaveData>(),
+
+                ActiveCompanions = data.ActiveCompanionIds?.Select(id => (CompanionId)id).ToList() ?? new List<CompanionId>(),
+
+                FallenCompanions = data.FallenCompanions?.Select(d => new CompanionDeath
+                {
+                    CompanionId = (CompanionId)d.CompanionId,
+                    Type = (DeathType)d.DeathType,
+                    Circumstance = d.Circumstance,
+                    LastWords = d.LastWords,
+                    DeathDay = d.DeathDay,
+                    PlayerLevel = d.PlayerLevel
+                }).ToList() ?? new List<CompanionDeath>()
+            };
+        }
+
         public void RestoreStorySystems(StorySystemsData? data, string? onlyRestoreGodForPlayer = null)
         {
             if (data == null) return;
@@ -2708,65 +2776,7 @@ namespace UsurperRemake.Systems
 
                 if (hasCompanionData || hasActiveCompanions)
                 {
-                    // Convert CompanionSaveInfo back to CompanionSystemData format
-                    var companionSystemData = new CompanionSystemData
-                    {
-                        CompanionStates = data.Companions?.Select(c => new CompanionSaveData
-                        {
-                            Id = (CompanionId)c.Id,
-                            IsRecruited = c.IsRecruited,
-                            IsActive = c.IsActive,
-                            IsDead = c.IsDead,
-                            LoyaltyLevel = c.LoyaltyLevel,
-                            TrustLevel = c.TrustLevel,
-                            RomanceLevel = c.RomanceLevel,
-                            PersonalQuestStarted = c.PersonalQuestStarted,
-                            PersonalQuestCompleted = c.PersonalQuestCompleted,
-                            PersonalQuestSuccess = c.PersonalQuestSuccess,
-                            PersonalQuestBeat = c.PersonalQuestBeat,
-                            RecruitedDay = c.RecruitedDay,
-                            HealingPotions = c.HealingPotions,
-                            ManaPotions = c.ManaPotions,
-                            // Level and experience
-                            Level = c.Level,
-                            Experience = c.Experience,
-                            // Base stats (preserves level-up gains)
-                            BaseStatsHP = c.BaseStatsHP,
-                            BaseStatsAttack = c.BaseStatsAttack,
-                            BaseStatsDefense = c.BaseStatsDefense,
-                            BaseStatsMagicPower = c.BaseStatsMagicPower,
-                            BaseStatsSpeed = c.BaseStatsSpeed,
-                            BaseStatsHealingPower = c.BaseStatsHealingPower,
-                            // Secondary stats
-                            Constitution = c.Constitution,
-                            Intelligence = c.Intelligence,
-                            Wisdom = c.Wisdom,
-                            Charisma = c.Charisma,
-                            Dexterity = c.Dexterity,
-                            Agility = c.Agility,
-                            EquippedItemsSave = c.EquippedItemsSave ?? new Dictionary<int, int>(),
-                            DisabledAbilities = c.DisabledAbilities ?? new List<string>(),
-                            // 1.3.8: a save without these loads as before (no spell off; the date is stamped by Deserialize)
-                            DisabledSpells = c.DisabledSpells ?? new List<string>(),
-                            RecruitedDate = c.RecruitedDate,
-                            SkillProficiencies = c.SkillProficiencies ?? new(),
-                            SkillTrainingProgress = c.SkillTrainingProgress ?? new(),
-                            Inventory = c.Inventory ?? new List<InventoryItemData>()
-                        }).ToList() ?? new List<CompanionSaveData>(),
-
-                        ActiveCompanions = data.ActiveCompanionIds?.Select(id => (CompanionId)id).ToList() ?? new List<CompanionId>(),
-
-                        FallenCompanions = data.FallenCompanions?.Select(d => new CompanionDeath
-                        {
-                            CompanionId = (CompanionId)d.CompanionId,
-                            Type = (DeathType)d.DeathType,
-                            Circumstance = d.Circumstance,
-                            LastWords = d.LastWords,
-                            DeathDay = d.DeathDay
-                        }).ToList() ?? new List<CompanionDeath>()
-                    };
-
-                    CompanionSystem.Instance.Deserialize(companionSystemData);
+                    CompanionSystem.Instance.Deserialize(CompanionStateFromSave(data));
                 }
             }
             catch (Exception ex) { DebugLogger.Instance.Log(DebugLogger.LogLevel.Debug, "LOAD", $"Companion system not available: {ex.Message}"); }

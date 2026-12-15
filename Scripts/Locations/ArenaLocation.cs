@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.BBS;
 using UsurperRemake.Systems;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Locations;
 
@@ -599,23 +600,17 @@ public class ArenaLocation : BaseLocation
         {
             foreach (var fight in fights)
             {
-                bool attackerWon = string.Equals(fight.WinnerUsername, fight.AttackerName, StringComparison.OrdinalIgnoreCase);
-                terminal.SetColor("darkgray");
-                terminal.Write($"  {GameConfig.FormatDate(fight.CreatedAt, currentPlayer.DateFormatPreference, includeTime: true)}  ");
-                terminal.SetColor(attackerWon ? "bright_green" : "red");
-                terminal.Write($"{fight.AttackerName}");
-                terminal.SetColor("white");
-                terminal.Write($" ({Loc.Get("arena.lv_prefix")}{fight.AttackerLevel}) {Loc.Get("arena.vs")} ");
-                terminal.SetColor(!attackerWon ? "bright_green" : "red");
-                terminal.Write($"{fight.DefenderName}");
-                terminal.SetColor("white");
-                terminal.Write($" ({Loc.Get("arena.lv_prefix")}{fight.DefenderLevel})");
+                string date = GameConfig.FormatDate(fight.CreatedAt, currentPlayer.DateFormatPreference, includeTime: true);
+                string level = Loc.Get("arena.lv_prefix");
+                UIHelper.WriteRow(terminal,
+                    $"  {date}  {fight.AttackerName} ({level}{fight.AttackerLevel}) {Loc.Get("arena.vs")} {fight.DefenderName} ({level}{fight.DefenderLevel})",
+                    "white");
+                string result = fight.AttackerWon
+                    ? Loc.Get("arena.attacker_won", fight.AttackerName)
+                    : Loc.Get("arena.defender_won", fight.DefenderName);
                 if (fight.GoldStolen > 0)
-                {
-                    terminal.SetColor("yellow");
-                    terminal.Write($" [{fight.GoldStolen:N0}g]");
-                }
-                terminal.WriteLine("");
+                    result += $"  [{Loc.Get("anchor_road.gold_amount", $"{fight.GoldStolen:N0}")}]";
+                UIHelper.WriteRow(terminal, $"    {result}", fight.AttackerWon ? "bright_green" : "yellow");
             }
         }
 
@@ -637,26 +632,25 @@ public class ArenaLocation : BaseLocation
             terminal.WriteLine($"  {Loc.Get("arena.pvp_record_box")}");
         terminal.WriteLine("");
 
-        var stats = currentPlayer.Statistics;
-        if (stats == null)
+        var backend = SaveSystem.Instance.Backend as SqlSaveBackend;
+        string key = DoorMode.OnlineUsername ?? currentPlayer.Name1;
+        var record = backend == null ? null : await backend.GetArenaRecord(key);
+        if (record is not { } stats)
         {
             terminal.SetColor("gray");
             terminal.WriteLine($"  {Loc.Get("arena.no_stats")}");
         }
         else
         {
+            long totalFights = stats.Wins + stats.Losses;
+            double winRate = totalFights > 0 ? 100.0 * stats.Wins / totalFights : 0;
             terminal.SetColor("white");
-            terminal.WriteLine($"  {Loc.Get("arena.pvp_kills", stats.TotalPlayerKills)}");
-            terminal.WriteLine($"  {Loc.Get("arena.pvp_deaths", stats.TotalPlayerDeaths)}");
-
-            double totalFights = stats.TotalPlayerKills + stats.TotalPlayerDeaths;
-            double winRate = totalFights > 0
-                ? (double)stats.TotalPlayerKills / totalFights * 100
-                : 0;
-
+            terminal.WriteLine($"  {Loc.Get("arena.pvp_kills", stats.Wins)}");
+            terminal.WriteLine($"  {Loc.Get("arena.pvp_deaths", stats.Losses)}");
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get("arena.win_rate", $"{winRate:F1}")}");
             terminal.WriteLine($"  {Loc.Get("arena.total_fights", $"{totalFights:N0}")}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("arena.defenses_included", $"{stats.Defenses:N0}")}", "gray");
         }
 
         terminal.WriteLine("");

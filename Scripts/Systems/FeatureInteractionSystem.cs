@@ -905,7 +905,8 @@ public class FeatureInteractionSystem
         FeatureOutcome outcome, int level)
     {
         terminal.SetColor(option.IsLight ? "bright_yellow" : "dark_magenta");
-        terminal.WriteLine(option.ResultText);
+        foreach (var line in option.ResultText.Split('\n'))
+            terminal.WriteLine(line);
         terminal.WriteLine("");
         await Pacing.Wait(500);
 
@@ -946,10 +947,15 @@ public class FeatureInteractionSystem
 
         if (option.HealthChange != 0)
         {
-            player.HP += option.HealthChange;
-            player.HP = Math.Clamp(player.HP, 1, player.MaxHP);
-            terminal.SetColor(option.HealthChange > 0 ? "green" : "red");
-            terminal.WriteLine(option.HealthChange > 0 ? Loc.Get("feature.reward_hp_plus", option.HealthChange) : Loc.Get("feature.reward_hp_minus", option.HealthChange));
+            long before = player.HP;
+            player.HP = Math.Clamp(before + option.HealthChange, 1, player.MaxHP);
+            long applied = player.HP - before;
+            if (applied > 0)
+                terminal.WriteLine(Loc.Get("feature.reward_hp_plus", applied), "green");
+            else if (applied < 0)
+                terminal.WriteLine(Loc.Get("feature.reward_hp_minus", applied), "red");
+            else if (option.HealthChange > 0)
+                terminal.WriteLine(Loc.Get("settlement.already_full_hp"), "gray");
         }
 
         outcome.Success = true;
@@ -1436,15 +1442,17 @@ public class FeatureInteractionSystem
         terminal.WriteLine("");
         await Pacing.Wait(800);
 
-        // Trigger ocean philosophy awakening with insight points
-        try
+        var result = OceanPhilosophySystem.Instance?.RecordInsight("feature:" + insight.InsightType, player);
+        if (result == OceanPhilosophySystem.InsightResult.Gained)
         {
-            OceanPhilosophySystem.Instance?.GainInsight("feature:" + insight.InsightType); // v1.1.12: one insight per kind
+            outcome.OceanInsightGained = true;
+            terminal.WriteLine(Loc.Get("feature.feel_different"), "bright_magenta");
         }
-        catch { /* System may not be initialized */ }
-
-        terminal.SetColor("bright_magenta");
-        terminal.WriteLine(Loc.Get("feature.feel_different"));
+        else if (result != null)
+        {
+            terminal.WriteLine(Loc.Get(result == OceanPhilosophySystem.InsightResult.Blocked
+                ? "ocean.insight_blocked" : "ocean.insight_familiar"), "gray");
+        }
 
         // Ocean insights grant significant XP
         long xp = CalculateScaledReward(level, 100, 250);
@@ -1452,7 +1460,6 @@ public class FeatureInteractionSystem
         terminal.SetColor("yellow");
         terminal.WriteLine(Loc.Get("feature.plus_xp", xp));
         outcome.ExperienceGained = xp;
-        outcome.OceanInsightGained = true;
         outcome.Success = true;
 
         await terminal.PressAnyKey();

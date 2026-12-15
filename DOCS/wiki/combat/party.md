@@ -30,6 +30,8 @@ A dungeon party holds you and at most 4 allies. When you enter the dungeon your 
 
 On a dungeon floor's overview, T opens party management. A adds an NPC ally: an NPC on your team who is alive and not in prison, your spouse, or one of your lovers, while the same holds for them. C and a number add a recruited companion who is not active. Both need fewer than 4 allies in the party. R removes an ally. Royal mercenaries join by themselves while you rule.
 
+If a saved NPC cannot return, the entry notice names the ally and tells you whether they are dead, in prison or waiting for room in the party.
+
 ## Dungeon entry fee
 
 An NPC ally more than 5 levels above you charges a fee each time you enter the dungeon: the levels above you minus 5 (at most 20), times 100, times 1 plus a tenth of its level rounded down. Example: you are level 10 and the NPC level 30, so 15 times 100 times 4 is 6,000 gold. Your spouse pays half that fee and a lover 25 percent less. Otherwise an NPC whose relation to you is Friendship or closer charges 15 percent less, and one at Anger or worse 25 percent more; a lover who is also a friend still pays 25 percent less. Story companions, beasts, player echoes and mercenaries charge nothing.
@@ -48,7 +50,13 @@ Your experience from a fight is cut when the highest level living ally who is no
 
 ### Experience split
 
-By default the fight's experience is split evenly between you and every living ally below level 100 in the fight, and you take what is left over. Grouped players and player echoes take no share here: grouped players earn their own. With X in party management you can set your own percentages for you and 4 ally places instead. Then the share of a place whose ally is dead, missing or at level 100 goes to you, or, with automatic redistribution on, is spread over you and the living allies. Percent you leave unassigned is not paid to anyone. An ally told to wait is not in the fight and takes no share; in that fight the allies after it in the party fill the places one earlier.
+By default, combat experience is split evenly between you and every living ally below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
+
+For a custom split, open T on the floor overview, then X. Slot 0 is yours. Percentages stay with slots 1 to 4 when allies change. For example, you give slot 1 to a hired ally at 25 percent and leave slot 2 at 0. If you recruit an active story companion and enter the dungeon again, the companion joins first and gets 25 percent. The hireling moves to slot 2 and gets 0. An ally told to wait skips the fight, so the allies behind it move up until it rejoins.
+
+The dungeon shows your current custom split by name on entry and when the split changes. X shows both the saved percentages and what a fight would pay now. A dead or level 100 ally keeps its slot but gets no share. The shares of those slots and any empty slots go to you, or with R on, to you and the eligible allies evenly. An empty slot still counts toward the 100 percent limit. Set its share to 0 to free it up. E returns to an even split.
+
+With no eligible allies, you get all the experience. Otherwise, any percentage you leave unassigned goes unpaid. If an older save totals more than 100 percent, combat scales the shares down to 100 percent and gives you the rounding remainder. The saved percentages stay unchanged until you edit them.
 
 ### Catch-up for allies below your level
 
@@ -60,7 +68,7 @@ At the Level Master, H (help a team member) gives an active companion, an NPC on
 
 ## Gold in a party
 
-Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share.
+Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon sees the amount including that bonus.
 
 ## Ally stances
 
@@ -84,9 +92,13 @@ It rejoins when you walk into its room, with a line, or when you call it back wi
 
 ## Potions and rest for allies
 
+The victory summary lists the healing potions each ally used, including any borrowed from your belt. If the ally drank mana potions, it shows a separate count for those.
+
 A rest at Home, a night at the Inn and the daily reset refill the potions of your active companions and of every NPC on your team or in your dungeon party, and the rest at Home and the night at the Inn also heal all of them to full. An NPC ally that casts spells is filled to 2 healing potions plus half its level, any other to 5 plus half its level, never above 5 plus its level; a caster also gets 3 mana potions plus a third of its level, never above 3 plus half its level. A refill never lowers what an NPC ally already carries. Companion potions are on [companions and beasts](/wiki/en/combat/companions/#companion-potions-and-rest).
 
 ## Party gear
+
+When several pieces of gear drop in an online fight, the leader and the other living players take turns getting the first offer. If someone leaves while deciding, the next player in line still gets their turn.
 
 NPCs in your party keep the gear you give them. The world does not re-gear or sell from an NPC on your team, an NPC in your dungeon party, your spouse or your lovers: only your own actions change their gear. NPCs on your team or in your dungeon party also stay out of the town's errands; your spouse and lovers still go about town and come home to you, but never to buy gear. Other NPCs do not attack an NPC on your team or in your dungeon party; a spouse or lover who is not in your dungeon party can still be attacked in town. Online, this covers your team, and your dungeon party while it is in the dungeon. NPCs outside a party shop for gear their class can use and replace a piece only with one that is stronger and worth more; the piece they replace goes to their stock for sale.
 
@@ -125,7 +137,7 @@ An ally under Death's Embrace that a monster's hit brings to 0 HP rises at once 
 
 ### Downed allies
 
-A story companion, an NPC ally, your spouse or lover, or a fighting beast at 0 HP in a fight is Downed: it stays in the party at 0 HP, takes no turn, and no monster attack, heal or spell reaches it. The allies box of the combat screen shows a Downed ally as DOWN in place of its HP. A royal mercenary, a player echo and a grouped player are never Downed; they fall as below.
+A story companion, an NPC ally, your spouse or lover, or a fighting beast at 0 HP in a fight is Downed: it stays in the party at 0 HP, takes no turn, and no monster attack, heal or spell reaches it. The allies box of the combat screen shows a Downed ally as DOWN in place of its HP. Royal mercenaries and player echoes skip the Downed state, as described below. Grouped players have their own [death and resurrection rules](/wiki/en/combat/death/).
 
 - **Rescue (U):** on your turn, while an ally is Downed and you hold a healing potion, U spends your turn and one from your belt to lift it with the heal it gives an ally (at least 20 percent of its maximum HP). Each ally can be rescued once per fight: if the same ally goes down again in that fight, U cannot lift it, and pressing U with only such allies Downed tells you so and spends nothing. With two or more you can still lift, you choose which. The Old God rule on drinks applies (see [consumables](/wiki/en/items/consumables/#potion-cooldown-in-old-god-fights)). Only the leader of the fight can rescue; a group follower cannot.
 - **The finish:** a Beast, Insectoid, Shadow or Undead monster, or any boss, spends its action to announce that it closes on the earliest Downed ally, and on its first action of a later round spends it again to finish that ally. Other monsters, champions and elites of other families never finish anyone. A taunt on the monster or a hold that costs it its turn loses the finish, and a rescue ends it; the monster may announce again later.

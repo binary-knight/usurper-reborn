@@ -50,6 +50,8 @@ Old Gods enrage after a set number of rounds, channel attacks that hit the whole
 
 World bosses belong to the shared online system: when they spawn, how the fight works and what a kill pays are on [the world boss](/wiki/en/online/world-boss/). Daily Miracles do not work in world boss fights.
 
+For world bosses the base attack count in the reference does not control combat. Each round has one basic attack in phases 1 and 2, then two in phase 3. Telegraphed abilities follow their own cycle.
+
 {{table:bosses}}
 
 ## Story and secret encounters
@@ -59,7 +61,11 @@ The disclosures contain names, base stats and phase definitions that can spoil d
 :::spoiler Spoiler: secret bosses
 Four secret bosses wait in a secret vault on floors 25, 50, 75 and 99. A secret boss fights at the higher of its base level and your level + 5. Its HP is its listed base HP + 100 per level, its Strength and its punch are each its listed attack + 2 per level, and its Defense is its listed defense + 1 per level. Its other listed values (magic power, speed, critical chance and abilities) are not used in the fight: it makes normal attacks.
 
-The floor 50 boss asks you a question first. The right answer is the fourth; any other answer multiplies its attack by 1.5 for that fight only. The kill itself pays nothing; a win pays the boss's reward: 10,000 experience and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 experience and no gold on floor 99. Grouped players who fought with you are paid the same. Only a win spends the encounter: after a flight or a loss you can try again.
+The floor 50 boss asks a question before the fight. The fourth answer is correct. Any other answer multiplies its attack by 1.5 for that fight only.
+
+The combat screen can show a small XP award and a drop. The secret boss reward comes separately. Its base amounts are 10,000 XP and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 XP and no gold on floor 99. Team training can increase each player's XP.
+
+Group members who fought from the start and are still standing in the fight at victory hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. If you retreat or return to town after falling, the others can win without spending your chance to try again.
 :::
 
 :::spoiler Spoiler: Old God fights
@@ -67,7 +73,7 @@ An Old God's HP, Strength and Defense in the table below are multiplied by {{bal
 
 Aurelion, Terravok and Manwe wear divine armor: every hit you deal them, spells and abilities included, does 25, 35 and 50 percent less damage. Burn ticks, reflected damage and the added damage of a Mystic Shaman's weapon enchant are not cut by the armor; a weapon poison tick, a Poisoned tick, a Corrupting Touch tick and a Searing Totem pulse are cut, as a hit is. Only that god's own counter enchant on your main hand or off hand weapon (Sunbane for Aurelion, Stonebane for Terravok, Godbane for Manwe) removes it; any other enchant, or a weapon's name, does not change it. On Manwe the Creator's Ward also stops 55 percent of what your gear's enchantments add after a hit, Godbane held or not: a weapon's fire, frost, lightning, poison, holy or shadow proc has 45 percent of its chance, Lifedrinker, Siphon and equipment Thorns give 45 percent of their amount, and Boss Slayer adds 4.5 percent instead of 10. His summons and every other foe take these in full. The counter also holds back two of the god's abilities, Aurelion's Light's Embrace and Sacrifice, Terravok's Stone Skin and Entomb, and Manwe's Word of Creation and Time Stop: on a turn it draws one, the god strikes instead.
 
-**Phases.** An Old God enters phase 2 at half its HP and phase 3 at a fifth (Manwe at a tenth). Each phase adds its abilities to those it draws from; it uses one on 70 percent of its turns. Potions in an Old God fight have a cooldown of 1 round.
+**Phases.** An Old God enters phase 2 at half its HP and phase 3 at a fifth (Manwe at a tenth). Each phase adds its abilities to those it draws from; it uses one on 70 percent of its turns. In an Old God fight, drinking a potion blocks your next round of potion use. Each player has a separate cooldown. The menu shows the wait and it ends when the fight does.
 
 **Enrage.** At its enrage round, with warnings at half and three quarters of it, the god's Strength doubles ({{balance:BossEnrageDamageMultiplier}} times), its Defense rises {{balance:BossEnrageDefenseMultiplier}} times and it attacks {{balance:BossEnrageExtraAttacks}} more times a round for the rest of the fight. A Dispel Evil takes the enrage back: its Strength and Defense fall back by the factor the enrage raised them, its extra attacks end, and it does not enrage again that fight.
 

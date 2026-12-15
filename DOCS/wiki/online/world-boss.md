@@ -44,13 +44,13 @@ One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then yo
 
 ### World boss damage cap
 
-Your damage in one round counts for at most 0.6 percent of the boss's maximum HP, 1.5 times that (0.9 percent) while it is staggered. A player below the boss's level has the damage scaled down by N(your level) / N(boss level), where N(L) = 2 x L + 1.5 x L^1.05: at level 30 against a level 40 boss that is about 0.75.
+Your damage in one round counts for at most 0.6 percent of the boss's maximum HP, 1.5 times that (0.9 percent) while it is staggered. If you are below the boss's level, its strength and defense scale down by the ratio N(your level) / N(boss level), where N(L) = 2 x L + 1.5 x L^1.05. Your hit is divided by this ratio and rounded before the cap applies to damage credited against shared HP. At level 30 against a level 40 boss, the ratio is about 0.75.
 
 Your attack, Power Attack and Precise Strike set off the fire, lightning, poison, holy and shadow effects of your main hand weapon, at the same chance and share of the hit as against a monster, and their damage is added to that round's damage before the cap. Lightning does not stun the boss, frost does nothing here, holy does not do the double damage it does to undead monsters, and weapon poison is one hit of 10 percent of the hit or the weapon's poison value, not 4 rounds of poison. Your gear's life steal heals you by its percent of the hit. Spells, class abilities and items set off none of them.
 
 ### World boss phases, focus and telegraphs
 
-- **Phases:** phase 2 starts at {{percent:WorldBossPhase2Threshold}} percent of its HP and phase 3 at {{percent:WorldBossPhase3Threshold}} percent.
+- **Phases:** phase 2 starts at {{percent:WorldBossPhase2Threshold}} percent of its HP and phase 3 at {{percent:WorldBossPhase3Threshold}} percent. The boss makes one basic attack each round in phases 1 and 2 and two in phase 3. The board lists the current phase’s telegraphed abilities separately.
 - **Focus:** the boss's basic attacks hit the player it focuses for {{balance:WorldBossFocusMultiplier}} times and everyone else for {{balance:WorldBossOffFocusMultiplier}} times. F (Challenge) takes the focus for {{balance:WorldBossChallengeHoldSeconds}} seconds.
 - **Strikes:** a telegraphed strike costs {{percent:WorldBossTelegraphAnsweredPercent}} percent of your maximum HP if you braced (B) and {{percent:WorldBossTelegraphUnansweredPercent}} percent and its status if you did not.
 - **Channels:** a telegraphed channel is broken by interrupts (T): it needs as many as the players engaged, at most {{balance:WorldBossInterruptsMax}}. A broken channel staggers the boss for {{balance:WorldBossStaggerSeconds}} seconds. A channel that lands costs everyone {{percent:WorldBossTelegraphUnansweredPercent}} percent of maximum HP, half that for a player who braced.
@@ -60,7 +60,7 @@ Each answer and the Challenge use your round. Daily Miracles do not work in a wo
 
 ## How much damage to qualify for world boss loot
 
-Your score is the damage you dealt to the boss over one player's share of its HP, a third of its maximum (the boss is built for {{balance:WorldBossKillBudgetPlayers}} players), at most 1.0. You qualify for the kill's pay with a score of {{balance:WorldBossQualifyScore}} or more.
+The board shows your share of the listed damage. The reward score on your receipt is the damage you dealt to the boss over one player's share of its HP, a third of its maximum (the boss is built for {{balance:WorldBossKillBudgetPlayers}} players), at most 1.0. You qualify for the kill's pay with a score of {{balance:WorldBossQualifyScore}} or more.
 
 ## World boss rewards
 

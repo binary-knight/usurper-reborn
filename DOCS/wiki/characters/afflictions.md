@@ -98,7 +98,7 @@ A stun, freeze, sleep or bind on a monster lasts at most {{balance:MaxStunDurati
 
 ### Can bosses be stunned
 
-A boss or champion resists a stun, freeze, sleep or bind {{percent:BossStunResistChance}} percent of the time and is held {{balance:MaxStunDurationBoss}} round at most.
+A boss or champion resists a stun, freeze, sleep or bind {{percent:BossStunResistChance}} percent of the time and is held {{balance:MaxStunDurationBoss}} round at most. A hold that stops a boss for one round stops every attack it would make that round. Damage that breaks Slumber Mist before the boss loses a turn lets it act as usual.
 
 Fear on a boss, an Old God or a champion is a hold too: from the Fear spell, Soul Rend, Intimidating Roar and Dissonant Whispers it is resisted {{percent:BossStunResistChance}} percent of the time, lasts {{balance:MaxStunDurationBoss}} round at most, counts in the same hold budget and is followed by the same immunity, and no other hold lands while it lasts. On other monsters fear lasts its full rounds, outside the hold budget.
 

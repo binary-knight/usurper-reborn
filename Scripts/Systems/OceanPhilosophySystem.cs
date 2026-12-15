@@ -155,17 +155,21 @@ namespace UsurperRemake.Systems
         /// v1.1.12: gain an insight. Each distinct source id counts once toward the awakening.
         /// Used for dreams, visions, discoveries, room features, riddles, songs and choices.
         /// </summary>
-        public void GainInsight(string insightId)
+        public void GainInsight(string insightId) => RecordInsight(insightId, GameEngine.Instance?.CurrentPlayer);
+
+        internal enum InsightResult { Gained, Familiar, Blocked }
+
+        // The narration and the group notice must agree with the saved set of distinct sources.
+        internal InsightResult RecordInsight(string insightId, Character? player)
         {
-            if (string.IsNullOrEmpty(insightId)) return;
+            if (string.IsNullOrEmpty(insightId) || player?.MurderWeight > GameConfig.MurderWeightAwakeningBlock)
+                return InsightResult.Blocked;
 
-            // Blood Price blocks insight: murderers cannot awaken
-            var player = GameEngine.Instance?.CurrentPlayer;
-            if (player != null && player.MurderWeight > GameConfig.MurderWeightAwakeningBlock)
-                return; // The weight of death clouds your mind
+            if (!InsightIds.Add(insightId))
+                return InsightResult.Familiar;
 
-            if (InsightIds.Add(insightId))
-                CheckAwakeningProgress();
+            CheckAwakeningProgress();
+            return InsightResult.Gained;
         }
 
         /// <summary>

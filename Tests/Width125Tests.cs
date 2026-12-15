@@ -130,6 +130,12 @@ public class Width125Tests
             for (int i = 0; i < lines.Length; i++)
             {
                 if (!lines[i].Contains("\"" + key + "\"")) continue;
+                // ThirdPersonKeys is a translation table. Its only reader is exercised
+                // with wide arguments below. Still check every print site for each key.
+                if (path.EndsWith("CombatEngine.cs", StringComparison.Ordinal) &&
+                    CombatEngine.ThirdPersonKeys.Any(pair =>
+                        lines[i].Trim() == $"[\"{pair.Key}\"] = \"{pair.Value}\","))
+                    continue;
                 int start = i;
                 while (start > 0 && !EndsStatement(lines[start - 1]) && i - start < 8) start--;
                 int end = i;
@@ -160,6 +166,29 @@ public class Width125Tests
                 if (!Wrapped(file, statement)) raw.Add($"{file}:{line} {key}: {statement}");
         }
         raw.Should().BeEmpty("every row of an over-wide message is wrapped at 79 columns");
+    }
+
+    [Fact]
+    public void ThirdPersonMappings_AreWrappedAfterSubstitution()
+    {
+        int wide = 0;
+        foreach (var pair in CombatEngine.ThirdPersonKeys)
+        {
+            var args = WidestArgs(Loc.GetIn("en", pair.Key));
+            string original = Loc.GetIn("en", pair.Key, args);
+            var recording = new LocRecording("en");
+            recording.Add(original, pair.Key, args);
+            foreach (string language in AllLanguages.Append("zh"))
+            {
+                string expected = Loc.GetIn(language, pair.Value, new object[] { LongName }.Concat(args).ToArray());
+                if (UIHelper.VisibleLength(expected) > MaxWidth) wide++;
+                string rendered = CombatEngine.CapturedInLanguage(recording, original, language, LongName);
+                foreach (string row in rendered.Split('\n'))
+                    UIHelper.VisibleLength(row.TrimEnd('\r')).Should().BeLessThanOrEqualTo(MaxWidth, $"{language} {pair.Key}");
+                Regex.Replace(rendered, @"\s+", "").Should().Be(Regex.Replace(expected, @"\s+", ""), $"{language} {pair.Key}");
+            }
+        }
+        wide.Should().BePositive();
     }
 
     [Fact]

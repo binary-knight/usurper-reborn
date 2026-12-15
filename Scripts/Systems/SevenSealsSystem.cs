@@ -35,19 +35,6 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
-        /// Get localized lore text for a seal
-        /// </summary>
-        private string[] GetLocalizedLore(string sealId, int totalLines)
-        {
-            var lines = new string[totalLines];
-            for (int i = 0; i < totalLines; i++)
-            {
-                lines[i] = Loc.Get($"seals.{sealId}.lore.{i}");
-            }
-            return lines;
-        }
-
-        /// <summary>
         /// Initialize all seal data
         /// </summary>
         private void InitializeSeals()
@@ -56,13 +43,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Creation] = new SealData
             {
                 Type = SealType.Creation,
-                Name = Loc.Get("seals.creation.name"),
-                Title = Loc.Get("seals.creation.title"),
                 Number = 1,
-                Location = Loc.Get("seals.creation.location"),
-                LocationHint = Loc.Get("seals.creation.hint"),
                 DungeonFloor = 0, // Found in town
-                LoreText = GetLocalizedLore("creation", 16),
+                LocId = "creation", LoreLines = 16,
                 RewardXP = 1000,
                 IconColor = "bright_yellow"
             };
@@ -71,13 +54,9 @@ namespace UsurperRemake.Systems
             seals[SealType.FirstWar] = new SealData
             {
                 Type = SealType.FirstWar,
-                Name = Loc.Get("seals.first_war.name"),
-                Title = Loc.Get("seals.first_war.title"),
                 Number = 2,
-                Location = Loc.Get("seals.first_war.location"),
-                LocationHint = Loc.Get("seals.first_war.hint"),
                 DungeonFloor = 15,
-                LoreText = GetLocalizedLore("first_war", 16),
+                LocId = "first_war", LoreLines = 16,
                 RewardXP = 2000,
                 IconColor = "dark_red"
             };
@@ -86,13 +65,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Corruption] = new SealData
             {
                 Type = SealType.Corruption,
-                Name = Loc.Get("seals.corruption.name"),
-                Title = Loc.Get("seals.corruption.title"),
                 Number = 3,
-                Location = Loc.Get("seals.corruption.location"),
-                LocationHint = Loc.Get("seals.corruption.hint"),
                 DungeonFloor = 30,
-                LoreText = GetLocalizedLore("corruption", 16),
+                LocId = "corruption", LoreLines = 16,
                 RewardXP = 3000,
                 IconColor = "dark_magenta"
             };
@@ -101,13 +76,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Imprisonment] = new SealData
             {
                 Type = SealType.Imprisonment,
-                Name = Loc.Get("seals.imprisonment.name"),
-                Title = Loc.Get("seals.imprisonment.title"),
                 Number = 4,
-                Location = Loc.Get("seals.imprisonment.location"),
-                LocationHint = Loc.Get("seals.imprisonment.hint"),
                 DungeonFloor = 45,
-                LoreText = GetLocalizedLore("imprisonment", 17),
+                LocId = "imprisonment", LoreLines = 17,
                 RewardXP = 4000,
                 IconColor = "gray"
             };
@@ -116,13 +87,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Prophecy] = new SealData
             {
                 Type = SealType.Prophecy,
-                Name = Loc.Get("seals.prophecy.name"),
-                Title = Loc.Get("seals.prophecy.title"),
                 Number = 5,
-                Location = Loc.Get("seals.prophecy.location"),
-                LocationHint = Loc.Get("seals.prophecy.hint"),
                 DungeonFloor = 60,
-                LoreText = GetLocalizedLore("prophecy", 16),
+                LocId = "prophecy", LoreLines = 16,
                 RewardXP = 5000,
                 IconColor = "bright_cyan"
             };
@@ -131,13 +98,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Regret] = new SealData
             {
                 Type = SealType.Regret,
-                Name = Loc.Get("seals.regret.name"),
-                Title = Loc.Get("seals.regret.title"),
                 Number = 6,
-                Location = Loc.Get("seals.regret.location"),
-                LocationHint = Loc.Get("seals.regret.hint"),
                 DungeonFloor = 80,
-                LoreText = GetLocalizedLore("regret", 20),
+                LocId = "regret", LoreLines = 20,
                 RewardXP = 6000,
                 IconColor = "bright_blue"
             };
@@ -146,13 +109,9 @@ namespace UsurperRemake.Systems
             seals[SealType.Truth] = new SealData
             {
                 Type = SealType.Truth,
-                Name = Loc.Get("seals.truth.name"),
-                Title = Loc.Get("seals.truth.title"),
                 Number = 7,
-                Location = Loc.Get("seals.truth.location"),
-                LocationHint = Loc.Get("seals.truth.hint"),
                 DungeonFloor = 99,
-                LoreText = GetLocalizedLore("truth", 38),
+                LocId = "truth", LoreLines = 38,
                 RewardXP = 10000,
                 IconColor = "white",
                 UnlocksSecret = true,
@@ -414,13 +373,18 @@ namespace UsurperRemake.Systems
     public class SealData
     {
         public SealType Type { get; set; }
-        public string Name { get; set; } = "";
-        public string Title { get; set; } = "";
         public int Number { get; set; }
-        public string Location { get; set; } = "";
-        public string LocationHint { get; set; } = "";
         public int DungeonFloor { get; set; }
-        public string[] LoreText { get; set; } = Array.Empty<string>();
+        // A character can change language after this session's seals were built.
+        // Resolve the same keys for the journal, a first visit and the discovery.
+        internal string LocId { get; init; } = "";
+        internal int LoreLines { get; init; }
+        public string Name => Loc.Get($"seals.{LocId}.name");
+        public string Title => Loc.Get($"seals.{LocId}.title");
+        public string Location => Loc.Get($"seals.{LocId}.location");
+        public string LocationHint => Loc.Get($"seals.{LocId}.hint");
+        public string[] LoreText => Enumerable.Range(0, LoreLines)
+            .Select(i => Loc.Get($"seals.{LocId}.lore.{i}")).ToArray();
         public int RewardXP { get; set; }
         public string IconColor { get; set; } = "white";
         public bool UnlocksSecret { get; set; }

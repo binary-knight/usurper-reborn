@@ -238,20 +238,26 @@ public class PlayerStatistics
         public long ItemsSold { get; set; }
     }
 
+    /// <summary>A duel or a monster victory contributes to combat and earnings totals.</summary>
+    public void RecordCombatWin(long xpGained, long goldGained)
+    {
+        TotalCombatsWon++;
+        TotalExperienceEarned += xpGained;
+        TotalGoldEarned += goldGained;
+    }
+
     /// <summary>
     /// Record a monster kill
     /// </summary>
     public void RecordMonsterKill(long xpGained, long goldGained, bool isBoss, bool isUnique)
     {
+        RecordCombatWin(xpGained, goldGained);
         TotalMonstersKilled++;
-        TotalCombatsWon++;
 
         if (isBoss) TotalBossesKilled++;
         if (isUnique) TotalUniquesKilled++;
 
-        TotalExperienceEarned += xpGained;
         ExperienceFromMonsters += xpGained;
-        TotalGoldEarned += goldGained;
         TotalGoldFromMonsters += goldGained;
     }
 

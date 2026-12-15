@@ -45,12 +45,12 @@ The Awakening measures what your character comes to understand. It rises through
 
 ## Endings: how to get each ending
 
-Your choices with the Old Gods, your alignment, the seals and your Awakening decide which ending you reach. The requirements of each ending, the True Ending's among them, are in the spoiler below. After an ending you decide between [ascending as an immortal](/wiki/en/gods/player-gods/) and starting [New Game Plus](/wiki/en/characters/new-game-plus/).
+Your choices with the Old Gods, your alignment, the seals and your Awakening decide which ending you reach. The requirements of each ending, the True Ending's among them, are in the spoiler below. Most endings offer a choice between [ascending as an immortal](/wiki/en/gods/player-gods/) and starting [New Game Plus](/wiki/en/characters/new-game-plus/). The ending spoilers below explain the exception.
 
 :::spoiler Spoiler: seal floors and the Old Gods
 One seal is in the Temple. The others lie on dungeon floors 15, 30, 45, 60, 80 and 99.
 
-In order: Maelketh on floor 25, Veloura on floor 40, Thorgrim on floor 55, Noctura on floor 70, Aurelion on floor 85, Terravok on floor 95, and Manwe, the Weary Creator, on floor 100. You can meet an Old God from 10 levels below its floor: Manwe from level 90. The earlier gods must be resolved first: Veloura and Thorgrim need one god resolved, Noctura two, Aurelion three, Terravok four, and Manwe all six. Killed, saved, allied and awakened all count as resolved.
+In order: Maelketh on floor 25, Veloura on floor 40, Thorgrim on floor 55, Noctura on floor 70, Aurelion in the Deep Temple, Terravok on floor 95, and Manwe, the Weary Creator, on floor 100. You can meet a dungeon god from 10 levels below its floor, including Manwe from level 90. Aurelion becomes available in the Deep Temple from level 75. Veloura and Thorgrim each require one earlier god resolved, Noctura two, Aurelion three, Terravok four, and Manwe all six. Killed, saved, allied and awakened all count as resolved.
 
 A god killed or saved leaves 2 of its crafting material, and each of the first six gives its artifact; an alliance with Noctura gives hers too. Maelketh and Thorgrim cannot be saved. Veloura, Aurelion and Terravok can be spared in the conversation before the fight, which saves them at once and hands over the artifact; no current choice sends a spared god away to be restored later. Noctura can be allied in the conversation, and the alliance hands over the Shadow Crown, so the final artifact still appears once you hold all six god artifacts. A character allied with her in an earlier version receives the Crown at the next load, and the final artifact at the next place entered once all six are held. If she is allied when you beat Manwe in a fight, she turns on you: a betrayal scene plays once before that fight, and afterwards the Faith room of the Temple lists it to forgive, or to avenge once if she escaped the fight. Manwe is met only after all six are resolved, and the final choice comes when his strength fails.
 :::
@@ -89,7 +89,7 @@ Alignment here is Chivalry minus Darkness.
 - **Defiant:** anything else.
 - **True Ending:** all seven seals, Awakening stage 7, a companion's death witnessed or a grief fully lived through, at least 2 of the four gods above counted as saved, alignment from -500 to 500, and a Blood Price below {{balance:MurderWeightEndingBlock}}.
 - **The older True Ending rule:** from the third cycle, Noctura still allied, 2 of Veloura, Aurelion and Terravok saved, all seven seals, alignment from -200 to 200 and a Blood Price below {{balance:MurderWeightEndingBlock}}. It asks no Awakening or grief.
-- **Dissolution (secret):** from the third cycle, 2 or more different endings completed before, Awakening stage 7, the full truth of who you are, all 7 Wave Fragments and a Blood Price below {{balance:MurderWeightEndingBlock}}. You learn the full truth from the memory of the full truth, or when a major memory brings your recovered memories to 8.
+- **Dissolution (secret):** from the third cycle, 2 or more different endings completed before, Awakening stage 7, the full truth of who you are, at least 7 of the 10 Wave Fragments and a Blood Price below {{balance:MurderWeightEndingBlock}}. You learn the full truth from the memory of the full truth, or when a major memory brings your recovered memories to 8.
 
 A Blood Price of {{balance:MurderWeightEndingBlock}} or more closes the True Ending and Dissolution, and above {{balance:MurderWeightAwakeningBlock}} you gain no Awakening insights from dreams, visions, discoveries, songs or choices. After every ending but Dissolution the game offers ascension and then the Eternal Cycle; Dissolution offers neither.
 :::
@@ -98,6 +98,8 @@ A Blood Price of {{balance:MurderWeightEndingBlock}} or more closes the True End
 Four events move the story's chapter forward: meeting the Stranger, a first visit to floor 45, holding all six god artifacts (when the final artifact appears), and a first visit to floor 100. No other event or conversation sets a chapter, so the chapters between them never come. The chapter is kept in the save.
 
 Five moral choices are written, each offered once. Four are offered on any visit to their floor once their condition is met, whatever the chapter: the possessed child on floor 25 once you hold the seal of floor 15; Veloura's cure on floor 65 once you hold the Soulweaver's Loom, Veloura is saved and Lyris travels with you; freeing Terravok on floor 80 while Terravok still sleeps; destroying the darkness on floor 95 once you hold the Sunforged Blade. Waking Terravok on floor 80 does not settle his fate: he is still met on floor 95. The fifth, a final choice on floor 100, waits for a chapter, and no code offers it.
+
+Offering yourself as the vessel on floor 25 saves the child. You gain 500 Chivalry and 300 Darkness, each capped at 1,000, and 5 permanent Wisdom. Even a Good character can be wanted when Darkness exceeds 100. Crown guards let members pass and may come to their aid in street fights over a grudge.
 
 The ending screen gives one line for the answer to each of the four choices you made, and one for what you told Mira in her quest of mercy.
 :::

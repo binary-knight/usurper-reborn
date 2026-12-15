@@ -347,7 +347,7 @@ namespace UsurperRemake.Systems
 
             // Show weapon configuration
             terminal.SetColor("yellow");
-            terminal.Write($"{Loc.Get("inventory.combat_style")}: ");
+            terminal.Write(Loc.Get("inventory.combat_style"));
             terminal.SetColor("bright_white");
             if (player.IsTwoHanding)
                 terminal.WriteLine(Loc.Get("inventory.style_two_handed"));
@@ -513,7 +513,7 @@ namespace UsurperRemake.Systems
                 else
                     terminal.WriteLine(Loc.Get("inventory.backpack"));
                 terminal.SetColor("darkgray");
-                terminal.WriteLine($"  ({Loc.Get("inventory.backpack_empty")})");
+                terminal.WriteLine(Loc.Get("inventory.backpack_empty"));
                 terminal.WriteLine("");
                 return;
             }
@@ -580,32 +580,14 @@ namespace UsurperRemake.Systems
                     // v1.2.5: the value, stats and class tag are the row's tail; one that does not fit 79 wraps under the name
                     var tail = new List<(string? Color, string Text)> { ("gray", $" - {item.Value:N0}g") };
 
-                    var stats = new List<string>();
-                    if (item.Attack > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.Attack}");
-                    if (item.Armor > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.Armor}");
-                    if (item.Defence > 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.Defence}");
-                    if (item.Strength != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.Strength:+#;-#;0}");
-                    if (item.Dexterity != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.Dexterity:+#;-#;0}");
-                    if (item.Wisdom != 0) stats.Add($"{Loc.Get("ui.stat_wis")}:{item.Wisdom:+#;-#;0}");
-                    if (item.Agility != 0) stats.Add($"{Loc.Get("ui.stat_agi")}:{item.Agility:+#;-#;0}");
-                    if (item.Charisma != 0) stats.Add($"{Loc.Get("ui.stat_cha")}:{item.Charisma:+#;-#;0}");
-                    int conFromLoot = item.LootEffects?.Where(e => e.EffectType == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Value) ?? 0;
-                    int intFromLoot = item.LootEffects?.Where(e => e.EffectType == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Value) ?? 0;
-                    if (conFromLoot != 0) stats.Add($"{Loc.Get("ui.stat_con")}:{conFromLoot:+#;-#;0}");
-                    if (intFromLoot != 0) stats.Add($"{Loc.Get("ui.stat_int")}:{intFromLoot:+#;-#;0}");
+                    var preview = PreviewEquipment(item);
+                    var stats = GetItemStatSummary(preview);
+                    if (stats.Length > 0)
+                        tail.Add(("darkgray", $" ({stats})"));
 
-                    if (stats.Count > 0)
-                        tail.Add(("darkgray", $" ({string.Join(" ", stats.Take(4))})"));
-
-                    // v0.65.1: weapon-class tag (1H/2H/Shield) for weapons & shields in the
-                    // backpack. InferWeaponType only runs for actual weapons (defaults to Sword).
                     string bpWeaponClassTag = GameConfig.GetWeaponClassTag(
-                        item.Name,
-                        item.Type == ObjType.Weapon ? ShopItemGenerator.InferWeaponType(item.Name) : WeaponType.None,
-                        WeaponHandedness.None,
-                        item.ShieldBonus,
-                        item.BlockChance,
-                        shortForm: true);
+                        item.Name, preview.WeaponType, preview.Handedness, preview.ShieldBonus,
+                        preview.BlockChance, shortForm: true);
                     if (!string.IsNullOrEmpty(bpWeaponClassTag))
                         tail.Add(("darkgray", $" [{bpWeaponClassTag}]"));
                     UIHelper.WriteTail(terminal, nameColumn, tail.ToArray());
@@ -741,7 +723,9 @@ namespace UsurperRemake.Systems
             if (item.CriticalChanceBonus != 0) stats.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.stat_ls")}:{item.LifeSteal}%");
 
-            return string.Join(" ", stats.Take(4)); // Limit to 4 stats for display
+            if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
+
+            return string.Join(" ", stats);
         }
 
         private void DisplayStatsSummary()
@@ -932,7 +916,7 @@ namespace UsurperRemake.Systems
             var item = player.Inventory[index - 1];
 
             terminal.ClearScreen();
-            UIHelper.WriteBoxHeader(terminal, Loc.Get("inventory.manage_item"), "bright_cyan");
+            UIHelper.WriteBoxHeader(terminal, Loc.Get("inventory.manage_item"), "bright_cyan", UIHelper.WrapWidth - 2);
             terminal.WriteLine("");
 
             if (item.IsIdentified)
@@ -948,33 +932,19 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine("");
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("inventory.value")}: {item.Value:N0} {Loc.Get("ui.gold_word")}");
-                terminal.WriteLine($"  {Loc.Get("inventory.type")}: {item.Type}");
+                terminal.WriteLine($"  {Loc.Get("inventory.type")}: {BaseLocation.GetItemTypeName(item.Type)}");
                 terminal.WriteLine("");
 
-                // Show stats
-                var stats = new List<string>();
-                if (item.Attack > 0) stats.Add($"{Loc.Get("ui.weapon_power")}: +{item.Attack}");
-                if (item.Armor > 0) stats.Add($"{Loc.Get("ui.armor_class")}: +{item.Armor}");
-                if (item.Defence > 0) stats.Add($"{Loc.Get("ui.stat_defense")}: +{item.Defence}");
-                if (item.Strength != 0) stats.Add($"{Loc.Get("ui.stat_strength")}: {item.Strength:+#;-#;0}");
-                if (item.Dexterity != 0) stats.Add($"{Loc.Get("ui.stat_dexterity")}: {item.Dexterity:+#;-#;0}");
-                if (item.Wisdom != 0) stats.Add($"{Loc.Get("ui.stat_wisdom")}: {item.Wisdom:+#;-#;0}");
-                if (item.Agility != 0) stats.Add($"{Loc.Get("ui.stat_agi")}: {item.Agility:+#;-#;0}");
-                if (item.Charisma != 0) stats.Add($"{Loc.Get("ui.stat_cha")}: {item.Charisma:+#;-#;0}");
-                // CON and INT are stored in LootEffects, not as direct Item properties
-                int detailCon = item.LootEffects?.Where(e => e.EffectType == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Value) ?? 0;
-                int detailInt = item.LootEffects?.Where(e => e.EffectType == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Value) ?? 0;
-                if (detailCon != 0) stats.Add($"{Loc.Get("ui.stat_con")}: {detailCon:+#;-#;0}");
-                if (detailInt != 0) stats.Add($"{Loc.Get("ui.stat_int")}: {detailInt:+#;-#;0}");
-                if (item.HP != 0) stats.Add($"{Loc.Get("ui.stat_hp")}: {item.HP:+#;-#;0}");
-                if (item.MagicProperties?.Mana != 0) stats.Add($"{Loc.Get("ui.stat_mana")}: {item.MagicProperties.Mana:+#;-#;0}");
-
+                var stats = DetailStats(PreviewEquipment(item));
+                if (item.Type is ObjType.Food or ObjType.Drink or ObjType.Potion &&
+                    item.Mana == 0 && item.MagicProperties is { Mana: not 0 } magic)
+                    stats.Add($"{Loc.Get("ui.stat_mana")}: {magic.Mana:+#;-#;0}");
                 if (stats.Count > 0)
                 {
                     terminal.SetColor("white");
                     foreach (var stat in stats)
                     {
-                        terminal.WriteLine($"  {stat}");
+                        UIHelper.WriteRow(terminal, $"  {stat}");
                     }
                     terminal.WriteLine("");
                 }
@@ -1077,23 +1047,8 @@ namespace UsurperRemake.Systems
             }
             else
             {
-                targetSlot = item.Type switch
-                {
-                    ObjType.Weapon => EquipmentSlot.MainHand,
-                    ObjType.Shield => EquipmentSlot.OffHand,
-                    ObjType.Body => EquipmentSlot.Body,
-                    ObjType.Head => EquipmentSlot.Head,
-                    ObjType.Arms => EquipmentSlot.Arms,
-                    ObjType.Hands => EquipmentSlot.Hands,
-                    ObjType.Legs => EquipmentSlot.Legs,
-                    ObjType.Feet => EquipmentSlot.Feet,
-                    ObjType.Waist => EquipmentSlot.Waist,
-                    ObjType.Neck => EquipmentSlot.Neck,
-                    ObjType.Face => EquipmentSlot.Face,
-                    ObjType.Fingers => EquipmentSlot.LFinger,
-                    ObjType.Abody => EquipmentSlot.Cloak,
-                    _ => EquipmentSlot.MainHand // Default
-                };
+                targetSlot = InferSlotFromItem(item);
+                if (targetSlot == EquipmentSlot.None) targetSlot = EquipmentSlot.MainHand;
             }
 
             // Check if item type is equippable
@@ -1137,9 +1092,6 @@ namespace UsurperRemake.Systems
             // stat, BlockChance, MinLevel, Rarity, and all LootEffects -- issue #112).
             var equipment = Character.BuildEquipmentFromItem(item, targetSlot, handedness, weaponType);
 
-            // Register in database to get an ID
-            EquipmentDatabase.RegisterDynamic(equipment);
-
             // Honor an explicit slot from the caller — the user picked a specific
             // slot from the [1] MainHand / [2] OffHand / etc. menu, so the equip
             // should land there. Without this, the type-based `targetSlot` (line
@@ -1151,6 +1103,8 @@ namespace UsurperRemake.Systems
             // two-handed weapon or MainHand for a shield gets rejected with a
             // proper error message.
             EquipmentSlot? finalSlot = slot;
+            if (targetSlot is EquipmentSlot.LFinger or EquipmentSlot.RFinger)
+                finalSlot ??= targetSlot; // Honor the selected finger even if the other one is empty.
             if (finalSlot == null && Character.RequiresSlotSelection(equipment))
             {
                 finalSlot = await PromptForWeaponSlot();
@@ -1173,7 +1127,7 @@ namespace UsurperRemake.Systems
             EquipmentSlot compareSlot = finalSlot ?? targetSlot;
             var currentEquip = player.GetEquipment(compareSlot);
 
-            if (currentEquip != null)
+            if (currentEquip != null || EquipmentComparison.ReplacesOffHand(player, equipment))
             {
                 string slotDisplayName = GetSlotDisplayName(compareSlot);
 
@@ -1186,98 +1140,10 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("white");
                 terminal.WriteLine($"  {Loc.Get("inventory.comparison")} ({slotDisplayName}):");
                 terminal.SetColor("cyan");
-                terminal.WriteLine($"  {Loc.Get("inventory.currently_equipped")}{ItemNames.Display(currentEquip)}");
+                if (currentEquip != null)
+                    UIHelper.WriteRow(terminal, $"  {Loc.Get("inventory.currently_equipped")}{ItemNames.Display(currentEquip)}");
 
-                // Compare primary stat
-                if (item.Type == ObjType.Weapon)
-                {
-                    // 1.3.10 (play test B15): a two-hander is compared against the main hand plus the off-hand weapon,
-                    // and the off-hand it takes off is named
-                    var (currentPower, offHandRemoved) = WeaponComparison(player, currentEquip,
-                        compareSlot == EquipmentSlot.MainHand && equipment.Handedness == WeaponHandedness.TwoHanded);
-                    int newPower = equipment.WeaponPower;
-                    int diff = newPower - currentPower;
-                    terminal.SetColor("white");
-                    terminal.Write(Loc.Get("combat.compare_attack", currentPower, newPower));
-                    if (diff > 0) { terminal.SetColor("bright_green"); terminal.WriteLine(Loc.Get("combat.upgrade", diff)); }
-                    else if (diff < 0) { terminal.SetColor("red"); terminal.WriteLine(Loc.Get("combat.downgrade", diff)); }
-                    else { terminal.SetColor("yellow"); terminal.WriteLine(Loc.Get("combat.same")); }
-                    if (offHandRemoved != null)
-                    {
-                        terminal.SetColor("yellow");
-                        UIHelper.WriteRow(terminal, Loc.Get("inventory.offhand_comes_off", ItemNames.Display(offHandRemoved), offHandRemoved.WeaponPower));
-                    }
-                }
-                else if (item.Type == ObjType.Fingers || item.Type == ObjType.Neck ||
-                         (item.Type == ObjType.Magic && ((int)item.MagicType == 5 || (int)item.MagicType == 10)))
-                {
-                    int currentStatTotal = currentEquip.StrengthBonus + currentEquip.DexterityBonus +
-                        currentEquip.WisdomBonus + currentEquip.MaxHPBonus + currentEquip.MaxManaBonus +
-                        currentEquip.DefenceBonus + currentEquip.AgilityBonus + currentEquip.ConstitutionBonus +
-                        currentEquip.IntelligenceBonus + currentEquip.CharismaBonus;
-                    int newStatTotal = equipment.StrengthBonus + equipment.DexterityBonus +
-                        equipment.WisdomBonus + equipment.MaxHPBonus + equipment.MaxManaBonus +
-                        equipment.DefenceBonus + equipment.AgilityBonus + equipment.ConstitutionBonus +
-                        equipment.IntelligenceBonus + equipment.CharismaBonus;
-                    int diff = newStatTotal - currentStatTotal;
-                    terminal.SetColor("white");
-                    terminal.Write(Loc.Get("combat.compare_stat_total", currentStatTotal, newStatTotal));
-                    if (diff > 0) { terminal.SetColor("bright_green"); terminal.WriteLine(Loc.Get("combat.upgrade", diff)); }
-                    else if (diff < 0) { terminal.SetColor("red"); terminal.WriteLine(Loc.Get("combat.downgrade", diff)); }
-                    else { terminal.SetColor("yellow"); terminal.WriteLine(Loc.Get("combat.same")); }
-                }
-                else
-                {
-                    int currentAC = currentEquip.ArmorClass;
-                    int newAC = equipment.ArmorClass;
-                    int diff = newAC - currentAC;
-                    terminal.SetColor("white");
-                    terminal.Write(Loc.Get("combat.compare_armor", currentAC, newAC));
-                    if (diff > 0) { terminal.SetColor("bright_green"); terminal.WriteLine(Loc.Get("combat.upgrade", diff)); }
-                    else if (diff < 0) { terminal.SetColor("red"); terminal.WriteLine(Loc.Get("combat.downgrade", diff)); }
-                    else { terminal.SetColor("yellow"); terminal.WriteLine(Loc.Get("combat.same")); }
-                }
-
-                // Compare bonus stats
-                var currentBonuses = new List<string>();
-                var newBonuses = new List<string>();
-                if (currentEquip.StrengthBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_str")} {currentEquip.StrengthBonus:+#;-#;0}");
-                if (currentEquip.DexterityBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_dex")} {currentEquip.DexterityBonus:+#;-#;0}");
-                if (currentEquip.AgilityBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_agi")} {currentEquip.AgilityBonus:+#;-#;0}");
-                if (currentEquip.ConstitutionBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_con")} {currentEquip.ConstitutionBonus:+#;-#;0}");
-                if (currentEquip.IntelligenceBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_int")} {currentEquip.IntelligenceBonus:+#;-#;0}");
-                if (currentEquip.WisdomBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_wis")} {currentEquip.WisdomBonus:+#;-#;0}");
-                if (currentEquip.CharismaBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_cha")} {currentEquip.CharismaBonus:+#;-#;0}");
-                if (currentEquip.MaxHPBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_hp")} {currentEquip.MaxHPBonus:+#;-#;0}");
-                if (currentEquip.MaxManaBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_mana")} {currentEquip.MaxManaBonus:+#;-#;0}");
-                if (currentEquip.DefenceBonus != 0) currentBonuses.Add($"{Loc.Get("ui.stat_def")} {currentEquip.DefenceBonus:+#;-#;0}");
-                if (equipment.StrengthBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_str")} {equipment.StrengthBonus:+#;-#;0}");
-                if (equipment.DexterityBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_dex")} {equipment.DexterityBonus:+#;-#;0}");
-                if (equipment.AgilityBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_agi")} {equipment.AgilityBonus:+#;-#;0}");
-                if (equipment.ConstitutionBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_con")} {equipment.ConstitutionBonus:+#;-#;0}");
-                if (equipment.IntelligenceBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_int")} {equipment.IntelligenceBonus:+#;-#;0}");
-                if (equipment.WisdomBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_wis")} {equipment.WisdomBonus:+#;-#;0}");
-                if (equipment.CharismaBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_cha")} {equipment.CharismaBonus:+#;-#;0}");
-                if (equipment.MaxHPBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_hp")} {equipment.MaxHPBonus:+#;-#;0}");
-                if (equipment.MaxManaBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_mana")} {equipment.MaxManaBonus:+#;-#;0}");
-                if (equipment.DefenceBonus != 0) newBonuses.Add($"{Loc.Get("ui.stat_def")} {equipment.DefenceBonus:+#;-#;0}");
-
-                // v0.62.1 stat-order consistency: sort alphabetically so the inventory
-                // equip-compare prompt uses the same predictable order as combat-loot
-                // and shop displays. Each entry starts with the 3-letter stat label.
-                currentBonuses.Sort(System.StringComparer.Ordinal);
-                newBonuses.Sort(System.StringComparer.Ordinal);
-
-                if (currentBonuses.Count > 0 || newBonuses.Count > 0)
-                {
-                    terminal.SetColor("gray");
-                    terminal.WriteLine(currentBonuses.Count > 0
-                        ? $"  {Loc.Get("combat.current_bonuses", string.Join(", ", currentBonuses))}"
-                        : $"  {Loc.Get("combat.current_bonuses_none")}");
-                    terminal.WriteLine(newBonuses.Count > 0
-                        ? $"  {Loc.Get("combat.new_bonuses", string.Join(", ", newBonuses))}"
-                        : $"  {Loc.Get("combat.new_bonuses_none")}");
-                }
+                EquipmentComparison.Write(terminal, player, compareSlot, currentEquip, equipment);
 
                 if (!GameConfig.ScreenReaderMode)
                 {
@@ -1311,14 +1177,17 @@ namespace UsurperRemake.Systems
                 }
             }
 
-            // Equip the new item (EquipItem handles old equipment management)
+            // Stream terminals can leave the confirmation on the current line.
+            if (terminal.Column > 0) terminal.WriteLine("");
+            // A cancelled preview must not consume an ID or enter the name lookup.
+            EquipmentDatabase.RegisterDynamic(equipment);
             if (player.EquipItem(equipment, finalSlot, out string message))
             {
                 // Remove from backpack
                 player.Inventory.RemoveAt(itemIndex);
 
                 terminal.SetColor("green");
-                terminal.WriteLine(Loc.Get("inventory.equipped", ItemNames.Display(item)));
+                UIHelper.WriteRow(terminal, Loc.Get("inventory.equipped", ItemNames.Display(item)));
                 if (!string.IsNullOrEmpty(message))
                 {
                     terminal.SetColor("gray");
@@ -1342,14 +1211,28 @@ namespace UsurperRemake.Systems
             return worn != null ? ItemNames.Display(worn) : Loc.Get("home.slot_empty");
         }
 
-        private static void GetHandedness(Item item, out WeaponHandedness handedness, out WeaponType weaponType)
+        internal static Equipment PreviewEquipment(Item item)
+        {
+            GetHandedness(item, out var hands, out var type);
+            return Character.BuildEquipmentFromItem(item, InferSlotFromItem(item), hands, type);
+        }
+
+        internal static void GetHandedness(Item item, out WeaponHandedness handedness, out WeaponType weaponType)
         {
             // Determine handedness for weapons (default to None for non-weapons like armor)
             handedness = WeaponHandedness.None;
             weaponType = WeaponType.None;
             if (item.Type == ObjType.Weapon)
             {
-                // First, look up in the equipment database by name to get correct handedness
+                // Generated names can be localized. A stale dynamic copy with the same
+                // name may even have been registered as a one-handed sword.
+                var inferred = ShopItemGenerator.InferWeaponType(string.IsNullOrEmpty(item.Family) ? item.Name : item.Family);
+                if (inferred == WeaponType.Bow)
+                {
+                    weaponType = WeaponType.Bow;
+                    handedness = WeaponHandedness.TwoHanded;
+                    return;
+                }
                 var knownEquip = EquipmentDatabase.GetByName(item.Name);
                 if (knownEquip != null && (knownEquip.Handedness == WeaponHandedness.OneHanded || knownEquip.Handedness == WeaponHandedness.TwoHanded))
                 {
@@ -1361,11 +1244,12 @@ namespace UsurperRemake.Systems
                     // Fallback: guess from name when EquipmentDatabase has no matching entry
                     // (procedurally-named loot like "Blazing Archmage's Staff" that doesn't
                     // appear in the hand-crafted database).
-                    string nameLower = item.Name.ToLower();
+                    weaponType = inferred;
+                    string nameLower = item.Name.ToLowerInvariant();
                     if (nameLower.Contains("two-hand") || nameLower.Contains("2h") ||
                         nameLower.Contains("greatsword") || nameLower.Contains("greataxe") ||
                         nameLower.Contains("halberd") || nameLower.Contains("pike") ||
-                        nameLower.Contains("longbow") || nameLower.Contains("crossbow") ||
+                        ShopItemGenerator.InferHandedness(weaponType) == WeaponHandedness.TwoHanded ||
                         nameLower.Contains("staff") || nameLower.Contains("quarterstaff") ||
                         nameLower.Contains("maul") || nameLower.Contains("spear") ||
                         nameLower.Contains("glaive") || nameLower.Contains("bardiche") ||
@@ -1377,13 +1261,6 @@ namespace UsurperRemake.Systems
                     {
                         handedness = WeaponHandedness.OneHanded;
                     }
-                    // v0.57.9 (Lumina): handedness was being inferred here but weaponType was
-                    // left as WeaponType.None, which broke Magician/Sage spell casting with
-                    // procedurally-named staves ("you need a staff" despite a staff being
-                    // equipped, because HasRequiredSpellWeapon checks WeaponType == Staff).
-                    // Use the same name-based inference that the dungeon-loot equip path uses
-                    // so the Equipment carries the correct WeaponType.
-                    weaponType = ShopItemGenerator.InferWeaponType(item.Name);
                 }
             }
             else if (item.Type == ObjType.Shield)
@@ -1604,7 +1481,7 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor(GetRarityColor(currentItem.Rarity));
                 terminal.WriteLine(ItemNames.Display(currentItem));
-                DisplayItemDetails(currentItem);
+                DisplayItemDetails(currentItem, slot);
             }
             else
             {
@@ -1633,11 +1510,8 @@ namespace UsurperRemake.Systems
             await ProcessSlotInventoryChoice(slot, choice.ToUpper().Trim());
         }
 
-        private void DisplayItemDetails(Equipment item)
+        private static List<string> DetailStats(Equipment item)
         {
-            terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("inventory.item_type_rarity", GetSlotDisplayName(item.Slot), GetRarityName(item.Rarity))}");
-
             var stats = new List<string>();
 
             // Combat stats
@@ -1664,14 +1538,22 @@ namespace UsurperRemake.Systems
             if (item.CriticalDamageBonus != 0) stats.Add($"{Loc.Get("ui.crit_damage")}: {item.CriticalDamageBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.life_steal")}: {item.LifeSteal}%");
 
-            // v0.62.1 stat-order consistency.
+            if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
             stats.Sort(System.StringComparer.Ordinal);
+            return stats;
+        }
+
+        private void DisplayItemDetails(Equipment item, EquipmentSlot slot)
+        {
+            terminal.SetColor("gray");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("inventory.item_type_rarity", GetSlotDisplayName(slot), GetRarityName(item.Rarity))}");
+            var stats = DetailStats(item);
             if (stats.Count > 0)
             {
                 terminal.SetColor("green");
                 foreach (var stat in stats)
                 {
-                    terminal.WriteLine($"  - {stat}");
+                    UIHelper.WriteRow(terminal, $"  - {stat}");
                 }
             }
 

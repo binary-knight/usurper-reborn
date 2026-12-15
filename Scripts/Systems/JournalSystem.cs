@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UsurperRemake.Data;
 using UsurperRemake.Utils;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Systems;
 
@@ -34,10 +35,14 @@ public static class JournalSystem
     public sealed class JournalNextStep
     {
         public string LocKey { get; init; } = "";
+        internal OldGodType? NamedGod { get; init; }
         public object[] Args { get; init; } = Array.Empty<object>();
 
         /// <summary>2.0: the step's text for this player, with the classic or district Main Street keys.</summary>
         public string Text(Character? player) => Loc.Get(MainStreetLocation.StreetTextKey(LocKey, player), Args);
+
+        internal void WriteTicker(TerminalEmulator terminal, Character player) =>
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("journal.ticker", Text(player))}");
     }
 
     // Old God boss floors in ascending order (Manwe excluded -- his floor-100
@@ -118,22 +123,8 @@ public static class JournalSystem
         //    accessible floor band (level +/- 10). Whichever floor is lower.
         try
         {
-            int maxFloor = Math.Min(100, player.Level + 10);
-            int? sealFloor = NextSealFloor(player);
-            var god = NextUnresolvedGod();
-
-            bool sealInBand = sealFloor.HasValue && sealFloor.Value <= maxFloor;
-            bool godInBand = god.HasValue && god.Value.Floor <= maxFloor;
-
-            if (sealInBand && (!godInBand || sealFloor!.Value <= god!.Value.Floor))
-                return new JournalNextStep { LocKey = "journal.next_seal", Args = new object[] { sealFloor!.Value } };
-            if (godInBand)
-            {
-                string godName = OldGodsData.GetGodBossData(god!.Value.God)?.Name ?? god.Value.God.ToString();
-                if (god.Value.God == OldGodType.Aurelion)   // 1.2.0 Temple gods piece 7: fought in the Deep Temple
-                    return new JournalNextStep { LocKey = "journal.next_god_temple", Args = new object[] { godName } };
-                return new JournalNextStep { LocKey = "journal.next_god", Args = new object[] { godName, god.Value.Floor } };
-            }
+            var storyStep = NextStoryStep(player);
+            if (storyStep != null) return storyStep;
         }
         catch { }
 
@@ -204,7 +195,12 @@ public static class JournalSystem
                 {
                     if (c.PersonalQuestCompleted) continue;
                     if (c.PersonalQuestStarted)
+                    {
                         lines.Add((Loc.Get("journal.line_companion_quest_active", c.Name, c.LocQuestName), "cyan"));
+                        // The journal adds four columns before each row, plus two for the objective.
+                        foreach (var row in UIHelper.WordWrap(c.LocQuestDescription, 73))
+                            lines.Add(("  " + row, "gray"));
+                    }
                     else if (c.PersonalQuestAvailable)
                         lines.Add((Loc.Get("journal.line_companion_quest", c.Name, c.LocQuestName), "bright_cyan"));
                 }
@@ -280,7 +276,7 @@ public static class JournalSystem
             var god = NextUnresolvedGod();
             if (god.HasValue)
             {
-                string godName = OldGodsData.GetGodBossData(god.Value.God)?.Name ?? god.Value.God.ToString();
+                string godName = OldGodsData.GetGodBossData(god.Value.God)?.LocName() ?? god.Value.God.ToString();
                 lines.Add((god.Value.God == OldGodType.Aurelion   // 1.2.0 Temple gods piece 7
                     ? Loc.Get("journal.line_next_god_temple", godName)
                     : Loc.Get("journal.line_next_god", godName, god.Value.Floor), "dark_cyan"));
@@ -292,6 +288,29 @@ public static class JournalSystem
             lines.Add((Loc.Get("journal.line_resume_floor", player.LastDungeonFloor), "gray"));
 
         return lines;
+    }
+
+    // Progress and the Main Street objective use the same reveal rule. A more
+    // urgent task such as healing can temporarily take over the ticker.
+    internal static JournalNextStep? NextStoryStep(Character player)
+    {
+        int maxFloor = Math.Min(100, player.Level + 10);
+        int? sealFloor = NextSealFloor(player);
+        var god = NextUnresolvedGod();
+
+        bool sealInBand = sealFloor.HasValue && sealFloor.Value <= maxFloor;
+        bool godInBand = god.HasValue && god.Value.Floor <= maxFloor;
+
+        if (sealInBand && (!godInBand || sealFloor!.Value <= god!.Value.Floor))
+            return new JournalNextStep { LocKey = "journal.next_seal", Args = new object[] { sealFloor!.Value } };
+        if (godInBand)
+        {
+            string godName = OldGodsData.GetGodBossData(god!.Value.God)?.LocName() ?? god.Value.God.ToString();
+            if (god.Value.God == OldGodType.Aurelion)   // 1.2.0 Temple gods piece 7: fought in the Deep Temple
+                return new JournalNextStep { NamedGod = god.Value.God, LocKey = "journal.next_god_temple", Args = new object[] { godName } };
+            return new JournalNextStep { NamedGod = god.Value.God, LocKey = "journal.next_god", Args = new object[] { godName, god.Value.Floor } };
+        }
+        return null;
     }
 
     /// <summary>First seal floor the player hasn't cleared yet, or null.</summary>

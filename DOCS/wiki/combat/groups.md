@@ -2,7 +2,7 @@
 title: Groups, followers and support
 path: /wiki/en/combat/groups/
 checked: 1.3.17
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
 history: 1.3.17 | After a group loot pass where a follower passed and the leader's ally took the item, the leader's character is saved, not the follower's.
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -26,6 +26,16 @@ history: 1.2.5 | Group combat lines name monsters in each player's own language 
 history: 1.2.4 | A follower's turn screen, menus, round status, group lines and NPC ally victory lines are shown in each player's own language.
 ---
 Groups can combine damage, healing and protection. A teammate has its own resources and condition; your healthy leader does not make everyone healthy.
+
+## Taking a turn as a follower
+
+The party row shows your health, the leader's and each teammate's. Your action menu ends with a prompt showing how many seconds you have to reply. You have 30 seconds from that prompt before you attack automatically. If a chat message arrives, the prompt returns with the time left.
+
+When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
+
+Only the leader can discover a seal or read a fragment in a dungeon library. Lead a group or visit on your own to collect yours. A fragment awarded for a shared boss victory follows the rules for that fight.
+
+If you join an Old God fight as a follower, Progress records the meeting even if the party loses. Your own choices, seals and the god's fate in your story stay with you.
 
 ## Support roles
 
@@ -80,6 +90,8 @@ An NPC hired for your team, and an NPC friend who joins your dungeon party, carr
 Grouped followers pay their own dungeon strain and end-of-fight losses using their own race, class and HP. Camp and Safe Haven recovery is shared with grouped followers. Fear and hallucinations still follow the affected player's Mental.
 
 A follower who collapses may leave the group for rescue or die in deeper floors. Inspect group condition before another fight.
+
+If you die as a follower, you leave the fight. With [permanent death](/wiki/en/combat/death/) disabled, you return to the Temple at full HP without spending gold or a resurrection. Only solo fighters and leaders see the death menu. With permanent death enabled, followers and leaders follow the same resurrection rules.
 
 ## Devotion
 

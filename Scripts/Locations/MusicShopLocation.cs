@@ -594,55 +594,44 @@ public class MusicShopLocation : BaseLocation
         terminal.WriteLine(Loc.Get("music_shop.gold_yn"));
         if (!await terminal.AskYesNoAsync(Loc.Get("ui.your_choice"))) return;
 
+        // A bound main hand can prevent even a Bard from wearing the purchase.
+        bool canEquipInstrument = CanEquipInstrument(currentPlayer.Class);
+        string message = "";
+        bool equipped = canEquipInstrument && currentPlayer.EquipItem(item, null, out message);
+        if (!equipped)
+        {
+            if (currentPlayer.IsInventoryFull)
+            {
+                terminal.SetColor("red");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("party_inv.player_inventory_full"));
+                await terminal.PressAnyKey();
+                return;
+            }
+            currentPlayer.Inventory.Add(currentPlayer.ConvertEquipmentToLegacyItem(item));
+        }
+
         currentPlayer.Gold -= totalCost;
         currentPlayer.Statistics?.RecordPurchase(totalCost);
-        AchievementSystem.CheckAchievements(currentPlayer); // v0.61.3: immediate achievement check
-
-        // Process city tax
+        AchievementSystem.CheckAchievements(currentPlayer);
         CityControlSystem.Instance.ProcessSaleTax(item.Value);
 
-        bool canEquipInstrument = CanEquipInstrument(currentPlayer.Class);
-
-        if (canEquipInstrument)
+        if (equipped)
         {
-            // Bards and prestige classes can equip directly
-            if (currentPlayer.EquipItem(item, null, out string message))
+            terminal.SetColor("bright_green");
+            terminal.WriteLine($"\n{Loc.Get("shop.purchased_equipped", ItemNames.Display(item))}");
+            if (!string.IsNullOrEmpty(message))
             {
-                terminal.SetColor("bright_green");
-                terminal.WriteLine($"\n{Loc.Get("shop.purchased_equipped", ItemNames.Display(item))}");
-                if (!string.IsNullOrEmpty(message))
-                {
-                    terminal.SetColor("gray");
-                    UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
-                }
-                currentPlayer.RecalculateStats();
+                terminal.SetColor("gray");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
             }
-            else
-            {
-                terminal.SetColor("yellow");
-                UsurperRemake.UI.UIHelper.WriteRow(terminal, $"\n{Loc.Get("shop.purchased_inventory_alt", ItemNames.Display(item))}");
-            }
+            currentPlayer.RecalculateStats();
         }
         else
         {
-            // Non-Bards can buy but not equip -- goes to inventory
-            currentPlayer.Inventory.Add(new global::Item
-            {
-                Name = item.Name,
-                Type = ObjType.Weapon,
-                Value = item.Value,
-                Attack = item.WeaponPower,
-                Strength = item.StrengthBonus,
-                Dexterity = item.DexterityBonus,
-                HP = item.MaxHPBonus,
-                Mana = item.MaxManaBonus,
-                Defence = item.DefenceBonus,
-                MinLevel = item.MinLevel
-            });
             terminal.SetColor("yellow");
             UsurperRemake.UI.UIHelper.WriteRow(terminal, $"\n{Loc.Get("shop.purchased_inventory_alt", ItemNames.Display(item))}");
             terminal.SetColor("gray");
-            terminal.WriteLine(Loc.Get("music_shop.bard_only"));
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, canEquipInstrument ? message : Loc.Get("music_shop.bard_only"));
         }
 
         terminal.SetColor("cyan");
@@ -1034,7 +1023,11 @@ public class MusicShopLocation : BaseLocation
         if (state == MelodiaState.Adventuring)
         {
             terminal.SetColor("gray");
-            terminal.WriteLine($"\n{Loc.Get("music_shop.already_traveling")}");
+            terminal.WriteLine("");
+            if (CompanionSystem.Instance.IsCompanionActive(CompanionId.Melodia))
+                terminal.WriteLine(Loc.Get("music_shop.already_traveling"));
+            else
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("companion.reserve_switch"));
             terminal.SetColor("cyan");
             terminal.WriteLine(Loc.Get("music_shop.cadence_handled"));
             await terminal.PressAnyKey();
@@ -1102,7 +1095,13 @@ public class MusicShopLocation : BaseLocation
         terminal.SetColor("cyan");
         terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_ready2")}");
         await Pacing.Wait(300);
-        terminal.WriteLine(Loc.Get("music_shop.recruit_ready3"));
+        var godName = StoryProgressionSystem.Instance.OldGodStates
+            .Where(entry => entry.Value.HasBeenEncountered)
+            .Select(entry => UsurperRemake.Data.OldGodsData.GetGodBossData(entry.Key).LocName())
+            .FirstOrDefault();
+        terminal.WriteLine(godName == null
+            ? Loc.Get("music_shop.recruit_ready3")
+            : Loc.Get("music_shop.recruit_met_god", godName));
         await Pacing.Wait(500);
         terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_ready4")}");
         await Pacing.Wait(300);
@@ -1131,7 +1130,7 @@ public class MusicShopLocation : BaseLocation
         if (await terminal.AskYesNoAsync(Loc.Get("ui.your_choice")))
         {
             bool success = await CompanionSystem.Instance.RecruitCompanion(CompanionId.Melodia, currentPlayer, terminal);
-            if (success)
+            if (success && CompanionSystem.Instance.IsCompanionActive(CompanionId.Melodia))
             {
                 terminal.SetColor("bright_green");
                 terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_success1")}");
@@ -1140,7 +1139,7 @@ public class MusicShopLocation : BaseLocation
                 terminal.SetColor("gray");
                 terminal.WriteLine(Loc.Get("music_shop.recruit_success3"));
             }
-            else
+            else if (!success)
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"\n{Loc.Get("music_shop.party_full")}");
@@ -1203,7 +1202,14 @@ public class MusicShopLocation : BaseLocation
             else
             {
                 terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("music_shop.lore_locked"));
+                if (story.OldGodStates.TryGetValue(god, out var subject) && subject.HasBeenEncountered)
+                {
+                    var name = UsurperRemake.Data.OldGodsData.GetGodBossData(god).LocName();
+                    terminal.WriteLine(subject.Status == GodStatus.Consumed
+                        ? Loc.Get("music_shop.lore_silent", name)
+                        : Loc.Get("music_shop.lore_unfinished", name));
+                }
+                else terminal.WriteLine(Loc.Get("music_shop.lore_locked"));
             }
         }
 

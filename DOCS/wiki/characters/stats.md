@@ -110,13 +110,16 @@ Stamina, the stat, sets your combat stamina, the pool that pays for martial abil
 
 ## Character creation
 
+### How starting stats are rolled
+
 Creation rolls three six-sided dice for each of Strength, Stamina, Agility, Charisma, Dexterity, Wisdom, Intelligence and Constitution, and adds your class's starting value to each. Your race adds its bonus to Strength, Stamina, Defense and HP only.
 
 - A 3d6 roll averages 10.5. A 3 or an 18 each comes up once in 216 rolls; results near the middle are far more common.
-- Defense is not rolled: it is your class value plus your race bonus.
-- HP is two six-sided dice, plus three times your class's HP value, plus your race's HP bonus, plus a third of your Constitution.
-- A spellcasting class starts with its class mana plus a quarter of your Intelligence.
-- Your sheet then adds the usual Constitution, Intelligence and Wisdom bonuses above.
+- Your class value and race bonus set your base Defense. You roll no dice for it.
+- Base HP is two six-sided dice, plus three times your class's HP value, plus your race's HP bonus, plus a third of your Constitution.
+- A spellcaster's base mana is the class value plus a quarter of your Intelligence.
+
+The roll and confirmation screens both show the final values. Constitution adjusts HP, Agility adjusts Defense, and Intelligence and Wisdom adjust mana.
 
 You may reroll up to 5 times; the last roll must be accepted. Online, a roll in progress is kept if your connection drops and comes back with the rerolls you had left. Quick Start makes a single roll with no reroll.
 

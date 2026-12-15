@@ -604,7 +604,7 @@ public class Leftovers125Tests
         foreach (var lang in AllLanguages)
         {
             InLang(lang, () => CompanionSystem.CircumstanceLabel($"Sacrificed themselves to save {LongName} from a killing blow"))
-                .Should().Be(L(lang, "companion.death_sacrifice", LongName), lang);
+                .Should().Be(L(lang, "companion.death_shielded", LongName), lang);
             InLang(lang, () => CompanionSystem.CircumstanceLabel("Slain by Wolf in combat"))
                 .Should().Be(L(lang, "companion.death_slain", lang == "en" ? "Wolf" : L(lang, "monster.name.wolf")), lang);
         }

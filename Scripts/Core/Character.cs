@@ -72,6 +72,12 @@ public class Character
     /// <summary>True if this character is a grouped player (has a RemoteTerminal assigned).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsGroupedPlayer => RemoteTerminal != null;
+    internal readonly object FollowerFightLock = new();
+    internal CombatEngine.FollowerFight? ActiveFollowerFight;
+    internal void FinishFollowerFight()
+    {
+        lock (FollowerFightLock) ActiveFollowerFight?.Finish();
+    }
     /// <summary>The player's username (for group XP/gold tracking).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? GroupPlayerUsername { get; set; }
@@ -1501,6 +1507,12 @@ public class Character
         if ((titanBefore > 0) != (EquippedTitanResolveCount() > 0)) RecalculateStats();
     }
 
+    // UnequipSlotCore returns null both for an empty slot and a bound item.
+    // Refuse a swap before overwriting its ID or moving it to the other hand.
+    internal bool IsCursedDestination(EquipmentSlot slot) =>
+        GetEquipment(slot)?.IsCursed == true ||
+        (slot == EquipmentSlot.OffHand && IsTwoHanding && GetEquipment(EquipmentSlot.MainHand)?.IsCursed == true);
+
     private bool EquipItemCore(Equipment item, EquipmentSlot? targetSlot, out string message)
     {
         message = "";
@@ -1521,6 +1533,19 @@ public class Character
         // Handle two-handed weapons - must unequip BOTH main hand and off-hand
         if (item.Handedness == WeaponHandedness.TwoHanded)
         {
+            // Refuse before moving either item. UnequipSlotCore cannot remove a cursed item.
+            if (targetSlot.HasValue && targetSlot != EquipmentSlot.MainHand)
+            {
+                message = Loc.Get("equip.two_handed_must_mh");
+                return false;
+            }
+            if (GetEquipment(EquipmentSlot.MainHand)?.IsCursed == true ||
+                GetEquipment(EquipmentSlot.OffHand)?.IsCursed == true)
+            {
+                message = Loc.Get("inventory.cannot_remove_cursed");
+                return false;
+            }
+
             // Unequip main hand first
             if (EquippedItems.TryGetValue(EquipmentSlot.MainHand, out var mainId) && mainId > 0)
             {
@@ -1564,14 +1589,6 @@ public class Character
                     return false;
                 }
             }
-            else if (item.Handedness == WeaponHandedness.TwoHanded)
-            {
-                if (slot != EquipmentSlot.MainHand)
-                {
-                    message = Loc.Get("equip.two_handed_must_mh");
-                    return false;
-                }
-            }
             else if (item.Handedness == WeaponHandedness.OffHandOnly)
             {
                 if (slot != EquipmentSlot.OffHand)
@@ -1580,7 +1597,7 @@ public class Character
                     return false;
                 }
             }
-            else
+            else if (item.Handedness != WeaponHandedness.TwoHanded)
             {
                 // v0.60.0 beta: non-weapon items (Handedness == None) must go in
                 // their NATURAL slot. Without this check, a Chain Shirt (Body)
@@ -1637,6 +1654,12 @@ public class Character
                     slot = otherSlot; // Chosen slot full, other is empty — use other
                 // else both full — keep original slot (caller should prompt)
             }
+        }
+
+        if (IsCursedDestination(slot))
+        {
+            message = Loc.Get("inventory.cannot_remove_cursed");
+            return false;
         }
 
         // Handle shields/off-hand - must unequip 2H weapon first if equipping off-hand
@@ -2099,7 +2122,12 @@ public class Character
 
         // 1.3.10: the New Game+ stat unlock (Ocean's Blessing, +15 percent to all stats), the player's only,
         // before the stats feed HP, mana and defence; never stored
-        if (IsPlayer) ApplyMetaStatMultiplier(UsurperRemake.Systems.MetaProgressionSystem.Instance.GetStatMultiplier());
+        if (IsPlayer)
+        {
+            if (!IsGroupedPlayer || ReferenceEquals(this, GameEngine.InstanceIfAny?.CurrentPlayer))
+                StampMetaStatMultiplier();
+            ApplyMetaStatMultiplier(_metaStatMultiplier);
+        }
 
         // Apply stat-based bonuses AFTER equipment (stats may have been modified)
         // Constitution bonus to HP
@@ -2192,6 +2220,12 @@ public class Character
         ClampCombatStamina();   // 1.3.10 (G6): a maximum that dropped (level, Stamina, armor) lowers the fight stamina too
     }
 
+    // 1.3.18: a follower takes their own cycle and account bonus into the leader's
+    // session. This runtime value never becomes part of the saved base stats.
+    private float _metaStatMultiplier = 1f;
+    internal void StampMetaStatMultiplier() =>
+        _metaStatMultiplier = UsurperRemake.Systems.MetaProgressionSystem.Instance.GetStatMultiplier();
+
     /// <summary>1.3.10: the New Game+ stat unlock on the nine attributes, inside RecalculateStats.</summary>
     private void ApplyMetaStatMultiplier(float multiplier)
     {
@@ -2218,6 +2252,21 @@ public class Character
     /// <summary>1.3.6: how many equipped items carry Titan's Resolve (the bonus applies once when any does).</summary>
     internal int EquippedTitanResolveCount() =>
         EquippedItems.Values.Count(id => id > 0 && EquipmentDatabase.GetById(id)?.HasTitanResolve == true);
+
+    // The change from Titan's Resolve alone, at current stats. Use the recorded inputs
+    // for both directions since reversing a rounded 5 percent by division loses HP.
+    internal long? TitanResolveChange(int removed, bool added)
+    {
+        int before = EquippedTitanResolveCount();
+        int after = before - removed + (added ? 1 : 0);
+        if ((before > 0) == (after > 0)) return 0;
+        if (!_boonRecorded) return null;
+        long WithTitanCount(int count) => Math.Max(1,
+            AfterBoonSegmentMaxHP(_boonOutMaxHP, _boonTailBonusMaxHP, _boonTailFountain, count));
+        long current = WithTitanCount(before);
+        if (current + _ironRationsApplied != MaxHP) return null;
+        return WithTitanCount(after) - current;
+    }
 
     /// <summary>1.3.10 (P11): the Fountain of Vitality gives 10 percent more max HP, at every level.</summary>
     public const double VitalityFountainMaxHPMultiplier = 1.10;
@@ -2948,9 +2997,13 @@ public class Character
         _ => null
     };
 
+    // For display only. The turn counter ticks down even for a fight-long ward.
+    internal bool FightLongBlessing { get; private set; }
+
     public void ApplyStatus(StatusEffect status, int duration)
     {
         if (status == StatusEffect.None) return;
+        if (status == StatusEffect.Blessed) FightLongBlessing = duration >= 999;
         ActiveStatuses[status] = duration;
     }
 
@@ -3379,6 +3432,10 @@ public class Character
         if (newLevel > Level)
         {
             Level = newLevel;
+
+            // 1.3.18: the class and alignment gains were computed at the previous level.
+            // Refresh the level terms in HP and mana before observers and the full refill.
+            RecalculateStats();
 
             // v0.65.6 renewable resurrections: every 10th level restores one lost
             // life (capped at MaxResurrections). Online permadeath mode only --

@@ -214,6 +214,8 @@ namespace UsurperRemake.Systems
         public bool PersonalQuestSuccess { get; set; }
         public int PersonalQuestBeat { get; set; }  // v0.65.4: quest-chain beat progress (0-2)
         public int RecruitedDay { get; set; }
+        public List<CompanionEvent> History { get; set; } = new();
+        public DeathType? DeathType { get; set; }
         public int HealingPotions { get; set; }
         public int ManaPotions { get; set; }
 
@@ -263,6 +265,7 @@ namespace UsurperRemake.Systems
         public string Circumstance { get; set; } = "";
         public string LastWords { get; set; } = "";
         public int DeathDay { get; set; }
+        public int PlayerLevel { get; set; }
     }
 
     /// <summary>

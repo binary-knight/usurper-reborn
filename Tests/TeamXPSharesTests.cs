@@ -140,14 +140,14 @@ public class TeamXPSharesTests
         seed.Should().Equal(34, 33, 33, 0, 0);
         System.Array.Copy(seed, player.TeamXPPercent, seed.Length);
         player.TeamXPEvenSplit = false;
-        player.TeamXPPercent[0] = 40; // the edit the player made
+        player.TeamXPPercent[0] = 30; // the edit the player made
 
         // Mira is dead this fight: her stored share is redistributed, not lost
-        CombatEngine.ResolveTeamXPShares(player, Party(aldric, mira)).Should().Equal(57, 49, 0, 0, 0);
-        player.TeamXPPercent.Should().Equal(new[] { 40, 33, 33, 0, 0 });
+        CombatEngine.ResolveTeamXPShares(player, Party(aldric, mira)).Should().Equal(47, 49, 0, 0, 0);
+        player.TeamXPPercent.Should().Equal(new[] { 30, 33, 33, 0, 0 });
 
         mira.HP = mira.MaxHP;
-        CombatEngine.ResolveTeamXPShares(player, Party(aldric, mira)).Should().Equal(40, 33, 33, 0, 0);
+        CombatEngine.ResolveTeamXPShares(player, Party(aldric, mira)).Should().Equal(30, 33, 33, 0, 0);
     }
 
     [Fact]

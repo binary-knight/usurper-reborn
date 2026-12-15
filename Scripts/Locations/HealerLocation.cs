@@ -61,6 +61,26 @@ public class HealerLocation : BaseLocation
         return hp;
     }
 
+    // Tax rounds on the full order. The displayed single-item price cannot predict every total.
+    internal static int AffordableSupplies(long gold, int unitPrice, int capacity)
+    {
+        int low = 0, high = Math.Max(0, capacity);
+        while (low < high)
+        {
+            int count = low + (high - low + 1) / 2;
+            if (Taxed((long)unitPrice * count).total <= gold) low = count;
+            else high = count - 1;
+        }
+        return low;
+    }
+
+    private async Task<bool> ConfirmSupplyPrice(long quotedUnit, int count, long total)
+    {
+        if (total == quotedUnit * count) return true;
+        terminal.WriteLine(Loc.Get("healer.cost_line", $"{total:N0}"), "yellow");
+        return await terminal.AskYesNoAsync(Loc.Get("healer.go_ahead_pay"));
+    }
+
     /// <summary>1.3.11 (K11): the mana potion price here.</summary>
     private static int ManaPotionCost(int playerLevel) => (int)FaithPrice(GameConfig.GetManaPotionCost(playerLevel));
 
@@ -671,7 +691,6 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine(Loc.Get("healer.potions_price", singlePotionWithTax, Manager));
         terminal.WriteLine("");
 
-        long maxAfford = singlePotionWithTax > 0 ? player.Gold / singlePotionWithTax : 0;
         int maxCanCarry = player.MaxPotions - (int)player.Healing;
 
         if (maxCanCarry <= 0)
@@ -682,7 +701,7 @@ public class HealerLocation : BaseLocation
         }
 
         terminal.WriteLine(Loc.Get("healer.current_potions", player.Healing, player.MaxPotions), "gray");
-        terminal.WriteLine(Loc.Get("healer.can_afford_potions", Math.Min(maxAfford, maxCanCarry)), "gray");
+        terminal.WriteLine(Loc.Get("healer.can_afford_potions", AffordableSupplies(player.Gold, potionCost, maxCanCarry)), "gray");
         terminal.WriteLine("");
 
         var input = await terminal.GetInput(Loc.Get("healer.how_many_potions"));
@@ -696,8 +715,8 @@ public class HealerLocation : BaseLocation
 
         quantity = Math.Min(quantity, maxCanCarry);
 
-        long cost = quantity * potionCost;
-        var (potionKingTax, potionCityTax, potionTotalWithTax) = CityControlSystem.CalculateHealingTaxedPrice(cost);
+        long cost = (long)quantity * potionCost;
+        var (_, _, potionTotalWithTax) = CityControlSystem.CalculateHealingTaxedPrice(cost);
 
         if (player.Gold < potionTotalWithTax)
         {
@@ -706,7 +725,8 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_potions"), cost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_potions"), cost, healing: true);
+        if (!await ConfirmSupplyPrice(singlePotionWithTax, quantity, potionTotalWithTax)) return;
 
         // Purchase potions
         player.Gold -= potionTotalWithTax;
@@ -742,11 +762,10 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine(Loc.Get("healer.mana_price", singleManaWithTax, manaRestored, Manager));
         terminal.WriteLine("");
 
-        long maxAfford = singleManaWithTax > 0 ? player.Gold / singleManaWithTax : 0;
         int maxCanCarry = player.MaxManaPotions - (int)player.ManaPotions;
 
         terminal.WriteLine(Loc.Get("healer.current_mana_potions", player.ManaPotions, player.MaxManaPotions), "gray");
-        terminal.WriteLine(Loc.Get("healer.can_afford_potions", Math.Min(maxAfford, maxCanCarry)), "gray");
+        terminal.WriteLine(Loc.Get("healer.can_afford_potions", AffordableSupplies(player.Gold, potionPrice, maxCanCarry)), "gray");
         terminal.WriteLine("");
 
         if (maxCanCarry <= 0)
@@ -767,7 +786,7 @@ public class HealerLocation : BaseLocation
 
         quantity = Math.Min(quantity, maxCanCarry);
 
-        long cost = quantity * potionPrice;
+        long cost = (long)quantity * potionPrice;
         var (_, _, potionTotalWithTax) = CityControlSystem.CalculateHealingTaxedPrice(cost);
 
         if (player.Gold < potionTotalWithTax)
@@ -777,7 +796,8 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_mana_potions"), cost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_mana_potions"), cost, healing: true);
+        if (!await ConfirmSupplyPrice(singleManaWithTax, quantity, potionTotalWithTax)) return;
 
         player.Gold -= potionTotalWithTax;
         player.Statistics.RecordPurchase(potionTotalWithTax);
@@ -818,9 +838,8 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        long maxAfford = antidotePriceWithTax > 0 ? player.Gold / antidotePriceWithTax : 0;
         terminal.WriteLine(Loc.Get("healer.current_antidotes", player.Antidotes, player.MaxAntidotes), "gray");
-        terminal.WriteLine(Loc.Get("healer.can_afford_antidotes", Math.Min(maxAfford, maxCanCarry)), "gray");
+        terminal.WriteLine(Loc.Get("healer.can_afford_antidotes", AffordableSupplies(player.Gold, antidoteBaseCost, maxCanCarry)), "gray");
         terminal.WriteLine("");
 
         var input = await terminal.GetInput(Loc.Get("healer.how_many_antidotes"));
@@ -832,7 +851,7 @@ public class HealerLocation : BaseLocation
         }
 
         quantity = Math.Min(quantity, maxCanCarry);
-        long cost = quantity * antidoteBaseCost;
+        long cost = (long)quantity * antidoteBaseCost;
         var (_, _, totalWithTax) = CityControlSystem.CalculateHealingTaxedPrice(cost);
 
         if (player.Gold < totalWithTax)
@@ -842,7 +861,8 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_antidotes"), cost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_antidotes"), cost, healing: true);
+        if (!await ConfirmSupplyPrice(antidotePriceWithTax, quantity, totalWithTax)) return;
 
         player.Gold -= totalWithTax;
         player.Statistics.RecordPurchase(totalWithTax);

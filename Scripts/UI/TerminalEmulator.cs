@@ -256,6 +256,18 @@ public partial class TerminalEmulator
     /// </summary>
     public Func<string?>? MessageSource { get; set; }
 
+    // A grouped player is already reading an empty prompt when the leader opens
+    // a turn or loot choice. Restore that live prompt after chat, including its time left.
+    private Func<string>? _followerPrompt;
+    internal void SetFollowerPrompt(Func<string>? build)
+    {
+        lock (_streamWriterLock)
+        {
+            _followerPrompt = build;
+            if (build != null) Write(build(), "bright_white");
+        }
+    }
+
     /// <summary>
     /// Default constructor for console mode (single-player, BBS door).
     /// </summary>
@@ -375,6 +387,24 @@ public partial class TerminalEmulator
         // No-op in console mode
     }
     
+    // Combat translations must match the bytes after markup and row wrapping.
+    private static void AppendCapturedLine(StringBuilder buffer, string text, string color)
+    {
+        buffer.Append($"\x1b[{GetAnsiColorCode(color)}m");
+        if (text.Contains("[") && text.Contains("[/]"))
+            RenderMarkupToStringBuilder(buffer, text);
+        else
+            buffer.Append(text);
+        buffer.AppendLine("\x1b[0m");
+    }
+
+    internal static string CaptureLines(IEnumerable<string> rows)
+    {
+        var buffer = new StringBuilder();
+        foreach (var row in rows) AppendCapturedLine(buffer, row, "white");
+        return buffer.ToString();
+    }
+
     public void WriteLine(string text, string color = "white")
     {
         Column = 0;
@@ -382,16 +412,7 @@ public partial class TerminalEmulator
         // Capture output for group combat broadcasting
         if (_captureBuffer != null)
         {
-            if (text.Contains("[") && text.Contains("[/]"))
-            {
-                _captureBuffer.Append($"\x1b[{GetAnsiColorCode(color)}m");
-                RenderMarkupToStringBuilder(_captureBuffer, text);
-                _captureBuffer.AppendLine("\x1b[0m");
-            }
-            else
-            {
-                _captureBuffer.AppendLine($"\x1b[{GetAnsiColorCode(color)}m{text}\x1b[0m");
-            }
+            AppendCapturedLine(_captureBuffer, text, color);
         }
 
         // BBS 80x25 pagination — pause before overflow (only in BBS door mode, not MUD stream)
@@ -813,7 +834,7 @@ public partial class TerminalEmulator
         { "darkcyan", "0;36" }, { "dark_cyan", "0;36" }
     };
 
-    private string GetAnsiColorCode(string color)
+    private static string GetAnsiColorCode(string color)
     {
         var resolved = ColorTheme.Resolve(color);
         var key = resolved?.ToLower() ?? "white";
@@ -1014,7 +1035,22 @@ public partial class TerminalEmulator
     private string? _pendingLine;
     internal bool HasPendingLine => _pendingLine != null;
 
+    // A timed interaction can end while the player is typing. Poll only local state
+    // while waiting, then validate against the authoritative state before accepting a line.
+    internal sealed record InputGuard(Func<bool> Expired, Func<Task<bool>> Validate);
+    internal sealed class InputClosedException : OperationCanceledException { }
+    private readonly AsyncLocal<InputGuard?> _inputGuard = new();
+    internal InputGuard? CurrentInputGuard { get => _inputGuard.Value; set => _inputGuard.Value = value; }
+
     public async Task<string> GetInput(string prompt = "> ")
+    {
+        var guard = CurrentInputGuard;
+        string line = await GetInputCore(prompt);
+        if (guard != null && !await guard.Validate()) throw new InputClosedException();
+        return line;
+    }
+
+    private async Task<string> GetInputCore(string prompt)
     {
         // 1.3.9: a web client session's footer values (HP, level, gold, potions, XP) as they are now, before
         // every prompt and pause; a no-op on every other session
@@ -2243,6 +2279,12 @@ public partial class TerminalEmulator
         catch { /* swallow */ }
     }
 
+    // The pause writes its own prompt. A line-based client needs Enter,
+    // while the local console still accepts a single key.
+    internal Task WaitForPage(bool lastPage) => PressAnyKey(IsLineBasedPause
+        ? UsurperRemake.Systems.Loc.Get(lastPage ? "engine.press_enter_return" : "engine.press_enter")
+        : null);
+
     public async Task WaitForKey()
     {
         await PressAnyKey();
@@ -2353,7 +2395,12 @@ public partial class TerminalEmulator
 
         // Kick off the first async read.  We reuse this task across the poll loop
         // so we never have two concurrent ReadAsync calls on the same stream.
-        var readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+        var guard = CurrentInputGuard;
+        using var cancel = guard == null ? null : new CancellationTokenSource();
+        Task<int> ReadCharacter() => cancel == null
+            ? _streamReader.ReadAsync(charBuf, 0, 1)
+            : _streamReader.ReadAsync(charBuf.AsMemory(), cancel.Token).AsTask();
+        var readTask = ReadCharacter();
 
         while (true)
         {
@@ -2363,12 +2410,24 @@ public partial class TerminalEmulator
 
             if (completed != readTask)
             {
+                if (guard != null && guard.Expired())
+                {
+                    // Await the cancelled read before releasing the stream lock. Leaving it
+                    // outstanding would steal input from the next prompt.
+                    cancel!.Cancel();
+                    try { await readTask; }
+                    catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+                    throw new InputClosedException();
+                }
                 // No character yet — only deliver messages if the user isn't
                 // actively typing (500ms grace period prevents input stomping).
                 bool userIsTyping = buffer.Length > 0
                     && (DateTime.Now - lastKeystrokeTime).TotalMilliseconds < 500;
+                // Dequeue and write together so a leader flushing the queue before a
+                // follower menu cannot overtake messages already taken by this read.
                 if (!userIsTyping)
-                    DeliverPendingMessagesWithRedraw(promptLine, buffer);
+                    lock (_streamWriterLock)
+                        DeliverPendingMessagesWithRedraw(promptLine, buffer);
                 continue; // readTask is still the same pending call
             }
 
@@ -2390,7 +2449,7 @@ public partial class TerminalEmulator
             if (escState == 1) // after ESC
             {
                 escState = c == '[' ? 2 : 0; // CSI or unknown — either way, skip
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             if (escState == 2) // inside CSI (ESC [)
@@ -2398,13 +2457,13 @@ public partial class TerminalEmulator
                 // Final byte: letter or '~' ends the sequence
                 if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '~')
                     escState = 0;
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             if (c == '\x1b')
             {
                 escState = 1;
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             // ────────────────────────────────────────────────────────────────
@@ -2413,7 +2472,7 @@ public partial class TerminalEmulator
             // telnet IAC bytes (0xFF) that the UTF-8 StreamReader can't decode.
             if (c == '\uFFFD')
             {
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
 
@@ -2434,7 +2493,7 @@ public partial class TerminalEmulator
                 if (_prevInputWasCR)
                 {
                     _prevInputWasCR = false;
-                    readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                    readTask = ReadCharacter();
                     continue;
                 }
                 // Bare \n (no preceding \r) — treat as line terminator
@@ -2478,7 +2537,7 @@ public partial class TerminalEmulator
                 string typed;
                 if (char.IsLowSurrogate(c))
                 {
-                    if (pendingHigh == '\0') { readTask = _streamReader.ReadAsync(charBuf, 0, 1); continue; } // a lone half is dropped
+                    if (pendingHigh == '\0') { readTask = ReadCharacter(); continue; } // a lone half is dropped
                     typed = new string(new[] { pendingHigh, c });
                 }
                 else
@@ -2496,7 +2555,7 @@ public partial class TerminalEmulator
             }
             // Control chars other than the above are silently dropped.
 
-            readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+            readTask = ReadCharacter();
         }
     }
 
@@ -2548,7 +2607,7 @@ public partial class TerminalEmulator
             sb.Append(m);
             sb.Append("\r\n\x1b[0m");
         }
-        sb.Append("\x1b[0m").Append(promptLine);
+        sb.Append("\x1b[0m").Append(_followerPrompt?.Invoke() ?? promptLine);
         if (ServerEchoes && currentBuffer.Length > 0)
             sb.Append(currentBuffer);
 
@@ -2630,17 +2689,12 @@ public partial class TerminalEmulator
         if (MessageSource == null || _streamWriter == null) return;
         try
         {
-            string? msg;
-            while ((msg = MessageSource()) != null)
+            lock (_streamWriterLock)
             {
-                lock (_streamWriterLock)
-                {
-                    _streamWriter.Write("\r\n");
-                    _streamWriter.Write(msg);
-                    _streamWriter.Write("\r\n\x1b[0m");
-                }
+                string? msg;
+                while ((msg = MessageSource()) != null)
+                    WriteRawAnsi("\r\n" + msg + "\r\n\x1b[0m");
             }
-            lock (_streamWriterLock) { _streamWriter.Flush(); }
         }
         catch { }
     }
@@ -2781,7 +2835,7 @@ public partial class TerminalEmulator
     }
 
     /// <summary>Render markup text to a StringBuilder (for spectator forwarding).</summary>
-    private void RenderMarkupToStringBuilder(StringBuilder sb, string text)
+    private static void RenderMarkupToStringBuilder(StringBuilder sb, string text)
     {
         int pos = 0;
         while (pos < text.Length)

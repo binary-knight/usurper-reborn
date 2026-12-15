@@ -113,6 +113,7 @@ public class DungeonLocation : BaseLocation
         // Set base class fields so WriteSectionHeader/WriteDivider etc. work
         currentPlayer = player;
         terminal = term;
+        _lastNavigationLine = null;
         _declinedCautious.Clear(); // v1.1.3: a new visit; the location object lives for the whole session
         floorActiveForSave = false; // 1.2.8: a group follower or a blocked entry never owns currentFloor
 
@@ -159,6 +160,7 @@ public class DungeonLocation : BaseLocation
         // The list will be rebuilt by AddCompanionsToParty() and RestoreNPCTeammates()
         ForgetWaitMarks();   // 1.4.0 H: a wait never outlives the visit
         teammates.Clear();
+        _lastCombatSplit = null;
 
         // Initialize dungeon level. Resume the floor the player was last on
         // (so leaving to shop / sell / regear and coming back drops you where
@@ -419,30 +421,34 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
         }
 
-        // Floor 5 Guardian - one-time mini-boss for new players (v0.52.0)
-        if (currentDungeonLevel == 5 && !player.HintsShown.Contains("floor5_guardian_defeated"))
-        {
-            await ShowFloor5Guardian(player, term);
-            // If the player died, don't continue into the dungeon
-            if (player.HP <= 0) return;
-        }
-
-        // Show NG+ world modifiers on dungeon entry (v0.52.0)
-        ShowNgPlusModifiers(term, StoryProgressionSystem.Instance?.CurrentCycle ?? 1);
-
-        // Mark NPC teammates as engaged so the world sim won't kill them
-        foreach (var mate in teammates)
-        {
-            if (mate is NPC npcMate) npcMate.IsInConversation = true;
-        }
-
+        // Combat uses a snapshot. Keep this visit's roster in sync even if the player flees.
+        var companions = CompanionSystem.Instance;
+        companions.OnCompanionDeath += RemoveFallenCompanion;
         try
         {
+            // Floor 5 Guardian - one-time mini-boss for new players (v0.52.0)
+            if (currentDungeonLevel == 5 && !player.HintsShown.Contains("floor5_guardian_defeated"))
+            {
+                await ShowFloor5Guardian(player, term);
+                // If the player died, don't continue into the dungeon
+                if (player.HP <= 0) return;
+            }
+
+            // Show NG+ world modifiers on dungeon entry (v0.52.0)
+            ShowNgPlusModifiers(term, StoryProgressionSystem.Instance?.CurrentCycle ?? 1);
+
+            // Mark NPC teammates as engaged so the world sim won't kill them
+            foreach (var mate in teammates)
+            {
+                if (mate is NPC npcMate) npcMate.IsInConversation = true;
+            }
+
             // Call base to enter the location loop
             await base.EnterLocation(player, term);
         }
         finally
         {
+            companions.OnCompanionDeath -= RemoveFallenCompanion;
             // 1.3.8 H: leaving the dungeon by any exit (town, death, teleport, rescue, log out, disconnect)
             // brings every waiting ally back, one line each.
             EndVisitWaits();
@@ -718,7 +724,7 @@ public class DungeonLocation : BaseLocation
     /// Gives an early boss-fight milestone before the deeper dungeon challenges.
     /// If the player flees, the guardian will appear again on next visit.
     /// </summary>
-    private async Task ShowFloor5Guardian(Character player, TerminalEmulator term)
+    private async Task ShowFloor5GuardianIntro(Character player, TerminalEmulator term)
     {
         term.ClearScreen();
         term.WriteLine("");
@@ -733,7 +739,14 @@ public class DungeonLocation : BaseLocation
         term.SetColor("gray");
         term.WriteLine("  " + Loc.Get("dungeon.tut.guardian_quote"));
         term.WriteLine("");
+        // This fight can begin before the first dungeon prompt.
+        ShowChangedCombatSplit(player);
         await term.PressAnyKey();
+    }
+
+    private async Task ShowFloor5Guardian(Character player, TerminalEmulator term)
+    {
+        await ShowFloor5GuardianIntro(player, term);
 
         // Generate the guardian as a regular monster scaled for floor 5 (not mini-boss — too hard for support classes)
         var guardian = MonsterGenerator.GenerateMonster(5, isBoss: false, isMiniBoss: false);
@@ -747,6 +760,11 @@ public class DungeonLocation : BaseLocation
         var combatEngine = new CombatEngine(terminal);
         var combatResult = await combatEngine.PlayerVsMonsters(player, new List<Monster> { guardian }, teammates);
         DropFallenGroupedPlayers(); // v1.2 (design item B)
+        await FinishFloor5Guardian(player, term, combatResult);
+    }
+
+    internal async Task FinishFloor5Guardian(Character player, TerminalEmulator term, CombatResult combatResult)
+    {
 
         if (combatResult.Outcome == CombatOutcome.Victory)
         {
@@ -770,6 +788,7 @@ public class DungeonLocation : BaseLocation
             term.SetColor("yellow");
             term.WriteLine(Loc.Get("dungeon.awaken_temple"));
             await Pacing.Wait(2000);
+            await NavigateToLocation(GameLocation.Temple);
             return;
         }
         // If fled, they'll encounter the guardian again next time (no flag set)
@@ -848,7 +867,7 @@ public class DungeonLocation : BaseLocation
             if (sealType.HasValue)
             {
                 term.SetColor("bright_yellow");
-                term.WriteLine(Loc.Get("dungeon.seal_on_floor"));
+                term.WriteLine(Loc.Get("dungeon.seal_on_floor", sealSystem.GetSeal(sealType.Value)!.Name));
                 term.WriteLine(Loc.Get("dungeon.seal_rooms_available", sealRoomCount));
                 term.SetColor("white");
             }
@@ -1017,7 +1036,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_battlefield_5"),
                         "",
-                        Loc.Get("dungeon.story_battlefield_6"),
+                        Loc.Get("dungeon.story_battlefield_6", SevenSealsSystem.Instance.GetSeal(SealType.FirstWar)!.Name),
                         Loc.Get("dungeon.story_battlefield_7")
                     }, "dark_red");
                 StoryProgressionSystem.Instance.SetStoryFlag("knows_about_seals", true);
@@ -1051,7 +1070,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_shrine_6"),
                         "",
-                        Loc.Get("dungeon.story_shrine_7")
+                        Loc.Get("dungeon.story_shrine_7", SevenSealsSystem.Instance.GetSeal(SealType.Corruption)!.Name)
                     }, "dark_magenta");
                 break;
 
@@ -1095,7 +1114,7 @@ public class DungeonLocation : BaseLocation
                         Loc.Get("dungeon.story_prison_5"),
                         Loc.Get("dungeon.story_prison_6"),
                         "",
-                        Loc.Get("dungeon.story_prison_7")
+                        Loc.Get("dungeon.story_prison_7", SevenSealsSystem.Instance.GetSeal(SealType.Imprisonment)!.Name)
                     }, "gray");
                 StoryProgressionSystem.Instance.AdvanceChapter(StoryChapter.TheWhispers);
                 break;
@@ -1113,7 +1132,7 @@ public class DungeonLocation : BaseLocation
                         Loc.Get("dungeon.story_oracle_6"),
                         Loc.Get("dungeon.story_oracle_7"),
                         "",
-                        Loc.Get("dungeon.story_oracle_8")
+                        Loc.Get("dungeon.story_oracle_8", SevenSealsSystem.Instance.GetSeal(SealType.Prophecy)!.Name)
                     }, "bright_cyan");
                 StoryProgressionSystem.Instance.SetStoryFlag("knows_prophecy", true);
 
@@ -1173,7 +1192,7 @@ public class DungeonLocation : BaseLocation
                         "",
                         Loc.Get("dungeon.story_mourning_7"),
                         "",
-                        Loc.Get("dungeon.story_mourning_8")
+                        Loc.Get("dungeon.story_mourning_8", SevenSealsSystem.Instance.GetSeal(SealType.Regret)!.Name)
                     }, "bright_blue");
                 // 1.3.10: Free Terravok is offered in CheckQuestDependentFloorEvents (every entry)
                 break;
@@ -1239,6 +1258,12 @@ public class DungeonLocation : BaseLocation
         }
     }
 
+    internal void RemoveFallenCompanion(CompanionId id, DeathType type)
+    {
+        lock (teammates)
+            teammates.RemoveAll(t => t.IsCompanion && t.CompanionId == id);
+    }
+
     /// <summary>
     /// Add active companions to the party's teammates list for combat
     /// </summary>
@@ -1247,10 +1272,7 @@ public class DungeonLocation : BaseLocation
         var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
         var companionCharacters = companionSystem.GetCompanionsAsCharacters();
 
-        if (companionCharacters.Count == 0)
-            return;
-
-        // Remove any existing companion entries (in case of re-entry)
+        // Clear the previous roster even when the last companion has fallen.
         teammates.RemoveAll(t => t.IsCompanion);
 
         // Add companions to teammates list (with defensive CompanionId dedup)
@@ -1344,7 +1366,7 @@ public class DungeonLocation : BaseLocation
             return;
 
         int restoredCount = 0;
-        int skippedCount = 0;
+        var waitingNames = new List<string>();
         var arrestedNames = new List<string>();
         var deadNames = new List<string>();   // 1.3.2
         var leftNames = new List<string>();   // 1.3.18
@@ -1352,15 +1374,8 @@ public class DungeonLocation : BaseLocation
         var player = GetCurrentPlayer();
         const int maxPartySize = 4;
 
-        foreach (var npcId in savedNPCIds)
+        foreach (var npcId in savedNPCIds.Distinct())
         {
-            // Check party cap before adding
-            if (teammates.Count >= maxPartySize)
-            {
-                skippedCount++;
-                continue;
-            }
-
             var npc = npcSystem.ActiveNPCs?.FirstOrDefault(n => n.ID == npcId && n.IsAlive);
 
             // 1.3.2: a saved ally who is dead stays in the saved party (as before) and rejoins after coming back to
@@ -1393,6 +1408,13 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
+                // A full party explains only the absence of an otherwise available ally.
+                if (teammates.Count >= maxPartySize)
+                {
+                    waitingNames.Add(npc.DisplayName);
+                    continue;
+                }
+
                 LevelMasterLocation.EnsureClassStatsForLevel(npc); // Retroactively fix legacy stat gaps
                 teammates.Add(npc);
                 npc.UpdateLocation("Dungeon");
@@ -1420,7 +1442,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("yellow");
             foreach (var name in arrestedNames)
-                term.WriteLine(Loc.Get("dungeon.teammate_arrested", name));
+                UIHelper.WriteRow(term, Loc.Get("dungeon.teammate_arrested", name));
             term.WriteLine("");
             await Pacing.Wait(1500);
         }
@@ -1431,7 +1453,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("yellow");
             foreach (var name in deadNames)
-                term.WriteLine(Loc.Get("dungeon.teammate_dead", name));
+                UIHelper.WriteRow(term, Loc.Get("dungeon.teammate_dead", name));
             term.WriteLine("");
             await Pacing.Wait(1500);
         }
@@ -1447,10 +1469,11 @@ public class DungeonLocation : BaseLocation
         }
 
         // Notify if some allies couldn't join due to party cap
-        if (skippedCount > 0)
+        if (waitingNames.Count > 0)
         {
             term.SetColor("yellow");
-            term.WriteLine(Loc.Get("dungeon.allies_skipped", skippedCount, maxPartySize));
+            foreach (var name in waitingNames)
+                UIHelper.WriteRow(term, Loc.Get("dungeon.allies_skipped", name, maxPartySize));
             term.WriteLine(Loc.Get("dungeon.use_party_management"));
             term.WriteLine("");
             await Pacing.Wait(1500);
@@ -1747,22 +1770,26 @@ public class DungeonLocation : BaseLocation
         }
     }
 
+    // World reloads replace NPC objects. A legacy NPC with no ID can only match itself.
+    private static object PartyNpcKey(NPC npc) =>
+        string.IsNullOrEmpty(npc.ID) ? npc : $"npc:{npc.ID}";
+
     /// <summary>
     /// Remove duplicate entries from the teammates list.
     /// Uses NPC ID for NPCs, CompanionId for companions, and DisplayName for others.
     /// </summary>
     private void DeduplicateTeammates()
     {
-        var seen = new HashSet<string>();
+        var seen = new HashSet<object>();
         int removed = 0;
 
         for (int i = teammates.Count - 1; i >= 0; i--)
         {
             var t = teammates[i];
-            string key;
+            object key;
 
             if (t is NPC npc)
-                key = $"npc:{npc.ID}";
+                key = PartyNpcKey(npc);
             else if (t.IsCompanion && t.CompanionId.HasValue)
                 key = $"comp:{t.CompanionId.Value}";
             else
@@ -2119,7 +2146,19 @@ public class DungeonLocation : BaseLocation
 
     private async Task HandleGodEncounterResult(BossEncounterResult result, Character player, TerminalEmulator term)
     {
-        if (result == null || !result.Success) return;
+        if (result == null) return;
+        if (!_resolvingAtTemple)
+        {
+            DropFallenGroupedPlayers();
+            if (result.ShouldReturnToTemple)
+            {
+                term.WriteLine(Loc.Get("dungeon.awaken_temple"), "yellow");
+                await Pacing.Wait(2000);
+                await NavigateToLocation(GameLocation.Temple);
+                return;
+            }
+        }
+        if (!result.Success) return;
 
         switch (result.Outcome)
         {
@@ -2636,6 +2675,23 @@ public class DungeonLocation : BaseLocation
             OldGodType.Manwe => null, // Manwe is the creator, no artifact
             _ => null
         };
+    }
+
+    // The prompt follows both a full redraw and a streamed MUD action. Show the final
+    // roster after restoration, fees and group limits, then only changes during this visit.
+    private List<string>? _lastCombatSplit;
+
+    protected override Task<string> GetUserChoice()
+    {
+        ShowChangedCombatSplit(GetCurrentPlayer());
+        return base.GetUserChoice();
+    }
+
+    private void ShowChangedCombatSplit(Character player)
+    {
+        if (player.TeamXPIsExplicit && !player.TeamXPEvenSplit)
+            ShowCombatSplit(player, PresentTeammates(), onlyChanges: true);
+        else _lastCombatSplit = null;
     }
 
     protected override string GetMudPromptName() => Loc.Get("dungeon.mud_prompt", currentDungeonLevel);
@@ -4414,7 +4470,7 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// 1.3.10: the journal rows of the artifact reveal: each artifact not yet held, with the floor of the Old God
+    /// The journal lists each artifact not yet held with the site of the Old God
     /// who gives it (as the wiki lists it), and the Void Key, which comes once the other six are held. Empty
     /// unless the NG+ cycle bonus set knows_artifact_locations or the Artifact Memory unlock is held.
     /// </summary>
@@ -4434,10 +4490,13 @@ public class DungeonLocation : BaseLocation
             }
             var god = gods.Where(g => g.Type != OldGodType.Manwe && g.ArtifactDropped == artifact.Type)
                 .OrderBy(g => g.DungeonFloor).FirstOrDefault();
-            if (god != null) rows.Add(Loc.Get("dungeon.artifact_location_row", artifact.LocName(), god.DungeonFloor));
+            if (god != null) rows.Add(Loc.Get("dungeon.artifact_location_row", artifact.LocName(), GodSite(god.Type, god.DungeonFloor)));
         }
         return rows;
     }
+
+    private static string GodSite(OldGodType god, int floor) =>
+        god == OldGodType.Aurelion ? Loc.Get("temple.room.deep") : Loc.Get("dungeon.floor", floor);
 
     private string GetChapterName(StoryChapter chapter)
     {
@@ -4446,6 +4505,7 @@ public class DungeonLocation : BaseLocation
             StoryChapter.Awakening => Loc.Get("dungeon.chapter_awakening"),
             StoryChapter.FirstBlood => Loc.Get("dungeon.chapter_first_blood"),
             StoryChapter.TheStranger => Loc.Get("dungeon.chapter_stranger"),
+            StoryChapter.TheFirstSeal => Loc.Get("dungeon.chapter_first_seal"),
             StoryChapter.FactionChoice => Loc.Get("dungeon.chapter_faction"),
             StoryChapter.RisingPower => Loc.Get("dungeon.chapter_rising"),
             StoryChapter.TheWhispers => Loc.Get("dungeon.chapter_whispers"),
@@ -4453,7 +4513,7 @@ public class DungeonLocation : BaseLocation
             StoryChapter.GodWar => Loc.Get("dungeon.chapter_god_war"),
             StoryChapter.TheChoice => Loc.Get("dungeon.chapter_choice"),
             StoryChapter.Ascension => Loc.Get("dungeon.chapter_ascension"),
-            StoryChapter.FinalConfrontation => Loc.Get("dungeon.chapter_final"),
+            StoryChapter.TheFinalConfrontation or StoryChapter.FinalConfrontation => Loc.Get("dungeon.chapter_final"),
             StoryChapter.Epilogue => Loc.Get("dungeon.chapter_epilogue"),
             _ => Loc.Get("dungeon.chapter_unknown")
         };
@@ -4643,7 +4703,7 @@ public class DungeonLocation : BaseLocation
                 };
 
                 terminal.SetColor(color);
-                terminal.WriteLine(Loc.Get("dungeon.god_floor_status", floor, godName, statusText));
+                terminal.WriteLine(Loc.Get("dungeon.god_floor_status", GodSite(godType, floor), godName, statusText));
             }
             else
             {
@@ -4659,54 +4719,34 @@ public class DungeonLocation : BaseLocation
 
         WriteSectionHeader(Loc.Get("dungeon.section_stories"), "bright_yellow");
 
-        // Define memorable NPCs and their story counts
-        var npcInfo = new (string id, string name, int totalStages)[]
-        {
-            ("Pip", "Pip the Urchin", 6),
-            ("Marcus", "Marcus the Guard", 5),
-            ("Elena", "Elena the Barmaid", 5),
-            ("Ezra", "Old Ezra the Sage", 5),
-            ("Greta", "Greta the Healer", 6),
-            ("Bartholomew", "Bartholomew the Scholar", 5)
-        };
-
         bool anyProgress = false;
-        foreach (var (id, name, totalStages) in npcInfo)
+        foreach (var (id, npc) in TownNPCStorySystem.MemorableNPCs)
         {
-            if (storySystem.NPCStates.TryGetValue(id, out var state))
-            {
-                int currentStage = state.CurrentStage;
-                bool isComplete = state.IsCompleted;
-                bool isFailed = currentStage == -1;
+            if (!storySystem.NPCStates.TryGetValue(id, out var state)) continue;
 
-                if (currentStage > 0 || isComplete || isFailed)
-                {
-                    anyProgress = true;
-                    if (isComplete)
-                    {
-                        terminal.SetColor("green");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_complete_sr", name));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_complete", name));
-                    }
-                    else if (isFailed)
-                    {
-                        terminal.SetColor("red");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_failed_sr", name));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_failed", name));
-                    }
-                    else
-                    {
-                        terminal.SetColor("yellow");
-                        if (IsScreenReader)
-                            terminal.WriteLine(Loc.Get("dungeon.story_in_progress_sr", name, currentStage, totalStages));
-                        else
-                            terminal.WriteLine(Loc.Get("dungeon.story_in_progress", name, currentStage, totalStages));
-                    }
-                }
+            // Negative stages are alternate endings. Completing stage -1 sets
+            // CurrentStage back to zero, so read the recorded stages themselves.
+            bool failed = state.CompletedStages.Any(stage => stage < 0);
+            int total = npc.StoryStages.Count(stage => stage.StageId >= 0);
+            int completed = npc.StoryStages.Count(stage => stage.StageId >= 0 && state.CompletedStages.Contains(stage.StageId));
+            if (completed == 0 && !failed && !state.IsCompleted) continue;
+
+            anyProgress = true;
+            string name = TownNPCStorySystem.GetLocalizedName(id, npc);
+            if (failed)
+            {
+                terminal.SetColor("red");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_failed_sr" : "dungeon.story_failed", name));
+            }
+            else if (state.IsCompleted || completed == total)
+            {
+                terminal.SetColor("green");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_complete_sr" : "dungeon.story_complete", name));
+            }
+            else
+            {
+                terminal.SetColor("yellow");
+                terminal.WriteLine(Loc.Get(IsScreenReader ? "dungeon.story_in_progress_sr" : "dungeon.story_in_progress", name, completed, total));
             }
         }
 
@@ -5066,7 +5106,7 @@ public class DungeonLocation : BaseLocation
         }
 
         // Companion snarky comment when backtracking into a fully-cleared area
-        if (targetRoom.IsExplored && targetRoom.IsCleared && previousRoomId != null
+        if (!_followingRoute && targetRoom.IsExplored && targetRoom.IsCleared && previousRoomId != null
             && IsDirectionFullyCleared(targetRoomId, previousRoomId))
         {
             await TryCompanionBacktrackComment();
@@ -5201,7 +5241,7 @@ public class DungeonLocation : BaseLocation
             if (teammates.Count > 0 && Random.Shared.Next(100) < 15)
             {
                 var companionChars = PresentTeammates().Where(t =>
-                    t is not NPC && Enum.TryParse<CompanionId>(t.Name2 ?? t.DisplayName, out _)).ToList();
+                    t.IsCompanion && t.IsAlive && t.CompanionId.HasValue).ToList();
                 if (companionChars.Count == 0)
                 {
                     // Try by companion system active companions (1.3.8 H: not one waiting elsewhere)
@@ -5222,7 +5262,7 @@ public class DungeonLocation : BaseLocation
                 else
                 {
                     var pick = companionChars[Random.Shared.Next(companionChars.Count)];
-                    if (Enum.TryParse<CompanionId>(pick.Name2 ?? pick.DisplayName, out var cId))
+                    if (pick.CompanionId is CompanionId cId)
                     {
                         var comment = CompanionSystem.GetCompanionIdleComment(cId, currentDungeonLevel, GetCurrentPlayer(), false);
                         if (comment != null)
@@ -6166,7 +6206,9 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_2"), "bright_red");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_3"), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_4"), "red");
+                terminal.WriteLine(godState?.HasBeenEncountered == true
+                    ? Loc.Get("dungeon.god_return_maelketh")
+                    : Loc.Get("dungeon.god_intro_maelketh_4"), "red");
                 break;
 
             case OldGodType.Veloura:
@@ -7571,17 +7613,7 @@ public class DungeonLocation : BaseLocation
         if (player.MurderWeight >= 6f) restEfficiency = 0.50f;
         else if (player.MurderWeight >= 3f) restEfficiency = 0.75f;
 
-        // Heal 25% of max HP (reduced by murder weight)
-        long healAmount = (long)(player.MaxHP / 4 * restEfficiency);
-        player.HP = Math.Min(player.MaxHP, player.HP + healAmount);
-
-        // Recover 25% of max Mana
-        long manaAmount = (long)(player.MaxMana / 4 * restEfficiency);
-        player.Mana = Math.Min(player.MaxMana, player.Mana + manaAmount);
-
-        // Recover 25% of max Combat Stamina
-        long staminaAmount = (long)(player.MaxCombatStamina / 4 * restEfficiency);
-        player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + staminaAmount);
+        var (healAmount, manaAmount, staminaAmount) = DungeonRecovery.Rest(player, sanctuary: false, efficiency: restEfficiency);
 
         terminal.WriteLine(Loc.Get("dungeon.recover_hp", healAmount));
         if (manaAmount > 0)
@@ -7598,13 +7630,7 @@ public class DungeonLocation : BaseLocation
             {
                 if (mate == null || !mate.IsAlive) continue;
 
-                long mateHeal = mate.MaxHP / 4;
-                long mateMana = mate.MaxMana / 4;
-                long mateSta = mate.MaxCombatStamina / 4;
-
-                mate.HP = Math.Min(mate.MaxHP, mate.HP + mateHeal);
-                mate.Mana = Math.Min(mate.MaxMana, mate.Mana + mateMana);
-                mate.CurrentCombatStamina = Math.Min(mate.MaxCombatStamina, mate.CurrentCombatStamina + mateSta);
+                var (mateHeal, mateMana, mateSta) = DungeonRecovery.Rest(mate, sanctuary: false);
                 GmcpBridge.EmitVitalsToFollower(mate);   // 1.3.9: a grouped player's own client sees the rest
 
                 if (mate.IsGroupedPlayer)
@@ -7612,14 +7638,17 @@ public class DungeonLocation : BaseLocation
                     var session = GroupSystem.GetSession(mate.GroupPlayerUsername ?? "");
                     if (session != null)
                     {
+                        var lang = session.Context?.Language ?? "en";
                         var sb = new System.Text.StringBuilder();
-                        sb.AppendLine("\u001b[32m  The group makes camp in a defensible position...\u001b[0m");
-                        sb.AppendLine($"\u001b[32m  You recover {mateHeal:N0} hit points.\u001b[0m");
+                        sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.make_camp")}\u001b[0m");
+                        sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_hp", mateHeal)}\u001b[0m");
                         if (mateMana > 0)
-                            sb.AppendLine($"\u001b[32m  You recover {mateMana:N0} mana.\u001b[0m");
+                            sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_mana", mateMana)}\u001b[0m");
                         if (mateSta > 0)
-                            sb.AppendLine($"\u001b[32m  You recover {mateSta:N0} stamina.\u001b[0m");
-                        sb.Append($"\u001b[36m  HP: {mate.HP}/{mate.MaxHP}  MP: {mate.Mana}/{mate.MaxMana}  ST: {mate.CurrentCombatStamina}/{mate.MaxCombatStamina}\u001b[0m");
+                            sb.AppendLine($"\u001b[32m  {Loc.GetIn(lang, "dungeon.recover_stamina", mateSta)}\u001b[0m");
+                        sb.Append($"\u001b[36m  {Loc.GetIn(lang, "dungeon.hp_label")}: {mate.HP}/{mate.MaxHP}  " +
+                            $"{Loc.GetIn(lang, "dungeon.mp_label")}: {mate.Mana}/{mate.MaxMana}  " +
+                            $"{Loc.GetIn(lang, "stats.sta")}: {mate.CurrentCombatStamina}/{mate.MaxCombatStamina}\u001b[0m");
                         session.EnqueueMessage(sb.ToString());
                     }
                 }
@@ -8669,15 +8698,15 @@ public class DungeonLocation : BaseLocation
                     return;
                 }
 
-                if (result.Victory)
+                if (result.Outcome == CombatOutcome.Victory && currentPlayer.IsAlive && !result.IsPermadeath)
                 {
                     // Boss-level rewards - roughly 3x normal monster
                     terminal.SetColor("green");
-                    terminal.WriteLine(Loc.Get("dungeon.portal_guardian_crystal"));
                     long bonusGold = (long)(Math.Pow(currentDungeonLevel, 1.5) * 36);
                     long bonusXp = TeamHQBonus.ApplyXP(currentPlayer, (long)(Math.Pow(currentDungeonLevel, 1.5) * 45)); // v1.1.11: Team HQ Training
                     currentPlayer.Gold += bonusGold;
                     currentPlayer.Experience += bonusXp;
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.portal_guardian_crystal", bonusGold, bonusXp));
                 }
             }
         }
@@ -8788,7 +8817,7 @@ public class DungeonLocation : BaseLocation
             duelistMonster.IsProperName = true;
             duelistMonster.CanSpeak = true;
 
-            var combatEngine = new CombatEngine(terminal);
+            var combatEngine = new CombatEngine(terminal) { DuelResult = CombatEngine.NpcDuelResult.Yield };
             var result = await combatEngine.PlayerVsMonster(currentPlayer, duelistMonster, null);
 
             // Check if player should return to temple after resurrection
@@ -8804,7 +8833,7 @@ public class DungeonLocation : BaseLocation
             duelist.TimesEncountered++;
             duelist.Level = Math.Max(duelist.Level, currentPlayer.Level); // Duelist keeps up
 
-            if (result.Victory)
+            if (result.Outcome == CombatOutcome.Victory)
             {
                 duelist.PlayerWins++;
                 terminal.SetColor("green");
@@ -8930,7 +8959,7 @@ public class DungeonLocation : BaseLocation
             }
 
             duelist.TimesEncountered++;
-            if (result.Victory)
+            if (result.Outcome == CombatOutcome.Victory)
             {
                 duelist.PlayerWins++;
                 terminal.SetColor("yellow");
@@ -9818,11 +9847,11 @@ public class DungeonLocation : BaseLocation
                 {
                     terminal.SetColor("bright_magenta");
                     terminal.WriteLine(Loc.Get("quest.lyris_shrine.personal_quest", lyris.LocQuestName));
-                    UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocQuestDescription}\"");
+                    UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocQuestInvitation}\"");
                     terminal.WriteLine("");
                 }
                 terminal.SetColor("cyan");
-                terminal.WriteLine($"\"{lyris.DialogueHints[2]}\"");
+                UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocDialogueHint(2)}\"");
                 terminal.WriteLine("");
 
                 // v1.1.15: yesno-convert-a, strict (Y/N)
@@ -9987,7 +10016,6 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine("");
 
         terminal.WriteLine(Loc.Get("dungeon.ghost_appears"), "cyan");
-        terminal.WriteLine(Loc.Get("dungeon.ghost_greeting"), "yellow");
         terminal.WriteLine(Loc.Get("dungeon.ghost_dice"), "gray");
         terminal.WriteLine("");
 
@@ -9995,9 +10023,9 @@ public class DungeonLocation : BaseLocation
         long minBet = 100;
         long maxBet = currentPlayer.Gold / 2;
 
-        if (currentPlayer.Gold < minBet)
+        if (maxBet < minBet)
         {
-            terminal.WriteLine(Loc.Get("dungeon.ghost_no_gold"), "yellow");
+            terminal.WriteLine(Loc.Get("dungeon.ghost_no_gold", minBet * 2), "yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_fades_disappointed"), "gray");
             await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
             return;
@@ -10006,9 +10034,11 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.ghost_place_bet", minBet, maxBet), "yellow");
         var betStr = await terminal.GetInput(Loc.Get("dungeon.ghost_bet_prompt"));
 
-        if (!long.TryParse(betStr, out long bet) || bet < minBet || bet > maxBet)
+        bool parsed = long.TryParse(betStr, out long bet);
+        if (!parsed || bet < minBet || bet > maxBet)
         {
-            terminal.WriteLine(Loc.Get("dungeon.ghost_coward"), "yellow");
+            if (!parsed || bet != 0)
+                terminal.WriteLine(Loc.Get("dungeon.ghost_invalid_bet"), "yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_fades"), "gray");
             await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
             return;
@@ -10045,7 +10075,6 @@ public class DungeonLocation : BaseLocation
         {
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_tie"));
-            terminal.WriteLine(Loc.Get("dungeon.ghost_tie_msg"), "yellow");
         }
 
         terminal.WriteLine(Loc.Get("dungeon.ghost_fades_shadows"), "gray");
@@ -10938,7 +10967,9 @@ public class DungeonLocation : BaseLocation
         var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
         bool hasAnyCompanions = companionSystem?.GetRecruitedCompanions()?.Any() == true;
 
-        if (!hasTeam && !hasSpouse && !hasAnyCompanions && teammates.Count == 0)
+        // An empty party can still have saved slot percentages to review or clear.
+        bool customSplit = player.TeamXPIsExplicit && !player.TeamXPEvenSplit;
+        if (!hasTeam && !hasSpouse && !hasAnyCompanions && teammates.Count == 0 && !customSplit)
         {
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("dungeon.no_one_to_bring"));
@@ -10984,11 +11015,15 @@ public class DungeonLocation : BaseLocation
         // onto a dungeon party — producing the contradictory state where the
         // Castle prison list and another player's active dungeon party both
         // showed the same NPC.
+        // A world reload may replace the active NPC but the party keeps its wounded original.
+        HashSet<object> listedNpcs;
+        lock (teammates)
+            listedNpcs = teammates.OfType<NPC>().Select(PartyNpcKey).ToHashSet();
         var npcTeammates = new List<NPC>();
         if (!string.IsNullOrEmpty(player.Team))
         {
             npcTeammates = UsurperRemake.Systems.NPCSpawnSystem.Instance.ActiveNPCs
-                .Where(n => n.Team == player.Team && n.IsAlive && n.DaysInPrison == 0 && !teammates.Contains(n))
+                .Where(n => n.Team == player.Team && n.IsAlive && n.DaysInPrison == 0 && listedNpcs.Add(PartyNpcKey(n)))
                 .ToList();
         }
 
@@ -11004,7 +11039,7 @@ public class DungeonLocation : BaseLocation
             {
                 var resolvedSpouse = UsurperRemake.Systems.NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
                 if (resolvedSpouse != null && resolvedSpouse.IsAlive && !resolvedSpouse.IsDead && resolvedSpouse.DaysInPrison == 0
-                    && !teammates.Contains(resolvedSpouse) && !npcTeammates.Contains(resolvedSpouse))
+                    && listedNpcs.Add(PartyNpcKey(resolvedSpouse)))
                 {
                     spouseNpc = resolvedSpouse;
                     npcTeammates.Insert(0, spouseNpc); // Spouse first in list
@@ -11020,7 +11055,7 @@ public class DungeonLocation : BaseLocation
             {
                 var loverNpc = UsurperRemake.Systems.NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
                 if (loverNpc != null && loverNpc.IsAlive && !loverNpc.IsDead && loverNpc.DaysInPrison == 0
-                    && !teammates.Contains(loverNpc) && !npcTeammates.Contains(loverNpc))
+                    && listedNpcs.Add(PartyNpcKey(loverNpc)))
                 {
                     npcTeammates.Add(loverNpc);
                 }
@@ -11134,14 +11169,14 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine($"] {Loc.Get("dungeon.skills_member_option")}");
         }
-        // XP distribution percentages (only count non-grouped, non-echo teammates)
-        int xpEligibleCount = teammates.Count(t => t != null && !t.IsGroupedPlayer && !t.IsEcho);
-        int totalPct = CombatEngine.ResolveTeamXPShares(player, teammates).Take(1 + xpEligibleCount).Sum();
+        // Match the editor's allocation, including saved percentages on vacant slots.
+        int totalPct = customSplit ? player.TeamXPPercent.Sum() : 100;
         terminal.Write("  [");
         terminal.SetColor("bright_yellow");
         terminal.Write("X");
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("dungeon.xp_distribution_pct", totalPct));
+        if (customSplit) ShowCombatSplit(player, PresentTeammates());
         terminal.Write("  [");
         terminal.SetColor("bright_yellow");
         terminal.Write("B");
@@ -12139,6 +12174,11 @@ public class DungeonLocation : BaseLocation
         if (int.TryParse(input, out int index) && index >= 1 && index <= available.Count)
         {
             var npc = available[index - 1];
+            bool AlreadyJoined() => teammates.OfType<NPC>().Select(PartyNpcKey).Contains(PartyNpcKey(npc));
+            lock (teammates)
+            {
+                if (AlreadyJoined()) return;
+            }
 
             // Check for dungeon entry fee for overleveled NPCs
             var balanceSystem = UsurperRemake.Systems.TeamBalanceSystem.Instance;
@@ -12173,21 +12213,24 @@ public class DungeonLocation : BaseLocation
                     await Pacing.Wait(1500);
                     return;
                 }
-
-                // Deduct fee
-                player.Gold -= fee;
-                terminal.SetColor("green");
-                terminal.WriteLine(Loc.Get("dungeon.paid_fee", fee));
             }
 
             // v1.2.8 (H3): an NPC that is not on the team comes under the ward by joining the party; told once,
             // here at the joining (asked before it is in the party, so a team member gets no second row)
             bool wardedBeforeJoining = WardSystem.IsWarded(npc);
 
-            // Defensive duplicate check by NPC ID before adding
-            if (!teammates.Any(t => t is NPC existingNpc && existingNpc.ID == npc.ID))
+            // The roster can change while the fee confirmation is on screen.
+            lock (teammates)
             {
+                if (AlreadyJoined()) return;
                 teammates.Add(npc);
+                player.Gold -= fee;
+            }
+
+            if (fee > 0)
+            {
+                terminal.SetColor("green");
+                terminal.WriteLine(Loc.Get("dungeon.paid_fee", fee));
             }
 
             // Move NPC to dungeon
@@ -12205,16 +12248,20 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(WardSystem.PartyJoinRow(npc.DisplayName));   // v1.2.8 (H3)
             }
 
-            // Show XP penalty warning if applicable
-            float xpMult = balanceSystem.CalculateXPMultiplier(player, teammates);
+            // Show the new ally's share for the party that would fight now.
+            var present = PresentTeammates();
+            int slot = CombatEngine.TeamXPSlotOwners(present).TakeWhile(t => t != npc).Count() + 1;
+            int share = CombatEngine.ResolveTeamXPShares(player, present).ElementAtOrDefault(slot);
+            terminal.WriteLine(Loc.Get("dungeon.ally_xp_share", npc.DisplayName, share), "cyan");
+
+            float xpMult = balanceSystem.CalculateXPMultiplier(player, present);
             if (xpMult < 1.0f)
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine(Loc.Get("dungeon.xp_penalty_warning", (int)(xpMult * 100)));
             }
-            else
+            else if (CombatEngine.QualifiesForTeamBonus(present))
             {
-                // 15% team XP/gold bonus for having teammates
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("dungeon.team_bonus"));
             }
@@ -12311,14 +12358,43 @@ public class DungeonLocation : BaseLocation
         await Pacing.Wait(1500);
     }
 
+    private void ShowCombatSplit(Character player, List<Character> present, bool onlyChanges = false)
+    {
+        var shares = CombatEngine.ResolveTeamXPShares(player, present);
+        var names = CombatEngine.TeamXPSlotOwners(present).Select(t => t.DisplayName).Prepend(Loc.Get("dungeon.xp_you"));
+        var lines = new List<string>();
+        string line = Loc.Get("dungeon.xp_now");
+        int slot = 0;
+        foreach (var name in names)
+        {
+            // Keep the name and its percentage together when wrapping a full party.
+            string item = Loc.Get("dungeon.xp_now_slot", slot, TextWidth.Truncate(name, 64), shares.ElementAtOrDefault(slot));
+            if (TextWidth.Width(line) + 2 + TextWidth.Width(item) > UIHelper.WrapWidth)
+            {
+                lines.Add(line);
+                line = item;
+            }
+            else line += "  " + item;
+            slot++;
+        }
+        lines.Add(line);
+        if (player.TeamXPPercent.Sum() > 100) lines.Add(Loc.Get("dungeon.xp_overallocated"));
+        if (onlyChanges)
+        {
+            if (_lastCombatSplit != null && _lastCombatSplit.SequenceEqual(lines)) return;
+            _lastCombatSplit = lines;
+        }
+        foreach (var row in lines) terminal.WriteLine(row, "bright_cyan");
+    }
+
     private async Task ShowXPDistributionMenu()
     {
         var player = GetCurrentPlayer();
 
         while (true)
         {
-            // Build list of XP-eligible teammates (skip grouped players and echoes — they have their own XP)
-            var xpTeammates = teammates.Where(t => t != null && !t.IsGroupedPlayer && !t.IsEcho).ToList();
+            var present = PresentTeammates();
+            var xpTeammates = CombatEngine.TeamXPSlotOwners(present).ToList();
 
             // v1.0.4: even mode shows the even split over the party (a dead member's share is
             // redistributed at combat time, see ResolveTeamXPShares); custom mode shows the
@@ -12332,7 +12408,7 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine("");
 
             // Show grouped players note if any
-            int groupedCount = teammates.Count(t => t != null && t.IsGroupedPlayer);
+            int groupedCount = present.Count(t => t.IsGroupedPlayer);
             if (groupedCount > 0)
             {
                 terminal.SetColor("gray");
@@ -12342,7 +12418,7 @@ public class DungeonLocation : BaseLocation
 
             // Show current party with percentages
             terminal.SetColor("white");
-            terminal.WriteLine(Loc.Get("dungeon.current_party_xp"));
+            terminal.WriteLine(Loc.Get(evenMode ? "dungeon.current_party_xp" : "dungeon.xp_saved_slots"));
 
             // Slot 0 — Player
             terminal.SetColor("bright_white");
@@ -12352,7 +12428,7 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine($": {shown[0],3}%");
 
             // Slots 1-4 — XP-eligible teammates only
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < TeamXPConfig.MaxTeamSlots - 1; i++)
             {
                 int slotIndex = i + 1;
                 int pct = slotIndex < shown.Length ? shown[slotIndex] : 0;
@@ -12364,7 +12440,7 @@ public class DungeonLocation : BaseLocation
                         ? "  " + Loc.Get("dungeon.xp_label_companion", slotIndex, tm.DisplayName, tm.Level)
                         : "  " + Loc.Get("dungeon.xp_label_npc", slotIndex, tm.DisplayName, tm.Level, tm.ClassName);
                     terminal.SetColor("cyan");
-                    terminal.Write(TextWidth.PadRight(tmLabel, 40));
+                    terminal.Write(TextWidth.PadRight(TextWidth.Truncate(tmLabel, UIHelper.WrapWidth - 6), 40));
                     terminal.SetColor("bright_green");
                     terminal.WriteLine($": {pct,3}%");
                 }
@@ -12377,9 +12453,8 @@ public class DungeonLocation : BaseLocation
                 }
             }
 
-            // Total across occupied slots
-            int occupiedSlots = 1 + xpTeammates.Count;
-            int total = shown.Take(Math.Min(occupiedSlots, shown.Length)).Sum();
+            // Vacated shares are still paid via redistribution and still count toward 100%.
+            int total = shown.Sum();
             terminal.SetColor("white");
             terminal.Write("".PadRight(40));
             string totalColor = total > 100 ? "red" : total == 100 ? "bright_green" : "yellow";
@@ -12397,6 +12472,7 @@ public class DungeonLocation : BaseLocation
             string autoRedistStatus = currentPlayer.AutoRedistributeXP ? Loc.Get("ui.on") : Loc.Get("ui.off");
             terminal.WriteLine($"  {Loc.Get("dungeon.xp_auto_redist", autoRedistStatus)}");
             terminal.WriteLine($"  {Loc.Get(evenMode ? "dungeon.xp_mode_even" : "dungeon.xp_mode_custom")}");
+            if (!evenMode) ShowCombatSplit(player, present);
             terminal.WriteLine("");
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("dungeon.xp_adjust_prompt"));
@@ -12430,8 +12506,9 @@ public class DungeonLocation : BaseLocation
             }
             else if (int.TryParse(input, out int slot) && slot >= 0 && slot < TeamXPConfig.MaxTeamSlots)
             {
-                // Check if slot is occupied (slot 0 = player, 1-4 = xpTeammates)
-                if (slot > xpTeammates.Count)
+                // An empty slot with a saved share can be reduced or cleared.
+                bool vacant = slot > xpTeammates.Count;
+                if (slot >= shown.Length || (vacant && shown[slot] == 0))
                 {
                     terminal.SetColor("red");
                     terminal.WriteLine(Loc.Get("dungeon.xp_slot_empty"));
@@ -12441,16 +12518,10 @@ public class DungeonLocation : BaseLocation
 
                 string slotName = slot == 0 ? Loc.Get("dungeon.xp_you") : (slot <= xpTeammates.Count ? xpTeammates[slot - 1].DisplayName : Loc.Get("dungeon.xp_empty_name"));
 
-                // v1.0.4: editing a slot means custom numbers. Start from what the player was
-                // looking at (the party split), so the other slots keep the values shown on
-                // screen and a currently-dead teammate keeps their share for when they revive.
-                if (evenMode)
-                    Array.Copy(partyEven, player.TeamXPPercent, Math.Min(partyEven.Length, player.TeamXPPercent.Length));
-
-                // Calculate how much room is left (excluding this slot's current value)
-                int currentSlotPct = player.TeamXPPercent[slot];
-                int otherSlotsTotal = player.TeamXPPercent.Take(Math.Min(occupiedSlots, player.TeamXPPercent.Length)).Sum() - currentSlotPct;
-                int maxAllowed = 100 - otherSlotsTotal;
+                int currentSlotPct = shown[slot];
+                int otherSlotsTotal = total - currentSlotPct;
+                int maxAllowed = Math.Max(0, 100 - otherSlotsTotal);
+                if (vacant) maxAllowed = Math.Min(maxAllowed, currentSlotPct);
 
                 terminal.SetColor("cyan");
                 var pctInput = await terminal.GetInput(Loc.Get("dungeon.xp_set_prompt", slotName, maxAllowed, currentSlotPct));
@@ -12464,14 +12535,22 @@ public class DungeonLocation : BaseLocation
                         terminal.WriteLine(Loc.Get("dungeon.xp_min_self"));
                         await Pacing.Wait(2000);
                     }
+                    else if (vacant && newPct > currentSlotPct)
+                    {
+                        terminal.WriteLine(Loc.Get("dungeon.xp_slot_empty"), "red");
+                        await Pacing.Wait(1500);
+                    }
                     else if (newPct > maxAllowed)
                     {
                         terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("dungeon.xp_total_exceeded", otherSlotsTotal + newPct));
+                        terminal.WriteLine(Loc.Get("dungeon.xp_total_exceeded", (long)otherSlotsTotal + newPct));
                         await Pacing.Wait(2000);
                     }
                     else
                     {
+                        // Seed a custom split from the displayed party only on a valid edit.
+                        if (evenMode)
+                            Array.Copy(partyEven, player.TeamXPPercent, Math.Min(partyEven.Length, player.TeamXPPercent.Length));
                         player.TeamXPPercent[slot] = newPct;
                         player.TeamXPIsExplicit = true;  // v0.57.2: player touched the UI — honor going forward
                         player.TeamXPEvenSplit = false;  // v1.0.4: custom numbers from here on
@@ -13566,7 +13645,6 @@ public class DungeonLocation : BaseLocation
         }
 
         int potionsAvailable = (int)player.Healing;
-        int potionsToUse = Math.Min(totalPotionsNeeded, potionsAvailable);
 
         terminal.WriteLine("");
         terminal.SetColor("bright_cyan");
@@ -13588,7 +13666,7 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("darkgray");
         terminal.Write("] ");
         terminal.SetColor("white");
-        terminal.WriteLine(Loc.Get("dungeon.yes_heal_party", potionsToUse));
+        terminal.WriteLine(Loc.Get("dungeon.yes_heal_party", potionsAvailable));
         terminal.SetColor("darkgray");
         terminal.Write("[");
         terminal.SetColor("bright_yellow");
@@ -14422,6 +14500,7 @@ public class DungeonLocation : BaseLocation
         string? bossRoomId = null;
         string? nearestUnexploredId = null;
         string? nearestUnclearedId = null;
+        string? outpostId = null;
 
         // BFS order guarantees nearest first, so iterate parentMap keys in insertion order
         foreach (var roomId in bfsVisited)
@@ -14438,6 +14517,9 @@ public class DungeonLocation : BaseLocation
                 nearestUnexploredId = roomId;
             if (nearestUnclearedId == null && room.IsExplored && !room.IsCleared && room.HasMonsters)
                 nearestUnclearedId = roomId;
+            if (outpostId == null && room.IsExplored && room.HasEvent && !room.EventCompleted
+                && room.EventType == DungeonEventType.Settlement)
+                outpostId = roomId;
         }
 
         // Menu
@@ -14450,10 +14532,13 @@ public class DungeonLocation : BaseLocation
             options.Add(("S", Loc.Get("dungeon.nav_stairs"), stairsRoomId));
         if (bossRoomId != null)
             options.Add(("B", Loc.Get("dungeon.nav_boss"), bossRoomId));
+        if (outpostId != null)
+            options.Add(("O", Loc.Get("dungeon.nav_outpost"), outpostId));
 
         if (options.Count == 0)
         {
-            terminal.WriteLine(Loc.Get("dungeon.no_known_destinations"), "gray");
+            bool finished = explored == total && cleared == total && currentFloor.BossDefeated;
+            terminal.WriteLine(Loc.Get(finished ? "dungeon.floor_cleared" : "dungeon.no_known_destinations"), "gray");
             terminal.WriteLine("");
             await terminal.PressAnyKey();
             return;
@@ -14465,9 +14550,10 @@ public class DungeonLocation : BaseLocation
             var path = BuildDirectionPath(opt.targetId!, startId, parentMap);
             var room = currentFloor.Rooms.FirstOrDefault(r => r.Id == opt.targetId);
             string roomName = room?.Name ?? "unknown";
-            string dist = path != null ? Loc.Get("dungeon.nav_rooms_away", path.Count) : "?";
-            terminal.Write($"  [{opt.key}] {opt.label}", "bright_cyan");
-            terminal.WriteLine($" - {roomName}, {dist}", "gray");
+            string dist = path != null
+                ? Loc.Get(path.Count == 1 ? "dungeon.nav_room_away" : "dungeon.nav_rooms_away", path.Count)
+                : "?";
+            UIHelper.WriteRow(terminal, $"  [{opt.key}] {opt.label} - {roomName}, {dist}", "bright_cyan");
         }
         terminal.WriteLine($"  [{Loc.Get("dungeon.enter_key")}] {Loc.Get("dungeon.return_to_dungeon")}", "gray");
         terminal.WriteLine("");
@@ -14483,7 +14569,9 @@ public class DungeonLocation : BaseLocation
                 long startHP = currentPlayer.HP;
                 foreach (var roomId in roomIdPath)
                 {
-                    await MoveToRoom(roomId);
+                    _followingRoute = true;
+                    try { await MoveToRoom(roomId); }
+                    finally { _followingRoute = false; }
                     // MoveToRoom handles traps, events, combat — stop if anything happened
                     if (currentPlayer.HP <= 0) break;
                     if (currentPlayer.HP < startHP) break;
@@ -14582,7 +14670,25 @@ public class DungeonLocation : BaseLocation
         return true;
     }
 
-    private static readonly Random _companionCommentRng = new();
+    private bool _followingRoute;
+    private Random _companionCommentRng = Random.Shared;
+    private string? _lastNavigationLine;
+
+    private Character? NavigationSpeaker()
+    {
+        var speakers = PresentTeammates().Where(t => t.IsAlive && !t.IsGroupedPlayer && !t.IsEcho
+            && (t.IsCompanion || t is NPC)).ToList();
+        return speakers.Count == 0 ? null : speakers[_companionCommentRng.Next(speakers.Count)];
+    }
+
+    private string NavigationLineKey(string prefix, int count)
+    {
+        int index = _companionCommentRng.Next(count);
+        if (_lastNavigationLine == $"{prefix}.{index}")
+            index = (index + 1) % count;
+        _lastNavigationLine = $"{prefix}.{index}";
+        return _lastNavigationLine;
+    }
 
     /// <summary>
     /// After clearing a room, a companion may suggest which direction to go next.
@@ -14590,7 +14696,7 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private async Task TryCompanionNavigationComment(DungeonRoom clearedRoom)
     {
-        if (teammates.Count == 0 || currentFloor == null) return;
+        if (_followingRoute || teammates.Count == 0 || currentFloor == null) return;
         if (_companionCommentRng.Next(100) >= 40) return; // 40% chance
 
         // Find an uncleared or unexplored exit to suggest
@@ -14606,10 +14712,8 @@ public class DungeonLocation : BaseLocation
 
         string dir = Loc.Get($"companion.dir.{suggestDir.Value.ToString().ToLower()}");
 
-        // Pick a companion to speak (1.3.8 H: one with the party)
-        var present = PresentTeammates();
-        if (present.Count == 0) return;
-        var speaker = present[_companionCommentRng.Next(present.Count)];
+        var speaker = NavigationSpeaker();
+        if (speaker == null) return;
         string name = speaker.DisplayName ?? speaker.Name2 ?? Loc.Get("companion.generic_name");
 
         // Personality-based lines (localized; {0} = localized direction)
@@ -14621,7 +14725,7 @@ public class DungeonLocation : BaseLocation
             CompanionId.Mira => ("companion.nav.mira", 3),
             _ => ("companion.nav.generic", 3),
         };
-        string line = Loc.Get($"{navPrefix}.{_companionCommentRng.Next(navCount)}", dir);
+        string line = Loc.Get(NavigationLineKey(navPrefix, navCount), dir);
         terminal.SetColor("cyan");
         terminal.WriteLine($"{name}: \"{line}\"");
         await Pacing.Wait(800);
@@ -14636,9 +14740,8 @@ public class DungeonLocation : BaseLocation
         if (teammates.Count == 0) return;
         if (_companionCommentRng.Next(100) >= 30) return; // 30% chance
 
-        var present = PresentTeammates();   // 1.3.8 H: one with the party
-        if (present.Count == 0) return;
-        var speaker = present[_companionCommentRng.Next(present.Count)];
+        var speaker = NavigationSpeaker();
+        if (speaker == null) return;
         string name = speaker.DisplayName ?? speaker.Name2 ?? Loc.Get("companion.generic_name");
 
         var (btPrefix, btCount) = speaker.CompanionId switch
@@ -14649,7 +14752,7 @@ public class DungeonLocation : BaseLocation
             CompanionId.Mira => ("companion.backtrack.mira", 3),
             _ => ("companion.backtrack.generic", 3),
         };
-        string line = Loc.Get($"{btPrefix}.{_companionCommentRng.Next(btCount)}");
+        string line = Loc.Get(NavigationLineKey(btPrefix, btCount));
         terminal.SetColor("cyan");
         terminal.WriteLine($"{name}: \"{line}\"");
         await Pacing.Wait(1000);
@@ -15152,7 +15255,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.rival_mine"), "yellow");
                 terminal.WriteLine("");
 
-                var rivalChoice = await terminal.GetInput(Loc.Get("dungeon.rival_fight_prompt"));
+                long bribe = currentDungeonLevel * 200L;
+                var rivalChoice = await terminal.GetInput(Loc.Get("dungeon.rival_fight_prompt", bribe));
                 if (rivalChoice.ToUpper() == "F")
                 {
                     int rivalLevel = Math.Max(1, currentDungeonLevel);
@@ -15184,7 +15288,6 @@ public class DungeonLocation : BaseLocation
                 }
                 else if (rivalChoice.ToUpper() == "N")
                 {
-                    long bribe = currentDungeonLevel * 200;
                     if (player.Gold >= bribe)
                     {
                         player.Gold -= bribe;
@@ -15952,6 +16055,8 @@ public class DungeonLocation : BaseLocation
                     ApplySettlementPurchase(player, item.id);
                     terminal.SetColor("green");
                     terminal.WriteLine(Loc.Get("dungeon.settlement_purchased", item.name));
+                    if (item.id == "antidote")
+                        terminal.WriteLine(Loc.Get("healer.current_antidotes", player.Antidotes, player.MaxAntidotes));
                     terminal.SetColor("gray");
                     terminal.WriteLine(Loc.Get("church.blood_gold_cost", item.cost));
                     await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
@@ -16137,17 +16242,10 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine(Loc.Get("dungeon.sanctuary_camp"), "green");
 
             // Sanctuary provides better recovery - 33% of max stats
-            long healAmount = player.MaxHP / 3;
-            player.HP = Math.Min(player.MaxHP, player.HP + healAmount);
+            var (healAmount, manaAmount, staminaAmount) = DungeonRecovery.Rest(player, sanctuary: true);
             terminal.WriteLine(Loc.Get("dungeon.sanctuary_hp", healAmount));
-
-            long manaAmount = player.MaxMana / 3;
-            player.Mana = Math.Min(player.MaxMana, player.Mana + manaAmount);
             if (manaAmount > 0)
                 terminal.WriteLine(Loc.Get("dungeon.sanctuary_mana", manaAmount));
-
-            long staminaAmount = player.MaxCombatStamina / 3;
-            player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + staminaAmount);
             if (staminaAmount > 0)
                 terminal.WriteLine(Loc.Get("dungeon.sanctuary_stamina", staminaAmount));
 
@@ -16187,12 +16285,7 @@ public class DungeonLocation : BaseLocation
                 {
                     if (mate == null || !mate.IsAlive) continue;
 
-                    long mateHeal = mate.MaxHP / 3;
-                    mate.HP = Math.Min(mate.MaxHP, mate.HP + mateHeal);
-                    long mateMana = mate.MaxMana / 3;
-                    mate.Mana = Math.Min(mate.MaxMana, mate.Mana + mateMana);
-                    long mateSta = mate.MaxCombatStamina / 3;
-                    mate.CurrentCombatStamina = Math.Min(mate.MaxCombatStamina, mate.CurrentCombatStamina + mateSta);
+                    var (mateHeal, mateMana, mateSta) = DungeonRecovery.Rest(mate, sanctuary: true);
                     if (mate.Poison > 0) { mate.Poison = 0; mate.PoisonTurns = 0; }
                     anyTeammateHealed = true;
                     GmcpBridge.EmitVitalsToFollower(mate);   // 1.3.9: a grouped player's own client sees the rest
@@ -16897,10 +16990,12 @@ public class DungeonLocation : BaseLocation
             player.Statistics.RecordSecretFound();
 
             // v1.1.15: every grouped player who fought and is standing at the end gets the chamber
-            // cleared in their own floor state and the victory reward once (the boss monster pays
-            // nothing on the kill)
-            foreach (var mate in groupedAtStart.Where(m => m != null && m.IsAlive && !ReferenceEquals(m, player)))
-                RewardSecretBossParticipant(mate, bossType, room.Id);
+            // spent in their own floor state and the separate victory reward once.
+            // A follower can already be alive again in town when the others win.
+            // Combat removes a fallen or retreating fighter from its own roster.
+            foreach (var mate in groupedAtStart.Intersect(combatResult.Teammates))
+                if (mate != null && mate.IsGroupedPlayer && mate.IsAlive && !ReferenceEquals(mate, player))
+                    RewardSecretBossParticipant(mate, bossType, room.Id);
 
             // Player won - handle victory through the SecretBossManager
             await bossMgr.HandleVictory(bossType, player, terminal);
@@ -16940,10 +17035,20 @@ public class DungeonLocation : BaseLocation
         long xp = TeamHQBonus.ApplyXP(mate, boss.RewardXP);
         mate.Experience += xp;
         mate.Gold += boss.RewardGold;
-        if (mate.AutoLevelUp)
-            LevelMasterLocation.CheckAutoLevelUp(mate);
+        int levels = mate.AutoLevelUp ? LevelMasterLocation.CheckAutoLevelUp(mate) : 0;
 
-        session?.EnqueueMessage(UsurperRemake.UI.UIHelper.AnsiRows("\u001b[1;33m", $"  {Loc.Get("secretboss.group_share", MonsterNames.Display(boss.Name), xp, boss.RewardGold)}"));   // v1.2.5: wrapped at 79
+        if (session == null) return;
+        using var language = Loc.RenderLanguage(session.Context?.Language);
+        var notice = new List<string>();
+        foreach (string line in boss.WitnessFarewell())
+            notice.Add(UIHelper.AnsiRows("\u001b[36m", $"  {line}"));
+        notice.Add(UIHelper.AnsiRows("\u001b[1;33m", $"  {Loc.Get("secretboss.group_share", MonsterNames.Display(boss.Name), xp, boss.RewardGold)}"));
+        if (levels > 0)
+        {
+            notice.Add(UIHelper.AnsiRows("\u001b[1;35m", $"  {Loc.Get("combat.group_level_up", mate.Level)}"));
+            notice.Add(UIHelper.AnsiRows("\u001b[35m", $"  {Loc.Get("combat.group_levelup_restored")}"));
+        }
+        session.EnqueueMessage(string.Join("\n", notice));
     }
 
     /// <summary>
@@ -17364,7 +17469,7 @@ public class DungeonLocation : BaseLocation
     private async Task RunChainBeat(Character player, UsurperRemake.Systems.Companion companion, int beat)
     {
         var def = ChainBeats[(companion.Id, beat)];
-        string k = $"cbeat.{companion.Id.ToString().ToLowerInvariant()}{beat}";
+        string k = companion.ChainSceneKey(beat);
 
         terminal.WriteLine("");
         WriteSectionHeader(Loc.Get($"{k}.title"), "bright_magenta");
@@ -17427,8 +17532,7 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}b")}");
         terminal.WriteLine("");
 
-        UsurperRemake.Systems.CompanionSystem.Instance.ModifyLoyalty(
-            companion.Id, def.ChoiceLoyalty[choice - 1], $"quest chain beat {beat}");
+        RecordChainChoice(companion, beat, choice);
         ApplyChainBeatReward(player, companion, beat);
 
         terminal.SetColor("bright_green");
@@ -17438,6 +17542,13 @@ public class DungeonLocation : BaseLocation
         companion.PersonalQuestBeat = beat;
         UsurperRemake.Systems.CompanionSystem.Instance.QueueChainNotification(companion);
         await terminal.PressAnyKey();
+    }
+
+    internal static void RecordChainChoice(Companion companion, int beat, int choice)
+    {
+        var loyalty = ChainBeats[(companion.Id, beat)].ChoiceLoyalty[choice - 1];
+        // Store the selected option's key so the history can follow the reader's language.
+        CompanionSystem.Instance.ModifyLoyalty(companion.Id, loyalty, $"{companion.ChainSceneKey(beat)}.c{choice}");
     }
 
     /// <summary>Per-beat tangible rewards. All one-shot (gated by the beat counter); none touch
@@ -19356,6 +19467,7 @@ public class DungeonLocation : BaseLocation
         player.RemoteTerminal = term;
         player.GroupPlayerUsername = ctx.Username;
         player.CombatInputChannel = System.Threading.Channels.Channel.CreateBounded<string>(1);
+        player.StampMetaStatMultiplier();
         AwakeningBonus.Stamp(player);   // v1.1.12: stamped here, in the follower's own session, before the leader's party uses it
 
         // Add to leader's teammates list
@@ -19443,15 +19555,35 @@ public class DungeonLocation : BaseLocation
     {
         try
         {
+            // A late joiner can miss the invitation. Explain the personal discoveries before the first prompt.
+            term.SetColor("cyan");
+            UIHelper.WriteWrapped(term, Loc.Get("group.follower_seals"), "  ");
+            if (!GameConfig.OnlinePermadeathEnabled)
+            {
+                term.SetColor("yellow");
+                UIHelper.WriteWrapped(term, Loc.Get("group.follower_revive_rule"), "  ");
+            }
+
             while (mySession.IsGroupFollower && leaderSession.Context != null)
             {
                 // Active read from follower's own terminal — message pump is active,
                 // so EnqueueMessage broadcasts appear at the prompt
                 string? input;
                 if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died in the leader's fight; v1.1.15: or collapsed
+                // The leader can end the run while this read waits indefinitely. Guard only
+                // the follower loop's read, leaving inventory, chat and later town reads alone.
+                bool Following() => mySession.IsGroupFollower && leaderSession.Context != null;
+                var previousGuard = term.CurrentInputGuard;
                 try
                 {
+                    term.CurrentInputGuard = new TerminalEmulator.InputGuard(
+                        () => !Following(), () => Task.FromResult(Following()));
                     input = await term.GetInput("");
+                }
+                catch (TerminalEmulator.InputClosedException)
+                {
+                    term.FlushIncomingMessages();
+                    break;
                 }
                 catch (Exception ex)
                 {
@@ -19471,6 +19603,10 @@ public class DungeonLocation : BaseLocation
                         DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Follower input stream error: {ex.Message}");
                     break; // disconnect or stream error
                 }
+                finally
+                {
+                    term.CurrentInputGuard = previousGuard;
+                }
 
                 if (input == null) break; // disconnect
                 if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died (v1.1.15: or collapsed) while this read was pending
@@ -19486,7 +19622,9 @@ public class DungeonLocation : BaseLocation
                 {
                     try
                     {
-                        await player.CombatInputChannel.Writer.WriteAsync(trimmed);
+                        // One reply per prompt. A second buffered reply must not block
+                        // the follower loop when the leader ends the fight or run.
+                        player.CombatInputChannel.Writer.TryWrite(trimmed);
                     }
                     catch (Exception ex) { DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Combat input channel write failed: {ex.Message}"); }
                     continue;
@@ -20134,11 +20272,18 @@ public class DungeonLocation : BaseLocation
             }
         }
 
-        // Clear group follower state
-        player.RemoteTerminal = null;
+        // End this visit before waking any outstanding combat or loot read.
+        var channel = player.CombatInputChannel;
+        lock (player.FollowerFightLock)
+        {
+            player.FinishFollowerFight();
+            player.RemoteTerminal = null;
+        }
         player.GroupPlayerUsername = null;
         player.CombatInputChannel = null;
         player.IsAwaitingCombatInput = false;
+        term.SetFollowerPrompt(null);
+        channel?.Writer.TryComplete();
         mySession.IsGroupFollower = false;
         mySession.GroupLeaderSession = null;
 

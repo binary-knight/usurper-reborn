@@ -412,10 +412,7 @@ public class CharacterCreationSystem
         // Single stat roll -- no reroll loop. Quick Start players don't know
         // what the numbers mean yet anyway; the Level Master explains later.
         // v1.1.15: a roll in progress from an earlier dropped session is used instead of a fresh one
-        var savedRoll = LoadRoll(character);
-        if (savedRoll != null) ApplyDice(character, savedRoll.Dice);
-        else RollStats(character);
-        FinishRolledStats(character);
+        SetRolledStats(character, LoadRoll(character)?.Dice ?? RollDice());
 
         GeneratePhysicalAppearance(character);
         SetStartingConfiguration(character);
@@ -2480,7 +2477,7 @@ public class CharacterCreationSystem
         // explicit [R], skip the roll when re-prompting after a typo.
         bool shouldRoll = saved == null;
         bool showResumed = saved != null;
-        if (saved != null) ApplyDice(character, saved.Dice);
+        if (saved != null) SetRolledStats(character, saved.Dice);
 
         while (true)
         {
@@ -2488,52 +2485,44 @@ public class CharacterCreationSystem
             if (shouldRoll)
             {
                 var dice = RollDice();
-                ApplyDice(character, dice);
+                SetRolledStats(character, dice);
                 SaveRoll(character, dice, rerollsRemaining); // v1.1.15: kept until the character is first saved
                 shouldRoll = false;
             }
 
-            // Phase 3: emit rolled stats so JS renders the stat-roll panel with
-            // accept/reroll buttons. Rerolls remaining is part of the payload so
-            // JS can disable the reroll button when it hits 0.
-            {
-                long emitTotalStats = character.Strength + character.Defence + character.Stamina +
-                                      character.Agility + character.Charisma + character.Dexterity +
-                                      character.Wisdom + character.Intelligence + character.Constitution;
-                long emitMana = character.MaxMana;
-                if (emitMana > 0)
+            // Calculate total stat points for comparison
+            long totalStats = character.Strength + character.Defence + character.Stamina +
+                              character.Agility + character.Charisma + character.Dexterity +
+                              character.Wisdom + character.Intelligence + character.Constitution;
+
+            string statNote = StatNote(character);
+            ElectronBridge.EmitCharacterCreationStep(
+                step: "stats",
+                title: Loc.Get("character_creation.stat_roll"),
+                description: statNote,
+                data: new
                 {
-                    emitMana += StatEffectsSystem.GetIntelligenceManaBonus(character.Intelligence, character.Level);
-                    emitMana += StatEffectsSystem.GetWisdomManaBonus(character.Wisdom);
-                }
-                ElectronBridge.EmitCharacterCreationStep(
-                    step: "stats",
-                    title: Loc.Get("character_creation.stat_roll"),
-                    description: "",
-                    data: new
+                    className = character.ClassName,
+                    raceName = GameConfig.GetLocalizedRaceName(character.Race),
+                    rerollsRemaining,
+                    totalStats,
+                    stats = new
                     {
-                        className = character.ClassName,
-                        raceName = GameConfig.GetLocalizedRaceName(character.Race),
-                        rerollsRemaining,
-                        totalStats = emitTotalStats,
-                        stats = new
-                        {
-                            hp = character.HP,
-                            maxHp = character.MaxHP,
-                            strength = character.Strength,
-                            defence = character.Defence,
-                            stamina = character.Stamina,
-                            agility = character.Agility,
-                            dexterity = character.Dexterity,
-                            constitution = character.Constitution,
-                            intelligence = character.Intelligence,
-                            wisdom = character.Wisdom,
-                            charisma = character.Charisma,
-                            mana = emitMana,
-                            maxMana = emitMana
-                        }
-                    });
-            }
+                        hp = character.HP,
+                        maxHp = character.MaxHP,
+                        strength = character.Strength,
+                        defence = character.Defence,
+                        stamina = character.Stamina,
+                        agility = character.Agility,
+                        dexterity = character.Dexterity,
+                        constitution = character.Constitution,
+                        intelligence = character.Intelligence,
+                        wisdom = character.Wisdom,
+                        charisma = character.Charisma,
+                        mana = character.Mana,
+                        maxMana = character.MaxMana
+                    }
+                });
 
             // Display the rolled stats
             terminal.Clear();
@@ -2547,13 +2536,8 @@ public class CharacterCreationSystem
             terminal.WriteLine($"{Loc.Get("status.race")}: {GameConfig.GetLocalizedRaceName(character.Race)}", "yellow");
             terminal.WriteLine("");
 
-            // Calculate total stat points for comparison
-            long totalStats = character.Strength + character.Defence + character.Stamina +
-                              character.Agility + character.Charisma + character.Dexterity +
-                              character.Wisdom + character.Intelligence + character.Constitution;
-
             terminal.WriteLine(Loc.Get("character_creation.rolled_attributes"), "cyan");
-            terminal.WriteLine("");
+            UIHelper.WriteWrapped(terminal, statNote);
             terminal.Write($"  {UIHelper.Cell(Loc.Get("ui.stat_hp"), 15)} ");
             terminal.Write($"{character.HP,3}", GetStatColor(character.HP, 15, 25));
             terminal.WriteLine($"  - {Loc.Get("character_creation.stat_desc_hp")}", "gray");
@@ -2594,17 +2578,10 @@ public class CharacterCreationSystem
             terminal.Write($"{character.Charisma,3}", GetStatColor(character.Charisma, 5, 10));
             terminal.WriteLine($"  - {Loc.Get("character_creation.stat_desc_cha")}", "gray");
 
-            // Show effective mana including INT/WIS bonuses (matches what RecalculateStats will give)
-            long effectiveMana = character.MaxMana;
-            if (effectiveMana > 0)
-            {
-                effectiveMana += StatEffectsSystem.GetIntelligenceManaBonus(character.Intelligence, character.Level);
-                effectiveMana += StatEffectsSystem.GetWisdomManaBonus(character.Wisdom);
-            }
-            if (effectiveMana > 0)
+            if (character.MaxMana > 0)
             {
                 terminal.Write($"  {UIHelper.Cell(Loc.Get("ui.stat_mana"), 15)} ");
-                terminal.Write($"{effectiveMana,3}/{effectiveMana}", "cyan");
+                terminal.Write($"{character.Mana,3}/{character.MaxMana}", "cyan");
                 terminal.WriteLine($"  - {Loc.Get("character_creation.stat_desc_mana")}", "gray");
             }
             else if (GetClassManaPerLevel(character.Class) > 0)
@@ -2675,22 +2652,21 @@ public class CharacterCreationSystem
                 break;
             }
         }
-
-        FinishRolledStats(character);
     }
 
-    /// <summary>
-    /// 1.3.11: the setup every new character gets once its roll is final, on both the custom and the Quick Start path.
-    /// </summary>
-    private static void FinishRolledStats(Character character)
+    private static string StatNote(Character character)
     {
-        // CRITICAL: Initialize base stats from the rolled values
-        // This prevents RecalculateStats() from resetting stats to 0
-        character.InitializeBaseStats();
+        string note = Loc.Get("character_creation.stat_modifiers");
+        return character.MaxMana > 0 ? note + " " + Loc.Get("character_creation.mana_modifiers") : note;
+    }
 
-        // Apply stat-derived bonuses (CON->HP, INT/WIS->Mana) so displayed values
-        // are correct from the start. Without this, creation shows raw HP/Mana and the
-        // first RecalculateStats() (e.g. on equipment purchase) causes an apparent jump.
+    // 1.3.18: show the actual starting stats on each roll, including resumed rolls.
+    // Only fresh dice values may seed the bases. Accepting or redrawing the same
+    // roll must never copy derived bonuses into them a second time.
+    private static void SetRolledStats(Character character, int[] dice)
+    {
+        ApplyDice(character, dice);
+        character.InitializeBaseStats();
         character.RecalculateStats();
         character.HP = character.MaxHP;
         character.Mana = character.MaxMana;
@@ -2705,12 +2681,6 @@ public class CharacterCreationSystem
         if (value >= mediumThreshold) return "yellow";
         return "white";
     }
-
-    /// <summary>
-    /// Roll stats for a character based on their class and race
-    /// Uses 3d6 style rolling with class modifiers
-    /// </summary>
-    private void RollStats(Character character) => ApplyDice(character, RollDice());
 
     /// <summary>v1.1.15: the dice of one stat roll, in the order of CreationRoll.Dice.</summary>
     private int[] RollDice()
@@ -2740,14 +2710,6 @@ public class CharacterCreationSystem
         character.Wisdom = dice[5] + classAttrib.Wisdom;
         character.Intelligence = dice[6] + classAttrib.Intelligence;
         character.Constitution = dice[7] + classAttrib.Constitution;
-
-        // Store base values for equipment bonus tracking
-        character.BaseStrength = character.Strength;
-        character.BaseDexterity = character.Dexterity;
-        character.BaseConstitution = character.Constitution;
-        character.BaseIntelligence = character.Intelligence;
-        character.BaseWisdom = character.Wisdom;
-        character.BaseCharisma = character.Charisma;
 
         // HP is rolled differently - 2d6 + class HP bonus + race HP bonus + Constitution bonus
         int constitutionBonus = (int)(character.Constitution / 3); // Constitution adds to HP
@@ -2975,10 +2937,11 @@ public class CharacterCreationSystem
         // Phase 3: emit final character summary for the Electron client to
         // render the confirmation card. JS shows the full character info and
         // a "Begin Adventure" button that sends Enter to dismiss.
+        string statNote = StatNote(character);
         ElectronBridge.EmitCharacterCreationStep(
             step: "summary",
             title: Loc.Get("character_creation.summary_header"),
-            description: "",
+            description: statNote,
             data: new
             {
                 name = character.Name2,
@@ -3023,6 +2986,7 @@ public class CharacterCreationSystem
         terminal.WriteLine("");
 
         terminal.WriteLine($"=== {Loc.Get("ui.attributes")} ===", "green");
+        UIHelper.WriteWrapped(terminal, statNote);
         terminal.WriteLine($"{Loc.Get("ui.stat_hp")}: {character.HP}/{character.MaxHP}", "white");
         terminal.WriteLine($"{Loc.Get("ui.stat_strength")}: {character.Strength}", "white");
         terminal.WriteLine($"{Loc.Get("ui.stat_defense")}: {character.Defence}", "white");

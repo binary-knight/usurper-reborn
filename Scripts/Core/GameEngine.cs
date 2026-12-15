@@ -3085,7 +3085,7 @@ public partial class GameEngine
                     {
                         terminal.WriteLine("");
                         terminal.SetColor("bright_yellow");
-                        terminal.WriteLine($"  {Loc.Get("journal.ticker", loginStep.Text(currentPlayer))}");
+                        loginStep.WriteTicker(terminal, currentPlayer);
                         terminal.SetColor("white");
                     }
                 }
@@ -4553,8 +4553,7 @@ public partial class GameEngine
                     var section = new ElectronBridge.NewsFeedSection { Title = Loc.Get("engine.arena_attacks"), Icon = "sword" };
                     foreach (var attack in pvpAttacks)
                     {
-                        bool defenderWon = attack.WinnerUsername.Equals(username, StringComparison.OrdinalIgnoreCase)
-                            || attack.WinnerUsername.Equals(attack.DefenderName, StringComparison.OrdinalIgnoreCase);
+                        bool defenderWon = !attack.AttackerWon;
                         section.Items.Add(new ElectronBridge.NewsFeedItem
                         {
                             Text = defenderWon
@@ -4634,8 +4633,7 @@ public partial class GameEngine
                 terminal.WriteLine(Loc.Get("engine.arena_attacks"));
                 foreach (var attack in pvpAttacks)
                 {
-                    bool defenderWon = attack.WinnerUsername.Equals(username, StringComparison.OrdinalIgnoreCase)
-                        || attack.WinnerUsername.Equals(attack.DefenderName, StringComparison.OrdinalIgnoreCase);
+                    bool defenderWon = !attack.AttackerWon;
 
                     if (defenderWon)
                     {
@@ -5541,6 +5539,19 @@ public partial class GameEngine
         catch (Exception ex) { DebugLogger.Instance.LogWarning("MIGRATION", $"Voidreaver Constitution top-up failed: {ex.Message}"); }
     }
 
+    // Legacy saves used None or a placeholder Sword. The family is the English
+    // weapon template, even when an effect or a translation changed the name.
+    // Specific saved types take precedence over guesses about unique names.
+    private static void RestoreWeaponType(Equipment equipment)
+    {
+        if (equipment.WeaponType is not (WeaponType.None or WeaponType.Sword)) return;
+        var template = string.IsNullOrEmpty(equipment.Family) ? equipment.Name : equipment.Family;
+        var inferred = ShopItemGenerator.InferWeaponType(template);
+        if (equipment.WeaponType == inferred) return;
+        equipment.WeaponType = inferred;
+        equipment.Handedness = ShopItemGenerator.InferHandedness(inferred);
+    }
+
     private Character RestorePlayerFromSaveData(PlayerData playerData)
     {
         // v1.1.7: any item clamped while this save is restored is logged under this account's name
@@ -5997,12 +6008,7 @@ public partial class GameEngine
                         && ShopItemGenerator.LooksLikeShieldByName(equipment.Name));
                 if ((equipment.Slot == EquipmentSlot.MainHand || equipment.Slot == EquipmentSlot.OffHand) && !isShield)
                 {
-                    var inferred = ShopItemGenerator.InferWeaponType(equipment.Name);
-                    if (equipment.WeaponType != inferred)
-                    {
-                        equipment.WeaponType = inferred;
-                        equipment.Handedness = ShopItemGenerator.InferHandedness(inferred);
-                    }
+                    RestoreWeaponType(equipment);
                 }
                 else if (isShield && equipment.Slot == EquipmentSlot.OffHand)
                 {
@@ -7321,12 +7327,7 @@ public partial class GameEngine
                             && ShopItemGenerator.LooksLikeShieldByName(equipment.Name));
                     if ((equipment.Slot == EquipmentSlot.MainHand || equipment.Slot == EquipmentSlot.OffHand) && !isShieldNpc)
                     {
-                        var inferred = ShopItemGenerator.InferWeaponType(equipment.Name);
-                        if (equipment.WeaponType != inferred)
-                        {
-                            equipment.WeaponType = inferred;
-                            equipment.Handedness = ShopItemGenerator.InferHandedness(inferred);
-                        }
+                        RestoreWeaponType(equipment);
                     }
                     else if (isShieldNpc && equipment.Slot == EquipmentSlot.OffHand)
                     {
@@ -8526,8 +8527,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
 
     /// <summary>Helper to display a menu key option in the character selection screen.</summary>
@@ -8698,8 +8698,7 @@ public partial class GameEngine
 
         terminal.SetColor("yellow");
         terminal.WriteLine("");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
 
     /// <summary>
@@ -8738,8 +8737,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 2: The Sundering
         terminal.ClearScreen();
@@ -8776,8 +8774,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 3: The Age of Avarice
         terminal.ClearScreen();
@@ -8817,8 +8814,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                              {Loc.Get("engine.press_enter")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: false);
 
         // Page 4: Your Story Begins
         terminal.ClearScreen();
@@ -8860,8 +8856,7 @@ public partial class GameEngine
         terminal.WriteLine("");
 
         terminal.SetColor("yellow");
-        terminal.WriteLine($"                         {Loc.Get("engine.press_enter_return")}");
-        await terminal.WaitForKey();
+        await terminal.WaitForPage(lastPage: true);
     }
     
     /// <summary>

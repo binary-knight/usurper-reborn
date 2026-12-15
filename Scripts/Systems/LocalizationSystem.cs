@@ -455,7 +455,8 @@ namespace UsurperRemake.Systems
         /// v1.2.4: Render where `substitute` (key, translated args) can give a recorded call's replacement
         /// text, for example a third person form; null keeps the key's own rendering in `lang`.
         /// </summary>
-        public string Render(string captured, string lang, Func<string, object[], string?>? substitute)
+        public string Render(string captured, string lang, Func<string, object[], string?>? substitute,
+            Func<string, string, string, (string original, string replacement)?>? capturedRows = null)
         {
             if (string.IsNullOrEmpty(captured) || (lang == Language && substitute == null)) return captured;
             List<(string text, string key, object[] args)> calls;
@@ -482,7 +483,12 @@ namespace UsurperRemake.Systems
                         : args[i];
                 string rendered = substitute?.Invoke(key, translatedArgs)
                     ?? (args.Length == 0 ? Loc.GetIn(lang, key) : Loc.GetIn(lang, key, translatedArgs));
-                if (rendered != text) map[text] = rendered;
+                if (rendered == text) continue;
+                // Recorded arguments use their original spelling. A complete rendered row can also
+                // have terminal colors and line breaks that were absent from the original lookup.
+                if (capturedRows?.Invoke(key, text, rendered) is { } rows)
+                    map.TryAdd(rows.original, rows.replacement);
+                map[text] = rendered;
             }
             if (map.Count == 0) return captured;
 

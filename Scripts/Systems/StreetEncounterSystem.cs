@@ -562,7 +562,7 @@ public class StreetEncounterSystem
         terminal.WriteLine("");
 
         terminal.SetColor("white");
-        terminal.WriteLine(Loc.Get("street_encounter.challenge.info", challenger.Name, challenger.Level, GameConfig.GetLocalizedClassName(challenger.Class)));
+        UIHelper.WriteRow(terminal, Loc.Get("street.challenge_info", challenger.Name, challenger.Level, GameConfig.GetLocalizedClassName(challenger.Class)));
         terminal.WriteLine("");
 
         terminal.Write("  [", "white");
@@ -582,6 +582,8 @@ public class StreetEncounterSystem
             terminal.WriteLine(Loc.Get("street_encounter.challenge.accept_honor"));
             await Pacing.Wait(1000);
             await FightNPC(player, challenger, result, terminal, isHonorDuel: true);
+            if (result.Victory)
+                UIHelper.WriteRow(terminal, result.Message, "bright_green");
         }
         else if (choice == "D")
         {
@@ -670,10 +672,11 @@ public class StreetEncounterSystem
             }
 
             var muggerTeammates = GetStreetCombatTeammates(player);
-            var combatEngine = new CombatEngine(terminal);
+            var combatEngine = new CombatEngine(terminal) { IsStreetEncounter = true };
             var combatResult = await combatEngine.PlayerVsMonsters(player, muggers, muggerTeammates);
 
-            if (combatResult.Outcome == CombatOutcome.Victory)
+            result.RecordCombat(combatResult);
+            if (result.Victory)
             {
                 long loot = _random.Next(50, 150) * muggerCount;
                 player.Gold += loot;
@@ -1122,13 +1125,12 @@ public class StreetEncounterSystem
             terminal.WriteLine(Loc.Get("street_encounter.beggar.bless_you"));
             terminal.WriteLine(Loc.Get("street_encounter.beggar.plus_chivalry", 20));
 
-            // Chance for a reward
+            // The amulet is a blessing, then the beggar takes it back.
             if (_random.Next(100) < 20)
             {
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.strange_amulet"));
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.luck_amulet"));
-
             }
 
             result.GoldLost = 50;
@@ -1265,7 +1267,7 @@ public class StreetEncounterSystem
                     terminal.SetColor("red");
                     terminal.WriteLine(Loc.Get("street_encounter.guard.darkness_guards"));
                 }
-                else if (player.IsAlive)
+                else if (player.IsAlive && !result.ShouldReturnToTemple)
                 {
                     // Lost the fight but survived — arrested
                     terminal.SetColor("yellow");
@@ -1631,10 +1633,14 @@ public class StreetEncounterSystem
 
         // Include player's companions and bodyguards in street combat
         var teammates = GetStreetCombatTeammates(player);
-        var combatEngine = new CombatEngine(terminal);
+        var combatEngine = new CombatEngine(terminal)
+        {
+            IsStreetEncounter = true,
+            DuelResult = isHonorDuel ? CombatEngine.NpcDuelResult.Yield : CombatEngine.NpcDuelResult.None
+        };
         var combatResult = await combatEngine.PlayerVsMonster(player, monster, teammates);
 
-        result.Victory = combatResult.Outcome == CombatOutcome.Victory;
+        result.RecordCombat(combatResult);
 
         if (result.Victory)
         {
@@ -3337,10 +3343,10 @@ public class StreetEncounterSystem
 
         // Combat (include companions and bodyguards)
         var murderTeammates = GetStreetCombatTeammates(player);
-        var combatEngine = new CombatEngine(terminal);
+        var combatEngine = new CombatEngine(terminal) { IsStreetEncounter = true };
         var combatResult = await combatEngine.PlayerVsMonster(player, monster, murderTeammates);
 
-        result.Victory = combatResult.Outcome == CombatOutcome.Victory;
+        result.RecordCombat(combatResult);
 
         // Look up the real NPC in the spawn system
         var realNpc = NPCSpawnSystem.Instance?.GetNPCByName(npc.Name2 ?? npc.Name);
@@ -3553,6 +3559,20 @@ public class EncounterResult
     public bool EncounterOccurred { get; set; }
     public StreetEncounterSystem.EncounterType Type { get; set; }
     public bool Victory { get; set; }
+    internal bool ShouldReturnToTemple { get; private set; }
+
+    internal void RecordCombat(CombatResult combat)
+    {
+        Victory = combat.Outcome == CombatOutcome.Victory;
+        ShouldReturnToTemple = combat.ShouldReturnToTemple;
+    }
+
+    internal void ReturnToTempleIfNeeded()
+    {
+        if (ShouldReturnToTemple)
+            throw new LocationExitException(GameLocation.Temple);
+    }
+
     public bool WasBountyKill { get; set; }
     public string Message { get; set; } = "";
     public long GoldLost { get; set; }

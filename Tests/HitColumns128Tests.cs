@@ -195,7 +195,7 @@ public class HitColumns128Tests : IDisposable
         public int OthersRoll => All.Count(r => !r.StartsWith("[You roll") && Regex.IsMatch(r, @"^\[.+ rolls? "));
         /// <summary>The miss lines of one teammate, by name (a monster that misses reads the same way).</summary>
         public int MissesOf(string name) => All.Count(r => r.StartsWith(name + " misses "));
-        public int Evaded => All.Count(r => r.StartsWith("Your attack passes harmlessly through"));
+        public int Evaded => All.Count(r => r.StartsWith("The attack passes harmlessly through"));
     }
 
     private static Lines Read(string transcript) => new() { All = RowsOf(transcript) };

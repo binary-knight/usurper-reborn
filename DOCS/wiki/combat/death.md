@@ -2,7 +2,7 @@
 title: Death and resurrection
 path: /wiki/en/combat/death/
 checked: 1.3.17
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
 history: 1.3.17 | none
 history: 1.3.16 | After a first death the death menu says 1 death this playthrough, not 1 deaths.
 history: 1.3.15 | The death menu shows how many times you have died this playthrough, with no limit: nothing on that menu erases a character.
@@ -31,7 +31,7 @@ When your HP reaches 0 in a monster fight, the game first tries to save you, in 
 3. Divine Favor, for members of the Faith (see below). It ends the fight with you alive.
 4. Mortis's Miracle: see [Mortis and death protection](/wiki/en/gods/miracles/#mortis-and-death-protection). It ends the fight with you alive.
 
-If none of these saves you, you die. In an arrest fight or an exhibition fight (the Gauntlet, pit fights) you are left at 1 HP instead and nothing is spent.
+If none of these saves you, you die. An arrest or exhibition loss leaves you at 1 HP without using a resurrection. This includes pit fights and nonlethal waves of the [Gauntlet](/wiki/en/world/anchor-road/). Each Gauntlet wave has a {{balance:GauntletDeathChancePercent}} percent chance to be a fight to the death. Even a nonlethal loss costs experience and Fame.
 
 ## Last Stand: why you survived at 1 HP
 
@@ -75,4 +75,6 @@ Online, each death spends one resurrection automatically and you wake at the Tem
 - You regain 1 each time you reach a level that is a multiple of 10, up to your starting number.
 - The Rite of Return at the Temple restores 1 for {{balance:RiteOfReturnBaseCost}} gold + your level squared x {{balance:RiteOfReturnCostPerLevelSquared}}: 50,000 gold at level 20. You can use it once every {{balance:RiteOfReturnCooldownHours}} hours, and not above your starting number.
 
-A server can switch online permadeath off. Online deaths then use the single-player death menu and no character is erased.
+### When the server disables permanent death
+
+No character is erased. If you fight alone or lead a dungeon group, you choose from the single-player death menu. As a [group follower](/wiki/en/combat/groups/), you leave the fight and return to the Temple with full HP automatically. You spend no gold or resurrection. The death still counts and costs up to 1 Fame.

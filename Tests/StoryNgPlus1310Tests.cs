@@ -338,14 +338,16 @@ public class StoryNgPlus1310Tests : IDisposable
     }
 
     [Fact]
-    public void A2_ArtifactReveal_ListsTheFloors_WhenTheFlagIsSet()
+    public void A2_ArtifactReveal_ListsTheSites_WhenTheFlagIsSet()
     {
         ArtifactRows().Should().BeEmpty("no reveal without the flag or the unlock");
 
         Story.SetStoryFlag("knows_artifact_locations", true);
         var rows = ArtifactRows();
         rows.Should().HaveCount(7);
-        foreach (var floor in new[] { 25, 40, 55, 70, 85, 95 })
+        rows.Should().Contain(r => r.Contains(Loc.Get("temple.room.deep")));
+        rows.Should().NotContain(r => r.Contains(" 85"));
+        foreach (var floor in new[] { 25, 40, 55, 70, 95 })
             rows.Should().Contain(r => r.Contains($" {floor}"), $"the floor {floor} artifact is listed");
 
         Story.CollectArtifact(ArtifactType.CreatorsEye);

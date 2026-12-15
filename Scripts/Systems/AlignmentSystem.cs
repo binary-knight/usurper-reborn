@@ -608,7 +608,6 @@ namespace UsurperRemake.Systems
                 case AlignmentType.Good:
                     abilities.Add(Loc.Get("alignment.ability_righteous_fury"));
                     abilities.Add(Loc.Get("alignment.ability_merchant_trust"));
-                    abilities.Add(Loc.Get("alignment.ability_guard_respect"));
                     break;
 
                 case AlignmentType.Neutral:

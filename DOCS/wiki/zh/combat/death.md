@@ -2,7 +2,7 @@
 title: 死亡与复活
 path: /wiki/zh/combat/death/
 checked: 1.3.16
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
 history: 1.3.16 | 首次死亡后，死亡菜单显示“本局已死亡 1 次”，而不是“1 deaths”。
 history: 1.3.15 | 死亡菜单会显示本局已经死亡的次数，没有上限：该菜单上的任何选项都不会抹除角色。
 history: 1.3.14 | none
@@ -30,7 +30,7 @@ history: 1.3.2 | none
 3. 神圣恩宠，适用于信仰会成员（见下文）。它会以你存活结束战斗。
 4. 莫提斯的神迹：见[莫提斯与死亡保护](/wiki/zh/gods/miracles/)。它会以你存活结束战斗。
 
-若这些都救不了你，你就会死亡。在逮捕战斗或表演战斗（试炼场、坑斗）中，你会被留在 1 点生命，且不会消耗任何东西。
+若这些都救不了你，你就会死亡。逮捕战斗或表演战斗落败时，你会保留 1 点生命，不消耗复活次数。坑斗和[试炼场](/wiki/zh/world/anchor-road/)中非生死战的波次都属于表演战斗。试炼场每一波都有 {{balance:GauntletDeathChancePercent}}% 的概率是生死战。即使输掉的不是生死战，也会损失经验和声望。
 
 ## 背水一战：你为什么在 1 点生命时活了下来
 
@@ -74,4 +74,6 @@ history: 1.3.2 | none
 - 每次达到 10 的倍数等级时，你会恢复 1 次，最多恢复到你的初始次数。
 - 神殿的归返仪式可花费 {{balance:RiteOfReturnBaseCost}} 金币 + 你的等级平方 x {{balance:RiteOfReturnCostPerLevelSquared}} 恢复 1 次：20 级时为 50,000 金币。你可以每 {{balance:RiteOfReturnCooldownHours}} 小时使用一次，且不会超过你的初始次数。
 
-服务器可以关闭联机永久死亡。此时联机死亡会使用单人游戏死亡菜单，且不会有角色被抹除。
+### 服务器关闭永久死亡时
+
+角色不会被抹除。独自战斗或担任地牢队长时，你可以在单人游戏的死亡菜单中选择复活方式。作为[组队追随者](/wiki/zh/combat/groups/)死亡时，你会离开战斗并自动以满血状态回到神殿，无需花费金币或消耗复活次数。此次死亡仍会计入死亡次数，并最多扣除 1 点声望。

@@ -270,6 +270,9 @@ public class Monster
 
     // Per-round status tick tracking — prevents boss multi-attacks from ticking statuses multiple times
     public bool StatusTickedThisRound { get; set; } = false;
+    // A hold can expire when its first attack is skipped. Later attacks
+    // in that same round are still lost, even after the counter reaches zero.
+    internal bool HeldThisRound { get; set; }
 
     // Ability use tracking to prevent infinite stacking
     public bool HasHardenedArmor { get; set; } = false;

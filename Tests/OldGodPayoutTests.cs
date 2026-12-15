@@ -17,8 +17,18 @@ namespace UsurperReborn.Tests;
 /// times the old per-level amount (the maintainer's choice), with the Team HQ Training bonus on it.
 /// </summary>
 [Collection("SharedGameSingletons")]
-public class OldGodPayoutTests
+public class OldGodPayoutTests : IDisposable
 {
+    // Both the dungeon and the boss handler can grant the artifact. Use a fresh
+    // story so that a later single-player status sheet starts with its own items.
+    private static readonly FieldInfo StoryField = typeof(StoryProgressionSystem)
+        .GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private readonly object? priorStory = StoryField.GetValue(null);
+
+    public OldGodPayoutTests() => StoryField.SetValue(null, new StoryProgressionSystem());
+
+    public void Dispose() => StoryField.SetValue(null, priorStory);
+
     private sealed class ScriptedStream : Stream
     {
         private readonly byte[] _data; private int _pos;

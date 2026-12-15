@@ -28,6 +28,8 @@ The Music Shop specializes in instruments, performances and songs rather than ge
 
 Browse the shop, compare the level and purchase requirements, and check whether the intended user can equip the instrument. The shop does not simply hide every low-level instrument from a high-level shopper.
 
+The shop tries to equip a new instrument for Bards and prestige classes. If you cannot equip it, for example because a cursed weapon is stuck in your main hand, the instrument goes in your bag. If it needs bag space and your bag is full, you keep your gold.
+
 For a Bard, an instrument can be relevant to the actions you use. It is not interchangeable with a sword merely because both occupy a weapon slot.
 
 ## Music Shop songs: prices and effects
@@ -41,8 +43,10 @@ Hiring a performance (P) is a service, not buying an instrument. A performance g
 
 At level 20 War March costs 400 gold, or 300 for a Bard.
 
+Joining a dungeon fight as a follower uses one fight of your song, including a fight you retreat from. A party member waiting outside keeps the bonus. Fortune's Tune adds gold to the pool when the leader has it. Otherwise, a follower with the song gets the bonus on their own share. The two bonuses do not stack.
+
 ## Lore songs and companions
 
-Lore songs (L) are a story-facing activity and can reveal history. Companion-related shop options depend on story state. A companion who left you over resentment is away from the shop, and the shop then says that forgiveness in the Temple's Faith room can bring the companion back.
+Lore songs (L) become available when you defeat, save or ally with an Old God. A meeting alone appears in Progress, but the song still needs an ending. Hearing a song for the first time contributes to Awakening. Companion-related shop options depend on story state. A companion who left you over resentment is away from the shop, and the shop then says that forgiveness in the Temple's Faith room can bring the companion back.
 
 See [companions](/wiki/en/combat/companions/) and [shops](/wiki/en/items/shops/) for the broader distinctions.
