@@ -11390,6 +11390,17 @@ public abstract class BaseLocation
             UsurperRemake.Systems.CompanionSystem.Instance?.SyncCompanionEquipment(target);
     }
 
+    // A pack source frees one slot. A worn source frees none. In Equip Best the
+    // pending returns are still in the target's bag until the first save finishes.
+    protected bool CanGiveGear(Character target, Equipment item, EquipmentSlot slot, bool wasEquipped, int pending = 0)
+    {
+        int packCount = currentPlayer.Inventory.Count + pending - (wasEquipped ? 0 : 1);
+        if (target.CanEquipWithRoom(item, slot, packCount, out var reason)) return true;
+        terminal.SetColor("red");
+        UIHelper.WriteRow(terminal, reason);
+        return false;
+    }
+
     /// <summary>
     /// v1.1.12: takes the item being given from the player: off the slot it is worn in, or out of the pack.
     /// v1.1.13: a pack item is removed as the very instance listed (source); name matching is only for callers
@@ -11519,6 +11530,8 @@ public abstract class BaseLocation
             var fromBag = bestCandidate.fromBag;
             var invItem = fromBag ?? bestCandidate.fromPack;
             if (invItem == null) continue;
+            if (!CanGiveGear(target, bestCandidate.item, slot, wasEquipped: false, pending: displacedAll.Count))
+                continue;
             if (fromBag != null) { target.Inventory.Remove(fromBag); displacedAll.Remove(fromBag); }
             else if (!currentPlayer.Inventory.Remove(invItem)) continue;
 

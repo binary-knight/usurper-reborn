@@ -32,6 +32,8 @@ There are five story companions. Each has a role that decides how it grows and i
 
 {{table:companions}}
 
+When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately.
+
 You can have {{balance:MaxActiveCompanions}} companions active at once. A companion recruited while {{balance:MaxActiveCompanions}} are active waits at the Inn; swap them there with P (manage party), then S.
 
 ## Recruiting a companion

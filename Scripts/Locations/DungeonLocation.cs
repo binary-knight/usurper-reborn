@@ -11885,11 +11885,8 @@ public class DungeonLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine($"  {Loc.Get("dungeon.cannot_use_item", target.DisplayName, equipReason)}");
                 await Pacing.Wait(2000);
                 continue;
             }

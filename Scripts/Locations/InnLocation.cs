@@ -4107,11 +4107,8 @@ public class InnLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("inn.cannot_use", target.DisplayName, equipReason));
                 await Pacing.Wait(2000);
                 continue;
             }

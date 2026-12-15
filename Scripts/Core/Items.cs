@@ -1144,7 +1144,9 @@ public class Equipment
             var maxWeight = GameConfig.GetMaxArmorWeight(character.Class);
             if ((int)WeightClass > (int)maxWeight)
             {
-                reason = Loc.Get("ui.cannot_wear_weight", WeightClass);
+                reason = character.IsCompanion
+                    ? Loc.Get("equip.companion_weight", character.DisplayName, Loc.Get($"equip.weight.{WeightClass.ToString().ToLowerInvariant()}"))
+                    : Loc.Get("ui.cannot_wear_weight", WeightClass);
                 return false;
             }
             if (WeightClass == ArmorWeightClass.Heavy && GameConfig.IsSmallRace(character.Race))

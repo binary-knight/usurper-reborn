@@ -10800,23 +10800,23 @@ public partial class CombatEngine
         _droppedEquipmentPartyIdx = 0;
         Character selectedCharacter = party[_droppedEquipmentPartyIdx];
 
-        // Check class restrictions AND level requirement for identified items.
-        // Player report (Lv.20 Cleric in a live-player party): over-leveled drops
-        // showed the [E] Equip option as if available; pressing E silently failed
-        // and the item just dumped to inventory with no feedback that it was a
-        // level mismatch. Now we gate [E] on both class and level, surface the
-        // actual reason at the top of the prompt, and the </> selector recomputes
-        // both checks for the newly-chosen recipient.
-        bool canPlayerUseItem = true;
-        string? cantUseReason = null;
-
-        if (lootItem.IsIdentified)
-        {
-            (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-        }
-
+        var equipment = lootItem.IsIdentified ? ConvertLootItemToEquipment(lootItem, inferArmorWeight: false) : null;
         while (true)
         {
+            // The selected bag takes transfers. Displaced equipment goes to the owner.
+            var (canPlayerUseItem, cantUseReason) = equipment == null
+                ? (true, (string?)null) : GetLootEquipEligibility(selectedCharacter, lootItem);
+            if (canPlayerUseItem && equipment != null && selectedCharacter != GearOwner(selectedCharacter) &&
+                !selectedCharacter.CanEquipWithRoom(equipment, null, currentPlayer.Inventory.Count, out var reason))
+            {
+                // An explicit hand or finger can still be legal if the default one is bound.
+                EquipmentSlot? alternative = Character.RequiresSlotSelection(equipment) ? EquipmentSlot.OffHand
+                    : equipment.Slot == EquipmentSlot.LFinger ? EquipmentSlot.RFinger : null;
+                canPlayerUseItem = alternative.HasValue &&
+                    selectedCharacter.CanEquipWithRoom(equipment, alternative, currentPlayer.Inventory.Count, out _);
+                cantUseReason = reason;
+            }
+
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("combat.loot_found_on_corpse", MonsterNames.Display(monster)));
             terminal.WriteLine("");
@@ -10824,7 +10824,9 @@ public partial class CombatEngine
             if (!canPlayerUseItem && cantUseReason != null)
             {
                 terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("combat.loot_cannot_equip", cantUseReason));
+                UIHelper.WriteRow(terminal, selectedCharacter == currentPlayer
+                    ? Loc.Get("combat.loot_cannot_equip", cantUseReason)
+                    : Loc.Get("team.cannot_use_item", selectedCharacter.DisplayName, cantUseReason));
                 terminal.SetColor("white");
                 terminal.WriteLine("");
             }
@@ -10873,8 +10875,6 @@ public partial class CombatEngine
                 {
                     _droppedEquipmentPartyIdx = 0;
                     selectedCharacter = currentPlayer;
-                    if (lootItem.IsIdentified)
-                        (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
                     await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                     continue;
                 }
@@ -10884,16 +10884,6 @@ public partial class CombatEngine
             {
                 _droppedEquipmentPartyIdx = (_droppedEquipmentPartyIdx + 1) % (party.Count);
                 selectedCharacter = party[_droppedEquipmentPartyIdx];
-                // Recalculate class AND level restrictions for the newly selected character
-                if (lootItem.IsIdentified)
-                {
-                    (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-                }
-                else
-                {
-                    canPlayerUseItem = true;
-                    cantUseReason = null;
-                }
                 await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                 continue;
             }
@@ -10902,33 +10892,15 @@ public partial class CombatEngine
             {
                 _droppedEquipmentPartyIdx = _droppedEquipmentPartyIdx <= 0 ? party.Count - 1 : _droppedEquipmentPartyIdx - 1;
                 selectedCharacter = party[_droppedEquipmentPartyIdx];
-                // Recalculate class AND level restrictions for the newly selected character
-                if (lootItem.IsIdentified)
-                {
-                    (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-                }
-                else
-                {
-                    canPlayerUseItem = true;
-                    cantUseReason = null;
-                }
                 await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                 continue;
             }
             // Accept L as silent alias for P (backwards compatibility)
             if (choice == "L") choice = "P";
 
-            if (choice == "T" || choice == "P" || (choice == "E" && lootItem.IsIdentified && canPlayerUseItem))
-                break;
-            if (choice == "E" && !lootItem.IsIdentified)
-                break; // Handled below with redirect to inventory
-            if (choice == "E" && !canPlayerUseItem)
-            {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("combat.loot_cannot_equip", cantUseReason));
-                terminal.WriteLine("");
-                continue;
-            }
+            if (choice == "T" && selectedCharacter.IsInventoryFull) continue;
+            if (choice == "E" && (!canPlayerUseItem || (!lootItem.IsIdentified && selectedCharacter.IsInventoryFull))) continue;
+            if (choice is "E" or "T" or "P") break;
 
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("combat.loot_invalid_choice", choice));
@@ -10940,169 +10912,63 @@ public partial class CombatEngine
 
     private async Task HandleEquipmentDropInput(Item lootItem, Monster monster, Character player, LocalizedLines lootBroadcastSb)
     {
-        // Ask player what to do — loop until we get valid E/T/P input
-        var result = await GetEquipmentDropInput(lootItem, monster, player, lootBroadcastSb);
-        string choice = result.choice;
-        player = result.selectedCharacter ?? player;
+        string choice;
+        while (true)
+        {
+            (choice, player) = await GetEquipmentDropInput(lootItem, monster, player, lootBroadcastSb);
+            if (choice != "E") break;
+            if (!lootItem.IsIdentified)
+            {
+                terminal.WriteLine(Loc.Get("combat.unidentified_no_equip"), "yellow");
+                choice = "T";
+                break;
+            }
+
+            var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
+            EquipmentSlot? slot = null;
+            bool chooseHand = Character.RequiresSlotSelection(equipment);
+            bool chooseRing = equipment.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger &&
+                player.GetEquipment(EquipmentSlot.LFinger) != null && player.GetEquipment(EquipmentSlot.RFinger) != null;
+            if (chooseHand || chooseRing)
+            {
+                slot = chooseHand ? await PromptForWeaponSlot(player) : await PromptForRingSlot(player);
+                if (DetachedFollower(player)) continue;
+                if (slot == null)
+                {
+                    // The inventory option is for the owner, even while viewing an ally.
+                    if (currentPlayer.IsInventoryFull) continue;
+                    player = currentPlayer;
+                    choice = "T";
+                    break;
+                }
+            }
+
+            if (!TryEquipPartyDrop(player, equipment, slot, out string equipMsg))
+            {
+                terminal.SetColor("yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.loot_equip_failed", equipMsg));
+                continue;
+            }
+
+            if (lootItem.IsCursed)
+            {
+                terminal.SetColor("red");
+                terminal.WriteLine("");
+                terminal.WriteLine(Loc.Get("combat.cursed_bind", player.DisplayName));
+                terminal.WriteLine(Loc.Get("combat.cursed_hold"));
+            }
+            else
+            {
+                terminal.SetColor("green");
+                UIHelper.WriteRow(terminal, player != currentPlayer
+                    ? Loc.Get("combat.loot_equipped_on_companion", ItemNames.Display(lootItem), player.DisplayName)
+                    : equipMsg);
+            }
+            return;
+        }
 
         switch (choice)
         {
-            case "E":
-                // Block equipping unidentified items
-                if (!lootItem.IsIdentified)
-                {
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.unidentified_no_equip"));
-                    if (!player.IsInventoryFull)
-                    {
-                        player.Inventory.Add(lootItem);
-                        string unidDisplayName = LootGenerator.GetUnidentifiedName(lootItem);
-                        terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", unidDisplayName));
-                    }
-                    else
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.inventory_full_item_dropped"));
-                    }
-                    break;
-                }
-                var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
-
-                // Track whether this equip is targeting a companion so slot-cancellation fallbacks
-                // route the item to the REAL player's inventory, not the companion's (v0.57.1 fix
-                // for "disappearing epic loot" — Lumina bug report).
-                var actualPlayer = currentPlayer ?? player;
-                bool isCompanionEquip = player != actualPlayer;
-
-                // For one-handed weapons, ask which slot to use
-                EquipmentSlot? targetSlot = null;
-                if (Character.RequiresSlotSelection(equipment))
-                {
-                    targetSlot = await PromptForWeaponSlot(player);
-                    if (targetSlot == null || DetachedFollower(player))
-                    {
-                        // Player cancelled - add to ACTUAL player inventory (not companion's)
-                        actualPlayer.Inventory.Add(lootItem);
-                        terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                        break;
-                    }
-                }
-
-                // For rings, prompt if both finger slots are full
-                if (equipment.Slot == EquipmentSlot.LFinger || equipment.Slot == EquipmentSlot.RFinger)
-                {
-                    var leftRing = player.GetEquipment(EquipmentSlot.LFinger);
-                    var rightRing = player.GetEquipment(EquipmentSlot.RFinger);
-
-                    if (leftRing != null && rightRing != null)
-                    {
-                        targetSlot = await PromptForRingSlot(player);
-                        if (targetSlot == null || DetachedFollower(player))
-                        {
-                            // Player chose inventory - route to ACTUAL player (not companion)
-                            actualPlayer.Inventory.Add(lootItem);
-                            terminal.SetColor("cyan");
-                            terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                            break;
-                        }
-                    }
-                }
-
-                // Track companion inventory before equip so displaced items can be moved to the real player
-                int inventoryBefore = isCompanionEquip ? player.Inventory.Count : 0;
-
-                EquipmentDatabase.RegisterDynamic(equipment);
-                if (player.EquipItem(equipment, targetSlot, out string equipMsg))
-                {
-                    // Move any displaced items from companion's inventory to the actual player's inventory.
-                    // v0.57.1 — honor IsInventoryFull; previously this bypassed the cap and let players
-                    // inflate their inventory past MaxInventoryItems by repeatedly equipping upgrades on
-                    // companions (reported by Aura Maximillion as 127/50 carry).
-                    if (isCompanionEquip && player.Inventory.Count > inventoryBefore)
-                    {
-                        var displacedItems = player.Inventory.Skip(inventoryBefore).ToList();
-                        foreach (var displaced in displacedItems)
-                        {
-                            player.Inventory.Remove(displaced);
-                            if (actualPlayer.IsInventoryFull)
-                            {
-                                terminal.SetColor("red");
-                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(displaced)));
-                            }
-                            else
-                            {
-                                actualPlayer.Inventory.Add(displaced);
-                                terminal.SetColor("cyan");
-                                WriteItemRow(Loc.Get("combat.loot_displaced_to_player", ItemNames.Display(displaced), player.DisplayName));
-                            }
-                        }
-                    }
-
-                    if (lootItem.IsCursed)
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine("");
-                        terminal.WriteLine(Loc.Get("combat.cursed_bind", player.DisplayName));
-                        terminal.WriteLine(Loc.Get("combat.cursed_hold"));
-                    }
-                    else
-                    {
-                        terminal.SetColor("green");
-                        // v0.57.9 (Aura report: "Moved X to inventory" followed by "couldn't fit X"
-                        // contradictory messages on companion equip): `equipMsg` from EquipItem
-                        // contains "Moved {displacedItem} to inventory. " whenever the equip
-                        // displaced a prior weapon. That message was accurate for player-equipped
-                        // items but misleading for companion equips — the displaced-items loop at
-                        // ~7757 already prints the real outcome per item (moved to player bag or
-                        // dropped if full). Suppress equipMsg on companion equips so the player
-                        // sees only the accurate per-item line plus a clean "equipped on X" line.
-                        if (isCompanionEquip)
-                            terminal.WriteLine(Loc.Get("combat.loot_equipped_on_companion", ItemNames.Display(lootItem), player.DisplayName));
-                        else
-                            UIHelper.WriteRow(terminal, equipMsg);
-                    }
-
-                    // v0.57.13: sync wrapper changes back to the underlying Companion. Without this,
-                    // the combat-loot [E] equip-on-companion path updated only the transient wrapper
-                    // from GetCompanionsAsCharacters — on the next wrapper regeneration (e.g.,
-                    // re-entering the dungeon, save/load), companion.EquippedItems still held the
-                    // original recruit-time starting gear, so the companion visibly reverted. The
-                    // Home/Inn/TeamCorner manual-equip flows already call SyncCompanionEquipment
-                    // (v0.57.7 fix for Lyris); the combat-loot manual path was missing it.
-                    //
-                    // v0.60.11 (Spud report): same shape gap for non-companion teammates. Team
-                    // NPCs recruited from Team Corner aren't Companions, so SyncCompanionEquipment
-                    // is a no-op for them. Without an additional SyncNPCTeammateToActiveNPCs the
-                    // equipment stayed on the orphaned combat reference and the canonical NPC in
-                    // ActiveNPCs (which is what SaveAllSharedState serializes) kept the old gear.
-                    if (isCompanionEquip)
-                    {
-                        if (player.IsCompanion)
-                            CompanionSystem.Instance?.SyncCompanionEquipment(player);
-                        else
-                            SyncNPCTeammateToActiveNPCs(player);
-                    }
-                }
-                else
-                {
-                    // Equip failed - add to inventory instead
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.loot_equip_failed", equipMsg));
-                    if (!actualPlayer.IsInventoryFull)
-                    {
-                        actualPlayer.Inventory.Add(lootItem);
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                    }
-                    else
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.inventory_full_item_dropped"));
-                    }
-                }
-                break;
-
             case "T":
                 // Add to inventory (with capacity check)
                 if (player.IsInventoryFull)
@@ -11156,92 +11022,7 @@ public partial class CombatEngine
 
             default:
                 // Player passed — try NPC/companion auto-pickup first (instant), then offer to other players
-                bool itemTaken = false;
-
-                // Try companion/NPC auto-pickup first. v0.57.7 (Lumina report "Aldric auto
-                // equipped trash again. I choose Pass to throw it out and he grabbed it"):
-                // teammate auto-equip now surfaces a stat-compare prompt to the player
-                // BEFORE taking the item, instead of silently snatching whatever the
-                // weighted-power heuristic decided was an upgrade.
-                if (lootItem.IsIdentified && currentTeammates != null && currentTeammates.Count > 0)
-                {
-                    var pickup = TryTeammatePickupItem(lootItem);
-                    if (pickup.HasValue)
-                    {
-                        var (teammate, upgradePercent, slot) = pickup.Value;
-                        bool playerApproved = await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot);
-                        if (DetachedFollower(player)) player = currentPlayer;
-                        if (playerApproved)
-                        {
-                            var teammateEquip = ConvertLootItemToEquipment(lootItem);
-                            if (teammateEquip != null)
-                            {
-                                EquipmentDatabase.RegisterDynamic(teammateEquip);
-                                int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, slot, out _))
-                                {
-                                    teammate.RecalculateStats();
-                                    // Move displaced items from companion inventory to player inventory.
-                                    // v0.57.1 — honor the player's inventory cap; previously this unconditionally
-                                    // piled companion-displaced gear into the player's bag, letting carry grow
-                                    // past MaxInventoryItems.
-                                    if (teammate.Inventory != null && teammate.Inventory.Count > invBefore)
-                                    {
-                                        var displaced = teammate.Inventory.Skip(invBefore).ToList();
-                                        foreach (var d in displaced)
-                                        {
-                                            teammate.Inventory.Remove(d);
-                                            if (player.IsInventoryFull)
-                                            {
-                                                terminal.SetColor("red");
-                                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(d)));
-                                            }
-                                            else
-                                            {
-                                                player.Inventory?.Add(d);
-                                            }
-                                        }
-                                        if (displaced.Count > 0 && !player.IsInventoryFull)
-                                        {
-                                            terminal.SetColor("cyan");
-                                            WriteItemRow(Loc.Get("combat.loot_displaced_to_inventory", ItemNames.Display(displaced[0])));
-                                        }
-                                    }
-                                    // v0.60.11 (Spud report): also sync to ActiveNPCs for non-companion
-                                    // teammates so combat auto-equip on pass-loot persists across relog
-                                    // (the equipment stayed on the orphaned combat reference and never
-                                    // reached the canonical NPC that SaveAllSharedState serializes).
-                                    if (teammate.IsCompanion)
-                                        CompanionSystem.Instance?.SyncCompanionEquipment(teammate);
-                                    else
-                                        SyncNPCTeammateToActiveNPCs(teammate);
-                                    string teammateName = teammate.Name2 ?? teammate.Name1 ?? Loc.Get("combat.your_ally");
-                                    // v0.57.8: "You nod. Aldric gears up." moved here from the confirm
-                                    // prompt so it only prints when the equip actually succeeds.
-                                    terminal.SetColor("gray");
-                                    terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammateName));
-                                    terminal.SetColor("bright_green");
-                                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammateName, ItemNames.Display(lootItem), upgradePercent));
-                                    itemTaken = true;
-
-                                    // v0.57.1 — await the save so companion loot pickup isn't lost if the
-                                    // player disconnects before a fire-and-forget Task would complete.
-                                    // 1.3.17: save the player whose session this is. "player" here is the party
-                                    // member last selected with < and >, which can be an ally, and AutoSave writes
-                                    // under this session's save key.
-                                    try
-                                    {
-                                        SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
-                                        if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
-                                            await OnlineStateManager.Instance.SaveAllSharedState();
-                                    }
-                                    catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
-                                }
-                            }
-                        }
-                    }
-                }
+                bool itemTaken = await TrySuggestedUpgrade(lootItem);
 
                 // If no NPC wanted it (or the player declined), offer to other grouped players
                 if (!itemTaken && lootItem.IsIdentified && currentTeammates != null)
@@ -11260,6 +11041,76 @@ public partial class CombatEngine
                 }
                 break;
         }
+    }
+
+    private Character GearOwner(Character target) => target.IsGroupedPlayer ? target : currentPlayer;
+
+    // No await between checking capacity and moving all displaced pieces. The
+    // leader owns the party's gear even when a follower passed on the new drop.
+    private bool TryEquipPartyDrop(Character target, Equipment equipment, EquipmentSlot? slot, out string message)
+    {
+        var owner = GearOwner(target);
+        if (owner != target && !target.CanEquipWithRoom(equipment, slot, owner.Inventory.Count, out message)) return false;
+        int before = target.Inventory.Count;
+        var hp = target.HP;
+        var mana = target.Mana;
+        EquipmentDatabase.RegisterDynamic(equipment);
+        if (!target.EquipItem(equipment, slot, out message)) return false;
+        // Removal clamps to a temporary maximum. Only the completed swap should cap these pools.
+        target.HP = hp;
+        target.Mana = mana;
+        target.RecalculateStats();
+        if (target == owner) return true;
+
+        var returned = target.Inventory.GetRange(before, target.Inventory.Count - before);
+        target.Inventory.RemoveRange(before, returned.Count);
+        owner.Inventory.AddRange(returned);
+        if (target.IsCompanion)
+            CompanionSystem.Instance?.SyncCompanionEquipment(target);
+        else
+            SyncNPCTeammateToActiveNPCs(target);
+
+        foreach (var item in returned)
+        {
+            terminal.SetColor("cyan");
+            WriteItemRow(Loc.Get("combat.loot_displaced_to_player", ItemNames.Display(item), target.DisplayName));
+        }
+        return true;
+    }
+
+    private async Task<bool> TrySuggestedUpgrade(Item lootItem)
+    {
+        if (!lootItem.IsIdentified || TryTeammatePickupItem(lootItem) is not { } pickup) return false;
+        var (teammate, upgradePercent, slot) = pickup;
+        var equipment = ConvertLootItemToEquipment(lootItem);
+        if (!teammate.CanEquipWithRoom(equipment, slot, currentPlayer.Inventory.Count, out var reason))
+        {
+            terminal.SetColor("yellow");
+            UIHelper.WriteRow(terminal, Loc.Get("team.cannot_use_item", teammate.DisplayName, reason));
+            return false;
+        }
+        if (!await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot)) return false;
+        if (!TryEquipPartyDrop(teammate, equipment, slot, out reason))
+        {
+            terminal.SetColor("yellow");
+            UIHelper.WriteRow(terminal, Loc.Get("combat.loot_equip_failed", reason));
+            return false;
+        }
+
+        terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammate.DisplayName), "gray");
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammate.DisplayName, ItemNames.Display(lootItem), upgradePercent));
+
+        // The save key belongs to the leader, regardless of who passed.
+        try
+        {
+            SaveSystem.Instance.ResetAutoSaveThrottle();
+            await SaveSystem.Instance.AutoSave(currentPlayer);
+            if (DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
+                await OnlineStateManager.Instance.SaveAllSharedState();
+        }
+        catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
+        return true;
     }
 
     private static void ShowOfferStats(TerminalEmulator term, Item lootItem, LocalizedLines? broadcast = null)
@@ -11623,89 +11474,7 @@ public partial class CombatEngine
                 terminal.SetColor("gray");
                 ReportChoice("combat.loot_teammate_passes");
 
-                bool itemTaken = false;
-
-                // Try companion/NPC auto-pickup first. v0.57.7 — teammate auto-equip
-                // now surfaces a stat-compare prompt to the LEADER (not the follower who
-                // passed) before taking the item. This is the grouped-player variant of
-                // the same fix on the single-monster path; the leader is the one who
-                // sees the party's companions and has the most context to judge.
-                if (lootItem.IsIdentified && currentTeammates != null && currentTeammates.Count > 0)
-                {
-                    var pickup = TryTeammatePickupItem(lootItem);
-                    if (pickup.HasValue)
-                    {
-                        var (teammate, upgradePercent, slot) = pickup.Value;
-                        bool playerApproved = await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot);
-                        if (playerApproved)
-                        {
-                            var teammateEquip = ConvertLootItemToEquipment(lootItem);
-                            if (teammateEquip != null)
-                            {
-                                EquipmentDatabase.RegisterDynamic(teammateEquip);
-                                int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, slot, out _))
-                                {
-                                    teammate.RecalculateStats();
-                                    // Move displaced items from companion inventory to player inventory
-                                    // The original recipient may have quit during the leader's confirmation.
-                                    var recipient = DetachedFollower(player) || player.CombatInputChannel != originalChannel
-                                        ? currentPlayer : player;
-                                    if (teammate.Inventory != null && teammate.Inventory.Count > invBefore)
-                                    {
-                                        var displaced = teammate.Inventory.Skip(invBefore).ToList();
-                                        foreach (var d in displaced)
-                                        {
-                                            teammate.Inventory.Remove(d);
-                                            if (recipient.IsInventoryFull)
-                                            {
-                                                terminal.SetColor("red");
-                                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(d)));
-                                            }
-                                            else
-                                            {
-                                                recipient.Inventory?.Add(d);
-                                            }
-                                        }
-                                        if (displaced.Count > 0 && !recipient.IsInventoryFull)
-                                        {
-                                            terminal.SetColor("cyan");
-                                            WriteItemRow(Loc.Get("combat.loot_displaced_to_inventory", ItemNames.Display(displaced[0])));
-                                        }
-                                    }
-                                    // v0.60.11 (Spud report): mirror the single-monster fix for the
-                                    // grouped multi-monster path — non-companion teammates need
-                                    // SyncNPCTeammateToActiveNPCs to persist the equipment on
-                                    // the canonical NPC.
-                                    if (teammate.IsCompanion)
-                                        CompanionSystem.Instance?.SyncCompanionEquipment(teammate);
-                                    else
-                                        SyncNPCTeammateToActiveNPCs(teammate);
-                                    string teammateName = teammate.Name2 ?? teammate.Name1 ?? Loc.Get("combat.your_ally");
-                                    // v0.57.8: "You nod. X gears up." only after the equip actually succeeds.
-                                    terminal.SetColor("gray");
-                                    terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammateName));
-                                    terminal.SetColor("bright_green");
-                                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammateName, ItemNames.Display(lootItem), upgradePercent));
-                                    itemTaken = true;
-
-                                    // v0.57.1 — await the save (same fix as the other companion-pickup branch)
-                                    // 1.3.17: save the leader, whose ally took the item. "player" is the follower who
-                                    // passed, and AutoSave writes under this (the leader's) session's save key, so it
-                                    // wrote the follower's character into the leader's save row.
-                                    try
-                                    {
-                                        SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
-                                        if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
-                                            await OnlineStateManager.Instance.SaveAllSharedState();
-                                    }
-                                    catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
-                                }
-                            }
-                        }
-                    }
-                }
+                bool itemTaken = await TrySuggestedUpgrade(lootItem);
 
                 // If no NPC wanted it, offer to other grouped players (excluding this follower)
                 if (!itemTaken && lootItem.IsIdentified && currentTeammates != null)
@@ -12595,7 +12364,7 @@ public partial class CombatEngine
             string label = BaseLocation.WeaponTypeLabel(lost.WeaponType);
             terminal.SetColor("red");
             terminal.WriteLine("");
-            terminal.WriteLine(Loc.Get("combat.loot_ability_req_warning", character.DisplayName, label));
+            UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_warning", character.DisplayName, label));
             terminal.WriteLine(Loc.Get("combat.loot_ability_req_block_shield", label));
             terminal.WriteLine("");
             return;
@@ -12652,8 +12421,8 @@ public partial class CombatEngine
                     var reqType = blockedAbilities[0].RequiredWeaponTypes![0];
                     terminal.SetColor("red");
                     terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("combat.loot_ability_req_warning", character.DisplayName, reqType));
-                    terminal.WriteLine(Loc.Get("combat.loot_ability_req_block", inferredType));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_warning", character.DisplayName, BaseLocation.WeaponTypeLabel(reqType)));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_block", BaseLocation.WeaponTypeLabel(inferredType)));
                     terminal.WriteLine("");
                 }
             }
@@ -12746,7 +12515,7 @@ public partial class CombatEngine
         }
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get("combat.cancel_to_inventory")}");
+        terminal.WriteLine(currentPlayer.IsInventoryFull ? Loc.Get("main_street.attack_cancel") : $"  {Loc.Get("combat.cancel_to_inventory")}");
         terminal.WriteLine("");
 
         terminal.Write(Loc.Get("ui.your_choice"));
@@ -12831,7 +12600,7 @@ public partial class CombatEngine
         }
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get("combat.inventory_instead")}");
+        terminal.WriteLine(currentPlayer.IsInventoryFull ? Loc.Get("main_street.attack_cancel") : $"  {Loc.Get("combat.inventory_instead")}");
         terminal.WriteLine("");
 
         terminal.Write(Loc.Get("ui.your_choice"));

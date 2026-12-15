@@ -1512,8 +1512,38 @@ public class Character
         GetEquipment(slot)?.IsCursed == true ||
         (slot == EquipmentSlot.OffHand && IsTwoHanding && GetEquipment(EquipmentSlot.MainHand)?.IsCursed == true);
 
-    private bool EquipItemCore(Equipment item, EquipmentSlot? targetSlot, out string message)
+    // Validate before taking the source item, and count the pieces that will actually
+    // enter the owner's pack. An item already in that pack frees one space when given.
+    internal bool CanEquipWithRoom(Equipment item, EquipmentSlot? targetSlot, int packCount, out string message)
     {
+        if (!TryPlanEquip(item, targetSlot, out var slot, out var extra, out var shiftMain, out message))
+            return false;
+
+        // A temporarily unresolved ID is still somebody's equipment.
+        int UnknownId(EquipmentSlot destination) =>
+            EquippedItems.TryGetValue(destination, out var id) && id > 0 && GetEquipment(destination) == null ? id : 0;
+        int unknown = UnknownId(slot);
+        if (unknown == 0 && extra.HasValue) unknown = UnknownId(extra.Value);
+        if (unknown == 0 && shiftMain) unknown = UnknownId(EquipmentSlot.OffHand);
+        if (unknown > 0)
+        {
+            message = Loc.Get("item.unknown_id", unknown);
+            return false;
+        }
+
+        int needed = shiftMain || GetEquipment(slot) == null ? 0 : 1;
+        if (extra.HasValue && GetEquipment(extra.Value) != null) needed++;
+        if (needed == 0 || packCount + needed <= GameConfig.MaxInventoryItems) return true;
+        message = Loc.Get("equip.swap_space", needed, Math.Max(0, GameConfig.MaxInventoryItems - packCount));
+        return false;
+    }
+
+    private bool TryPlanEquip(Equipment item, EquipmentSlot? targetSlot, out EquipmentSlot slot,
+        out EquipmentSlot? extra, out bool shiftMain, out string message)
+    {
+        slot = EquipmentSlot.None;
+        extra = null;
+        shiftMain = false;
         message = "";
 
         if (item == null)
@@ -1545,33 +1575,8 @@ public class Character
                 return false;
             }
 
-            // Unequip main hand first
-            if (EquippedItems.TryGetValue(EquipmentSlot.MainHand, out var mainId) && mainId > 0)
-            {
-                var mainHandItem = UnequipSlotCore(EquipmentSlot.MainHand);
-                if (mainHandItem != null)
-                {
-                    var legacyMainHand = ConvertEquipmentToItem(mainHandItem);
-                    Inventory.Add(legacyMainHand);
-                    message = Loc.Get("equip.moved_to_inventory", ItemNames.Display(mainHandItem)) + " ";
-                }
-            }
-
-            // Unequip off-hand
-            if (EquippedItems.TryGetValue(EquipmentSlot.OffHand, out var offId) && offId > 0)
-            {
-                var offHandItem = UnequipSlotCore(EquipmentSlot.OffHand);
-                if (offHandItem != null)
-                {
-                    var legacyOffHand = ConvertEquipmentToItem(offHandItem);
-                    Inventory.Add(legacyOffHand);
-                    message += Loc.Get("equip.moved_to_inventory", ItemNames.Display(offHandItem)) + " ";
-                }
-            }
+            extra = EquipmentSlot.OffHand;
         }
-
-        // Determine the correct slot for this item
-        EquipmentSlot slot;
 
         if (targetSlot.HasValue)
         {
@@ -1661,83 +1666,57 @@ public class Character
             return false;
         }
 
-        // Handle shields/off-hand - must unequip 2H weapon first if equipping off-hand
         if (slot == EquipmentSlot.OffHand && IsTwoHanding)
         {
-            // v0.60.10 (druidah Lv.9 Cleric report): "Aren't staves and quarterstaves
-            // two-handed? I somehow could equip a dagger in my off hand while wielding
-            // a quarterstaff." Confusion came from this block silently auto-unequipping
-            // the 2H weapon when ANY off-hand item was equipped. The behavior makes
-            // sense for shields (sword-and-board swap is a common, intentional one-click
-            // operation), but for one-handed weapons the silent staff drop reads as a
-            // bug -- the player thought both were equipped because the "Moved
-            // Quarterstaff to inventory" line was easy to miss.
-            //
-            // Split by handedness:
-            //   - OffHandOnly (shields/bucklers) -> keep auto-unequip-2H, sword-and-board
-            //     swap remains one click.
-            //   - OneHanded (daggers, swords, etc.) -> refuse with a clear message that
-            //     names both weapons and tells the player how to proceed. Player must
-            //     unequip the 2H first if they want to dual-wield, or equip the 1H to
-            //     main hand instead.
+            // A shield replaces the two-hander. Putting a dagger beside it is illegal.
             if (item.Handedness == WeaponHandedness.OneHanded)
             {
                 var twoHandItem = GetEquipment(EquipmentSlot.MainHand);
-                string twoHandName = (twoHandItem != null ? ItemNames.Display(twoHandItem) : Loc.Get("equip.your_2h_weapon"));
+                string twoHandName = twoHandItem != null ? ItemNames.Display(twoHandItem) : Loc.Get("equip.your_2h_weapon");
                 message = Loc.Get("equip.cannot_offhand_with_2h", ItemNames.Display(item), twoHandName);
                 return false;
             }
+            extra = EquipmentSlot.MainHand;
+        }
 
-            // Shield (OffHandOnly) — unequip the 2H weapon to allow sword-and-board.
-            var displacedTwoHand = UnequipSlotCore(EquipmentSlot.MainHand);
-            if (displacedTwoHand != null)
+        shiftMain = slot == EquipmentSlot.MainHand && item.Handedness == WeaponHandedness.OneHanded &&
+            GetEquipment(EquipmentSlot.MainHand)?.Handedness == WeaponHandedness.OneHanded &&
+            GetEquipment(EquipmentSlot.OffHand) == null;
+        return true;
+    }
+
+    private bool EquipItemCore(Equipment item, EquipmentSlot? targetSlot, out string message)
+    {
+        if (!TryPlanEquip(item, targetSlot, out var slot, out var extra, out var shiftMain, out message))
+            return false;
+
+        string ReturnToPack(EquipmentSlot from)
+        {
+            var old = UnequipSlotCore(from);
+            if (old == null) return "";
+            Inventory.Add(ConvertEquipmentToItem(old));
+            return Loc.Get("equip.moved_to_inventory", ItemNames.Display(old)) + " ";
+        }
+
+        if (shiftMain)
+        {
+            var main = GetEquipment(slot)!;
+            EquippedItems[EquipmentSlot.OffHand] = main.Id;
+            message = Loc.Get("equip.moved_to_offhand", ItemNames.Display(main)) + " ";
+        }
+        else
+        {
+            // Return the main hand first, including when putting on a shield over a two-hander.
+            if (extra == EquipmentSlot.MainHand) message += ReturnToPack(extra.Value);
+            message += ReturnToPack(slot);
+            if (extra == EquipmentSlot.OffHand) message += ReturnToPack(extra.Value);
+
+            // Guard against the same equipment ID appearing in multiple slots.
+            foreach (var existingSlot in EquippedItems.Keys.ToList())
             {
-                var legacyTwoHand = ConvertEquipmentToItem(displacedTwoHand);
-                Inventory.Add(legacyTwoHand);
-                message += Loc.Get("equip.moved_to_inventory", displacedTwoHand.Name) + " ";
+                if (existingSlot != slot && EquippedItems[existingSlot] == item.Id)
+                    EquippedItems.Remove(existingSlot);
             }
-        }
-
-        // Check if we're equipping to main hand and should try to move existing item to off-hand
-        if (slot == EquipmentSlot.MainHand && item.Handedness == WeaponHandedness.OneHanded)
-        {
-            var currentMainHand = GetEquipment(EquipmentSlot.MainHand);
-            var currentOffHand = GetEquipment(EquipmentSlot.OffHand);
-
-            // If main hand has a 1H weapon and off-hand is empty, move main hand to off-hand
-            if (currentMainHand != null &&
-                currentMainHand.Handedness == WeaponHandedness.OneHanded &&
-                currentOffHand == null)
-            {
-                // Move main hand to off-hand (don't unequip, just reassign)
-                EquippedItems[EquipmentSlot.OffHand] = currentMainHand.Id;
-                EquippedItems.Remove(EquipmentSlot.MainHand);
-                message += Loc.Get("equip.moved_to_offhand", ItemNames.Display(currentMainHand)) + " ";
-
-                // Now equip the new item to main hand
-                EquippedItems[slot] = item.Id;
-                item.ApplyToCharacter(this);
-                message += Loc.Get("equip.equipped_in_slot", ItemNames.Display(item), GameConfig.GetLocalizedSlotName(EquipmentSlot.MainHand));
-                return true;
-            }
-        }
-
-        // Unequip current item in slot if any and move to inventory
-        var oldEquipment = UnequipSlotCore(slot);
-        if (oldEquipment != null)
-        {
-            // Convert Equipment to legacy Item and add to inventory
-            var legacyItem = ConvertEquipmentToItem(oldEquipment);
-            Inventory.Add(legacyItem);
-            message += Loc.Get("equip.moved_to_inventory", ItemNames.Display(oldEquipment)) + " ";
-        }
-
-        // Equip the new item — first remove this item's ID from any other slot
-        // to prevent the same item appearing in multiple slots (corruption guard)
-        foreach (var existingSlot in EquippedItems.Keys.ToList())
-        {
-            if (existingSlot != slot && EquippedItems[existingSlot] == item.Id)
-                EquippedItems.Remove(existingSlot);
         }
         EquippedItems[slot] = item.Id;
 
