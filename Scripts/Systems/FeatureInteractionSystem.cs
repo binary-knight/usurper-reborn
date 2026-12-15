@@ -169,18 +169,9 @@ public class FeatureInteractionSystem
         {
             // v0.57.12: paired movement -- lore events nudge you toward light/dark AND away from the opposite
             int amount = Math.Abs(lore.AlignmentShift);
-            if (lore.AlignmentShift > 0)
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: true, "feature.lore_light");
-                terminal.SetColor("bright_yellow");
-                terminal.WriteLine(Loc.Get("feature.drawn_to_light", amount));
-            }
-            else
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: false, "feature.lore_dark");
-                terminal.SetColor("dark_magenta");
-                terminal.WriteLine(Loc.Get("feature.drawn_to_darkness", amount));
-            }
+            bool good = lore.AlignmentShift > 0;
+            AlignmentSystem.Instance.ChangeAndReport(player, amount, good, good ? "feature.lore_light" : "feature.lore_dark",
+                terminal, good ? "bright_yellow" : "dark_magenta", good ? "feature.drawn_to_light" : "feature.drawn_to_darkness");
         }
 
         if (lore.RevealsOldGod != null)
@@ -915,16 +906,9 @@ public class FeatureInteractionSystem
         {
             // v0.57.12: paired movement -- soul-path choices also cleanse the opposite scale
             int amount = Math.Abs(option.AlignmentShift);
-            if (option.AlignmentShift > 0)
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: true, "feature.soul_light");
-                terminal.WriteLine(Loc.Get("feature.soul_toward_light", amount), "bright_cyan");
-            }
-            else
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: false, "feature.soul_dark");
-                terminal.WriteLine(Loc.Get("feature.soul_toward_darkness", amount), "dark_red");
-            }
+            bool good = option.AlignmentShift > 0;
+            AlignmentSystem.Instance.ChangeAndReport(player, amount, good, good ? "feature.soul_light" : "feature.soul_dark",
+                terminal, good ? "bright_cyan" : "dark_red", good ? "feature.soul_toward_light" : "feature.soul_toward_darkness");
         }
 
         // Apply rewards/consequences

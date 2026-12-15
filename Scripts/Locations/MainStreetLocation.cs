@@ -1819,7 +1819,6 @@ public partial class MainStreetLocation : BaseLocation
                 currentPlayer.Statistics?.RecordGoldSpent(alms);
             }
             currentPlayer.ChivNr--;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 10, isGood: true, "main_street.good_deed"); // v0.57.12: paired movement
             
             var deedName = deed switch
             {
@@ -1829,7 +1828,8 @@ public partial class MainStreetLocation : BaseLocation
                 _ => Loc.Get("main_street.deed_generic")
             };
 
-            terminal.WriteLine(Loc.Get("main_street.deed_chivalry_gain", deedName), "green");
+            terminal.WriteLine(Loc.Get("main_street.deed_done", deedName), "green");
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 10, true, "main_street.good_deed", terminal, "green");
             await Pacing.Wait(1500);
         }
     }

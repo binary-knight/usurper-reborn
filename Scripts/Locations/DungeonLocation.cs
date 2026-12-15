@@ -2136,8 +2136,7 @@ public class DungeonLocation : BaseLocation
                 // result.XPGained and GoldGained here paid them again
 
                 // Chivalry impact — v0.57.12: paired movement (killing an Old God is evil, lowers chivalry)
-                AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: false, "dungeon.old_god_killed");
-                term.WriteLine(Loc.Get("dungeon.darkness_deepens"), "red");
+                AlignmentSystem.Instance.ChangeAndReport(player, 100, false, "dungeon.old_god_killed", term, "red", "dungeon.darkness_deepens");
 
                 // Check achievements
                 AchievementSystem.CheckAchievements(player);
@@ -2159,8 +2158,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_corruption_lifts"), "bright_cyan");
                 term.WriteLine(Loc.Get("dungeon.divine_gratitude"), "white");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 150, isGood: true, "dungeon.old_god_saved"); // v0.57.12: paired movement
-                term.WriteLine(Loc.Get("dungeon.chivalry_grows"), "bright_green");
+                AlignmentSystem.Instance.ChangeAndReport(player, 150, true, "dungeon.old_god_saved", term, "bright_green", "dungeon.chivalry_grows");
 
                 // Ocean Philosophy moment
                 OceanPhilosophySystem.Instance.CollectFragment(WaveFragment.TheCycle);
@@ -2179,7 +2177,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_alliance"), "bright_magenta");
                 term.WriteLine(Loc.Get("dungeon.forged_alliance"), "white");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 50, isGood: true, "dungeon.old_god_allied"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(player, 50, true, "dungeon.old_god_allied", term, "bright_green");
                 player.GrantPermanentStat(StatKind.Wisdom, 2); // 1.2.0: lasting, written to Base
                 break;
 
@@ -2189,8 +2187,8 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_spared_lingers"), "white");
                 term.WriteLine("");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 75, isGood: true, "dungeon.old_god_spared"); // v0.57.12: paired movement
                 term.WriteLine(Loc.Get("dungeon.chivalry_mercy"), "bright_green");
+                AlignmentSystem.Instance.ChangeAndReport(player, 75, true, "dungeon.old_god_spared", term, "bright_green");
 
                 // Online news
                 if (UsurperRemake.Systems.OnlineStateManager.IsActive)
@@ -8195,11 +8193,9 @@ public class DungeonLocation : BaseLocation
             case 0: // Blessing
                 {
                     long chivalryGain = dungeonRandom.Next(500) + 50;
-                    AlignmentSystem.Instance.ChangeAlignment(player, (int)chivalryGain, isGood: true, "dungeon.scroll_blessing"); // v0.57.12: paired movement
-
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("dungeon.scroll_divine_light"));
-                    terminal.WriteLine(Loc.Get("dungeon.scroll_chivalry_gain", chivalryGain));
+                    AlignmentSystem.Instance.ChangeAndReport(player, (int)chivalryGain, true, "dungeon.scroll_blessing", terminal, "bright_yellow");
                 }
                 break;
 
@@ -8452,9 +8448,8 @@ public class DungeonLocation : BaseLocation
         {
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("dungeon.pray_for_fallen"));
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 2, isGood: true, "dungeon.pray_fallen"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 2, true, "dungeon.pray_fallen", terminal, "green");
             terminal.SetColor("green");
-            terminal.WriteLine(Loc.Get("dungeon.chivalry_increases_slightly"));
         }
 
         await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
@@ -8778,7 +8773,7 @@ public class DungeonLocation : BaseLocation
                 long xpReward = TeamHQBonus.ApplyXP(currentPlayer, (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + rivalryBonus * 0.5))); // v1.1.11: Team HQ Training
                 currentPlayer.Gold += goldReward;
                 currentPlayer.Experience += xpReward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 5, isGood: true, "dungeon.duelist_victory"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.duelist_victory", terminal, "white");
 
                 terminal.WriteLine(Loc.Get("dungeon.duelist_rewards", goldReward, xpReward));
             }
@@ -9403,10 +9398,9 @@ public class DungeonLocation : BaseLocation
                 long chivGain = dungeonRandom.Next(50) + 30;
 
                 terminal.WriteLine(Loc.Get("dungeon.damsel_reward", reward), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.chivalry_increase", chivGain), "white");
 
                 currentPlayer.Gold += reward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)chivGain, isGood: true, "dungeon.damsel_rescue"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)chivGain, true, "dungeon.damsel_rescue", terminal, "white");
             }
         }
         else if (choice.ToUpper() == "J")
@@ -9419,10 +9413,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(75) + 50;
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.damsel_ruffian"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.damsel_ruffian", terminal, "magenta");
 
             terminal.WriteLine(Loc.Get("dungeon.damsel_steal", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
         }
         else
         {
@@ -9467,10 +9460,9 @@ public class DungeonLocation : BaseLocation
                 long chivGain = dungeonRandom.Next(40) + 20;
 
                 terminal.WriteLine(Loc.Get("dungeon.wounded_reward", reward), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.chivalry_increase", chivGain), "white");
 
                 currentPlayer.Gold += reward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)chivGain, isGood: true, "dungeon.wounded_heal"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)chivGain, true, "dungeon.wounded_heal", terminal, "white");
             }
             else
             {
@@ -9497,10 +9489,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(80) + 60;
 
             terminal.WriteLine(Loc.Get("dungeon.wounded_rob_gold", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.wounded_rob"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.wounded_rob", terminal, "magenta");
 
             terminal.WriteLine(Loc.Get("dungeon.wounded_dies_cursing"), "gray");
         }
@@ -9600,10 +9591,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(50) + 30;
 
             terminal.WriteLine(Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.shrine_desecrate"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.shrine_desecrate", terminal, "magenta");
             ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
 
             // Chance of angering spirits
@@ -10114,16 +10104,10 @@ public class DungeonLocation : BaseLocation
                     {
                         mate.Gold += goldPerMember;
                         mate.Healing = Math.Min(mate.MaxPotions, mate.Healing + 3);
-                        AlignmentSystem.Instance.ChangeAlignment(mate, 10, isGood: false, "dungeon.merchant_rob_group"); // v0.57.12: paired movement per group member
                         mate.Statistics?.RecordGoldChange(mate.Gold);
-
-                        if (mate.RemoteTerminal != null)
-                        {
-                            mate.RemoteTerminal.SetColor("yellow");
-                            mate.RemoteTerminal.WriteLine(Loc.Get("dungeon.merchant_loot", goldPerMember));
-                            mate.RemoteTerminal.SetColor("red");
-                            mate.RemoteTerminal.WriteLine(Loc.Get("dungeon.merchant_darkness"));
-                        }
+                        var language = GroupSystem.GetSession(mate.GroupPlayerUsername ?? "")?.Context?.Language ?? GameConfig.Language;
+                        mate.RemoteTerminal?.WriteLine(Loc.GetIn(language, "dungeon.merchant_loot", goldPerMember), "yellow");
+                        ReportMerchantAttack(mate, mate.RemoteTerminal, language, grouped: true);
                     }
                 }
                 else
@@ -10136,9 +10120,7 @@ public class DungeonLocation : BaseLocation
             }
 
             // Evil deed (leader always gets darkness — group members handled above) — v0.57.12: paired movement
-            AlignmentSystem.Instance.ChangeAlignment(player, 10, isGood: false, "dungeon.merchant_rob_leader");
-            terminal.SetColor("red");
-            terminal.WriteLine(Loc.Get("dungeon.merchant_darkness"));
+            ReportMerchantAttack(player, terminal, GameConfig.Language, grouped: false);
         }
         else // L or empty — leave peacefully
         {
@@ -10147,6 +10129,14 @@ public class DungeonLocation : BaseLocation
         }
 
         await terminal.PressAnyKey();
+    }
+
+    internal static void ReportMerchantAttack(Character member, TerminalEmulator? screen, string language, bool grouped)
+    {
+        using var scope = Loc.RenderLanguage(language);
+        screen?.WriteLine(Loc.Get("dungeon.merchant_darkness"), "red");
+        AlignmentSystem.Instance.ChangeAndReport(member, 10, false,
+            grouped ? "dungeon.merchant_rob_group" : "dungeon.merchant_rob_leader", screen, "red");
     }
 
     private async Task MerchantTradeMenu(Character player)
@@ -15232,9 +15222,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer"), "red");
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
-                    AlignmentSystem.Instance.ChangeAlignment(player, 25, isGood: false, "dungeon.rob_explorer"); // v0.57.12: paired movement
+                    AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_gold", reward), "red");
-                    terminal.WriteLine(Loc.Get("dungeon.darkness_increases"), "dark_magenta");
                     ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
@@ -15245,9 +15234,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.guide_explorer"), "green");
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
-                    AlignmentSystem.Instance.ChangeAlignment(player, 20, isGood: true, "dungeon.guide_explorer"); // v0.57.12: paired movement
+                    AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
                     terminal.WriteLine(Loc.Get("dungeon.explorer_reward", reward), "yellow");
-                    terminal.WriteLine(Loc.Get("dungeon.chivalry_increases"), "white");
                     ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
@@ -17075,11 +17063,10 @@ public class DungeonLocation : BaseLocation
             if (currentPlayer.Gold >= giveAmount)
             {
                 currentPlayer.Gold -= giveAmount;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 5, isGood: true, "dungeon.beggar_give"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.beggar_give", terminal, "bright_green");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("dungeon.beggar_give", giveAmount), "green");
                 terminal.WriteLine(Loc.Get("dungeon.beggar_bless"), "green");
-                terminal.WriteLine(Loc.Get("dungeon.beggar_chivalry"), "bright_green");
 
                 // Small chance the beggar rewards your kindness
                 if (dungeonRandom.Next(100) < 15)
@@ -17102,11 +17089,10 @@ public class DungeonLocation : BaseLocation
         {
             int stolenGold = 5 + dungeonRandom.Next(currentPlayer.Level, currentPlayer.Level * 3);
             currentPlayer.Gold += stolenGold;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 10, isGood: false, "dungeon.beggar_rob"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 10, false, "dungeon.beggar_rob", terminal, "bright_red");
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.beggar_rob"), "red");
             terminal.WriteLine(Loc.Get("dungeon.beggar_rob_gold", stolenGold), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.beggar_darkness"), "bright_red");
             currentPlayer.Statistics?.RecordGoldChange(currentPlayer.Gold);
 
             // Chance the beggar fights back

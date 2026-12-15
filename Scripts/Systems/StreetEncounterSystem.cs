@@ -475,9 +475,13 @@ public class StreetEncounterSystem
         terminal.Write("F", "bright_yellow");
         terminal.Write($"]{Loc.Get("street_encounter.brawl.opt_fight")}  [", "white");
         terminal.Write("D", "bright_yellow");
-        terminal.Write($"]{Loc.Get("street_encounter.brawl.opt_duck")}  [", "white");
+        terminal.WriteLine($"]{Loc.Get("street_encounter.brawl.opt_duck")}", "white");
+        const int roundCost = 20;
+        terminal.Write("  [", "white");
         terminal.Write("B", "bright_yellow");
-        terminal.WriteLine($"]{Loc.Get("street_encounter.brawl.opt_buy_drink")}", "white");
+        terminal.WriteLine($"]{Loc.Get("street_encounter.brawl.opt_buy_drink", roundCost)}", "white");
+        if (player.Gold < roundCost)
+            terminal.WriteLine(Loc.Get("street_encounter.brawl.short_warning"), "yellow");
         terminal.WriteLine("");
 
         string choice = (await terminal.GetKeyInput()).ToUpperInvariant();
@@ -516,13 +520,13 @@ public class StreetEncounterSystem
         }
         else if (choice == "B")
         {
-            if (player.Gold >= 20)
+            if (player.Gold >= roundCost)
             {
-                player.Gold -= 20;
+                player.Gold -= roundCost;
                 terminal.SetColor("green");
                 terminal.WriteLine(Loc.Get("street_encounter.brawl.buy_round"));
                 terminal.WriteLine(Loc.Get("street_encounter.brawl.toast_health"));
-                result.GoldLost = 20;
+                result.GoldLost = roundCost;
                 result.Message = Loc.Get("street_encounter.brawl.msg_bought_drinks");
             }
             else

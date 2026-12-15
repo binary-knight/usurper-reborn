@@ -957,6 +957,12 @@ namespace UsurperRemake.Systems
 
         #region Relationship Management
 
+        internal static int LoyaltyAfter(Companion companion, int amount)
+        {
+            int adjusted = amount > 0 ? DifficultySystem.ApplyCompanionLoyaltyMultiplier(amount) : amount;
+            return Math.Clamp(companion.LoyaltyLevel + adjusted, 0, 100);
+        }
+
         /// <summary>
         /// Modify loyalty for a companion
         /// Loyalty gains are affected by difficulty: Easy = faster, Hard/Nightmare = slower
@@ -966,13 +972,8 @@ namespace UsurperRemake.Systems
             if (!companions.TryGetValue(id, out var companion))
                 return;
 
-            // Apply difficulty multiplier to positive loyalty changes
-            int adjustedAmount = amount > 0
-                ? DifficultySystem.ApplyCompanionLoyaltyMultiplier(amount)
-                : amount; // Negative changes (loyalty loss) are not affected
-
             int previousLoyalty = companion.LoyaltyLevel;
-            companion.LoyaltyLevel = Math.Clamp(companion.LoyaltyLevel + adjustedAmount, 0, 100);
+            companion.LoyaltyLevel = LoyaltyAfter(companion, amount);
 
             // 1.2.8: a real gain to a companion still with the player eases the team's grievances; read
             // from the raw amount, so the difficulty scaling and the +1 level trickle never count
@@ -1126,6 +1127,12 @@ namespace UsurperRemake.Systems
             {
                 if (evt?.Type == CompanionEventType.LoyaltyChange)
                 {
+                    if (Between(stored, "inn.gift_history") is string gift)
+                    {
+                        foreach (var item in new[] { "inn.gift_trinket", "inn.gift_jewelry", "inn.gift_artifact" })
+                            if (gift == Loc.GetIn("en", item)) return Loc.Get("inn.gift_history", Loc.Get(item));
+                        return Loc.Get("inn.gift_history", gift);
+                    }
                     // Older saves recorded only the scene. A loyalty amount cannot identify
                     // the response reliably (two of Lyris's choices award the same amount).
                     for (int beat = 1; beat <= 2; beat++)

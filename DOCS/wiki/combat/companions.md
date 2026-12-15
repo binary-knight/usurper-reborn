@@ -82,7 +82,7 @@ A companion fights with its own gear. Thorns on it return their summed percent o
 
 ## Companion loyalty
 
-Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 loyalty, 200 gold for 8, 500 gold for 15. There is no daily limit on gifts.
+Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 base loyalty, 200 gold for 8, 500 gold for 15. The menu shows how much loyalty the gift will add after difficulty and the 100 limit. You can still give a gift at 100. There is no daily limit on gifts.
 
 Difficulty scales loyalty gains only: Easy gives 1.5 times, Hard 0.75 times and Nightmare half, never less than 1. Losses are not scaled.
 

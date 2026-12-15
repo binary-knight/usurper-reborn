@@ -334,9 +334,8 @@ namespace UsurperRemake.Systems
                     Msg(terminal, "bright_magenta", Loc.Get("discovery.effect.permstat", e.A, LocStatName(e.Arg)));
                     break;
                 case DiscEffectType.Alignment:
-                    AlignmentSystem.Instance.ChangeAlignment(player, e.A, e.Good, "Dungeon discovery");
-                    Msg(terminal, e.Good ? "bright_white" : "dark_red",
-                        Loc.Get(e.Good ? "discovery.effect.align_light" : "discovery.effect.align_dark", e.A));
+                    AlignmentSystem.Instance.ChangeAndReport(player, e.A, e.Good, "Dungeon discovery", terminal,
+                        e.Good ? "bright_white" : "dark_red", e.Good ? "discovery.effect.align_light" : "discovery.effect.align_dark");
                     break;
                 case DiscEffectType.Status:
                     if (Enum.TryParse<StatusEffect>(e.Arg, true, out var status))

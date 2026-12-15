@@ -3682,21 +3682,19 @@ public class InnLocation : BaseLocation
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("inn.gift_options"));
         terminal.WriteLine("");
-        terminal.SetColor("bright_yellow");
-        terminal.Write("  [1]");
-        terminal.SetColor("white");
-        terminal.WriteLine($" {Loc.Get("inn.gift_simple")}");
-        terminal.SetColor("bright_yellow");
-        terminal.Write("  [2]");
-        terminal.SetColor("white");
-        terminal.WriteLine($" {Loc.Get("inn.gift_fine")}");
-
-        if (currentPlayer.Gold >= 500)
+        var gifts = new[]
         {
-            terminal.SetColor("bright_yellow");
-            terminal.Write("  [3]");
-            terminal.SetColor("white");
-            terminal.WriteLine($" {Loc.Get("inn.gift_rare")}");
+            (Cost: 50, Loyalty: 3, Label: "inn.gift_simple", Item: "inn.gift_trinket"),
+            (Cost: 200, Loyalty: 8, Label: "inn.gift_fine", Item: "inn.gift_jewelry"),
+            (Cost: 500, Loyalty: 15, Label: "inn.gift_rare", Item: "inn.gift_artifact")
+        };
+        for (int i = 0; i < gifts.Length; i++)
+        {
+            var gift = gifts[i];
+            if (i == 2 && currentPlayer.Gold < gift.Cost) continue;
+            int gain = CompanionSystem.LoyaltyAfter(companion, gift.Loyalty) - companion.LoyaltyLevel;
+            terminal.Write($"  [{i + 1}]", "bright_yellow");
+            terminal.WriteLine($" {Loc.Get(gift.Label, gift.Cost, gain)}", "white");
         }
 
         terminal.SetColor("bright_yellow");
@@ -3707,39 +3705,16 @@ public class InnLocation : BaseLocation
 
         var choice = await terminal.GetInput(Loc.Get("inn.choose"));
 
-        int cost = 0;
-        int loyaltyGain = 0;
-        string giftDesc = "";
-
-        switch (choice)
+        int index = choice switch { "1" => 0, "2" => 1, "3" => 2, _ => -1 };
+        if (index >= 0 && currentPlayer.Gold >= gifts[index].Cost)
         {
-            case "1":
-                cost = 50;
-                loyaltyGain = 3;
-                giftDesc = Loc.Get("inn.gift_trinket");
-                break;
-            case "2":
-                if (currentPlayer.Gold >= 200)
-                {
-                    cost = 200;
-                    loyaltyGain = 8;
-                    giftDesc = Loc.Get("inn.gift_jewelry");
-                }
-                break;
-            case "3":
-                if (currentPlayer.Gold >= 500)
-                {
-                    cost = 500;
-                    loyaltyGain = 15;
-                    giftDesc = Loc.Get("inn.gift_artifact");
-                }
-                break;
-        }
-
-        if (cost > 0 && currentPlayer.Gold >= cost)
-        {
-            currentPlayer.Gold -= cost;
-            CompanionSystem.Instance.ModifyLoyalty(companion.Id, loyaltyGain, $"Received gift: {giftDesc}");
+            var gift = gifts[index];
+            string giftDesc = Loc.Get(gift.Item);
+            currentPlayer.Gold -= gift.Cost;
+            int before = companion.LoyaltyLevel;
+            CompanionSystem.Instance.ModifyLoyalty(companion.Id, gift.Loyalty,
+                Loc.GetIn("en", "inn.gift_history", Loc.GetIn("en", gift.Item)));
+            int loyaltyGain = companion.LoyaltyLevel - before;
 
             terminal.SetColor("bright_green");
             terminal.WriteLine("");

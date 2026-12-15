@@ -1010,11 +1010,8 @@ public partial class QuestSystem
             case QuestRewardType.Darkness:
             case QuestRewardType.Chivalry:
                 bool isGood = quest.RewardType == QuestRewardType.Chivalry;
-                long chivalry = player.Chivalry, darkness = player.Darkness;
-                AlignmentSystem.Instance.ChangeAlignment(player, (int)rewardAmount, isGood, "quest.reward");
-                terminal.WriteLine(Loc.Get("quest.reward_alignment",
-                    (player.Chivalry - chivalry).ToString("+0;-0;0"),
-                    (player.Darkness - darkness).ToString("+0;-0;0")), isGood ? "bright_white" : "red");
+                AlignmentSystem.Instance.ChangeAndReport(player, (int)rewardAmount, isGood, "quest.reward",
+                    terminal, isGood ? "bright_white" : "red");
                 break;
 
             default:
