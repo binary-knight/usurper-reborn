@@ -244,12 +244,13 @@ At the end of each round every living member of the party regenerates combat sta
 - **Mana Regen gear:** its summed value is tenths of a percent of the member's maximum mana, restored every round (a value of 10 on 600 mana is 6), on top of Wisdom and not limited to 15 or to spell classes.
 - **HP Regen gear:** its summed value is tenths of a percent of the member's maximum HP, restored every round (1.7 percent for a value of 17). Each of the two is at least 1 when the member has any and at most 10 percent of the maximum a round, however many items carry it.
 
-Only you, the fight's leader, also get these:
+At the start of each round, living players recover HP from their own race, shrine and alignment, whether leading or following.
 
 - **Troll:** 2 percent of maximum HP a round, at least 3.
 - **Terravok shrine attunement:** 5 HP a round.
 - **Alignment:** Good 2 percent and Holy 4 percent of maximum HP a round.
-- **Tidesworn:** 3 percent of maximum HP a round, 5 percent below half HP.
+
+A **Tidesworn** fighting solo or leading a group also recovers 3 percent of maximum HP at round end, or 5 percent below half HP.
 
 The Regenerating status heals 1 to 6 HP a round for whoever has it; the Tidesworn's Living Waters makes it heal 20 a round for its 3 rounds. There is no other HP regeneration in a fight.
 

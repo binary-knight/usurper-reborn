@@ -1879,49 +1879,7 @@ public partial class CombatEngine
             // Process plague/disease damage from world events and character conditions
             if (player.IsAlive) await ProcessPlagueDamage(player, result);
 
-            // Troll racial passive regeneration
-            if (player.Race == CharacterRace.Troll && player.HP < player.MaxHP && player.IsAlive)
-            {
-                // Scale with level: ~2% of max HP per round, minimum 3
-                int regenAmount = Math.Max(3, (int)(player.MaxHP * 0.02));
-
-                // Drug ConstitutionBonus boosts Troll regeneration (e.g., Ironhide: +25 CON = +2 regen)
-                var conDrugEffects = DrugSystem.GetDrugEffects(player);
-                if (conDrugEffects.ConstitutionBonus > 0)
-                    regenAmount += conDrugEffects.ConstitutionBonus / 10;
-
-                long actualRegen = Math.Min(regenAmount, player.MaxHP - player.HP);
-                player.HP += actualRegen;
-                terminal.SetColor("bright_green");
-                terminal.WriteLine(Loc.Get("combat.troll_regen", actualRegen));
-            }
-
-            // v0.61.0 Druid's Shrines: Terravok attunement = flat HP regen per round.
-            // The mountain breathes through the player; old wounds knit a little faster.
-            if (player.IsAttunedTo("terravok") && player.HP < player.MaxHP && player.IsAlive)
-            {
-                long terraRegen = Math.Min((long)GameConfig.ShrineTerravokHpRegenPerRound, player.MaxHP - player.HP);
-                if (terraRegen > 0)
-                {
-                    player.HP += terraRegen;
-                    terminal.SetColor("dark_green");
-                    terminal.WriteLine(Loc.Get("combat.shrine_terravok_regen", terraRegen));
-                }
-            }
-
-            // Alignment passive — Blessed Aura (Good/Holy): regen a fraction of MaxHP each
-            // round. The light sustains you the way the dark sustains the wicked through Soul Drain.
-            float blessedPct = AlignmentSystem.Instance.GetBlessedRegenPercent(player);
-            if (blessedPct > 0f && player.HP < player.MaxHP && player.IsAlive)
-            {
-                long blessedRegen = Math.Min((long)(player.MaxHP * blessedPct), player.MaxHP - player.HP);
-                if (blessedRegen > 0)
-                {
-                    player.HP += blessedRegen;
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.blessed_aura", blessedRegen));
-                }
-            }
+            RegeneratePlayersAtRoundStart(player, result.Teammates);
 
             // Drug HPDrain: some drugs cost HP each round (e.g., Haste: -5 HP/round)
             {
@@ -27472,6 +27430,52 @@ public partial class CombatEngine
         }
 
         await Task.CompletedTask;
+    }
+
+    // Player passives run before anyone can choose a heal, even with a fallen
+    // leader. The existing status capture sends the named lines to the party.
+    internal void RegeneratePlayersAtRoundStart(Character leader, List<Character>? teammates)
+    {
+        Regenerate(leader);
+        if (teammates == null) return;
+        var seen = new HashSet<Character>(ReferenceEqualityComparer.Instance) { leader };
+        foreach (var member in teammates)
+        {
+            if (member == null || !member.IsGroupedPlayer || !seen.Add(member)) continue;
+            if (!DetachedFollower(member)) Regenerate(member);
+        }
+
+        void Regenerate(Character player)
+        {
+            if (!player.IsAlive || player.HP >= player.MaxHP) return;
+
+            void Restore(long amount, string own, string named, string color)
+            {
+                long restored = Math.Min(amount, player.MaxHP - player.HP);
+                if (restored <= 0) return;
+                lock (player.FollowerFightLock)
+                {
+                    if (DetachedFollower(player)) return;
+                    player.HP += restored;
+                }
+                terminal.WriteLine(player == leader
+                    ? Loc.Get(own, restored)
+                    : Loc.Get(named, player.DisplayName, restored), color);
+            }
+
+            if (player.Race == CharacterRace.Troll)
+            {
+                int regen = Math.Max(3, (int)(player.MaxHP * 0.02));
+                regen += Math.Max(0, DrugSystem.GetDrugEffects(player).ConstitutionBonus) / 10;
+                Restore(regen, "combat.troll_regen", "combat.troll_regen_third", "bright_green");
+            }
+            if (player.IsAttunedTo("terravok"))
+                Restore((long)GameConfig.ShrineTerravokHpRegenPerRound, "combat.shrine_terravok_regen",
+                    "combat.shrine_terravok_regen_third", "dark_green");
+
+            float blessedPct = AlignmentSystem.Instance.GetBlessedRegenPercent(player);
+            Restore((long)(player.MaxHP * blessedPct), "combat.blessed_aura", "combat.blessed_aura_third", "bright_green");
+        }
     }
 
     /// <summary>

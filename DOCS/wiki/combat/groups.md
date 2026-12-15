@@ -75,7 +75,7 @@ An invulnerable teammate, companion or grouped player (Divine Shield, Avatar of 
 
 ## Teammates regenerate stamina, mana and gear regeneration
 
-At the end of every round each living party member regains combat stamina and, for a class with mana, mana, by the same rule as you on its own stats: see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat). It happens also after you have fallen. Each also regains HP and mana from its own regeneration gear, as a share of its maximum. HP regeneration from race and alignment is yours alone.
+At the end of every round each living party member regains combat stamina and, for a class with mana, mana, by the same rule as you on its own stats: see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat). It happens also after you have fallen. Each also regains HP and mana from its own regeneration gear, as a share of its maximum. At the start of the round, each living player gets their own Troll regeneration, Terravok shrine healing and Blessed Aura if eligible. These effects continue when you follow another player or the leader falls.
 
 ## Curing poison and disease
 
