@@ -1791,6 +1791,27 @@ namespace UsurperRemake.Systems
             pendingNotifications.Clear();
         }
 
+        // An admin can kill, resurrect or un-recruit a companion while a player is online.
+        // Keep the live bag shared with combat wrappers and leave other companions untouched.
+        internal void ApplyAdminStatus(CompanionSaveData edited, CompanionDeath? death, bool resetQuest)
+        {
+            var id = edited.Id;
+            if (!companions.TryGetValue(id, out var companion)) return;
+            activeCompanions.Remove(id);
+            companionCurrentHP.Remove(id);
+            companion.IsActive = false;
+            companion.IsRecruited = edited.IsRecruited;
+            companion.IsDead = edited.IsDead;
+            companion.DeathType = edited.DeathType;
+            if (death == null) fallenCompanions.Remove(id);
+            else fallenCompanions[id] = death;
+            if (resetQuest)
+            {
+                companion.PersonalQuestStarted = companion.PersonalQuestCompleted = companion.PersonalQuestSuccess = false;
+                companion.PersonalQuestBeat = 0;
+            }
+        }
+
         /// <summary>
         /// Restore companion state from save
         /// </summary>
