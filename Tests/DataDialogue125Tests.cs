@@ -155,7 +155,15 @@ public class DataDialogue125Tests
                 trail.Add(node.Id + ":" + offered[index].Id);
                 return (index + 1).ToString();
             }), output);
-            ds.StartDialogue(hero, treeId, term).GetAwaiter().GetResult();
+            // Include the conditional fourth answer when enumerating every choice.
+            bool added = false;
+            if (treeId == "maelketh_encounter")
+            {
+                StoryProgressionSystem.Instance.SetStoryFlag("maelketh_read_record", true);
+                added = DreamSystem.Instance.ExperiencedDreams.Add("dream_maelketh_before");
+            }
+            try { ds.StartDialogue(hero, treeId, term).GetAwaiter().GetResult(); }
+            finally { if (added) DreamSystem.Instance.ExperiencedDreams.Remove("dream_maelketh_before"); }
             term.StreamWriterInternal?.Flush();
             var text = UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray()));
             return new Run(text, trail, heard, SavedState(), hero.Chivalry, hero.Darkness, hero.Experience, counts);
@@ -226,8 +234,8 @@ public class DataDialogue125Tests
                 }
             }
         }
-        nodes.Should().Be(58);
-        choices.Should().Be(58);
+        nodes.Should().Be(59);
+        choices.Should().Be(60);
     }
 
     [Fact]
@@ -241,7 +249,7 @@ public class DataDialogue125Tests
             keys.AddRange(node.Choices.Select(c => c.TextKey));
         }
         keys.Should().OnlyHaveUniqueItems("each node and choice reads its own key");
-        keys.Should().HaveCount(116);
+        keys.Should().HaveCount(119);
         var treePrefixes = Trees(ds).Keys.Select(t => "dialogue." + t + ".").ToList();
         var inFile = LoadLang("en").Keys.Where(k => treePrefixes.Any(p => k.StartsWith(p, StringComparison.Ordinal))).ToList();
         inFile.Should().BeEquivalentTo(keys, "every tree key in en.json belongs to one node or choice");
@@ -268,7 +276,7 @@ public class DataDialogue125Tests
         var src = File.ReadAllText(Path.Combine(HardcodedTextScannerTests.RepoRoot(), "Scripts", "Systems", "DialogueSystem.cs"));
         src.Should().NotContain("Text = new[]");
         src.Should().NotContain("I bow to no gods");
-        Regex.Matches(src, "Id = \"choice_[0-9]+\"").Count.Should().Be(58);
+        Regex.Matches(src, "Id = \"choice_[0-9]+\"").Count.Should().Be(60);
     }
 
     // ---------- 2. walking the trees ----------
