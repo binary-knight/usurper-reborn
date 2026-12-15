@@ -19716,7 +19716,7 @@
   "dungeon.portal_treasure_dimension": "你发现自己身处一个宝藏次元！",
   "dungeon.portal_grab_gold": "在被拽回之前，你抓走了 {0} 枚金币！",
   "dungeon.portal_hostile_dimension": "传送门通向一个充满敌意的次元！",
-  "dungeon.portal_guardian_crystal": "守卫掉落了一枚稀有水晶！",
+  "dungeon.portal_guardian_crystal": "守卫的水晶消融了。你获得了 {0} 金币和 {1} 点经验。",
   "dungeon.portal_study": "你研究传送门上的魔法纹路...",
   "dungeon.portal_learn_magic": "你对次元魔法有了些领悟。（+{0} 点经验）",
   "dungeon.portal_avoid": "你明智地避开了那道不稳的传送门。它消散了。",

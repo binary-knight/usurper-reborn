@@ -19829,7 +19829,7 @@
   "dungeon.portal_treasure_dimension": "You find yourself in a treasure dimension!",
   "dungeon.portal_grab_gold": "You grab {0} gold before being pulled back!",
   "dungeon.portal_hostile_dimension": "The portal leads to a hostile dimension!",
-  "dungeon.portal_guardian_crystal": "The guardian drops a rare crystal!",
+  "dungeon.portal_guardian_crystal": "The guardian's crystal dissolves into {0} gold and {1} XP.",
   "dungeon.portal_study": "You study the portal's magical patterns...",
   "dungeon.portal_learn_magic": "You learn something about dimensional magic. (+{0} XP)",
   "dungeon.portal_avoid": "You wisely avoid the unstable portal. It fades away.",

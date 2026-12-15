@@ -19602,7 +19602,7 @@
   "dungeon.portal_treasure_dimension": "Egy kincsekkel teli dimenzióban találod magad!",
   "dungeon.portal_grab_gold": "Megkaparintasz {0} aranyat, mielőtt visszarántanának!",
   "dungeon.portal_hostile_dimension": "A portál egy ellenséges dimenzióba vezet!",
-  "dungeon.portal_guardian_crystal": "Az őrző egy ritka kristályt ejtett el!",
+  "dungeon.portal_guardian_crystal": "Az őrző kristálya elolvad. Kapsz {0} aranyat és {1} TP-t.",
   "dungeon.portal_study": "Tanulmányozod a portál mágikus mintázatait...",
   "dungeon.portal_learn_magic": "Tanultál valamit a dimenziómágiáról. (+{0} TP)",
   "dungeon.portal_avoid": "Bölcsen elkerülöd az instabil portált. Az elhalványul.",

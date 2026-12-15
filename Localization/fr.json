@@ -19579,7 +19579,7 @@
   "dungeon.portal_treasure_dimension": "Vous vous retrouvez dans une dimension de trésors!",
   "dungeon.portal_grab_gold": "Vous attrapez {0} or avant d’être ramené!",
   "dungeon.portal_hostile_dimension": "Le portail mène à une dimension hostile!",
-  "dungeon.portal_guardian_crystal": "Le gardien laisse tomber un cristal rare!",
+  "dungeon.portal_guardian_crystal": "Le cristal du gardien se dissout et vous rapporte {0} or et {1} XP.",
   "dungeon.portal_study": "Vous étudiez les motifs magiques du portail...",
   "dungeon.portal_learn_magic": "Vous apprenez quelque chose sur la magie dimensionnelle. (+{0} XP)",
   "dungeon.portal_avoid": "Vous évitez sagement le portail instable. Il s’estompe.",

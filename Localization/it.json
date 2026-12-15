@@ -19579,7 +19579,7 @@
   "dungeon.portal_treasure_dimension": "Ti ritrovi in una dimensione del tesoro!",
   "dungeon.portal_grab_gold": "Afferri {0} monete d'oro prima di essere risucchiato indietro!",
   "dungeon.portal_hostile_dimension": "Il portale conduce a una dimensione ostile!",
-  "dungeon.portal_guardian_crystal": "Il guardiano lascia cadere un cristallo raro!",
+  "dungeon.portal_guardian_crystal": "Il cristallo del guardiano si dissolve. Ottieni {0} monete e {1} PE.",
   "dungeon.portal_study": "Studi i motivi magici del portale...",
   "dungeon.portal_learn_magic": "Impari qualcosa sulla magia dimensionale. (+{0} PE)",
   "dungeon.portal_avoid": "Eviti saggiamente il portale instabile. Si dissolve.",

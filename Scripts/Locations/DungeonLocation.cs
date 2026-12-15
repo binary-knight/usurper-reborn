@@ -8653,15 +8653,15 @@ public class DungeonLocation : BaseLocation
                     return;
                 }
 
-                if (result.Victory)
+                if (result.Outcome == CombatOutcome.Victory && currentPlayer.IsAlive && !result.IsPermadeath)
                 {
                     // Boss-level rewards - roughly 3x normal monster
                     terminal.SetColor("green");
-                    terminal.WriteLine(Loc.Get("dungeon.portal_guardian_crystal"));
                     long bonusGold = (long)(Math.Pow(currentDungeonLevel, 1.5) * 36);
                     long bonusXp = TeamHQBonus.ApplyXP(currentPlayer, (long)(Math.Pow(currentDungeonLevel, 1.5) * 45)); // v1.1.11: Team HQ Training
                     currentPlayer.Gold += bonusGold;
                     currentPlayer.Experience += bonusXp;
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.portal_guardian_crystal", bonusGold, bonusXp));
                 }
             }
         }
