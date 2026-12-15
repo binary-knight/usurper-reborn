@@ -16338,6 +16338,13 @@ public partial class CombatEngine
         await Pacing.Wait(GetCombatDelay(1000));
     }
 
+    internal static void WriteAllyHeal(TerminalEmulator terminal, bool isPlayer, string healer, string recipient, long amount)
+    {
+        UIHelper.WriteRow(terminal, isPlayer
+            ? Loc.Get("combat.you_heal_target_hp", recipient, amount)
+            : Loc.Get("combat.heals_target_hp", healer, recipient, amount));
+    }
+
     private async Task ExecuteTauntMultiMonster(Character player, List<Monster> monsters, int? targetIndex, CombatResult result)
     {
         var target = targetIndex.HasValue ? monsters[targetIndex.Value] : GetRandomLivingMonster(monsters);
@@ -16350,7 +16357,7 @@ public partial class CombatEngine
 
         // Taunt: Lower enemy defense + force targeting for 2 rounds
         terminal.SetColor("bright_yellow");
-        terminal.WriteLine(Loc.Get("combat.taunt_enraged", MonsterNames.Display(target)));
+        UIHelper.WriteRow(terminal, Loc.Get("combat.taunt_enraged", MonsterNames.Display(target)));
         target.Defence = Math.Max(0, target.Defence - 3);
         target.ArmPow = Math.Max(0, target.ArmPow - 2);
         target.TauntedBy = player.DisplayName;
@@ -16928,7 +16935,7 @@ public partial class CombatEngine
                 EvHeal(player, healTarget, actualHealing);   // 1.2.6
                 terminal.SetColor("bright_green");
                 if (healedAlly)
-                    terminal.WriteLine(Loc.Get("combat.heals_target_hp", actorName, healTarget.DisplayName, actualHealing));
+                    WriteAllyHeal(terminal, isPlayer, actorName, healTarget.DisplayName, actualHealing);
                 else
                     terminal.WriteLine(Loc.Get(isPlayer ? "combat.ability_you_recover" : "combat.ability_npc_recovers", actorName, actualHealing));
             }
@@ -30930,7 +30937,7 @@ public partial class CombatEngine
             await Pacing.Wait(GetCombatDelay(500));
             return;
         }
-        terminal.WriteLine(Loc.Get("combat.taunt_draw_ire", MonsterNames.Display(monster)), "yellow");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.taunt_draw_ire", MonsterNames.Display(monster)), "yellow");
         // Lower defence + force targeting for 2 rounds
         monster.Defence = Math.Max(0, monster.Defence - 2);
         monster.TauntedBy = player.DisplayName;
@@ -34688,6 +34695,10 @@ public partial class CombatEngine
         ["combat.you_attack_target"] = "combat.you_attack_target_third",
         ["combat.you_miss"] = "combat.you_miss_third",
         ["combat.you_hit"] = "combat.group_hits_ally",
+        ["combat.you_heal_target_hp"] = "combat.heals_target_hp",
+        ["combat.taunt_target"] = "combat.taunt_target_third",
+        ["combat.taunt_enraged"] = "combat.taunt_enraged_third",
+        ["combat.taunt_draw_ire"] = "combat.taunt_draw_ire_third",
         ["combat.you_block"] = "combat.you_block_third",
         ["combat.shield_absorbs"] = "combat.shield_absorbs_third",
         ["combat.shield_absorbs_most"] = "combat.shield_absorbs_most_third",
@@ -34757,10 +34768,6 @@ public partial class CombatEngine
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
             return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
-        // Ability heals already carry an actor argument. Replace only the player's
-        // pronoun, keeping a named NPC healer and the actual recipient intact.
-        if (key == "combat.heals_target_hp" && Equals(args[0], Loc.GetIn(lang, "combat.actor_you")))
-            return Loc.GetIn(lang, key, name, args[1], args[2]);
         if (key == "combat.ability_you_recover")
             return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
         if (key == "combat.ability_divine_heal")

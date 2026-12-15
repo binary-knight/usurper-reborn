@@ -180,4 +180,55 @@ public sealed class GroupNarration1318Tests
         });
         AsReader(captured, lang).Should().Be(Loc.GetIn(lang, "combat.teammate_casts_on", "Mira", spell, Name).Trim());
     }
+
+    [Theory]
+    [InlineData("en", "en")]
+    [InlineData("en", "hu")]
+    [InlineData("hu", "en")]
+    [InlineData("es", "it")]
+    [InlineData("it", "fr")]
+    [InlineData("fr", "zh")]
+    [InlineData("zh", "es")]
+    public void AllyHeal_PlayerAndWitnessBothSeeTheActualHealing(string source, string lang)
+    {
+        var captured = Capture(source, term =>
+        {
+            CombatEngine.WriteAllyHeal(term, true, Loc.Get("combat.actor_you"), "Scout", 359);
+            CombatEngine.WriteAllyHeal(term, false, "Mira", "Scout", 60);
+        });
+        string direct = UIHelper.StripAnsi(captured.capture);
+        direct.Should().Contain(Loc.GetIn(source, "combat.you_heal_target_hp", "Scout", 359));
+        if (source == "en") direct.Should().Contain("You heal Scout for 359 HP!");
+        string other = AsReader(captured, lang);
+        other.Should().Contain(Loc.GetIn(lang, "combat.heals_target_hp", Name, "Scout", 359))
+            .And.Contain(Loc.GetIn(lang, "combat.heals_target_hp", "Mira", "Scout", 60));
+        if (lang == "en") other.Should().Contain("Captain heals Scout for 359 HP!").And.NotContain("healss");
+    }
+
+    [Theory]
+    [InlineData("en", "en")]
+    [InlineData("hu", "en")]
+    [InlineData("en", "hu")]
+    [InlineData("es", "it")]
+    [InlineData("it", "fr")]
+    [InlineData("fr", "zh")]
+    [InlineData("zh", "es")]
+    public void Taunt_TheNamedPlayerDrawsTheAttackAndTakesTheDamage(string source, string lang)
+    {
+        const string foe = "Maelketh, The Broken Blade";
+        var captured = Capture(source, term =>
+        {
+            UIHelper.WriteRow(term, Loc.Get("combat.taunt_target", foe));
+            UIHelper.WriteRow(term, Loc.Get("combat.taunt_enraged", foe));
+            UIHelper.WriteRow(term, Loc.Get("combat.taunt_draw_ire", foe));
+            term.WriteLine(Loc.Get("combat.monster_attacks", foe));
+            term.WriteLine("  " + Loc.Get("combat.you_take_damage", 951));
+        });
+        AsReader(captured, lang)
+            .Should().Contain(Loc.GetIn(lang, "combat.taunt_target_third", Name, foe))
+            .And.Contain(Loc.GetIn(lang, "combat.taunt_enraged_third", Name, foe))
+            .And.Contain(Loc.GetIn(lang, "combat.taunt_draw_ire_third", Name, foe))
+            .And.Contain(Loc.GetIn(lang, "combat.monster_attacks_companion", foe, Name))
+            .And.Contain(Loc.GetIn(lang, "combat.target_takes_damage_flat", Name, 951));
+    }
 }

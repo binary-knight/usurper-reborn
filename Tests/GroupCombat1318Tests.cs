@@ -154,8 +154,8 @@ public partial class GroupCombat1318Tests : IDisposable
             term.WriteLine(Loc.Get("combat.you_recover_hp", 17));
             var self = Loc.Get("combat.actor_you");
             term.WriteLine(Loc.Get("combat.ability_you_recover", self, 19));
-            term.WriteLine(Loc.Get("combat.heals_target_hp", self, "scout", 20));
-            term.WriteLine(Loc.Get("combat.heals_target_hp", "healer", "scout", 25));
+            CombatEngine.WriteAllyHeal(term, true, self, "scout", 20);
+            CombatEngine.WriteAllyHeal(term, false, "healer", "scout", 25);
             term.WriteLine(Loc.Get("combat.monster_hits_companion_hp", 8, "scout", 302, 400));
         }
         finally { Loc.EndRecording(rec); }
