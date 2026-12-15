@@ -8079,6 +8079,7 @@
   "arena.choose_prompt": "Scegli avversario (numero, o Q per annullare): ",
   "arena.invalid_selection": "Selezione non valida.",
   "arena.confirm_attack": "Stai per attaccare {0} (Livello {1} {2})!",
+  "arena.copy_hp": "Affronti una copia. I suoi PV massimi escludono i doni del Tempio.",
   "arena.warning_damage": "ATTENZIONE: I danni che TU subisci persisteranno dopo il combattimento.",
   "arena.gold_steal_rule": "Il vincitore ruba il {0}% dell'oro in mano al perdente.",
   "arena.confirm_prompt": "Sei sicuro? (S/N): ",

@@ -8087,6 +8087,7 @@
   "arena.choose_prompt": "Válassz ellenfelet (szám, vagy Q a kilépéshez): ",
   "arena.invalid_selection": "Érvénytelen választás.",
   "arena.confirm_attack": "Megtámadni készülsz őt: {0} ({1}. szintű {2})!",
+  "arena.copy_hp": "Másolat ellen harcolsz. A templomi áldás nem növeli az életerejét.",
   "arena.warning_damage": "FIGYELEM: Bármilyen sebzés, amit elszenvedsz, a harc után is megmarad.",
   "arena.gold_steal_rule": "A győztes elrabolja a vesztes aranyának {0}%-át.",
   "arena.confirm_prompt": "Biztos vagy benne? (Y = igen/N = Nem): ",

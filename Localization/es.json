@@ -8079,6 +8079,7 @@
   "arena.choose_prompt": "Elige oponente (número, o Q para cancelar): ",
   "arena.invalid_selection": "Selección inválida.",
   "arena.confirm_attack": "¡Estás a punto de atacar a {0} (Nivel {1} {2})!",
+  "arena.copy_hp": "Luchas contra una copia. Sus PV máximos no incluyen los dones del templo.",
   "arena.warning_damage": "ADVERTENCIA: Cualquier daño que recibas persistirá después de la pelea.",
   "arena.gold_steal_rule": "El ganador roba {0}% del oro en mano del perdedor.",
   "arena.confirm_prompt": "¿Estás seguro? (S/N): ",

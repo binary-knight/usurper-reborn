@@ -8298,6 +8298,7 @@
   "arena.choose_prompt": "选择对手（编号，或 Q 取消）： ",
   "arena.invalid_selection": "无效的选择。",
   "arena.confirm_attack": "你即将攻击{0}（{1} 级 {2}）！",
+  "arena.copy_hp": "你的对手是离线角色的副本。计算副本的生命上限时不计神殿恩赐。",
   "arena.warning_damage": "警告：你在此战中受到的伤害会持续到战斗之后。",
   "arena.gold_steal_rule": "胜者会夺走败者身上 {0}% 的金币。",
   "arena.confirm_prompt": "确定吗？(Y/N)： ",

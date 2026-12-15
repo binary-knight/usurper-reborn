@@ -8317,6 +8317,7 @@
   "arena.choose_prompt": "Choose opponent (number, or Q to cancel): ",
   "arena.invalid_selection": "Invalid selection.",
   "arena.confirm_attack": "You are about to attack {0} (Level {1} {2})!",
+  "arena.copy_hp": "You face a copy. Its max HP is calculated without Temple boons.",
   "arena.warning_damage": "WARNING: Any damage YOU take will persist after the fight.",
   "arena.gold_steal_rule": "Winner steals {0}% of the loser's gold on hand.",
   "arena.confirm_prompt": "Are you sure? (Y/N): ",

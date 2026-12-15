@@ -8079,6 +8079,7 @@
   "arena.choose_prompt": "Choisissez un adversaire (numéro, ou Q pour annuler) : ",
   "arena.invalid_selection": "Sélection invalide.",
   "arena.confirm_attack": "Vous êtes sur le point d’attaquer {0} (Niveau {1} {2})!",
+  "arena.copy_hp": "Vous affrontez une copie. Ses PV max excluent les bienfaits du Temple.",
   "arena.warning_damage": "ATTENTION : Tous les dégâts reçus resteront après le combat.",
   "arena.gold_steal_rule": "Le gagnant vole {0}% de l’or en poche du perdant.",
   "arena.confirm_prompt": "Êtes-vous sûr? (Y/N) : ",
