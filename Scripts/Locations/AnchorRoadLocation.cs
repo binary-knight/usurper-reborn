@@ -840,7 +840,7 @@ public class AnchorRoadLocation : BaseLocation
     {
         terminal.WriteLine("");
         WriteSectionHeader(Loc.Get("anchor_road.round_results", round.Number), "bright_cyan");
-        var fought = round.Bouts.Where(b => !b.IsPlayers || b.PlayerOutcome.HasValue).ToList();
+        var fought = round.Bouts.Where(b => b.Fought).ToList();
         foreach (var bout in fought)
         {
             terminal.SetColor("white");

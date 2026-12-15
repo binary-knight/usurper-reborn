@@ -125,7 +125,35 @@ public class GangWar1318Tests
         first.Damage.Should().Be(30 * 3 + 1, "Level x 3 when Strength + weapon - Defence is less, plus 1 to a third of no weapon");
     }
 
+    [Fact]
+    public void ABoutWithinReach_IsFoughtToTheDeath_NotDecidedByTheCap()
+    {
+        var a = Npc("Reach A", "x", level: 10, hp: 500, str: 50);
+        var b = Npc("Reach B", "y", level: 10, hp: 500, str: 40);
+        var (loser, exchanges, byCap) = GangWar.FightToDeath(a, b, new Random(11));
+        byCap.Should().BeFalse("blows end a bout of this size well inside the cap");
+        exchanges.Should().BeGreaterThan(1);
+        loser.HP.Should().Be(0);
+    }
+
     // ---------- whole wars ----------
+
+    [Fact]
+    public async Task AFallenEnemy_TheWorldSimBringsBack_IsNotFoughtOrPaidForAgain()
+    {
+        var hero = Hero();
+        var enemies = Gang("Foes", 3);
+        var result = await GangWar.Fight(hero, new List<NPC>(), enemies, new Random(12), PlayerWins, (_, _, _) => { },
+            onRoundEnd: r =>
+            {
+                // the respawn timer runs out while the first round's results wait for a key
+                if (r.Number == 1) { enemies[0].HP = enemies[0].MaxHP; enemies[0].IsDead = false; }
+                return Task.CompletedTask;
+            });
+        result.Ending.Should().Be(GangWar.Ending.Victory);
+        result.Defeated.Should().OnlyHaveUniqueItems().And.HaveCount(3);
+        result.Rounds.Should().HaveCount(3);
+    }
 
     [Fact]
     public async Task NpcFighters_StartAtFullHp_ThePlayerDoesNot()
@@ -175,6 +203,8 @@ public class GangWar1318Tests
         mates.Should().OnlyContain(m => m.HP == m.MaxHP);
         enemies.Should().OnlyContain(e => e.HP > 0);
         result.Rounds[0].Bouts[0].Loser.Should().BeSameAs(hero);
+        result.Rounds[0].Bouts.Where(b => b.Fought).Should().ContainSingle("only the player's bout was fought; the round shows no others")
+            .Which.IsPlayers.Should().BeTrue();
     }
 
     [Fact]

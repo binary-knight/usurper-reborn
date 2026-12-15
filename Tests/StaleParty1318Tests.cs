@@ -112,6 +112,23 @@ public class StaleParty1318Tests
     }
 
     [Fact]
+    public async Task ALoverRecordedByNameOnly_StillComesBack()
+    {
+        // the party's add path finds a partner by ID, then by name (NPCSpawnSystem.ResolvePartnerNpc); so does the rejoin
+        var lover = Npc("stale1318_named", "");
+        var lovers = RomanceTracker.Instance.CurrentLovers;
+        var entry = new Lover { NPCId = "stale1318_old_id", NPCName = lover.Name2, LoveLevel = 50 };
+        lovers.Add(entry);
+        try
+        {
+            var r = await Entry(Hero(), lover);
+            r.Party.Should().Contain(lover);
+            r.Shown.Should().NotContain(Loc.GetIn("en", "dungeon.teammate_left_team", lover.DisplayName));
+        }
+        finally { lovers.Remove(entry); }
+    }
+
+    [Fact]
     public async Task APlayerWithNoTeam_GetsNoTeamlessNpcBack()
     {
         var stray = Npc("stale1318_stray", "");

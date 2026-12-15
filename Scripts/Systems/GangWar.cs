@@ -34,6 +34,8 @@ public static class GangWar
         public Character? Loser { get; set; }
         public bool ByCap { get; set; }
         public CombatOutcome? PlayerOutcome { get; set; }
+        /// <summary>The bout was fought; a pairing after the player fell in that round was not.</summary>
+        public bool Fought { get; set; }
     }
 
     /// <summary>One battle round: its number, the bouts paired (the player's first) and the fighters left waiting.</summary>
@@ -116,17 +118,19 @@ public static class GangWar
     /// <summary>
     /// The pairings of a round, of the living only: the player meets the first living enemy, then each living
     /// teammate in turn the next living enemy not yet taken. Everyone left over waits. The player's bout is first.
+    /// fallen holds the NPCs this war has killed: they stay out though the world sim brings them back meanwhile.
     /// </summary>
-    public static Round Pair(int number, Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies)
+    public static Round Pair(int number, Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies, ISet<NPC>? fallen = null)
     {
+        bool Stands(NPC n) => n.HP > 0 && (fallen == null || !fallen.Contains(n));
         var round = new Round { Number = number };
-        var free = enemies.Where(e => e.HP > 0).ToList();
+        var free = enemies.Where(Stands).ToList();
         if (player.HP > 0 && free.Count > 0)
         {
             round.Bouts.Add(new Bout { Mine = player, Theirs = free[0], IsPlayers = true });
             free.RemoveAt(0);
         }
-        foreach (var mate in mates.Where(m => m.HP > 0))
+        foreach (var mate in mates.Where(Stands))
         {
             if (free.Count == 0) { round.Waiting.Add(mate); continue; }
             round.Bouts.Add(new Bout { Mine = mate, Theirs = free[0] });
@@ -190,10 +194,13 @@ public static class GangWar
         foreach (var npc in mates.Concat(enemies)) npc.HP = npc.MaxHP;
 
         var result = new Result();
+        // the fallen of this war, kept here: a fallen NPC the world sim brings back while a round's results wait for
+        // a key is neither paired nor killed (nor paid for) again
+        var fallen = new HashSet<NPC>(ReferenceEqualityComparer.Instance);
         for (int number = 1; ; number++)
         {
-            if (enemies.All(e => e.HP <= 0)) { result.Ending = Ending.Victory; return result; }
-            var round = Pair(number, player, mates, enemies);
+            if (enemies.All(e => fallen.Contains(e) || e.HP <= 0)) { result.Ending = Ending.Victory; return result; }
+            var round = Pair(number, player, mates, enemies, fallen);
             // the player stands in every round fought; with no player's bout the attack has no leader
             if (!round.Bouts.Any(b => b.IsPlayers)) { result.Ending = Ending.Halted; return result; }
             result.Rounds.Add(round);
@@ -205,11 +212,13 @@ public static class GangWar
                 if (bout.IsPlayers)
                 {
                     var (outcome, rounds) = await playerBout(bout.Theirs);
+                    bout.Fought = true;
                     bout.PlayerOutcome = outcome;
                     bout.Rounds = rounds;
                     if (outcome == CombatOutcome.Victory && bout.Theirs.HP <= 0)
                     {
                         bout.Loser = bout.Theirs;
+                        fallen.Add(bout.Theirs);
                         result.Defeated.Add(bout.Theirs);
                         onDeath(bout.Theirs, player, true);
                     }
@@ -223,13 +232,15 @@ public static class GangWar
                 }
 
                 var (loser, exchanges, byCap) = FightToDeath(bout.Mine, bout.Theirs, rng, onStrike);
+                bout.Fought = true;
                 bout.Loser = loser;
                 bout.Rounds = exchanges;
                 bout.ByCap = byCap;
-                var fallen = (NPC)loser;
+                var dead = (NPC)loser;
                 var killer = ReferenceEquals(loser, bout.Mine) ? (Character)bout.Theirs : bout.Mine;
-                (ReferenceEquals(loser, bout.Mine) ? result.Fallen : result.Defeated).Add(fallen);
-                onDeath(fallen, killer, false);
+                fallen.Add(dead);
+                (ReferenceEquals(loser, bout.Mine) ? result.Fallen : result.Defeated).Add(dead);
+                onDeath(dead, killer, false);
             }
 
             if (onRoundEnd != null) await onRoundEnd(round);

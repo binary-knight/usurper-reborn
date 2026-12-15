@@ -1315,10 +1315,19 @@ public class DungeonLocation : BaseLocation
     /// 1.3.18: a saved NPC rejoins the party only while on the player's team, or as the player's spouse or lover
     /// (the party takes those two from off the team as well). Before, the saved ids came back with no team check,
     /// so a member the player had sacked, or the world sim had trimmed from a team over the cap, came back.
+    /// The spouse and lovers are matched as the party's add path matches them (NPCSpawnSystem.ResolvePartnerNpc, by
+    /// ID, then by name).
     /// </summary>
-    internal static bool MayRejoinSavedParty(NPC npc, Character? player) =>
-        (player != null && !string.IsNullOrEmpty(player.Team) && npc.Team == player.Team)
-        || WorldSimulator.IsPlayerSpouseOrLover(npc);
+    internal static bool MayRejoinSavedParty(NPC npc, Character? player)
+    {
+        if (player != null && !string.IsNullOrEmpty(player.Team) && npc.Team == player.Team) return true;
+        var romance = UsurperRemake.Systems.RomanceTracker.Instance;
+        var spawn = UsurperRemake.Systems.NPCSpawnSystem.Instance;
+        if (romance == null || spawn == null) return false;
+        bool Partner(string id, string name) => ReferenceEquals(spawn.ResolvePartnerNpc(id, name), npc);
+        return romance.Spouses.Any(s => Partner(s.NPCId, s.NPCName))
+            || romance.CurrentLovers.Any(l => Partner(l.NPCId, l.NPCName));
+    }
 
     /// <summary>
     /// Restore NPC teammates (spouses, team members, lovers) from saved state.
