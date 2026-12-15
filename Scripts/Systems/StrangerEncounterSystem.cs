@@ -159,7 +159,7 @@ namespace UsurperRemake.Systems
                         StrangerReply = new[] { "\"Perhaps. Or perhaps you chose to forget. The dying often do.\"" } },
                     new() { Key = "4", Text = "Death is for the weak. I won't make the same mistake.",
                         ResponseType = StrangerResponseType.Hostile, ReceptivityChange = -10,
-                        StrangerReply = new[] { "*She just looks at you.*", "\"Right. You got all the answers already, dont you.\"" } },
+                        StrangerReply = new[] { "*She just looks at you.*", "\"Right. You got all the answers already, don't you.\"" } },
                     new() { Key = "5", Text = "Who are you? Why do you care about my death?",
                         ResponseType = StrangerResponseType.Challenged, ReceptivityChange = 5,
                         StrangerReply = new[] { "\"I care about all deaths. And all returns.\"", "\"They are... my specialty.\"" } }
@@ -181,8 +181,8 @@ namespace UsurperRemake.Systems
                 Dialogue = new[]
                 {
                     "\"I saw what happened. With your companion.\"",
-                    "\"Death took them. Thats... thats rough.\"",
-                    "\"I wont pretend to make it better.\"",
+                    "\"Death took them. That's... that's rough.\"",
+                    "\"I won't pretend to make it better.\"",
                     "\"But I know a thing or two about losing people.\""
                 },
                 ClosingNarration = new[]
@@ -194,19 +194,19 @@ namespace UsurperRemake.Systems
                 {
                     new() { Key = "1", Text = "They didn't deserve to die. This world is merciless.",
                         ResponseType = StrangerResponseType.Engaged, ReceptivityChange = 8,
-                        StrangerReply = new[] { "\"Yeah. It is. Doesnt care who deserves what.\"", "\"Never has.\"" } },
+                        StrangerReply = new[] { "\"Yeah. It is. Doesn't care who deserves what.\"", "\"Never has.\"" } },
                     new() { Key = "2", Text = "I think... they're at peace now. I hope so.",
                         ResponseType = StrangerResponseType.Reflective, ReceptivityChange = 12,
                         StrangerReply = new[] { "*Her eyes soften.*", "\"They are. Trust me on that one.\"" } },
                     new() { Key = "3", Text = "I'll honor them by growing stronger. Their sacrifice means something.",
                         ResponseType = StrangerResponseType.Accepted, ReceptivityChange = 15,
-                        StrangerReply = new[] { "\"Good. Thats a good way to carry it.\"", "\"They'd want that, I think.\"" } },
+                        StrangerReply = new[] { "\"Good. That's a good way to carry it.\"", "\"They'd want that, I think.\"" } },
                     new() { Key = "4", Text = "I don't need your philosophy. I need them back.",
                         ResponseType = StrangerResponseType.Dismissed, ReceptivityChange = -5,
                         StrangerReply = new[] { "\"I know. Believe me, I know.\"", "\"You'll get through it. Eventually.\"" } },
                     new() { Key = "5", Text = "Get away from me.",
                         ResponseType = StrangerResponseType.Hostile, ReceptivityChange = -10,
-                        StrangerReply = new[] { "*She doesnt move.*", "\"Fair enough. Ill leave you alone.\"" } }
+                        StrangerReply = new[] { "*She doesn't move.*", "\"Fair enough. I'll leave you alone.\"" } }
                 }
             },
 
@@ -240,7 +240,7 @@ namespace UsurperRemake.Systems
                 {
                     new() { Key = "1", Text = "I felt something change when I defeated them. What happened to me?",
                         ResponseType = StrangerResponseType.Engaged, ReceptivityChange = 8,
-                        StrangerReply = new[] { "\"You took a piece of them. Thats what happens when a god dies.\"", "\"Part of them ends up in whoever did the killing.\"" } },
+                        StrangerReply = new[] { "\"You took a piece of them. That's what happens when a god dies.\"", "\"Part of them ends up in whoever did the killing.\"" } },
                     new() { Key = "2", Text = "The gods are prisoners, not enemies. Their deaths trouble me.",
                         ResponseType = StrangerResponseType.Reflective, ReceptivityChange = 12,
                         StrangerReply = new[] { "\"Good. It should trouble you.\"", "\"Day it stops bothering you is the day you've got a problem.\"" } },
@@ -249,7 +249,7 @@ namespace UsurperRemake.Systems
                         StrangerReply = new[] { "*Something like approval crosses her face.*", "\"Yeah. You're getting it.\"" } },
                     new() { Key = "4", Text = "I did what I had to. Don't make it philosophical.",
                         ResponseType = StrangerResponseType.Dismissed, ReceptivityChange = -5,
-                        StrangerReply = new[] { "\"Everything is philosophical whether you like it or not.\"", "\"Even pretending its not is a kind of philosophy.\"" } }
+                        StrangerReply = new[] { "\"Everything is philosophical whether you like it or not.\"", "\"Even pretending it's not is a kind of philosophy.\"" } }
                 }
             },
 
@@ -294,7 +294,7 @@ namespace UsurperRemake.Systems
                         StrangerReply = new[] { "\"Yeah. They are. And you're still here because of them.\"", "\"Make it count.\"" } },
                     new() { Key = "4", Text = "I'm tired of your riddles, Stranger.",
                         ResponseType = StrangerResponseType.Dismissed, ReceptivityChange = -5,
-                        StrangerReply = new[] { "*She shrugs.*", "\"Suit yourself. Im not going anywhere.\"" } }
+                        StrangerReply = new[] { "*She shrugs.*", "\"Suit yourself. I'm not going anywhere.\"" } }
                 }
             },
 
@@ -330,8 +330,8 @@ namespace UsurperRemake.Systems
                 },
                 ClosingNarration = new[]
                 {
-                    "The shadows pull back. Shes gone.",
-                    "But you know her name now. And you wont forget it."
+                    "The shadows pull back. She's gone.",
+                    "But you know her name now. And you won't forget it."
                 },
                 Responses = new List<StrangerResponseOption>
                 {
@@ -348,7 +348,7 @@ namespace UsurperRemake.Systems
                         StrangerReply = new[] {
                             "\"Because Manwe sent pieces of himself out to live as mortals.\"",
                             "\"To learn what it felt like. Most of them forget everything.\"",
-                            "\"You didnt. Thats why.\""
+                            "\"You didn't. That's why.\""
                         } },
                     new() { Key = "3", Text = "All those disguises... you were testing me?",
                         ResponseType = StrangerResponseType.Challenged, ReceptivityChange = 5,
@@ -362,8 +362,8 @@ namespace UsurperRemake.Systems
                         ResponseType = StrangerResponseType.Hostile, ReceptivityChange = -10,
                         StrangerReply = new[] {
                             "*She shrugs.*",
-                            "\"You can hate me all you want. Doesnt change anything.\"",
-                            "\"Floor 70. Ill be there whether you like it or not.\""
+                            "\"You can hate me all you want. Doesn't change anything.\"",
+                            "\"Floor 70. I'll be there whether you like it or not.\""
                         } }
                 }
             },
@@ -385,7 +385,7 @@ namespace UsurperRemake.Systems
                     "\"Almost there now.\"",
                     "\"When you find me, you'll have a choice.\"",
                     "\"You can fight me. Plenty have tried. It goes badly.\"",
-                    "\"Or you can use what Ive been teaching you.\"",
+                    "\"Or you can use what I've been teaching you.\"",
                     "\"Up to you.\""
                 },
                 ClosingNarration = new[]
