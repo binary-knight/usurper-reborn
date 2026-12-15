@@ -750,7 +750,7 @@
   "combat.you_hit": "Eltalálod {0}-t, {1} sebzést okozva!",
   "combat.you_miss": "Eltéveszted {0}-t!",
   "combat.you_miss_third": "{0} eltéveszti {1}-t!",
-  "combat.evasion_miss": "A támadásod akadálytalanul áthatol rajta: {0}!",
+  "combat.evasion_miss": "A támadás ártalmatlanul áthatol rajta: {0}!",
   "combat.you_critical": "KRITIKUS TALÁLAT! Megütöd {0}-t, {1} sebzést okozva!",
   "combat.you_kill": "Legyőzted {0}-t!",
   "combat.monster_attacks": "{0} megtámad téged!",

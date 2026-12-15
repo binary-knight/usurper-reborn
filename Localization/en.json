@@ -750,7 +750,7 @@
   "combat.you_hit": "You hit {0} for {1} damage!",
   "combat.you_miss": "You miss {0}!",
   "combat.you_miss_third": "{0} misses {1}!",
-  "combat.evasion_miss": "Your attack passes harmlessly through {0}!",
+  "combat.evasion_miss": "The attack passes harmlessly through {0}!",
   "combat.you_critical": "CRITICAL HIT! You strike {0} for {1} damage!",
   "combat.you_kill": "You have defeated {0}!",
   "combat.monster_attacks": "{0} attacks you!",

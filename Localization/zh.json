@@ -750,7 +750,7 @@
   "combat.you_hit": "你击中{0}，造成{1}点伤害！",
   "combat.you_miss": "你未击中{0}！",
   "combat.you_miss_third": "{0}未击中{1}！",
-  "combat.evasion_miss": "你的攻击穿过{0}，毫无作用！",
+  "combat.evasion_miss": "攻击穿过{0}，毫无作用！",
   "combat.you_critical": "暴击！你重创{0}，造成{1}点伤害！",
   "combat.you_kill": "你击败了{0}！",
   "combat.monster_attacks": "{0}攻击你！",

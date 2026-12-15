@@ -750,7 +750,7 @@
   "combat.you_hit": "Colpisci {0} per {1} danni!",
   "combat.you_miss": "Manchi {0}!",
   "combat.you_miss_third": "{0} manca {1}!",
-  "combat.evasion_miss": "Il tuo attacco attraversa {0} senza fargli alcun danno!",
+  "combat.evasion_miss": "L’attacco attraversa {0} senza fare danni!",
   "combat.you_critical": "COLPO CRITICO! Colpisci {0} per {1} danni!",
   "combat.you_kill": "Hai sconfitto {0}!",
   "combat.monster_attacks": "{0} ti attacca!",

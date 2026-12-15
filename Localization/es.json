@@ -750,7 +750,7 @@
   "combat.you_hit": "¡Golpeas a {0} por {1} de daño!",
   "combat.you_miss": "¡Fallas el ataque contra {0}!",
   "combat.you_miss_third": "¡{0} falla el ataque contra {1}!",
-  "combat.evasion_miss": "¡Tu ataque atraviesa a {0} sin causarle daño!",
+  "combat.evasion_miss": "¡El ataque atraviesa a {0} sin causarle daño!",
   "combat.you_critical": "¡GOLPE CRÍTICO! ¡Golpeas a {0} por {1} de daño!",
   "combat.you_kill": "¡Has derrotado a {0}!",
   "combat.monster_attacks": "¡{0} te ataca!",

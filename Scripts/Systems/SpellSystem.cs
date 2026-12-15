@@ -984,7 +984,7 @@ public static class SpellSystem
             case 1: // Cure Light - Base: 12-22 hp
                 int baseHeal1 = 12 + random.Next(11);
                 result.Healing = ScaleHealingEffect(baseHeal1, caster, random, profMult);
-                result.Message += $" {Loc.Get("combat.spell_healed", caster.Name2, result.Healing)}";
+                // The recipient and actual HP gain are reported after bonuses and the HP cap.
                 break;
 
             case 2: // Divine Shield - Protection +8
@@ -1008,7 +1008,7 @@ public static class SpellSystem
             case 5: // Cure Wounds - Base: 25-40 hp
                 int baseHeal5 = 25 + random.Next(16);
                 result.Healing = ScaleHealingEffect(baseHeal5, caster, random, profMult);
-                result.Message += $" {Loc.Get("combat.spell_healed", caster.Name2, result.Healing)}";
+                // The recipient and actual HP gain are reported after bonuses and the HP cap.
                 break;
 
             case 6: // Turn Undead - Damage ONLY vs undead/demons (issue #85)

@@ -2953,9 +2953,13 @@ public class Character
         _ => null
     };
 
+    // For display only. The turn counter ticks down even for a fight-long ward.
+    internal bool FightLongBlessing { get; private set; }
+
     public void ApplyStatus(StatusEffect status, int duration)
     {
         if (status == StatusEffect.None) return;
+        if (status == StatusEffect.Blessed) FightLongBlessing = duration >= 999;
         ActiveStatuses[status] = duration;
     }
 

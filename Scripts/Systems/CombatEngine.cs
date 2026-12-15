@@ -2870,7 +2870,7 @@ public partial class CombatEngine
             var list = new List<string>();
             foreach (var kv in player.ActiveStatuses)
             {
-                list.Add(kv.Value > 0 ? Loc.Get("combat.status_turns", StatusName(kv.Key), kv.Value) : StatusName(kv.Key));
+                list.Add(StatusDuration(player, kv.Key, StatusName(kv.Key), kv.Value));
             }
             if (player.IsRaging && !player.ActiveStatuses.ContainsKey(StatusEffect.Raging))
                 list.Add(StatusName(StatusEffect.Raging));
@@ -3183,9 +3183,7 @@ public partial class CombatEngine
             var list = new List<string>();
             foreach (var kv in player.ActiveStatuses)
             {
-                var label = StatusName(kv.Key);
-                if (kv.Value > 0) label += $"({kv.Value})";
-                list.Add(label);
+                list.Add(StatusDuration(player, kv.Key, StatusName(kv.Key), kv.Value, compact: true));
             }
             if (player.IsRaging && !player.ActiveStatuses.ContainsKey(StatusEffect.Raging))
                 list.Add(StatusName(StatusEffect.Raging));
@@ -13985,13 +13983,13 @@ public partial class CombatEngine
     /// numbers. This surfaces the numeric/charge buffs from a Bard's Inspiring Tune, music-shop
     /// songs, Well-Rested, food, Bloodlust, and status immunity. Returns "" when nothing is active.
     /// </summary>
-    private static string BuildPlayerBuffSummary(Character p)
+    internal static string BuildPlayerBuffSummary(Character p)
     {
         var b = new List<string>();
         if (p.TempAttackBonusDuration > 0 && p.TempAttackBonus != 0)
-            b.Add($"ATK+{p.TempAttackBonus}({p.TempAttackBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_atk").ToUpperInvariant()}{p.TempAttackBonus:+#;-#;0}({p.TempAttackBonusDuration})");
         if (p.TempDefenseBonusDuration > 0 && p.TempDefenseBonus != 0)
-            b.Add($"DEF+{p.TempDefenseBonus}({p.TempDefenseBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_def").ToUpperInvariant()}{p.TempDefenseBonus:+#;-#;0}({p.TempDefenseBonusDuration})");
         if (p.TempDamageReductionPercent > 0)
             b.Add($"DR{p.TempDamageReductionPercent}%");
         if (p.HasActiveSongBuff)
@@ -14009,6 +14007,14 @@ public partial class CombatEngine
         if (p.DodgeNextAttack)
             b.Add(Loc.Get("combat.buff_dodge"));
         return string.Join("  ", b);
+    }
+
+    private static string StatusDuration(Character p, StatusEffect status, string name, int turns, bool compact = false)
+    {
+        if (status == StatusEffect.Blessed && p.FightLongBlessing)
+            return $"{name} ({Loc.Get("combat.whole_fight")})";
+        if (turns <= 0 || turns >= 999) return name;
+        return compact ? $"{name}({turns})" : Loc.Get("combat.status_turns", name, turns);
     }
 
     private void DisplayPlayerStatusEffects(Character player)
@@ -14041,10 +14047,13 @@ public partial class CombatEngine
                 entries.Add((Loc.Get("combat.status_hold", name, Math.Max(0, turns - 1)), color));
             else if (Character.StatusDamagePerTurn(kvp.Key, p.Level) is (int min, int max))
                 entries.Add((Loc.Get("combat.status_dot", name, turns, min == max ? min.ToString() : $"{min}-{max}"), color));
-            else if (turns >= 999)
-                entries.Add((name, color));
             else
-                entries.Add((Loc.Get("combat.status_turns", name, turns), color));
+            {
+                // The dungeon HUD precedes the start-of-turn status tick. The
+                // Rage bonuses already ticked at the end of the previous round.
+                if (kvp.Key == StatusEffect.Raging && --turns <= 0) continue;
+                entries.Add((StatusDuration(p, kvp.Key, name, turns), color));
+            }
         }
         // the rescues belong to the fight's owner in PvE; a grouped follower's screen leaves them out
         if (!p.IsGroupedPlayer && !DifficultySystem.IsPermadeath())
@@ -28902,9 +28911,10 @@ public partial class CombatEngine
             {
                 // 1.2.0: Amara's boon on a heal the attacker casts (no monsters, so Solarius's never fires)
                 spellResult.Healing = (int)Math.Min(GodBoonSystem.CastHeal(attacker, spellResult.Healing, null), int.MaxValue);
+                long hpBefore = attacker.HP;
                 attacker.HP = Math.Min(attacker.MaxHP, attacker.HP + spellResult.Healing);
                 terminal.SetColor("bright_green");
-                terminal.WriteLine(Loc.Get("combat.you_recover_hp", spellResult.Healing));
+                terminal.WriteLine(Loc.Get("combat.you_recover_hp", attacker.HP - hpBefore));
             }
 
             // Apply buff effects to caster
@@ -28915,7 +28925,8 @@ public partial class CombatEngine
                 attacker.MagicACBonus = ward;
                 attacker.ApplyStatus(StatusEffect.Blessed, dur);
                 string durText = dur >= 999 ? Loc.Get("combat.whole_fight") : Loc.Get("combat.n_rounds", dur);
-                terminal.WriteLine(Loc.Get("combat.magically_protected", ward, durText), "blue");
+                terminal.SetColor("blue");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.caster_protected", attacker.DisplayName, ward, durText));
             }
             if (spellResult.AttackBonus > 0)
             {

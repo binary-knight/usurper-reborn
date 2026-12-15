@@ -750,7 +750,7 @@
   "combat.you_hit": "Vous touchez {0} et infligez {1} dégâts!",
   "combat.you_miss": "Vous manquez {0}!",
   "combat.you_miss_third": "{0} manque {1} !",
-  "combat.evasion_miss": "Ton attaque traverse {0} sans le toucher !",
+  "combat.evasion_miss": "L’attaque traverse {0} sans infliger de dégâts !",
   "combat.you_critical": "COUP CRITIQUE! Vous frappez {0} pour {1} dégâts!",
   "combat.you_kill": "Vous avez vaincu {0}!",
   "combat.monster_attacks": "{0} vous attaque!",
