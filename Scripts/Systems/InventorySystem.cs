@@ -347,7 +347,7 @@ namespace UsurperRemake.Systems
 
             // Show weapon configuration
             terminal.SetColor("yellow");
-            terminal.Write($"{Loc.Get("inventory.combat_style")}: ");
+            terminal.Write(Loc.Get("inventory.combat_style"));
             terminal.SetColor("bright_white");
             if (player.IsTwoHanding)
                 terminal.WriteLine(Loc.Get("inventory.style_two_handed"));
@@ -513,7 +513,7 @@ namespace UsurperRemake.Systems
                 else
                     terminal.WriteLine(Loc.Get("inventory.backpack"));
                 terminal.SetColor("darkgray");
-                terminal.WriteLine($"  ({Loc.Get("inventory.backpack_empty")})");
+                terminal.WriteLine(Loc.Get("inventory.backpack_empty"));
                 terminal.WriteLine("");
                 return;
             }

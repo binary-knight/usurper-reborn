@@ -7816,6 +7816,7 @@ public abstract class BaseLocation
             : "";
         if (IsScreenReader)
         {
+            terminal.WriteLine("");
             terminal.SetColor(mentalColor);
             string srLine = Loc.Get("status.mental_sr_line", mentalLabel, mentalVal, GameConfig.MaxMentalStability);
             if (mentalCapText.Length > 0) srLine += ", " + mentalCapText;
@@ -7944,13 +7945,13 @@ public abstract class BaseLocation
             terminal.SetColor("darkgray");
             string standingDesc = standing switch
             {
-                >= 200 => " (" + Loc.Get("base.standing_revered") + ")",
-                >= 100 => " (" + Loc.Get("base.standing_honored") + ")",
-                >= 50 => " (" + Loc.Get("base.standing_friendly") + ")",
-                >= 0 => " (" + Loc.Get("base.standing_neutral") + ")",
-                >= -50 => " (" + Loc.Get("base.standing_unfriendly") + ")",
-                >= -100 => " (" + Loc.Get("base.standing_hostile") + ")",
-                _ => " (" + Loc.Get("base.standing_hated") + ")"
+                >= 200 => Loc.Get("base.standing_revered"),
+                >= 100 => Loc.Get("base.standing_honored"),
+                >= 50 => Loc.Get("base.standing_friendly"),
+                >= 0 => Loc.Get("base.standing_neutral"),
+                >= -50 => Loc.Get("base.standing_unfriendly"),
+                >= -100 => Loc.Get("base.standing_hostile"),
+                _ => Loc.Get("base.standing_hated")
             };
             terminal.WriteLine(standingDesc);
         }
