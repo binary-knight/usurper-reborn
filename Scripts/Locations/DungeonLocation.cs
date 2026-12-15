@@ -19894,17 +19894,16 @@ public class DungeonLocation : BaseLocation
                 (EquipmentSlot.Neck, Loc.Get("ui.neck")),
                 (EquipmentSlot.LFinger, Loc.Get("dungeon.slot_l_ring")),
                 (EquipmentSlot.RFinger, Loc.Get("dungeon.slot_r_ring")),
+                (EquipmentSlot.Face, Loc.Get("ui.face")),
+                (EquipmentSlot.Neck2, Loc.Get("ui.neck_2")),
             };
 
             var equippedList = new List<(EquipmentSlot slot, string name, Equipment equip)>();
             foreach (var (slot, name) in slotNames)
             {
-                if (player.EquippedItems.TryGetValue(slot, out var id) && id > 0)
-                {
-                    var equip = EquipmentDatabase.GetById(id);
-                    if (equip != null)
-                        equippedList.Add((slot, name, equip));
-                }
+                var equip = player.GetEquipment(slot);
+                if (equip != null)
+                    equippedList.Add((slot, name, equip));
             }
 
             if (equippedList.Count == 0)
@@ -20042,6 +20041,12 @@ public class DungeonLocation : BaseLocation
                     slotNum >= 1 && slotNum <= equippedList.Count)
                 {
                     var (uSlot, _, uEquip) = equippedList[slotNum - 1];
+                    // The leader can resolve a drop while this prompt is open.
+                    if (!ReferenceEquals(player.GetEquipment(uSlot), uEquip))
+                    {
+                        term.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                        continue;
+                    }
                     var unequipped = player.UnequipSlot(uSlot);
                     if (unequipped != null)
                     {

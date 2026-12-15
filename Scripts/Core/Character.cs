@@ -1788,7 +1788,7 @@ public class Character
                 EquipmentSlot.Feet => global::ObjType.Feet,
                 EquipmentSlot.LFinger => global::ObjType.Fingers,
                 EquipmentSlot.RFinger => global::ObjType.Fingers,
-                EquipmentSlot.Neck => global::ObjType.Neck,
+                EquipmentSlot.Neck or EquipmentSlot.Neck2 => global::ObjType.Neck,
                 EquipmentSlot.Face => global::ObjType.Face,
                 EquipmentSlot.Waist => global::ObjType.Waist,
                 _ => global::ObjType.Abody

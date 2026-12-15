@@ -46,7 +46,7 @@ Select a slot to see only the items that fit it. Use `<` or `>` to turn pages an
 - 7, Legs: greaves.
 - 8, Feet: boots.
 - 9, Waist: belts.
-- F, Face: masks.
+- F, Face: masks. While following a dungeon leader, press `*` to see your mask and `U` to choose an item to remove.
 - C, Cloak: cloaks.
 
 **Accessories**
