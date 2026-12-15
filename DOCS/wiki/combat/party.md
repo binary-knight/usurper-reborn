@@ -48,7 +48,13 @@ Your experience from a fight is cut when the highest level living ally who is no
 
 ### Experience split
 
-By default the fight's experience is split evenly between you and every living ally below level 100 in the fight, and you take what is left over. Grouped players and player echoes take no share here: grouped players earn their own. With X in party management you can set your own percentages for you and 4 ally places instead. Then the share of a place whose ally is dead, missing or at level 100 goes to you, or, with automatic redistribution on, is spread over you and the living allies. Percent you leave unassigned is not paid to anyone. An ally told to wait is not in the fight and takes no share; in that fight the allies after it in the party fill the places one earlier.
+By default, you split combat experience evenly with living allies below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
+
+For a custom split, open T on the floor overview, then X. Slot 0 is yours. Percentages stay with slots 1 to 4 when allies change. For example, you give slot 1 to a hired ally at 25 percent and leave slot 2 at 0. If you recruit an active story companion and enter the dungeon again, the companion joins first and gets 25 percent. The hireling moves to slot 2 and gets 0. An ally told to wait skips the fight, so the allies behind it move up until it rejoins.
+
+The dungeon shows your current custom split by name on entry and when the split changes. X shows both the saved percentages and what a fight would pay now. A dead or level 100 ally keeps its slot but gets no share. The shares of those slots and any empty slots go to you, or with R on, to you and the eligible allies evenly. An empty slot still counts toward the 100 percent limit. Set its share to 0 to free it up. E returns to an even split.
+
+With no eligible allies, you get all the experience. Otherwise, any percentage you leave unassigned goes unpaid. If an older save totals more than 100 percent, combat scales the shares down to 100 percent and gives you the rounding remainder. The saved percentages stay unchanged until you edit them.
 
 ### Catch-up for allies below your level
 

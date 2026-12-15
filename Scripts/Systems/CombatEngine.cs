@@ -30493,6 +30493,11 @@ public partial class CombatEngine
     internal static bool QualifiesForTeamBonus(IEnumerable<Character> fighters) =>
         fighters.Any(t => t.IsAlive && (t.IsGroupedPlayer || t.IsCompanion));
 
+    // Combat and the dungeon preview both start with the party present (no waiting allies).
+    // A dead or capped ally still occupies a slot. Grouped players and echoes never do.
+    internal static IEnumerable<Character> TeamXPSlotOwners(IEnumerable<Character> present) =>
+        present.Where(t => t != null && !t.IsEcho && !t.IsGroupedPlayer).Take(TeamXPConfig.MaxTeamSlots - 1);
+
     /// <summary>
     /// Build the slot->liveness map using the SAME walk DistributeTeamSlotXP uses to pay teammates:
     /// skip echoes / grouped players, increment the XP slot (1..4) for every remaining teammate
@@ -30508,9 +30513,8 @@ public partial class CombatEngine
         if (teammates == null) return slotLive;
 
         int xpSlot = 0;
-        foreach (var tm in teammates)
+        foreach (var tm in TeamXPSlotOwners(teammates))
         {
-            if (tm == null || tm.IsEcho || tm.IsGroupedPlayer) continue;
             xpSlot++;
             if (xpSlot >= slotLive.Length) break;
             slotLive[xpSlot] = tm.IsAlive && tm.HP > 0 && tm.Level < 100;
@@ -30592,6 +30596,19 @@ public partial class CombatEngine
                 shares[0] += each + (orphaned - each * recipients);
                 for (int s = 1; s < shares.Length; s++)
                     if (slotLive[s]) shares[s] += each;
+            }
+        }
+        // Older edits could spend a vacant slot's percentage twice. Scale only
+        // overallocated fights, after redistribution. As with an even split, the
+        // player takes the rounding remainder. Never rewrite the saved percentages.
+        int total = shares.Sum();
+        if (total > 100)
+        {
+            shares[0] = 100;
+            for (int s = 1; s < shares.Length; s++)
+            {
+                shares[s] = shares[s] * 100 / total;
+                shares[0] -= shares[s];
             }
         }
         return shares;
@@ -30751,16 +30768,10 @@ public partial class CombatEngine
         if (teammates == null || teammates.Count == 0 || totalXPPot <= 0) return;
 
         bool headerShown = false;
-        int xpSlot = 0; // Tracks which XP slot we're on (1-4), skipping grouped players/echoes
-
-        for (int i = 0; i < teammates.Count; i++)
+        int xpSlot = 0;
+        foreach (var teammate in TeamXPSlotOwners(teammates))
         {
-            var teammate = teammates[i];
-            if (teammate == null) continue;
-            // Grouped players and echoes don't consume XP slots — they have their own XP paths
-            if (teammate.IsEcho || teammate.IsGroupedPlayer) continue;
-
-            xpSlot++; // Next eligible teammate gets the next XP slot (1, 2, 3, 4)
+            xpSlot++;
             if (xpSlot >= shares.Length) break;
 
             if (!teammate.IsAlive || teammate.Level >= 100) continue;

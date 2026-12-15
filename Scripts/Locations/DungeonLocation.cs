@@ -160,6 +160,7 @@ public class DungeonLocation : BaseLocation
         // The list will be rebuilt by AddCompanionsToParty() and RestoreNPCTeammates()
         ForgetWaitMarks();   // 1.4.0 H: a wait never outlives the visit
         teammates.Clear();
+        _lastCombatSplit = null;
 
         // Initialize dungeon level. Resume the floor the player was last on
         // (so leaving to shop / sell / regear and coming back drops you where
@@ -723,7 +724,7 @@ public class DungeonLocation : BaseLocation
     /// Gives an early boss-fight milestone before the deeper dungeon challenges.
     /// If the player flees, the guardian will appear again on next visit.
     /// </summary>
-    private async Task ShowFloor5Guardian(Character player, TerminalEmulator term)
+    private async Task ShowFloor5GuardianIntro(Character player, TerminalEmulator term)
     {
         term.ClearScreen();
         term.WriteLine("");
@@ -738,7 +739,14 @@ public class DungeonLocation : BaseLocation
         term.SetColor("gray");
         term.WriteLine("  " + Loc.Get("dungeon.tut.guardian_quote"));
         term.WriteLine("");
+        // This fight can begin before the first dungeon prompt.
+        ShowChangedCombatSplit(player);
         await term.PressAnyKey();
+    }
+
+    private async Task ShowFloor5Guardian(Character player, TerminalEmulator term)
+    {
+        await ShowFloor5GuardianIntro(player, term);
 
         // Generate the guardian as a regular monster scaled for floor 5 (not mini-boss — too hard for support classes)
         var guardian = MonsterGenerator.GenerateMonster(5, isBoss: false, isMiniBoss: false);
@@ -2623,6 +2631,23 @@ public class DungeonLocation : BaseLocation
             OldGodType.Manwe => null, // Manwe is the creator, no artifact
             _ => null
         };
+    }
+
+    // The prompt follows both a full redraw and a streamed MUD action. Show the final
+    // roster after restoration, fees and group limits, then only changes during this visit.
+    private List<string>? _lastCombatSplit;
+
+    protected override Task<string> GetUserChoice()
+    {
+        ShowChangedCombatSplit(GetCurrentPlayer());
+        return base.GetUserChoice();
+    }
+
+    private void ShowChangedCombatSplit(Character player)
+    {
+        if (player.TeamXPIsExplicit && !player.TeamXPEvenSplit)
+            ShowCombatSplit(player, PresentTeammates(), onlyChanges: true);
+        else _lastCombatSplit = null;
     }
 
     protected override string GetMudPromptName() => Loc.Get("dungeon.mud_prompt", currentDungeonLevel);
@@ -10896,7 +10921,9 @@ public class DungeonLocation : BaseLocation
         var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
         bool hasAnyCompanions = companionSystem?.GetRecruitedCompanions()?.Any() == true;
 
-        if (!hasTeam && !hasSpouse && !hasAnyCompanions && teammates.Count == 0)
+        // An empty party can still have saved slot percentages to review or clear.
+        bool customSplit = player.TeamXPIsExplicit && !player.TeamXPEvenSplit;
+        if (!hasTeam && !hasSpouse && !hasAnyCompanions && teammates.Count == 0 && !customSplit)
         {
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("dungeon.no_one_to_bring"));
@@ -11096,14 +11123,14 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine($"] {Loc.Get("dungeon.skills_member_option")}");
         }
-        // XP distribution percentages (only count non-grouped, non-echo teammates)
-        int xpEligibleCount = teammates.Count(t => t != null && !t.IsGroupedPlayer && !t.IsEcho);
-        int totalPct = CombatEngine.ResolveTeamXPShares(player, teammates).Take(1 + xpEligibleCount).Sum();
+        // Match the editor's allocation, including saved percentages on vacant slots.
+        int totalPct = customSplit ? player.TeamXPPercent.Sum() : 100;
         terminal.Write("  [");
         terminal.SetColor("bright_yellow");
         terminal.Write("X");
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("dungeon.xp_distribution_pct", totalPct));
+        if (customSplit) ShowCombatSplit(player, PresentTeammates());
         terminal.Write("  [");
         terminal.SetColor("bright_yellow");
         terminal.Write("B");
@@ -12177,7 +12204,7 @@ public class DungeonLocation : BaseLocation
 
             // Show the new ally's share for the party that would fight now.
             var present = PresentTeammates();
-            int slot = present.TakeWhile(t => t != npc).Count(t => !t.IsGroupedPlayer && !t.IsEcho) + 1;
+            int slot = CombatEngine.TeamXPSlotOwners(present).TakeWhile(t => t != npc).Count() + 1;
             int share = CombatEngine.ResolveTeamXPShares(player, present).ElementAtOrDefault(slot);
             terminal.WriteLine(Loc.Get("dungeon.ally_xp_share", npc.DisplayName, share), "cyan");
 
@@ -12285,14 +12312,43 @@ public class DungeonLocation : BaseLocation
         await Pacing.Wait(1500);
     }
 
+    private void ShowCombatSplit(Character player, List<Character> present, bool onlyChanges = false)
+    {
+        var shares = CombatEngine.ResolveTeamXPShares(player, present);
+        var names = CombatEngine.TeamXPSlotOwners(present).Select(t => t.DisplayName).Prepend(Loc.Get("dungeon.xp_you"));
+        var lines = new List<string>();
+        string line = Loc.Get("dungeon.xp_now");
+        int slot = 0;
+        foreach (var name in names)
+        {
+            // Keep the name and its percentage together when wrapping a full party.
+            string item = Loc.Get("dungeon.xp_now_slot", slot, TextWidth.Truncate(name, 64), shares.ElementAtOrDefault(slot));
+            if (TextWidth.Width(line) + 2 + TextWidth.Width(item) > UIHelper.WrapWidth)
+            {
+                lines.Add(line);
+                line = item;
+            }
+            else line += "  " + item;
+            slot++;
+        }
+        lines.Add(line);
+        if (player.TeamXPPercent.Sum() > 100) lines.Add(Loc.Get("dungeon.xp_overallocated"));
+        if (onlyChanges)
+        {
+            if (_lastCombatSplit != null && _lastCombatSplit.SequenceEqual(lines)) return;
+            _lastCombatSplit = lines;
+        }
+        foreach (var row in lines) terminal.WriteLine(row, "bright_cyan");
+    }
+
     private async Task ShowXPDistributionMenu()
     {
         var player = GetCurrentPlayer();
 
         while (true)
         {
-            // Build list of XP-eligible teammates (skip grouped players and echoes — they have their own XP)
-            var xpTeammates = teammates.Where(t => t != null && !t.IsGroupedPlayer && !t.IsEcho).ToList();
+            var present = PresentTeammates();
+            var xpTeammates = CombatEngine.TeamXPSlotOwners(present).ToList();
 
             // v1.0.4: even mode shows the even split over the party (a dead member's share is
             // redistributed at combat time, see ResolveTeamXPShares); custom mode shows the
@@ -12306,7 +12362,7 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine("");
 
             // Show grouped players note if any
-            int groupedCount = teammates.Count(t => t != null && t.IsGroupedPlayer);
+            int groupedCount = present.Count(t => t.IsGroupedPlayer);
             if (groupedCount > 0)
             {
                 terminal.SetColor("gray");
@@ -12316,7 +12372,7 @@ public class DungeonLocation : BaseLocation
 
             // Show current party with percentages
             terminal.SetColor("white");
-            terminal.WriteLine(Loc.Get("dungeon.current_party_xp"));
+            terminal.WriteLine(Loc.Get(evenMode ? "dungeon.current_party_xp" : "dungeon.xp_saved_slots"));
 
             // Slot 0 — Player
             terminal.SetColor("bright_white");
@@ -12326,7 +12382,7 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine($": {shown[0],3}%");
 
             // Slots 1-4 — XP-eligible teammates only
-            for (int i = 0; i < 4; i++)
+            for (int i = 0; i < TeamXPConfig.MaxTeamSlots - 1; i++)
             {
                 int slotIndex = i + 1;
                 int pct = slotIndex < shown.Length ? shown[slotIndex] : 0;
@@ -12338,7 +12394,7 @@ public class DungeonLocation : BaseLocation
                         ? "  " + Loc.Get("dungeon.xp_label_companion", slotIndex, tm.DisplayName, tm.Level)
                         : "  " + Loc.Get("dungeon.xp_label_npc", slotIndex, tm.DisplayName, tm.Level, tm.ClassName);
                     terminal.SetColor("cyan");
-                    terminal.Write(TextWidth.PadRight(tmLabel, 40));
+                    terminal.Write(TextWidth.PadRight(TextWidth.Truncate(tmLabel, UIHelper.WrapWidth - 6), 40));
                     terminal.SetColor("bright_green");
                     terminal.WriteLine($": {pct,3}%");
                 }
@@ -12351,9 +12407,8 @@ public class DungeonLocation : BaseLocation
                 }
             }
 
-            // Total across occupied slots
-            int occupiedSlots = 1 + xpTeammates.Count;
-            int total = shown.Take(Math.Min(occupiedSlots, shown.Length)).Sum();
+            // Vacated shares are still paid via redistribution and still count toward 100%.
+            int total = shown.Sum();
             terminal.SetColor("white");
             terminal.Write("".PadRight(40));
             string totalColor = total > 100 ? "red" : total == 100 ? "bright_green" : "yellow";
@@ -12371,6 +12426,7 @@ public class DungeonLocation : BaseLocation
             string autoRedistStatus = currentPlayer.AutoRedistributeXP ? Loc.Get("ui.on") : Loc.Get("ui.off");
             terminal.WriteLine($"  {Loc.Get("dungeon.xp_auto_redist", autoRedistStatus)}");
             terminal.WriteLine($"  {Loc.Get(evenMode ? "dungeon.xp_mode_even" : "dungeon.xp_mode_custom")}");
+            if (!evenMode) ShowCombatSplit(player, present);
             terminal.WriteLine("");
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("dungeon.xp_adjust_prompt"));
@@ -12404,8 +12460,9 @@ public class DungeonLocation : BaseLocation
             }
             else if (int.TryParse(input, out int slot) && slot >= 0 && slot < TeamXPConfig.MaxTeamSlots)
             {
-                // Check if slot is occupied (slot 0 = player, 1-4 = xpTeammates)
-                if (slot > xpTeammates.Count)
+                // An empty slot with a saved share can be reduced or cleared.
+                bool vacant = slot > xpTeammates.Count;
+                if (slot >= shown.Length || (vacant && shown[slot] == 0))
                 {
                     terminal.SetColor("red");
                     terminal.WriteLine(Loc.Get("dungeon.xp_slot_empty"));
@@ -12415,16 +12472,10 @@ public class DungeonLocation : BaseLocation
 
                 string slotName = slot == 0 ? Loc.Get("dungeon.xp_you") : (slot <= xpTeammates.Count ? xpTeammates[slot - 1].DisplayName : Loc.Get("dungeon.xp_empty_name"));
 
-                // v1.0.4: editing a slot means custom numbers. Start from what the player was
-                // looking at (the party split), so the other slots keep the values shown on
-                // screen and a currently-dead teammate keeps their share for when they revive.
-                if (evenMode)
-                    Array.Copy(partyEven, player.TeamXPPercent, Math.Min(partyEven.Length, player.TeamXPPercent.Length));
-
-                // Calculate how much room is left (excluding this slot's current value)
-                int currentSlotPct = player.TeamXPPercent[slot];
-                int otherSlotsTotal = player.TeamXPPercent.Take(Math.Min(occupiedSlots, player.TeamXPPercent.Length)).Sum() - currentSlotPct;
-                int maxAllowed = 100 - otherSlotsTotal;
+                int currentSlotPct = shown[slot];
+                int otherSlotsTotal = total - currentSlotPct;
+                int maxAllowed = Math.Max(0, 100 - otherSlotsTotal);
+                if (vacant) maxAllowed = Math.Min(maxAllowed, currentSlotPct);
 
                 terminal.SetColor("cyan");
                 var pctInput = await terminal.GetInput(Loc.Get("dungeon.xp_set_prompt", slotName, maxAllowed, currentSlotPct));
@@ -12438,14 +12489,22 @@ public class DungeonLocation : BaseLocation
                         terminal.WriteLine(Loc.Get("dungeon.xp_min_self"));
                         await Pacing.Wait(2000);
                     }
+                    else if (vacant && newPct > currentSlotPct)
+                    {
+                        terminal.WriteLine(Loc.Get("dungeon.xp_slot_empty"), "red");
+                        await Pacing.Wait(1500);
+                    }
                     else if (newPct > maxAllowed)
                     {
                         terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("dungeon.xp_total_exceeded", otherSlotsTotal + newPct));
+                        terminal.WriteLine(Loc.Get("dungeon.xp_total_exceeded", (long)otherSlotsTotal + newPct));
                         await Pacing.Wait(2000);
                     }
                     else
                     {
+                        // Seed a custom split from the displayed party only on a valid edit.
+                        if (evenMode)
+                            Array.Copy(partyEven, player.TeamXPPercent, Math.Min(partyEven.Length, player.TeamXPPercent.Length));
                         player.TeamXPPercent[slot] = newPct;
                         player.TeamXPIsExplicit = true;  // v0.57.2: player touched the UI — honor going forward
                         player.TeamXPEvenSplit = false;  // v1.0.4: custom numbers from here on
