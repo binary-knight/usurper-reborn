@@ -48,7 +48,9 @@ A quest's reward tier follows its difficulty: low for difficulty 1, medium for 2
 - Experience: your level x 100, 500 or 1,000.
 - Gold: your level x 150, 500 or 1,000.
 - Healing potions: 50, 100 or 200, as many as fit under the potion limit.
-- Chivalry or Darkness: 25, 75 or 110.
+- Chivalry or Darkness starts at 25, 75 or 110 points. The gain shrinks at high values. The other scale drops by half the base amount, rounded down. Both scales stay between 0 and {{balance:AlignmentCap}}.
+
+The change happens when you turn in the quest. The receipt shows both changes. If a Clear Floor bounty pays Darkness, the people who posted it want the monsters gone so they can ambush the next party.
 
 Every completed quest also adds 5 Fame, and 3 more for a Crown bounty or a quest against an NPC. A quest from a faction adds 50 standing with it.
 

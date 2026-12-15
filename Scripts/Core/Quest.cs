@@ -119,6 +119,11 @@ public partial class Quest
     {
         if (!string.IsNullOrEmpty(CommentKey))
         {
+            // A shared board entry keeps its generic key, including across saves.
+            if (CommentKey == "quest.dungeon_quest_comment" && Initiator == QuestSystem.BountyBoardInitiator
+                && QuestTarget == QuestTarget.ClearFloor && RewardType == QuestRewardType.Darkness)
+                return Loc.Get("quest.dark_clear_floor", ResolveLocArgs(CommentArgs));
+
             return CommentArgs.Count > 0
                 ? Loc.Get(CommentKey, ResolveLocArgs(CommentArgs))
                 : Loc.Get(CommentKey);
