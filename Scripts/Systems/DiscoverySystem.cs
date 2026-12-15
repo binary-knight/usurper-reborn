@@ -64,7 +64,7 @@ namespace UsurperRemake.Systems
         }
 
         public async Task<FeatureOutcome> RunDiscovery(DiscoveryDefinition def, Character player, int floor,
-            TerminalEmulator terminal, List<Character> teammates = null)
+            TerminalEmulator terminal, List<Character> teammates = null, string? roomId = null)
         {
             var outcome = new FeatureOutcome { Success = true };
             if (def == null || player == null || terminal == null) return outcome;
@@ -87,7 +87,7 @@ namespace UsurperRemake.Systems
                     await RunChoice(def, player, floor, terminal, outcome, teammates);
                     break;
                 case DiscoveryKind.SkillTest:
-                    await RunSkillTest(def, player, floor, terminal, outcome, teammates);
+                    await RunSkillTest(def, player, floor, terminal, outcome, teammates, roomId);
                     break;
                 case DiscoveryKind.Risk:
                     await RunRisk(def, player, floor, terminal, outcome, teammates);
@@ -128,6 +128,13 @@ namespace UsurperRemake.Systems
             outcome.ChoiceMade = true;
             terminal.WriteLine("");
             terminal.SetColor("white");
+            if (def.Id == "cav_cycle_mural" && idx == 1)
+            {
+                if (DreamSystem.Instance?.ExperiencedDreams.Contains("dream_old_road") == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.mural_traveler"));
+                StoryProgressionSystem.Instance?.SetStoryFlag("mural_traced_wheel", true);
+                terminal.SetColor("white");
+            }
             foreach (var line in ResolveArray(def.Id, $"choice{idx}.result", chosen.ResultLines))
                 terminal.WriteLine("  " + line);
             if (!chosen.IsWalkAway)
@@ -135,7 +142,7 @@ namespace UsurperRemake.Systems
         }
 
         private async Task RunSkillTest(DiscoveryDefinition def, Character player, int floor,
-            TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates)
+            TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates, string? roomId)
         {
             var o = def.Root;
             terminal.SetColor("yellow");
@@ -161,8 +168,20 @@ namespace UsurperRemake.Systems
             terminal.WriteLine("  " + Loc.Get("discovery.roll_result", o.TestStat, roll, statBonus, total, dc));
             terminal.WriteLine("");
 
+            // The note belongs to this crystal. Refusing a test leaves the memory alone.
+            if (def.Id == "cav_singing_crystal" && !string.IsNullOrEmpty(roomId))
+            {
+                string ache = $"crystal_ache_{floor}_{roomId}";
+                var story = StoryProgressionSystem.Instance;
+                if (total >= dc && story?.HasStoryFlag(ache) == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.crystal_ache"));
+                story?.SetStoryFlag(ache, total < dc);
+            }
+
             if (total >= dc)
             {
+                if (def.Id == "cav_singing_crystal" && StoryProgressionSystem.Instance?.HasStoryFlag("reflection_silent_word") == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.crystal_reflection"));
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "test.success", o.SuccessLines))
                     UIHelper.WriteRow(terminal, "  " + line);
@@ -218,7 +237,10 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "risk.fail", o.FailLines))
                     terminal.WriteLine("  " + line);
+                long before = player.HP;
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
+                if (def.Id == "cav_blind_fish_shoal" && player.HP < before)
+                    StoryProgressionSystem.Instance?.SetStoryFlag("cav_fish_bite", true);
                 outcome.Success = false;
             }
         }
@@ -385,7 +407,8 @@ namespace UsurperRemake.Systems
                 }
                 case DiscEffectType.Memory:
                     outcome.MemoryTriggered = true;
-                    Msg(terminal, "magenta", Loc.Get("discovery.effect.memory"));
+                    if (discoveryId != "cav_handprint_seam")
+                        Msg(terminal, "magenta", Loc.Get("discovery.effect.memory"));
                     break;
                 case DiscEffectType.Loot:
                     GrantLoot(player, floor, terminal, outcome);

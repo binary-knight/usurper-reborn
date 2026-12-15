@@ -6649,7 +6649,7 @@ public class DungeonLocation : BaseLocation
         var def = string.IsNullOrEmpty(feature.DiscoveryId) ? null : DiscoveryCatalog.ById(feature.DiscoveryId);
         if (def != null)
         {
-            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates());   // 1.3.8 H
+            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates(), currentFloor?.CurrentRoomId);   // 1.3.8 H
             // One-time set-pieces are recorded so they never re-trigger for this character.
             if (def.OneTime && player != null)
                 player.DiscoveredFeatureIds.Add(def.Id);
