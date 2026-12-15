@@ -615,15 +615,12 @@ public class AnchorRoadLocation : BaseLocation
             var absent = store == null ? GangWarAbsent.Gathered.None() : await GangWarAbsent.Gather(store, leaderKey, currentPlayer.Team, targetTeam.TeamName);
             try
             {
-                // The living NPCs of the target team, the weakest first
-                var enemyTeamMembers = allNPCs
-                    .Where(n => n.Team == targetTeam.TeamName && n.IsAlive && !n.IsDead)
-                    .OrderBy(n => n.Level)
-                    .ToList();
+                // The target team's NPCs who can fight (alive and out of prison), the weakest first
+                var enemyTeamMembers = GangWar.FreeMembers(allNPCs, targetTeam.TeamName);
 
                 // 1.3.18: who fights besides: no living enemy NPC and no absent player who may fight is no war at all,
-                // nor is a war whose team lists could not be read (GangWar.Open); a ghost team (turf, no living member
-                // of any kind) is taken unopposed, as before.
+                // nor is a war whose team lists could not be read (GangWar.Open); a ghost team (turf, every member dead
+                // or in prison, nobody online) is taken unopposed, as GANGWARS.PAS took it.
                 var opening = GangWar.Open(enemyTeamMembers.Count, absent.EnemyPlayerMembers, absent.Enemies.Count, targetTeam.ControlsTurf, absent.ReadFailed);
                 if (opening == GangWar.Opening.Refused)
                 {
@@ -653,8 +650,8 @@ public class AnchorRoadLocation : BaseLocation
                     .Where(n => n.Team == currentPlayer.Team)
                     .ToList();
 
-                // v0.57.9: "ghost controller" short-circuit: the team holds turf but has no living member (1.3.18: NPC
-                // or player), so there's nobody to fight. Unopposed takeover, turf transfers clean.
+                // v0.57.9: "ghost controller" short-circuit: the team holds turf but every member (1.3.18: NPC or
+                // player) is dead or in prison, so there's nobody to fight. Unopposed takeover, turf transfers clean.
                 if (opening == GangWar.Opening.Ghost)
                 {
                     terminal.SetColor("bright_yellow");

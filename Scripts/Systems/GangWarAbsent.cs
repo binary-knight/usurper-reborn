@@ -75,7 +75,11 @@ public static class GangWarAbsent
     {
         public List<Absentee> Mates { get; } = new();
         public List<Absentee> Enemies { get; } = new();
-        /// <summary>The target team's player members, before any sits out (none: a ghost team may be taken).</summary>
+        /// <summary>
+        /// The target team's player members who count against a ghost takeover: every member but those jailed or
+        /// dead in their sleep (GANGWARS.PAS: "all dead or in prison"). One who sits out for any other reason (online,
+        /// at home, in the Safe House, shielded, in another war, an unreadable save) still counts.
+        /// </summary>
         public int EnemyPlayerMembers { get; set; }
         /// <summary>A team's member list could not be read, on either side: the war is refused (fail closed).</summary>
         public bool ReadFailed { get; set; }
@@ -180,11 +184,10 @@ public static class GangWarAbsent
                 gathered.ReadFailed = true;
                 continue;
             }
-            if (!leadersSide) gathered.EnemyPlayerMembers = members.Count;
-
             foreach (var member in members)
             {
-                var absentee = await Take(store, member, leaderKey, leadersSide);
+                var (absentee, counts) = await Take(store, member, leaderKey, leadersSide);
+                if (!leadersSide && counts) gathered.EnemyPlayerMembers++;
                 if (absentee == null) continue;
                 gathered.Held.Add(absentee.Username);
                 (leadersSide ? gathered.Mates : gathered.Enemies).Add(absentee);
@@ -193,44 +196,56 @@ public static class GangWarAbsent
         return gathered;
     }
 
-    private static async Task<Absentee?> Take(IStore store, PlayerSummary member, string leaderKey, bool leadersSide)
+    /// <summary>
+    /// One member: the fighter, or null when it sits out; and whether it counts as a member against a ghost
+    /// takeover (not when jailed or dead in its sleep; online and every other reason to sit out still count).
+    /// </summary>
+    private static async Task<(Absentee? Who, bool Counts)> Take(IStore store, PlayerSummary member, string leaderKey, bool leadersSide)
     {
         string key = (member.Username ?? "").ToLowerInvariant();
-        if (key.Length == 0) return null;
+        if (key.Length == 0) return (null, true);
         // the leader and the leader's own characters (main and alt) never fight as absent players
-        if (Account(key) == Account(leaderKey)) return null;
-        if (await IsOnline(store, key, member.IsOnline)) return null;
+        if (Account(key) == Account(leaderKey)) return (null, true);
+        // online blocks a takeover, jailed or not (GANGWARS.PAS: nobody online)
+        if (await IsOnline(store, key, member.IsOnline)) return (null, true);
+        bool shielded, atHome;
         try
         {
-            if (store.IsShielded(key)) return null;
+            shielded = store.IsShielded(key);
             var sleeper = await store.SleeperInfo(key);
-            // asleep at home (the Reinforced Door), or already killed in its sleep and not yet back
-            if (sleeper != null && (sleeper.SleepLocation == "home" || sleeper.IsDead)) return null;
+            // already killed in its sleep and not yet back: as good as dead, it neither fights nor counts
+            if (sleeper != null && sleeper.IsDead) return (null, false);
+            atHome = sleeper != null && sleeper.SleepLocation == "home";   // the Reinforced Door
         }
         catch (Exception ex)
         {
             DebugLogger.Instance.LogError("GANGWAR", $"Exemption read failed for {key}, sits out: {ex.Message}");
-            return null;
+            return (null, true);
         }
 
-        if (!TryHold(key)) return null;   // already in another war
+        SaveGameData? save;
+        try { save = await store.Read(key); }
+        catch (Exception ex)
+        {
+            DebugLogger.Instance.LogError("GANGWAR", $"Save read failed for {key}, sits out: {ex.Message}");
+            return (null, true);
+        }
+        if (save?.Player == null) return (null, true);
+        if (save.Player.DaysInPrison > 0) return (null, false);   // in prison: neither fights nor counts
+        if (shielded || atHome || save.Player.SafeHouseResting) return (null, true);
+
+        if (!TryHold(key)) return (null, true);   // already in another war
         try
         {
-            var save = await store.Read(key);
-            if (save?.Player == null || save.Player.SafeHouseResting)
-            {
-                Free(key);
-                return null;
-            }
             var fighter = PlayerCharacterLoader.CreateFromSaveData(save.Player, member.DisplayName, story: save.StorySystems);
             fighter.Gold = 0;   // as the Arena: the engine takes no gold from an absent player
-            return new Absentee { Username = key, DisplayName = member.DisplayName, Fighter = fighter, LeadersSide = leadersSide };
+            return (new Absentee { Username = key, DisplayName = member.DisplayName, Fighter = fighter, LeadersSide = leadersSide }, true);
         }
         catch (Exception ex)
         {
             Free(key);
-            DebugLogger.Instance.LogError("GANGWAR", $"Save read failed for {key}, sits out: {ex.Message}");
-            return null;
+            DebugLogger.Instance.LogError("GANGWAR", $"Save load failed for {key}, sits out: {ex.Message}");
+            return (null, true);
         }
     }
 

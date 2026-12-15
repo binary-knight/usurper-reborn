@@ -30,13 +30,13 @@ public class GangWarAbsent1318Tests : IDisposable
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"usurper-gangwar-{Guid.NewGuid():N}.db");
     public void Dispose() { SqliteConnection.ClearAllPools(); try { File.Delete(_path); } catch { } }
 
-    private static SaveGameData Save(string name, string team, long gold = 100, long hp = 300, int level = 10, bool safeHouse = false) => new()
+    private static SaveGameData Save(string name, string team, long gold = 100, long hp = 300, int level = 10, bool safeHouse = false, int daysInPrison = 0) => new()
     {
         Version = GameConfig.SaveVersion,
         Player = new PlayerData
         {
             Name1 = name, Name2 = name, Team = team, Level = level, HP = hp, MaxHP = hp, BaseMaxHP = hp, Gold = gold,
-            Strength = 20, BaseStrength = 20, SafeHouseResting = safeHouse,
+            Strength = 20, BaseStrength = 20, SafeHouseResting = safeHouse, DaysInPrison = daysInPrison,
         },
     };
 
@@ -521,6 +521,73 @@ public class GangWarAbsent1318Tests : IDisposable
         GameEngine.SleepDeathKeys(new[] { log[0], inn }).Should().Be(("engine.killed_sleeping", "engine.wake_temple"), "robbed at the Inn as well");
         foreach (var key in new[] { "engine.gang_war_fell", "engine.killed_gang_war", "engine.wake_temple_war" })
             Loc.Get(key).Should().NotBe(key);
+    }
+
+    // ---------- prisoners (GANGWARS.PAS: the jailed sit out; "all dead or in prison" loses the town) ----------
+
+    [Fact]
+    public void AJailedNpc_FightsOnNeitherSide()
+    {
+        var mates = new List<NPC> { Npc("Free Mate", MyTeam), Npc("Jailed Mate", MyTeam) };
+        var foes = new List<NPC> { Npc("Free Foe", TheirTeam), Npc("Jailed Foe", TheirTeam) };
+        mates[1].DaysInPrison = 2;
+        foes[1].DaysInPrison = 5;
+        var (m, e) = GangWar.Sides(mates.Concat(foes), MyTeam, TheirTeam);
+        m.Should().Equal(mates[0]);
+        e.Should().Equal(foes[0]);
+        GangWar.FreeMembers(foes, TheirTeam).Should().Equal(foes[0]);
+    }
+
+    [Fact]
+    public async Task AJailedAbsentPlayer_SitsOut_OnEitherSide()
+    {
+        var store = new FakeStore();
+        store.Member(MyTeam, "jailed_mate", save: Save("JAILED_MATE", MyTeam, daysInPrison: 3));
+        store.Member(TheirTeam, "jailed_foe", save: Save("JAILED_FOE", TheirTeam, daysInPrison: 1));
+        store.Member(TheirTeam, "free_foe");
+        var g = await GangWarAbsent.Gather(store, Leader, MyTeam, TheirTeam);
+        try
+        {
+            g.Mates.Should().BeEmpty();
+            Keys(g.Enemies).Should().Equal("free_foe");
+            GangWarAbsent.InWar("jailed_foe").Should().BeFalse();
+        }
+        finally { g.Release(); }
+    }
+
+    /// <summary>
+    /// A turf team whose members are all dead or jailed (NPCs and players, a player dead in its sleep counting as
+    /// dead) opens as a ghost and is taken unopposed. One online player member blocks it: the war is refused, and
+    /// so does a member who sits out for any other reason (here asleep at home).
+    /// </summary>
+    [Fact]
+    public async Task ATurfTeam_AllDeadOrJailed_IsAGhost_ButAnOnlinePlayerRefusesIt()
+    {
+        var deadNpc = Npc("Dead Holder", TheirTeam);
+        deadNpc.HP = 0; deadNpc.IsDead = true;
+        var jailedNpc = Npc("Jailed Holder", TheirTeam);
+        jailedNpc.DaysInPrison = 4;
+        var roster = new[] { deadNpc, jailedNpc };
+        int freeNpcs = GangWar.FreeMembers(roster, TheirTeam).Count;
+        freeNpcs.Should().Be(0);
+
+        async Task<GangWar.Opening> OpenWith(Action<FakeStore> extra)
+        {
+            var store = new FakeStore();
+            store.Member(TheirTeam, "jailed_holder", save: Save("JAILED_HOLDER", TheirTeam, daysInPrison: 2));
+            store.Member(TheirTeam, "dead_sleeper");
+            store.Sleepers["dead_sleeper"] = new SleepingPlayerInfo { Username = "dead_sleeper", SleepLocation = "inn", IsDead = true };
+            extra(store);
+            var g = await GangWarAbsent.Gather(store, Leader, MyTeam, TheirTeam);
+            try { return GangWar.Open(freeNpcs, g.EnemyPlayerMembers, g.Enemies.Count, controlsTurf: true, g.ReadFailed); }
+            finally { g.Release(); }
+        }
+
+        (await OpenWith(_ => { })).Should().Be(GangWar.Opening.Ghost, "all dead or in prison");
+        (await OpenWith(s => { s.Member(TheirTeam, "online_holder"); s.Sessions.Add("online_holder"); }))
+            .Should().Be(GangWar.Opening.Refused, "a member online blocks the takeover");
+        (await OpenWith(s => { s.Member(TheirTeam, "home_holder"); s.Sleepers["home_holder"] = new SleepingPlayerInfo { Username = "home_holder", SleepLocation = "home" }; }))
+            .Should().Be(GangWar.Opening.Refused, "a member who sits out for another reason still counts");
     }
 
     private static string StartGangWarBody()

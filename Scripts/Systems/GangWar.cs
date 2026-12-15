@@ -138,8 +138,10 @@ public static class GangWar
     public enum Opening { Fight, Ghost, Refused }
 
     /// <summary>
-    /// 1.3.18: the war is fought when a living enemy NPC or an absent enemy player who may fight stands. With neither,
-    /// a team that holds the town and has no player member either is a ghost, taken unopposed as before; any other
+    /// 1.3.18: the war is fought when a free enemy NPC (alive, out of prison) or an absent enemy player who may fight
+    /// stands. With neither, a team that holds the town and has no player member who counts (a jailed player, or one
+    /// dead in its sleep, does not; GangWarAbsent) is a ghost: all dead or in prison, as GANGWARS.PAS took it without
+    /// bloodshed, and it is taken unopposed; any other
     /// is refused (no Victory, no plunder, no turf), as when every member left is a player who sits out. A team's
     /// member list that could not be read (either side) refuses the war too: the reads fail closed.
     /// </summary>
@@ -152,13 +154,23 @@ public static class GangWar
     }
 
     /// <summary>
+    /// 1.3.18: an NPC who can fight for its team: alive and out of prison (GANGWARS.PAS left out the jailed,
+    /// location = offloc_prison, when it gathered the fighters).
+    /// </summary>
+    public static bool Free(NPC n) => n.IsAlive && !n.IsDead && n.DaysInPrison == 0;
+
+    /// <summary>The team's NPCs who can fight (Free), the weakest first: all dead or jailed is none.</summary>
+    public static List<NPC> FreeMembers(IEnumerable<NPC> roster, string team) =>
+        roster.Where(n => n.Team == team && Free(n)).OrderBy(n => n.Level).ToList();
+
+    /// <summary>
     /// The two sides from the roster (NPCs only, never another player's character): up to the cap less one (the
     /// player is the first of the side) living NPC teammates, the strongest first, and up to the cap of the rival
-    /// team's living members, the weakest first.
+    /// team's living members, the weakest first. 1.3.18: a jailed NPC fights on neither side.
     /// </summary>
     public static (List<NPC> Mates, List<NPC> Enemies) Sides(IEnumerable<NPC> roster, string myTeam, string theirTeam)
     {
-        var all = roster.Where(n => !string.IsNullOrEmpty(n.Team) && n.IsAlive && !n.IsDead).ToList();
+        var all = roster.Where(n => !string.IsNullOrEmpty(n.Team) && n.IsAlive && !n.IsDead && n.DaysInPrison == 0).ToList();
         var mates = all.Where(n => n.Team == myTeam).OrderByDescending(n => n.Level).Take(GameConfig.MaxTeamMembers - 1).ToList();
         var enemies = all.Where(n => n.Team == theirTeam).OrderBy(n => n.Level).Take(GameConfig.MaxTeamMembers).ToList();
         return (mates, enemies);
