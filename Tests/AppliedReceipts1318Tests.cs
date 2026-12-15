@@ -17,9 +17,8 @@ namespace UsurperReborn.Tests;
 public sealed class AppliedReceipts1318Tests : IDisposable
 {
     private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
-    private static readonly FieldInfo Fallback = typeof(CompanionSystem).GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!;
-    private readonly object? priorSystem = Fallback.GetValue(null);
-    private readonly CompanionSystem companions = new();
+    private readonly List<(FieldInfo Field, object? Previous)> systems = new();
+    private readonly CompanionSystem companions;
     private readonly bool pacing = Pacing.Disabled;
     private readonly string language = GameConfig.Language;
     private readonly DifficultyMode difficulty = DifficultySystem.CurrentDifficulty;
@@ -30,6 +29,15 @@ public sealed class AppliedReceipts1318Tests : IDisposable
 
     public AppliedReceipts1318Tests()
     {
+        // Gift purchases can reduce team grievances. Use fresh records for the entire receipt.
+        foreach (var type in new[] { typeof(CompanionSystem), typeof(BetrayalSystem), typeof(StoryProgressionSystem),
+                     typeof(AlignmentSystem) })
+        {
+            var field = type.GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!;
+            systems.Add((field, field.GetValue(null)));
+            field.SetValue(null, null);
+        }
+        companions = CompanionSystem.Instance;
         Pacing.Disabled = true;
         GameConfig.Language = "en";
         Screen();
@@ -40,7 +48,7 @@ public sealed class AppliedReceipts1318Tests : IDisposable
         Pacing.Disabled = pacing;
         GameConfig.Language = language;
         DifficultySystem.CurrentDifficulty = difficulty;
-        Fallback.SetValue(null, priorSystem);
+        foreach (var (field, previous) in systems) field.SetValue(null, previous);
         output.Dispose();
     }
 
