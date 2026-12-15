@@ -821,7 +821,7 @@ public class DungeonLocation : BaseLocation
             var scriptedEncounter = strangerSystem.GetPendingScriptedEncounter("Dungeon", player);
             if (scriptedEncounter != null)
             {
-                await DisplayScriptedStrangerEncounterInDungeon(scriptedEncounter, player, term);
+                await DisplayScriptedStrangerEncounter(scriptedEncounter);
             }
         }
 
@@ -1949,120 +1949,6 @@ public class DungeonLocation : BaseLocation
         term.WriteLine("");
         term.SetColor("gray");
         await term.PressAnyKey(Loc.Get("dungeon.press_enter_continue"));
-    }
-
-    /// <summary>
-    /// Display a scripted Stranger encounter in the dungeon (PreFloor70 or others).
-    /// Similar to BaseLocation's version but adapted for dungeon context.
-    /// </summary>
-    private async Task DisplayScriptedStrangerEncounterInDungeon(
-        UsurperRemake.Systems.ScriptedStrangerEncounter encounter, Character player, TerminalEmulator term)
-    {
-        term.ClearScreen();
-        WriteBoxHeader(encounter.Title, "dark_magenta");
-        term.WriteLine("");
-
-        // Intro narration
-        foreach (var line in encounter.IntroNarration)
-        {
-            term.SetColor("gray");
-            term.WriteLine($"  {line}");
-            await Pacing.Wait(1200);
-        }
-        term.WriteLine("");
-        await Pacing.Wait(500);
-
-        // Disguise
-        var disguiseData = UsurperRemake.Systems.StrangerEncounterSystem.Disguises.GetValueOrDefault(encounter.Disguise);
-        if (disguiseData != null)
-        {
-            term.SetColor("white");
-            term.WriteLine($"  {disguiseData.Name}");
-            term.SetColor("darkgray");
-            term.WriteLine($"  {disguiseData.Description}");
-            term.WriteLine("");
-            await Pacing.Wait(800);
-        }
-
-        // Dialogue
-        foreach (var line in encounter.Dialogue)
-        {
-            if (string.IsNullOrEmpty(line))
-            {
-                term.WriteLine("");
-                await Pacing.Wait(400);
-                continue;
-            }
-            term.SetColor("bright_magenta");
-            term.WriteLine($"  {line}");
-            await Pacing.Wait(1000);
-        }
-        term.WriteLine("");
-        await Pacing.Wait(500);
-
-        // Response choices
-        var responseType = UsurperRemake.Systems.StrangerResponseType.Silent;
-        int receptivityChange = 0;
-
-        if (encounter.Responses.Count > 0)
-        {
-            term.SetColor("cyan");
-            term.WriteLine(Loc.Get("dungeon.how_respond"));
-            term.WriteLine("");
-
-            foreach (var opt in encounter.Responses)
-            {
-                term.SetColor("darkgray");
-                term.Write("    [");
-                term.SetColor("bright_yellow");
-                term.Write($"{opt.Key}");
-                term.SetColor("darkgray");
-                term.Write("] ");
-                term.SetColor("white");
-                term.WriteLine(opt.Text);
-            }
-
-            term.WriteLine("");
-            var choice = await term.GetInput(Loc.Get("dungeon.your_response"));
-
-            var selectedOpt = encounter.Responses
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
-            {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                term.WriteLine("");
-                foreach (var replyLine in selectedOpt.StrangerReply)
-                {
-                    term.SetColor("magenta");
-                    term.WriteLine($"  {replyLine}");
-                    await Pacing.Wait(1000);
-                }
-                term.WriteLine("");
-                await Pacing.Wait(500);
-            }
-        }
-
-        // Closing narration
-        if (encounter.ClosingNarration.Length > 0)
-        {
-            term.WriteLine("");
-            foreach (var line in encounter.ClosingNarration)
-            {
-                term.SetColor("gray");
-                term.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-            term.WriteLine("");
-        }
-
-        // Record completion
-        UsurperRemake.Systems.StrangerEncounterSystem.Instance.CompleteScriptedEncounter(
-            encounter.Type, responseType, receptivityChange);
-
-        await term.PressAnyKey();
     }
 
     /// <summary>

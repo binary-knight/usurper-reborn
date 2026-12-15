@@ -1168,19 +1168,30 @@ public abstract class BaseLocation
         DreamSystem.Instance.ExperienceDream(dream.Id);
     }
 
+    private void WriteStrangerOption(string key, string text)
+    {
+        string prefix = IsScreenReader ? $"{key}. " : $"    [{key}] ";
+        var rows = UIHelper.WrapAfterPrefix(prefix, text);
+        if (!IsScreenReader) terminal.Write("    ");
+        WriteSRMenuOption(key, rows[0]);
+        string indent = new string(' ', UIHelper.VisibleLength(prefix));
+        for (int i = 1; i < rows.Count; i++)
+            terminal.WriteLine(indent + rows[i]);
+    }
+
     /// <summary>
     /// Display a contextual random Stranger (Noctura) encounter with response tracking
     /// </summary>
     private async Task DisplayStrangerEncounter(StrangerEncounter encounter)
     {
         terminal.ClearScreen();
-        WriteBoxHeader(Loc.Get("base.mysterious_encounter"), "dark_magenta");
+        WriteBoxHeader(Loc.Get("base.mysterious_encounter"), "dark_magenta", 77);
         terminal.WriteLine("");
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.name")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.name")}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.desc")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.desc")}");
         terminal.WriteLine("");
 
         await Pacing.Wait(1500);
@@ -1208,23 +1219,7 @@ public abstract class BaseLocation
             terminal.WriteLine("");
 
             foreach (var opt in encounter.ResponseOptions)
-            {
-                if (IsScreenReader)
-                {
-                    WriteSRMenuOption(opt.Key, opt.Text);
-                }
-                else
-                {
-                    terminal.SetColor("white");
-                    terminal.Write("    [");
-                    terminal.SetColor("bright_yellow");
-                    terminal.Write(opt.Key);
-                    terminal.SetColor("white");
-                    terminal.Write("] ");
-                    terminal.SetColor("white");
-                    terminal.WriteLine(opt.Text);
-                }
-            }
+                WriteStrangerOption(opt.Key, opt.Text);
 
             terminal.WriteLine("");
             var choice = await terminal.GetInput(Loc.Get("base.your_response"));
@@ -1261,16 +1256,7 @@ public abstract class BaseLocation
             terminal.WriteLine("");
 
             foreach (var (key, text, _) in options)
-            {
-                terminal.SetColor("white");
-                terminal.Write("    [");
-                terminal.SetColor("bright_yellow");
-                terminal.Write(key);
-                terminal.SetColor("white");
-                terminal.Write("] ");
-                terminal.SetColor("white");
-                terminal.WriteLine(text);
-            }
+                WriteStrangerOption(key, text);
 
             terminal.WriteLine("");
             var choice = await terminal.GetInput(Loc.Get("base.your_response"));
@@ -1294,7 +1280,7 @@ public abstract class BaseLocation
     /// <summary>
     /// Display a scripted Stranger encounter (guaranteed story beats with full narration)
     /// </summary>
-    private async Task DisplayScriptedStrangerEncounter(ScriptedStrangerEncounter encounter)
+    protected async Task DisplayScriptedStrangerEncounter(ScriptedStrangerEncounter encounter)
     {
         terminal.ClearScreen();
 
@@ -1310,7 +1296,7 @@ public abstract class BaseLocation
             return Loc.Has(key) ? Loc.Get(key) : fallback;
         }
 
-        WriteBoxHeader(SLoc("title", encounter.Title), "dark_magenta");
+        WriteBoxHeader(SLoc("title", encounter.Title), "dark_magenta", 77);
         terminal.WriteLine("");
 
         // Intro narration (atmospheric, gray)
@@ -1330,9 +1316,9 @@ public abstract class BaseLocation
             string dnKey = $"stranger.disguise.{encounter.Disguise}.name";
             string ddKey = $"stranger.disguise.{encounter.Disguise}.desc";
             terminal.SetColor("white");
-            terminal.WriteLine($"  {(Loc.Has(dnKey) ? Loc.Get(dnKey) : disguiseData.Name)}");
+            UIHelper.WriteRow(terminal, $"  {(Loc.Has(dnKey) ? Loc.Get(dnKey) : disguiseData.Name)}");
             terminal.SetColor("darkgray");
-            terminal.WriteLine($"  {(Loc.Has(ddKey) ? Loc.Get(ddKey) : disguiseData.Description)}");
+            UIHelper.WriteRow(terminal, $"  {(Loc.Has(ddKey) ? Loc.Get(ddKey) : disguiseData.Description)}");
             terminal.WriteLine("");
             await Pacing.Wait(800);
         }
@@ -1364,16 +1350,16 @@ public abstract class BaseLocation
             terminal.WriteLine(Loc.Get("base.how_respond"));
             terminal.WriteLine("");
 
+            // The last lesson can precede the revelation. Even a hostile witness heard her name.
+            var stranger = StrangerEncounterSystem.Instance;
+            bool unnamed = encounter.Type == ScriptedEncounterType.PreFloor70 &&
+                !stranger.PlayerKnowsTruth &&
+                !stranger.CompletedScriptedEncounters.Contains(ScriptedEncounterType.TheRevelation);
             foreach (var opt in encounter.Responses)
             {
-                terminal.SetColor("white");
-                terminal.Write("    [");
-                terminal.SetColor("bright_yellow");
-                terminal.Write(opt.Key);
-                terminal.SetColor("white");
-                terminal.Write("] ");
-                terminal.SetColor("white");
-                terminal.WriteLine(SLoc($"response.{opt.Key}.text", opt.Text));
+                WriteStrangerOption(opt.Key, unnamed && opt.Key == "1"
+                    ? Loc.Get("stranger.lesson_unintroduced")
+                    : SLoc($"response.{opt.Key}.text", opt.Text));
             }
 
             terminal.WriteLine("");
