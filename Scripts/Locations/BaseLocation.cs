@@ -1237,6 +1237,10 @@ public abstract class BaseLocation
                 responseType = selectedOpt.ResponseType;
                 receptivityChange = selectedOpt.ReceptivityChange;
 
+                // Two replies can be reflective. Only the first found comfort in waking up.
+                if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selectedOpt.Key == "1")
+                    StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
+
                 terminal.WriteLine("");
                 foreach (var replyLine in selectedOpt.StrangerReply)
                 {

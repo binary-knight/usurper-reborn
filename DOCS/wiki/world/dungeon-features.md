@@ -134,6 +134,8 @@ When the leader reads lore on a plain feature, followers in the dungeon read the
 
 A skill check rolls a twenty-sided die plus the stat / 10 (at most +40) against 8 + floor / 4. Floor 20 needs 13, and a stat of 400 or more passes every check. Opening and breaking test Strength, searching and reading Intelligence, taking and entering Dexterity, and using and examining Wisdom.
 
+Clerics, Paladins and players who have Mira beside them can examine a dying creature's wound once before deciding what to do. Answering its question or offering a hand costs nothing. You can still choose any of the original three actions.
+
 ### Feature class bonus
 
 Warriors and Barbarians gain 5 + floor / 10 attack for the next fight, Magicians and Sages regain 10 + floor / 5 mana, Clerics and Paladins heal a quarter of their maximum HP and so does each living teammate with you (not one told to wait), Assassins gain 1 + floor / 25 poison vials, Rangers find gold and one healing potion, Bards gain experience, and every other class finds gold.

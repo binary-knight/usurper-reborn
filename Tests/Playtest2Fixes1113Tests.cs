@@ -739,11 +739,12 @@ public class InvalidChoice1113Tests
 
         var out1 = new MemoryStream();
         var t1 = new TerminalEmulator(new LineStream(new[] { "9", "3", "" }), out1);
-        await (Task)typeof(FeatureInteractionSystem).GetMethod("HandleMoralChoice", F)!.Invoke(fis, new object[] { feature, hero, 5, t1, new FeatureOutcome() })!;
+        await (Task)typeof(FeatureInteractionSystem).GetMethod("HandleMoralChoice", F)!.Invoke(fis, new object?[] { feature, hero, 5, t1, new FeatureOutcome(), null })!;
         t1.StreamWriterInternal?.Flush();
         string s1 = Encoding.UTF8.GetString(out1.ToArray());
         s1.Should().Contain(Loc.Get("ui.invalid_choice_choose", "1, 2, 3"));
-        s1.Should().Contain(Loc.Get("feature.not_your_concern"));
+        (s1.Contains(Loc.Get("feature.not_your_concern")) ||
+            s1.Contains(Loc.Get("dungeon.moral.dying_creature.leave"))).Should().BeTrue();
 
         var out2 = new MemoryStream();
         var t2 = new TerminalEmulator(new LineStream(new[] { "maybe", "N", "" }), out2);

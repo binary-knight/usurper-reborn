@@ -161,7 +161,7 @@ public partial class CA140Carries
         var feature = new RoomFeature("Pool", "Records", FeatureInteraction.Examine);
         var outcome = new FeatureOutcome();
         var method = typeof(FeatureInteractionSystem).GetMethod("HandleMoralChoice", INP)!;
-        var text = await RoadScreen(t => (Task)method.Invoke(system, new object[] { feature, hero, 9, t, outcome })!, action);
+        var text = await RoadScreen(t => (Task)method.Invoke(system, new object?[] { feature, hero, 9, t, outcome, null })!, action);
         Assert.Equal(gold, hero.Gold);
         Assert.Equal(gain, hero.Experience > 0);
         Assert.Equal(gain, hero.Chivalry > 0);

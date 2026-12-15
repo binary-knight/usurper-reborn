@@ -48,6 +48,7 @@ namespace UsurperRemake.Systems
 
         // Response tracking: what the player chose at each encounter
         public Dictionary<int, StrangerResponseType> ResponseHistory { get; private set; } = new();
+        internal const string ComfortInSleep = "stranger_sleep_comfort";
 
         // Scripted encounter tracking
         public HashSet<ScriptedEncounterType> CompletedScriptedEncounters { get; private set; } = new();
