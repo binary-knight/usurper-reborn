@@ -33,6 +33,8 @@ The party row shows your health, the leader's and each teammate's. Your action m
 
 When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
 
+If you join an Old God fight as a follower, Progress records the meeting even if the party loses. Your own choices, seals and the god's fate in your story stay with you.
+
 ## Support roles
 
 Heals restore HP. Party wards absorb later damage and are not the same as immediately filling health. Sage ward changes in 1.2.0 make support relevant to party survival; read the spell description before deciding whether a heal or shield is needed.

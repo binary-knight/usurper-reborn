@@ -1571,7 +1571,7 @@ public partial class CombatEngine
         // Broadcast combat introduction to group followers
         // v1.2.4: built for each member in their own language
         if (result.Teammates?.Any(t => t.IsGroupedPlayer) == true)
-            BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, result.Teammates));
+            BroadcastGroupIntroduction(result, monsters);
 
         // Ambush: determine how many monsters catch the leader off guard via opposed roll.
         // Monster stealth vs leader awareness (AGI + DEX + level scaling).
@@ -35048,6 +35048,29 @@ public partial class CombatEngine
     /// <summary>v1.2.2: the top edge of the first battle tip box, 78 wide, with the label set in it.</summary>
     internal static string TipBoxTop(string label)
         => "┌─── " + label + " " + new string('─', Math.Max(3, 78 - 6 - TextWidth.Width(label) - 1)) + "┐";
+
+    internal void BroadcastGroupIntroduction(CombatResult result, List<Monster> monsters)
+    {
+        BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, result.Teammates));
+
+        // The leader enters the room before the dialogue. A follower meets the god
+        // when they actually join the battle. No stance, outcome or reward transfers.
+        if (result.Teammates == null || !monsters.Any(m => m.OldGod.HasValue)) return;
+        var leader = SessionContext.Current;
+        if (leader == null) return;
+        foreach (var mate in result.Teammates)
+        {
+            if (!mate.IsGroupedPlayer || !mate.IsAlive) continue;
+            var session = GroupSystem.GetSession(mate.GroupPlayerUsername!);
+            if (session?.IsGroupFollower != true || session.GroupLeaderSession?.Context != leader) continue;
+            var context = session.Context;
+            // An account may have reconnected with a different character.
+            if (context?.Story == null || !ReferenceEquals(context.Engine?.CurrentPlayer, mate)) continue;
+            foreach (var monster in monsters)
+                if (monster.OldGod is OldGodType god && context.Story.OldGodStates.TryGetValue(god, out var state))
+                    state.HasBeenEncountered = true;
+        }
+    }
 
     /// <summary>
     /// v1.2.2: BroadcastGroupCombatEvent with each group member reading the message in their own language.
