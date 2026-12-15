@@ -69,7 +69,7 @@ namespace UsurperRemake.Systems
                 Type = CompanionType.Romance,
 
                 Description = "A traveler with silver-streaked hair and a habit of staring at you like she " +
-                             "knows something you dont. Speaks in riddles. Knows too much.",
+                             "knows something you don't. Speaks in riddles. Knows too much.",
 
                 BackstoryBrief = "Lyris once served as a warden of the Deepwood, an ancient forest that bordered " +
                                 "the Old Gods' domain. When Manwe's corruption spread, the Deepwood withered and " +
@@ -108,9 +108,9 @@ namespace UsurperRemake.Systems
 
                 DialogueHints = new[]
                 {
-                    "I feel like Ive seen you before. Somewhere.",
-                    "You remind me of someone. Cant place it though.",
-                    "You ever get the feeling youve forgotten something big?"
+                    "I feel like I've seen you before. Somewhere.",
+                    "You remind me of someone. Can't place it though.",
+                    "You ever get the feeling you've forgotten something big?"
                 },
 
                 OceanPhilosophyAwareness = 4 // She senses the player's true nature early
@@ -126,8 +126,8 @@ namespace UsurperRemake.Systems
                 Title = "The Unbroken Shield",
                 Type = CompanionType.Combat,
 
-                Description = "A scarred old soldier who doesnt talk much about where the scars came from. " +
-                             "Lost his whole unit once. Still hasnt forgiven himself.",
+                Description = "A scarred old soldier who doesn't talk much about where the scars came from. " +
+                             "Lost his whole unit once. Still hasn't forgiven himself.",
 
                 BackstoryBrief = "Once the captain of the King's Guard, Aldric lost his entire unit to a demonic " +
                                 "incursion he blames himself for. He now wanders, seeking redemption through " +
@@ -166,7 +166,7 @@ namespace UsurperRemake.Systems
                 DialogueHints = new[]
                 {
                     "I let people down before. Not again.",
-                    "Winning doesnt matter if nobody survives.",
+                    "Winning doesn't matter if nobody survives.",
                     "You sure we're on the right side of this?"
                 },
 
@@ -209,7 +209,7 @@ namespace UsurperRemake.Systems
                 Abilities = new[] { "Prayer of Mending", "Holy Smite", "Sanctuary", "Greater Heal" },
 
                 PersonalQuestName = "The Meaning of Mercy",
-                PersonalQuestDescription = "Help Mira decide if healing is worth continuing, culminating in a choice.",
+                PersonalQuestDescription = "Help Mira decide whether to keep healing.",
                 PersonalQuestLocationHint = "Dungeon floors 40-50 (where suffering is greatest)",
 
                 RomanceAvailable = false,
@@ -224,8 +224,8 @@ namespace UsurperRemake.Systems
 
                 DialogueHints = new[]
                 {
-                    "I just heal people. Its all I know how to do.",
-                    "Some people cant be saved. Took me a while to learn that.",
+                    "I just heal people. It's all I know how to do.",
+                    "Some people can't be saved. Took me a while to learn that.",
                     "Does it even matter? Saving one person?"
                 },
 
@@ -243,7 +243,7 @@ namespace UsurperRemake.Systems
                 Type = CompanionType.Utility,
 
                 Description = "A thief with fast hands and a faster mouth. Jokes about everything, " +
-                             "even dying. Hes been sick his whole life and he doesnt care who knows it.",
+                             "even dying. He's been sick his whole life and he doesn't care who knows it.",
 
                 BackstoryBrief = "Vex was born with a wasting disease - he's been dying his whole life, one day " +
                                 "at a time. Rather than despair, he chose to laugh. He steals to survive, jokes " +
@@ -1106,6 +1106,19 @@ namespace UsurperRemake.Systems
             string stored = evt?.Description ?? "";
             if (companion != null)
             {
+                if (evt?.Type == CompanionEventType.LoyaltyChange)
+                {
+                    // Older saves recorded only the scene. A loyalty amount cannot identify
+                    // the response reliably (two of Lyris's choices award the same amount).
+                    for (int beat = 1; beat <= 2; beat++)
+                    {
+                        string scene = companion.ChainSceneKey(beat);
+                        if (stored == $"quest chain beat {beat}") return Loc.Get($"{scene}.title");
+                        for (int choice = 1; choice <= 3; choice++)
+                            if (stored == $"{scene}.c{choice}")
+                                return $"{Loc.Get($"{scene}.title")} - {Loc.Get(stored)}";
+                    }
+                }
                 string enQuest = companion.PersonalQuestName;
                 foreach (var key in new[] { "companion.history_quest_started", "companion.history_quest_completed", "companion.history_quest_failed" })
                     if (stored == Loc.GetIn("en", key, enQuest)) return Loc.Get(key, companion.LocQuestName);
@@ -1122,7 +1135,7 @@ namespace UsurperRemake.Systems
         {
             stored ??= "";
             // v1.2.5: the combat deaths, stored English with a name (the player saved, the killer)
-            if (Between(stored, "companion.death_sacrifice") is string saved) return Loc.Get("companion.death_sacrifice", saved);
+            if (Between(stored, "companion.death_sacrifice") is string saved) return Loc.Get("companion.death_shielded", saved);
             if (Between(stored, "companion.death_slain") is string killer) return Loc.Get("companion.death_slain", MonsterNames.Display(killer));
             return StoredText(stored);
         }
@@ -3024,12 +3037,14 @@ namespace UsurperRemake.Systems
 
         // v1.2.5: the table's texts in the reader's language. The fields above keep the English table text;
         // each shows through companion.{id}.* when that key's English is the field's text, as stored otherwise.
+        internal string ChainSceneKey(int beat) => $"cbeat.{Id.ToString().ToLowerInvariant()}{beat}";
         internal string KeyBase => "companion." + Id.ToString().ToLowerInvariant();
         public string LocTitle => Shown("title", Title);
         public string LocDescription => Shown("desc", Description);
         public string LocBackstory => Shown("backstory", BackstoryBrief);
         public string LocQuestName => Shown("quest_name", PersonalQuestName);
         public string LocQuestDescription => Shown("quest_desc", PersonalQuestDescription);
+        internal string LocQuestInvitation => Loc.Get(KeyBase + ".quest_invite");
         public string LocQuestHint => Shown("quest_hint", PersonalQuestLocationHint);
         public string LocDialogueHint(int index) =>
             index >= 0 && index < DialogueHints.Length ? Shown("hint." + index, DialogueHints[index]) : "";

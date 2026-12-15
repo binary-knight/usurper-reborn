@@ -9758,11 +9758,11 @@ public class DungeonLocation : BaseLocation
                 {
                     terminal.SetColor("bright_magenta");
                     terminal.WriteLine(Loc.Get("quest.lyris_shrine.personal_quest", lyris.LocQuestName));
-                    UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocQuestDescription}\"");
+                    UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocQuestInvitation}\"");
                     terminal.WriteLine("");
                 }
                 terminal.SetColor("cyan");
-                terminal.WriteLine($"\"{lyris.DialogueHints[2]}\"");
+                UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{lyris.LocDialogueHint(2)}\"");
                 terminal.WriteLine("");
 
                 // v1.1.15: yesno-convert-a, strict (Y/N)
@@ -17334,7 +17334,7 @@ public class DungeonLocation : BaseLocation
     private async Task RunChainBeat(Character player, UsurperRemake.Systems.Companion companion, int beat)
     {
         var def = ChainBeats[(companion.Id, beat)];
-        string k = $"cbeat.{companion.Id.ToString().ToLowerInvariant()}{beat}";
+        string k = companion.ChainSceneKey(beat);
 
         terminal.WriteLine("");
         WriteSectionHeader(Loc.Get($"{k}.title"), "bright_magenta");
@@ -17397,8 +17397,7 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}b")}");
         terminal.WriteLine("");
 
-        UsurperRemake.Systems.CompanionSystem.Instance.ModifyLoyalty(
-            companion.Id, def.ChoiceLoyalty[choice - 1], $"quest chain beat {beat}");
+        RecordChainChoice(companion, beat, choice);
         ApplyChainBeatReward(player, companion, beat);
 
         terminal.SetColor("bright_green");
@@ -17408,6 +17407,13 @@ public class DungeonLocation : BaseLocation
         companion.PersonalQuestBeat = beat;
         UsurperRemake.Systems.CompanionSystem.Instance.QueueChainNotification(companion);
         await terminal.PressAnyKey();
+    }
+
+    internal static void RecordChainChoice(Companion companion, int beat, int choice)
+    {
+        var loyalty = ChainBeats[(companion.Id, beat)].ChoiceLoyalty[choice - 1];
+        // Store the selected option's key so the history can follow the reader's language.
+        CompanionSystem.Instance.ModifyLoyalty(companion.Id, loyalty, $"{companion.ChainSceneKey(beat)}.c{choice}");
     }
 
     /// <summary>Per-beat tangible rewards. All one-shot (gated by the beat counter); none touch

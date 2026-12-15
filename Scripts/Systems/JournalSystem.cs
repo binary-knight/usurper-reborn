@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UsurperRemake.Data;
 using UsurperRemake.Utils;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Systems;
 
@@ -204,7 +205,12 @@ public static class JournalSystem
                 {
                     if (c.PersonalQuestCompleted) continue;
                     if (c.PersonalQuestStarted)
+                    {
                         lines.Add((Loc.Get("journal.line_companion_quest_active", c.Name, c.LocQuestName), "cyan"));
+                        // The journal adds four columns before each row, plus two for the objective.
+                        foreach (var row in UIHelper.WordWrap(c.LocQuestDescription, 73))
+                            lines.Add(("  " + row, "gray"));
+                    }
                     else if (c.PersonalQuestAvailable)
                         lines.Add((Loc.Get("journal.line_companion_quest", c.Name, c.LocQuestName), "bright_cyan"));
                 }

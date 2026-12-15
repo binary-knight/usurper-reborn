@@ -2346,7 +2346,7 @@ public partial class TempleLocation : BaseLocation
         await Pacing.Wait(1500);
 
         terminal.SetColor("white");
-        terminal.WriteLine(mira.Description);
+        UsurperRemake.UI.UIHelper.WriteWrapped(terminal, mira.LocDescription);
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
@@ -2361,7 +2361,7 @@ public partial class TempleLocation : BaseLocation
         {
             terminal.SetColor("bright_magenta");
             terminal.WriteLine(Loc.Get("temple.personal_quest_label", mira.LocQuestName));
-            UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{mira.LocQuestDescription}\"");
+            UsurperRemake.UI.UIHelper.WriteWrapped(terminal, $"\"{mira.LocQuestInvitation}\"");
             terminal.WriteLine("");
         }
 

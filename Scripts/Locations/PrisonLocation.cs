@@ -1299,7 +1299,8 @@ public partial class PrisonLocation : BaseLocation
         await terminal.WriteLineAsync();
         await Pacing.Wait(1000);
 
-        await terminal.WriteColorLineAsync(vex.Description ?? "", TerminalEmulator.ColorWhite);
+        foreach (var row in UsurperRemake.UI.UIHelper.WordWrap(vex.LocDescription))
+            await terminal.WriteColorLineAsync(row, TerminalEmulator.ColorWhite);
         await terminal.WriteLineAsync();
         await Pacing.Wait(1500);
 
@@ -1319,7 +1320,7 @@ public partial class PrisonLocation : BaseLocation
         if (!string.IsNullOrEmpty(vex.PersonalQuestDescription))
         {
             await terminal.WriteColorLineAsync(Loc.Get("prison.vex_personal_quest", vex.LocQuestName), TerminalEmulator.ColorMagenta);
-            foreach (var row in UsurperRemake.UI.UIHelper.WordWrap($"\"{vex.LocQuestDescription}\""))   // v1.2.5: fits 79 columns
+            foreach (var row in UsurperRemake.UI.UIHelper.WordWrap($"\"{vex.LocQuestInvitation}\""))   // v1.2.5: fits 79 columns
                 await terminal.WriteColorLineAsync(row, TerminalEmulator.ColorMagenta);
             await terminal.WriteLineAsync();
         }

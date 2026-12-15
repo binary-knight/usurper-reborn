@@ -2947,13 +2947,13 @@ public class InnLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("inn.companion_shares_story", companion.Name));
                 terminal.WriteLine("");
                 terminal.SetColor("white");
-                UIHelper.WriteWrapped(terminal, companion.LocBackstory);   // v1.2.5: fits 79 columns
+                UIHelper.WriteWrapped(terminal, $"\"{companion.LocDialogueHint(1)}\"");   // v1.2.5: fits 79 columns
                 if (!string.IsNullOrEmpty(companion.PersonalQuestDescription))
                 {
                     terminal.WriteLine("");
                     terminal.SetColor("bright_magenta");
                     terminal.WriteLine(Loc.Get("inn.personal_quest_label", companion.LocQuestName));
-                    UIHelper.WriteWrapped(terminal, $"\"{companion.LocQuestDescription}\"");   // v1.2.5: fits 79 columns
+                    UIHelper.WriteWrapped(terminal, $"\"{companion.LocQuestInvitation}\"");   // v1.2.5: fits 79 columns
                 }
                 break;
 
@@ -3504,7 +3504,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine(Loc.Get("inn.speaks_quietly", companion.Name));
             terminal.WriteLine("");
             terminal.SetColor("cyan");
-            UIHelper.WriteWrapped(terminal, $"\"{companion.LocQuestDescription}\"");   // v1.2.5: fits 79 columns
+            UIHelper.WriteWrapped(terminal, $"\"{companion.LocQuestInvitation}\"");   // v1.2.5: fits 79 columns
             terminal.WriteLine("");
 
             terminal.SetColor("bright_yellow");
@@ -3539,7 +3539,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine(Loc.Get("inn.quest_in_progress"));
             terminal.WriteLine("");
             terminal.SetColor("gray");
-            UIHelper.WriteWrapped(terminal, $"\"{companion.LocQuestDescription}\"");   // v1.2.5: fits 79 columns
+            UIHelper.WriteWrapped(terminal, companion.LocQuestDescription);   // v1.2.5: fits 79 columns
             terminal.WriteLine("");
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("inn.seek_clues"));
