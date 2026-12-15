@@ -1123,13 +1123,12 @@ public class StreetEncounterSystem
             terminal.WriteLine(Loc.Get("street_encounter.beggar.bless_you"));
             terminal.WriteLine(Loc.Get("street_encounter.beggar.plus_chivalry", 20));
 
-            // Chance for a reward
+            // The amulet is a blessing, then the beggar takes it back.
             if (_random.Next(100) < 20)
             {
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.strange_amulet"));
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.luck_amulet"));
-
             }
 
             result.GoldLost = 50;

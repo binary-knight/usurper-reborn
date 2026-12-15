@@ -905,7 +905,8 @@ public class FeatureInteractionSystem
         FeatureOutcome outcome, int level)
     {
         terminal.SetColor(option.IsLight ? "bright_yellow" : "dark_magenta");
-        terminal.WriteLine(option.ResultText);
+        foreach (var line in option.ResultText.Split('\n'))
+            terminal.WriteLine(line);
         terminal.WriteLine("");
         await Pacing.Wait(500);
 
