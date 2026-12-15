@@ -13397,7 +13397,10 @@ public partial class CombatEngine
         if (status == StatusEffect.Blessed && p.FightLongBlessing)
             return $"{name} ({Loc.Get("combat.whole_fight")})";
         if (turns <= 0 || turns >= 999) return name;
-        return compact ? $"{name}({turns})" : Loc.Get("combat.status_turns", name, turns);
+        if (compact) return $"{name}({turns})";
+        return turns == 1
+            ? Loc.Get("combat.status_turn", name, turns)
+            : Loc.Get("combat.status_turns", name, turns);
     }
 
     private void DisplayPlayerStatusEffects(Character player)
@@ -13427,9 +13430,24 @@ public partial class CombatEngine
             string color = kvp.Key.GetDisplayColor();
             int turns = kvp.Value;
             if (kvp.Key.PreventsAction())
-                entries.Add((Loc.Get("combat.status_hold", name, Math.Max(0, turns - 1)), color));
+            {
+                int lost = Math.Max(0, turns - 1);
+                string hold = lost switch
+                {
+                    0 => Loc.Get("combat.status_hold_none", name),
+                    1 => Loc.Get("combat.status_hold_one", name, lost),
+                    _ => Loc.Get("combat.status_hold", name, lost)
+                };
+                entries.Add((hold, color));
+            }
             else if (Character.StatusDamagePerTurn(kvp.Key, p.Level) is (int min, int max))
-                entries.Add((Loc.Get("combat.status_dot", name, turns, min == max ? min.ToString() : $"{min}-{max}"), color));
+            {
+                string damage = min == max ? min.ToString() : $"{min}-{max}";
+                string text = turns == 1
+                    ? Loc.Get("combat.status_dot_one", name, turns, damage)
+                    : Loc.Get("combat.status_dot", name, turns, damage);
+                entries.Add((text, color));
+            }
             else
             {
                 // The dungeon HUD precedes the start-of-turn status tick. The

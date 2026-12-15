@@ -467,7 +467,7 @@ public class StatusLine1113Tests
     {
         var p = Hero();
         p.ApplyStatus(StatusEffect.Stunned, 2);
-        Entries(p).Should().Contain(Loc.Get("combat.status_hold", "STN", 1), "a 2 at the top of the round ticks to 1 before the turn: one turn lost");
+        Entries(p).Should().Contain(Loc.Get("combat.status_hold_one", "STN", 1), "a 2 at the top of the round ticks to 1 before the turn: one turn lost");
         p.ProcessStatusEffects();
         p.CanAct().Should().BeFalse("the one turn is lost");
         p.ProcessStatusEffects();
