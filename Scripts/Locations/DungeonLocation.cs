@@ -16946,8 +16946,11 @@ public class DungeonLocation : BaseLocation
 
             // v1.1.15: every grouped player who fought and is standing at the end gets the chamber
             // spent in their own floor state and the separate victory reward once.
-            foreach (var mate in groupedAtStart.Where(m => m != null && m.IsAlive && !ReferenceEquals(m, player)))
-                RewardSecretBossParticipant(mate, bossType, room.Id);
+            // A follower can already be alive again in town when the others win.
+            // Combat removes a fallen or retreating fighter from its own roster.
+            foreach (var mate in groupedAtStart.Intersect(combatResult.Teammates))
+                if (mate != null && mate.IsGroupedPlayer && mate.IsAlive && !ReferenceEquals(mate, player))
+                    RewardSecretBossParticipant(mate, bossType, room.Id);
 
             // Player won - handle victory through the SecretBossManager
             await bossMgr.HandleVictory(bossType, player, terminal);

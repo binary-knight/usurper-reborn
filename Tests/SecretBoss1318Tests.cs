@@ -156,4 +156,56 @@ public sealed class SecretBoss1318Tests : IDisposable
         Assert.Equal("Loot from The First Wave.", Loc.Get("combat.loot_found_on_corpse", "The First Wave"));
         Assert.Equal("Pilgrim has defeated The First Wave!", Loc.Get("combat.boss_defeated_broadcast", "Pilgrim", "The First Wave"));
     }
+
+    [Theory]
+    [InlineData("revived")]
+    [InlineData("retreated")]
+    [InlineData("left")]
+    public async Task Survivors_OnlyFightersStillPresentReceiveTheChamberAndReward(string reason)
+    {
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 20)), output);
+        var hero = Traveler();
+        var dungeon = new DungeonLocation();
+        typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(dungeon, hero);
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, term);
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, 75);
+        var away = Traveler();
+        var present = Traveler();
+        var late = Traveler();
+        foreach (var mate in new[] { away, present, late })
+        {
+            mate.RemoteTerminal = term;
+            mate.AutoLevelUp = false;
+            mate.Experience = mate.Gold = 0;
+        }
+        var start = new List<Character> { present, away };
+        var fight = new CombatResult { Player = hero, Outcome = CombatOutcome.Victory, Teammates = start.ToList() };
+        fight.Teammates.Add(late);
+        if (reason != "left") fight.Teammates.Remove(away);
+        if (reason != "retreated") away.RemoteTerminal = null;
+        if (reason == "revived")
+        {
+            away.Location = (int)GameLocation.Temple;
+            away.HP = away.MaxHP / 2;
+        }
+        var room = new DungeonRoom { Id = "vault", HasSecretBoss = true, SecretBossType = SecretBossType.EchoOfSelf };
+        var foe = new Monster { Name = "Echo", HP = 0, MaxHP = 500 };
+        await (Task)typeof(DungeonLocation).GetMethod("FinishSecretBoss", Private)!
+            .Invoke(dungeon, new object[] { room, SecretBossType.EchoOfSelf, hero, foe, fight, start })!;
+
+        var echo = manager.GetBoss(SecretBossType.EchoOfSelf)!;
+        Assert.True(room.SecretBossDefeated);
+        Assert.True(present.DungeonFloorStates[75].RoomStates["vault"].SecretBossDefeated);
+        Assert.Equal(1, present.Statistics.TotalSecretsFound);
+        Assert.Equal(echo.RewardGold, present.Gold);
+        Assert.Equal(TeamHQBonus.ApplyXP(present, echo.RewardXP), present.Experience);
+        foreach (var excluded in new[] { away, late })
+        {
+            Assert.Empty(excluded.DungeonFloorStates);
+            Assert.Equal(0, excluded.Statistics.TotalSecretsFound);
+            Assert.Equal(0, excluded.Gold);
+            Assert.Equal(0, excluded.Experience);
+        }
+    }
 }

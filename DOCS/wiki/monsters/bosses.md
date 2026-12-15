@@ -65,7 +65,7 @@ The floor 50 boss asks a question before the fight. The fourth answer is correct
 
 The combat screen can show a small XP award and a drop. The secret boss reward comes separately. Its base amounts are 10,000 XP and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 XP and no gold on floor 99. Team training can increase each player's XP.
 
-Group members who joined the fight and survive hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. After a flight or loss you can try again.
+Group members who joined the fight and are still standing in it at victory hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. If you retreat or return to town after falling, the others can win without spending your chance to try again.
 :::
 
 :::spoiler Spoiler: Old God fights
