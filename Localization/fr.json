@@ -5145,7 +5145,7 @@
   "church.records_chivalry": "- Chevalerie actuelle : {0}",
   "church.records_darkness": "- Ténèbres actuelles : {0}",
   "church.records_alignment": "- Avis de l’évêque : {0}",
-  "church.records_church_stats": "Statistiques de l’Église :",
+  "church.records_church_stats": "Chiffres mensuels de l’Église (simulés)",
   "church.records_month_donations": "- Total des dons ce mois-ci : {0} {1}",
   "church.records_month_marriages": "- Mariages célébrés ce mois-ci : {0}",
   "church.records_month_blessings": "- Bénédictions données ce mois-ci : {0}",

@@ -58,6 +58,30 @@ public class TownGuidance1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("en", "simulated")]
+    [InlineData("es", "simuladas")]
+    [InlineData("fr", "simulés")]
+    [InlineData("hu", "szimulált")]
+    [InlineData("it", "simulati")]
+    [InlineData("zh", "模拟数据")]
+    public async Task ChurchFigures_IdentifyOnlyTheMonthlyTotalsAsSimulated(string lang, string label)
+    {
+        GameConfig.Language = lang;
+        player.BlessingsReceived = 13;
+        var church = new ChurchLocation();
+        Bind(church);
+        await (Task)typeof(ChurchLocation).GetMethod("DisplayChurchRecords", Private)!.Invoke(church, null)!;
+        var rows = Text().Split('\n').Select(line => line.Trim()).ToList();
+        var history = rows.IndexOf(Loc.Get("church.records_history").Trim());
+        var personal = rows.IndexOf(Loc.Get("church.records_blessings", 13).Trim());
+        var monthly = rows.Single(line => line.Contains(label));
+        monthly.Length.Should().BeLessThanOrEqualTo(79);
+        history.Should().BeGreaterThanOrEqualTo(0);
+        personal.Should().BeGreaterThan(history).And.BeLessThan(rows.IndexOf(monthly));
+        rows[rows.IndexOf(monthly) + 1].Should().NotBeEmpty();
+    }
+
+    [Theory]
     [InlineData("en", "DisplayLocation", 247, "alignment.neutral")]
     [InlineData("en", "DisplayLocationSR", 252, "alignment.neutral")]
     [InlineData("en", "DisplayLocationBBS", 399, "alignment.neutral")]

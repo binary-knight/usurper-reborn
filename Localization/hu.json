@@ -5153,7 +5153,7 @@
   "church.records_chivalry": "- Jelenlegi lovagiasság: {0}",
   "church.records_darkness": "- Jelenlegi sötétség: {0}",
   "church.records_alignment": "- A püspök szerint: {0}",
-  "church.records_church_stats": "Egyházi statisztikák:",
+  "church.records_church_stats": "A templom havi adatai (szimulált értékek)",
   "church.records_month_donations": "- Összes egyházi adomány ebben a hónapban: {0} {1}",
   "church.records_month_marriages": "- Megkötött házasságok ebben a hónapban: {0}",
   "church.records_month_blessings": "- Kiosztott áldások ebben a hónapban: {0}",

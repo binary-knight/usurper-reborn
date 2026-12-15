@@ -5389,7 +5389,7 @@
   "church.records_chivalry": "- Current chivalry: {0}",
   "church.records_darkness": "- Current darkness: {0}",
   "church.records_alignment": "- Bishop's view: {0}",
-  "church.records_church_stats": "Church Statistics:",
+  "church.records_church_stats": "Monthly Church figures (simulated)",
   "church.records_month_donations": "- Total church donations this month: {0} {1}",
   "church.records_month_marriages": "- Marriages performed this month: {0}",
   "church.records_month_blessings": "- Blessings given this month: {0}",

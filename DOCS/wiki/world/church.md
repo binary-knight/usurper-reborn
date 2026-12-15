@@ -23,6 +23,8 @@ history: 1.2.5 | Church screens and the Electron Church menu are shown in all fi
 ---
 The Church is distinct from the Temple. Its menu offers donations (C), purchased blessings (B), healing services, marriage, confession (F), records and speaking with the Bishop (S).
 
+Records show your own donations, blessings and healings first. The monthly Church figures below them are simulated and do not track player payments.
+
 ## Why can I not enter the Church
 
 The Church refuses an Evil character, and a Dark one with more than 600 Darkness. Every other alignment may enter. The alignments are explained under [alignment](/wiki/en/characters/stats/#alignment).
