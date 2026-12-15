@@ -282,7 +282,8 @@ public partial class Narrative1318Tests
         var e = stranger.GetContextualEncounter("MainStreet", player)!;
         Assert.Equal(id, e.ContextualDialogueId);
         Assert.Equal(disguise, e.Disguise);
-        Assert.Equal("0", e.ResponseOptions!.Last().Key);
+        Assert.NotNull(e.ResponseOptions);
+        Assert.Equal("0", e.ResponseOptions.Last().Key);
         Assert.Equal(Loc.Get($"stranger.{id}.response.0.reply.1"), Assert.Single(e.ResponseOptions.Last().StrangerReply));
         Assert.Equal(Loc.Get($"stranger.{id}.response.2.text"), e.ResponseOptions[1].Text);
         foreach (var option in e.ResponseOptions)
