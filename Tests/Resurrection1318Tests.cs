@@ -150,6 +150,53 @@ public class Resurrection1318Tests
         fight.Player.HintsShown.Should().NotContain("floor5_guardian_defeated");
     }
 
+    [Theory]
+    [InlineData("1", false)]
+    [InlineData("2", true)]
+    public async Task GodReturn_KeepTheChoiceThroughTheBossResultAndDungeonExit(string answer, bool paid)
+    {
+        var (fight, deathText) = await Death(GameLocation.Dungeons, false, answer);
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "" }), output);
+        var dungeon = new DungeonLocation();
+        typeof(BaseLocation).GetField("terminal", Instance)!.SetValue(dungeon, term);
+        typeof(BaseLocation).GetField("currentPlayer", Instance)!.SetValue(dungeon, fight.Player);
+        var fallen = new Character { HP = 0, RemoteTerminal = term, GroupPlayerUsername = "ally" };
+        var survivor = new Character { HP = 100, RemoteTerminal = term, GroupPlayerUsername = "survivor" };
+        dungeon.teammates.AddRange(new[] { fallen, survivor });
+        var boss = UsurperRemake.Data.OldGodsData.GetGodBossData(OldGodType.Maelketh);
+        var result = await (Task<BossEncounterResult>)typeof(OldGodBossSystem).GetMethod("ConvertToBossResult", Instance)!
+            .Invoke(OldGodBossSystem.Instance, new object[] { fight, boss, false, term })!;
+        result.God.Should().Be(OldGodType.Maelketh);
+        result.Success.Should().BeFalse();
+        result.ShouldReturnToTemple.Should().Be(paid);
+        result.Outcome.Should().Be(paid ? BossOutcome.PlayerDefeated : BossOutcome.Fled);
+        Task Finish() => (Task)typeof(DungeonLocation).GetMethod("HandleGodEncounterResult", Instance)!
+            .Invoke(dungeon, new object[] { result, fight.Player, term })!;
+        if (paid)
+        {
+            var exit = await Assert.ThrowsAsync<LocationExitException>(Finish);
+            exit.DestinationLocation.Should().Be(GameLocation.Temple);
+            fight.Player.HP.Should().Be(154);
+            fight.Player.Gold.Should().Be(1355);
+            fight.Player.TempleResurrectionsUsed.Should().Be(1);
+            fight.Player.Resurrections.Should().Be(1);
+            // Aurelion can also be fought from the Temple itself.
+            await dungeon.ResolveOldGodAtTemple(result, fight.Player, term);
+        }
+        else
+        {
+            await Finish();
+            fight.Player.Location.Should().Be((int)GameLocation.Dungeons);
+            fight.Player.Resurrections.Should().Be(0);
+            fight.Player.Gold.Should().Be(2709);
+        }
+        dungeon.teammates.Should().Equal(survivor);
+        deathText.Should().NotContain(Loc.GetIn("en", "death.awaken_temple"));
+        term.StreamWriterInternal?.Flush();
+        Text(output).Split(Loc.Get("dungeon.awaken_temple")).Length.Should().Be(paid ? 2 : 1);
+    }
+
     [Fact]
     public void EncounterCallers_PassTheFlagBeforeContinuingOrSaving()
     {

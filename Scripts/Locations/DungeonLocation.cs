@@ -2094,7 +2094,19 @@ public class DungeonLocation : BaseLocation
 
     private async Task HandleGodEncounterResult(BossEncounterResult result, Character player, TerminalEmulator term)
     {
-        if (result == null || !result.Success) return;
+        if (result == null) return;
+        if (!_resolvingAtTemple)
+        {
+            DropFallenGroupedPlayers();
+            if (result.ShouldReturnToTemple)
+            {
+                term.WriteLine(Loc.Get("dungeon.awaken_temple"), "yellow");
+                await Pacing.Wait(2000);
+                await NavigateToLocation(GameLocation.Temple);
+                return;
+            }
+        }
+        if (!result.Success) return;
 
         switch (result.Outcome)
         {

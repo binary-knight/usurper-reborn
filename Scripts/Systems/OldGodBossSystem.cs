@@ -1251,6 +1251,17 @@ namespace UsurperRemake.Systems
                     God = boss.Type
                 };
             }
+            else if (combatResult.ShouldReturnToTemple)
+            {
+                // A resurrection is reported as PlayerEscaped. Keep the paid
+                // destination and do not apply a second loss or grant a victory.
+                return new BossEncounterResult
+                {
+                    Outcome = BossOutcome.PlayerDefeated,
+                    God = boss.Type,
+                    ShouldReturnToTemple = true
+                };
+            }
             else if (wasSaved)
             {
                 return await HandleBossSaved(combatResult.Player, boss, terminal, inCombat: true);
@@ -2016,6 +2027,7 @@ namespace UsurperRemake.Systems
     {
         public bool Success { get; set; }
         public BossOutcome Outcome { get; set; }
+        public bool ShouldReturnToTemple { get; set; }
         public OldGodType God { get; set; }
         public long XPGained { get; set; }
         public int GoldGained { get; set; }
