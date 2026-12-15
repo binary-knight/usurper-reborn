@@ -9155,7 +9155,7 @@ public partial class CombatEngine
     /// <summary>1.3.6 G4 (A F2): the Bloodlust kill heal, on the holder's own kill only, never on a teammate's. 1.3.6 G5:
     /// the holder is the killer (attacker null is the fight's player's own spell or area hit), so a teammate holding
     /// Bloodlust heals on its own kill. Returns true when the killer holds Bloodlust (healed or already full).</summary>
-    private bool BloodlustKillHeal(CombatResult result, Character? attacker, string key)
+    private bool BloodlustKillHeal(CombatResult result, Character? attacker)
     {
         var holder = attacker ?? result.Player;
         if (holder == null || !holder.HasBloodlust) return false;
@@ -9166,7 +9166,9 @@ public partial class CombatEngine
         if (IsNpcDuel)
             UIHelper.WriteRow(terminal, Loc.Get("combat.heals_hitpoints", holder.DisplayName, heal));
         else
-            terminal.WriteLine(holder == result.Player ? Loc.Get(key, heal) : Loc.Get("combat.bloodlust_trigger_npc", holder.DisplayName, heal));
+            terminal.WriteLine(holder == result.Player
+                ? Loc.Get("combat.bloodlust_trigger", heal)
+                : Loc.Get("combat.bloodlust_trigger_npc", holder.DisplayName, heal));
         return true;
     }
 
@@ -13842,7 +13844,7 @@ public partial class CombatEngine
                 result.DefeatedMonsters.Add(monster);
 
                 // Bloodlust heal-on-kill (1.3.6 G4, A F2: on the holder's own kill, not a teammate's; G5: the killer holds it)
-                bool killerHeldBloodlust = BloodlustKillHeal(result, attacker ?? spellCaster, "combat.bloodlust_heal");
+                bool killerHeldBloodlust = BloodlustKillHeal(result, attacker ?? spellCaster);
                 // v0.65.3: Barbarian innate early heal-on-kill (pre-Bloodlust L36). else-if so it
                 // never stacks with a real Bloodlust cast; fades out at L36 when the ability exists.
                 // attacker gate (matches the single-target site) so a future teammate-AoE route can't
@@ -14111,7 +14113,7 @@ public partial class CombatEngine
             result.DefeatedMonsters.Add(target);
 
             // Bloodlust heal-on-kill (1.3.6 G4, A F2: on the holder's own kill, not a teammate's; G5: the killer holds it)
-            bool killerHeldBloodlust = BloodlustKillHeal(result, attacker, "combat.bloodlust_trigger");
+            bool killerHeldBloodlust = BloodlustKillHeal(result, attacker);
             // v0.65.3: Barbarian innate early heal-on-kill (pre-Bloodlust L36). Gated to the player's
             // own kill (attacker == player) so a teammate's kill doesn't heal a Barbarian player.
             if (!killerHeldBloodlust && result.Player != null
@@ -16245,7 +16247,7 @@ public partial class CombatEngine
                     terminal.SetColor("bright_green");
                     if (!IsNpcDuel) terminal.WriteLine(Loc.Get("combat.ability_target_slain", MonsterNames.Display(target)));
                     result.DefeatedMonsters.Add(target);
-                    BloodlustKillHeal(result, player, "combat.bloodlust_trigger");   // 1.3.6 G4 (A F2): an ability kill heals too
+                    BloodlustKillHeal(result, player);   // 1.3.6 G4 (A F2): an ability kill heals too
                 }
             }
         }
@@ -22942,6 +22944,7 @@ public partial class CombatEngine
         foreach (var monster in monsters)
         {
             if (monster.IsAlive || !fed.Add(monster)) continue;
+            long oldHP = player.HP;
             if (warden)
             {
                 // Abysswarden Corruption Harvest: heal AbysswardenCorruptionHealPercent of max HP at the kill of a poisoned foe
@@ -22949,20 +22952,22 @@ public partial class CombatEngine
                 {
                     long corruptHeal = Math.Max(1, (long)(player.MaxHP * GameConfig.AbysswardenCorruptionHealPercent));
                     player.HP = Math.Min(player.MaxHP, player.HP + corruptHeal);
-                    UIHelper.WriteRow(terminal, Loc.Get("combat.corruption_harvest", corruptHeal, MonsterNames.Display(monster)), "dark_red");
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.corruption_harvest", Math.Max(0, player.HP - oldHP)), "dark_red");
                 }
                 continue;
             }
             long voidHeal = Math.Max(1, (long)(player.MaxHP * GameConfig.VoidreaverVoidHungerPercent));
             player.HP = Math.Min(player.MaxHP, player.HP + voidHeal);
-            UIHelper.WriteRow(terminal, Loc.Get("combat.void_hunger", voidHeal, MonsterNames.Display(monster)), "dark_red");
+            UIHelper.WriteRow(terminal, Loc.Get("combat.void_hunger", Math.Max(0, player.HP - oldHP)), "dark_red");
             if (player.IsManaClass)
             {
                 int manaRestore = Math.Max(1, (int)(player.MaxMana * GameConfig.VoidreaverSoulEaterManaPercent));
+                long oldMana = player.Mana;
                 player.Mana = Math.Min(player.MaxMana, player.Mana + manaRestore);
+                long manaGained = Math.Max(0, player.Mana - oldMana);
                 UIHelper.WriteRow(terminal, IsNpcDuel
-                    ? Loc.Get("combat.recover_mana", manaRestore, player.Mana, player.MaxMana)
-                    : Loc.Get("combat.soul_eater", manaRestore, MonsterNames.Display(monster)), "dark_magenta");
+                    ? Loc.Get("combat.recover_mana", manaGained, player.Mana, player.MaxMana)
+                    : Loc.Get("combat.soul_eater", manaGained), "dark_magenta");
             }
         }
     }
@@ -27732,9 +27737,10 @@ public partial class CombatEngine
         {
             // 1.2.0 Temple gods piece 2: Arcanus's boon on mana regeneration
             int manaRegen = (int)Math.Min(GodBoonSystem.ManaRegen(player, StatEffectsSystem.GetManaRegenPerRound(player.Wisdom)), int.MaxValue);
+            long oldMana = player.Mana;
             player.Mana = Math.Min(player.MaxMana, player.Mana + manaRegen);
             terminal.SetColor("bright_magenta");
-            terminal.WriteLine(Loc.Get("combat.recover_mana", manaRegen, player.Mana, player.MaxMana));
+            terminal.WriteLine(Loc.Get("combat.recover_mana", player.Mana - oldMana, player.Mana, player.MaxMana));
         }
 
         // 1.3.2: every other living party member regains stamina and mana the same way
@@ -27747,9 +27753,10 @@ public partial class CombatEngine
             if (player.HP < player.MaxHP / 2)
                 regenPercent += GameConfig.TideswornOceansResilienceBelowHalfBonus;
             int oceansRegen = Math.Max(1, (int)(player.MaxHP * regenPercent));
+            long oldHP = player.HP;
             player.HP = Math.Min(player.MaxHP, player.HP + oceansRegen);
             terminal.SetColor("bright_cyan");
-            terminal.WriteLine(Loc.Get("combat.oceans_resilience_regen", oceansRegen, player.HP, player.MaxHP));
+            terminal.WriteLine(Loc.Get("combat.oceans_resilience_regen", player.HP - oldHP, player.HP, player.MaxHP));
         }
 
         // Equipment HP regeneration enchantment
