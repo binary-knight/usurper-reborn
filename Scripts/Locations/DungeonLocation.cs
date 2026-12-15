@@ -19456,20 +19456,28 @@ public class DungeonLocation : BaseLocation
                 UIHelper.WriteWrapped(term, Loc.Get("group.follower_revive_rule"), "  ");
             }
 
-            while (mySession.IsGroupFollower && leaderSession.Context != null)
+            bool Following() => mySession.IsGroupFollower && leaderSession.Context != null &&
+                player.PendingGroupDeath == null && !player.PendingMentalRescue;
+            var followerGuard = new TerminalEmulator.InputGuard(() => !Following(), () => Task.FromResult(Following()));
+
+            // A combat or loot prompt can open while an inventory or potion read is in flight.
+            // Keep one reader on the follower's stream and never wait for a full reply queue.
+            bool ForwardReply(string reply)
+            {
+                if (!player.IsAwaitingCombatInput || player.CombatInputChannel is not { } channel) return false;
+                channel.Writer.TryWrite(reply);
+                return true;
+            }
+
+            while (Following())
             {
                 // Active read from follower's own terminal — message pump is active,
                 // so EnqueueMessage broadcasts appear at the prompt
                 string? input;
-                if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died in the leader's fight; v1.1.15: or collapsed
-                // The leader can end the run while this read waits indefinitely. Guard only
-                // the follower loop's read, leaving inventory, chat and later town reads alone.
-                bool Following() => mySession.IsGroupFollower && leaderSession.Context != null;
                 var previousGuard = term.CurrentInputGuard;
                 try
                 {
-                    term.CurrentInputGuard = new TerminalEmulator.InputGuard(
-                        () => !Following(), () => Task.FromResult(Following()));
+                    term.CurrentInputGuard = followerGuard;
                     input = await term.GetInput("");
                 }
                 catch (TerminalEmulator.InputClosedException)
@@ -19509,18 +19517,7 @@ public class DungeonLocation : BaseLocation
                 if (trimmed.Equals("Q", StringComparison.OrdinalIgnoreCase))
                     break;
 
-                // If combat engine is waiting for this player's input, forward to channel
-                if (player.IsAwaitingCombatInput && player.CombatInputChannel != null)
-                {
-                    try
-                    {
-                        // One reply per prompt. A second buffered reply must not block
-                        // the follower loop when the leader ends the fight or run.
-                        player.CombatInputChannel.Writer.TryWrite(trimmed);
-                    }
-                    catch (Exception ex) { DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Combat input channel write failed: {ex.Message}"); }
-                    continue;
-                }
+                if (ForwardReply(trimmed)) continue;
 
                 // Slash commands — both chat and game commands
                 if (trimmed.StartsWith("/"))
@@ -19531,27 +19528,36 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
-                // * / I = Inventory (* is the global shortcut, I kept as legacy alias)
-                if (trimmed == "*" || trimmed.Equals("I", StringComparison.OrdinalIgnoreCase))
+                bool inventory = trimmed == "*" || trimmed.Equals("I", StringComparison.OrdinalIgnoreCase);
+                bool potion = trimmed.Equals("P", StringComparison.OrdinalIgnoreCase);
+                if (inventory || potion || trimmed is "%" or "=")
                 {
-                    await ShowFollowerInventory(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
-                    continue;
-                }
-
-                // P = Use potion (healing or mana)
-                if (trimmed.Equals("P", StringComparison.OrdinalIgnoreCase))
-                {
-                    await UseFollowerPotion(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
-                    continue;
-                }
-
-                // % / = = Character status (% is the global shortcut, = kept as legacy alias)
-                if (trimmed == "%" || trimmed == "=")
-                {
-                    await ShowFollowerStatus(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
+                    string? reply = null;
+                    try
+                    {
+                        // Leave the menu when the visit ends, even if nobody presses Enter.
+                        term.CurrentInputGuard = followerGuard;
+                        if (inventory) reply = await ShowFollowerInventory(player, term);
+                        else if (potion) reply = await UseFollowerPotion(player, term);
+                        else await ShowFollowerStatus(player, term);
+                    }
+                    catch (TerminalEmulator.InputClosedException)
+                    {
+                        term.FlushIncomingMessages();
+                        break;
+                    }
+                    finally
+                    {
+                        term.CurrentInputGuard = previousGuard;
+                    }
+                    if (!Following()) break;
+                    if (reply != null)
+                    {
+                        if (reply.Trim().Equals("Q", StringComparison.OrdinalIgnoreCase)) break;
+                        ForwardReply(reply.Trim());
+                    }
+                    else if (!player.IsAwaitingCombatInput)
+                        RePushRoomToFollower(player, leaderDungeon, group);
                     continue;
                 }
 
@@ -19787,9 +19793,9 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Show a follower's equipped items and backpack on their terminal.
+    /// Return a reply meant for a turn or loot offer that opened while reading the inventory.
     /// </summary>
-    private static async Task ShowFollowerInventory(Character player, TerminalEmulator term)
+    private static async Task<string?> ShowFollowerInventory(Character player, TerminalEmulator term)
     {
         // v1.3.5: an item name ends each list row; a name longer than the rest of the row in this language
         // (a world boss drop in Spanish) is cut with a closing period, so the row fits 79 columns. No English
@@ -19802,7 +19808,7 @@ public class DungeonLocation : BaseLocation
                 : TextWidth.Truncate(shown, room - 1).TrimEnd() + ".";
         }
 
-        while (true)
+        while (!player.IsAwaitingCombatInput && term.CurrentInputGuard?.Expired() != true)
         {
             term.ClearScreen();
             if (GameConfig.ScreenReaderMode)
@@ -19906,6 +19912,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  [{Loc.Get("dungeon.enter_key")}] {Loc.Get("dungeon.close")}");
             term.Write("  > ");
             var choice = await term.GetInput("");
+            if (player.IsAwaitingCombatInput) return choice;
             var trimChoice = choice.Trim();
 
             if (string.IsNullOrEmpty(trimChoice))
@@ -19972,6 +19979,7 @@ public class DungeonLocation : BaseLocation
                 term.SetColor("gray");
                 term.Write($"  {Loc.Get("dungeon.follower_unequip_prompt")}");
                 var unequipChoice = await term.GetInput("");
+                if (player.IsAwaitingCombatInput) return unequipChoice;
                 if (int.TryParse(unequipChoice.Trim(), out int slotNum) &&
                     slotNum >= 1 && slotNum <= equippedList.Count)
                 {
@@ -20002,13 +20010,14 @@ public class DungeonLocation : BaseLocation
                 continue;
             }
         }
+        return null;
     }
 
     /// <summary>
     /// Use a healing or mana potion for a group follower.
     /// If player has both types, prompts for choice; otherwise auto-uses the available type.
     /// </summary>
-    private static async Task UseFollowerPotion(Character player, TerminalEmulator term)
+    private static async Task<string?> UseFollowerPotion(Character player, TerminalEmulator term)
     {
         term.WriteLine("");
         bool hasHealPots = player.Healing > 0 && player.HP < player.MaxHP;
@@ -20027,7 +20036,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine($"  {Loc.Get("dungeon.follower_hp_mana_full")}");
             }
             await Pacing.Wait(1500);
-            return;
+            return null;
         }
 
         bool useMana = false;
@@ -20038,6 +20047,7 @@ public class DungeonLocation : BaseLocation
             term.SetColor("gray");
             term.Write($"  {Loc.Get("dungeon.choose")}");
             var choice = await term.GetInput("");
+            if (player.IsAwaitingCombatInput) return choice;
             useMana = choice.Trim().Equals("M", StringComparison.OrdinalIgnoreCase);
         }
         else if (hasManaPots)
@@ -20075,6 +20085,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  {Loc.Get("dungeon.hp_label")}: {player.HP}/{player.MaxHP}    {Loc.Get("dungeon.potions_label")}: {player.Healing}/{player.MaxPotions}");
         }
         await Pacing.Wait(1500);
+        return null;
     }
 
     /// <summary>

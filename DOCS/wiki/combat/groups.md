@@ -33,6 +33,8 @@ The party row shows your health, the leader's and each teammate's. Your action m
 
 As a follower, check the method and recipient shown beside **H** before you press it. H uses your highest-level available healing spell for the ally with the lowest percentage of HP left. A party spell heals the group. Without a usable heal, you give that ally one healing potion. If you cannot restore an ally's HP, H can give one mana potion to the ally with the lowest percentage of mana left. Potions come from your pack. If the choice becomes unavailable, you can choose again with the time left. Use **I** to drink a potion yourself.
 
+If your turn or a loot offer starts while your inventory or potion menu is open, answer the new prompt. The reply goes to that prompt. Your gear and potions stay as they were until the action you chose takes effect.
+
 When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
 
 Only the leader can discover a seal or read a fragment in a dungeon library. Lead a group or visit on your own to collect yours. A fragment awarded for a shared boss victory follows the rules for that fight.
