@@ -12,7 +12,7 @@ namespace UsurperRemake.Systems;
 /// A member sits out when online (heartbeat or session), when it is the leader or one of the leader's characters,
 /// sleeping at home or resting in the Safe House, shielded by a PvP loss, already dead in its sleep, already in
 /// another war, or when its save cannot be read. After the war, each absent player who fell gets the offline loss:
-/// the PvP log row, the sleeper's death mark, a mail and a news line; one who came online meanwhile gets the mail
+/// the PvP log row, the sleeper's death mark and war entry, a mail and a news line; one who came online meanwhile gets the mail
 /// only. Nothing else is written to an absent player: no HP, no save, no gold.
 /// </summary>
 public static class GangWarAbsent
@@ -38,6 +38,7 @@ public static class GangWarAbsent
         Task<SaveGameData?> Read(string key);
         Task LogPvP(string attacker, string defender, int attackerLevel, int defenderLevel, string winner, long attackerHp, int rounds);
         Task MarkSleeperDead(string key);
+        Task AppendSleepLog(string key, string jsonEntry);
         Task Mail(string from, string key, Func<string, string> textIn);
         void DeathNews(string fallen, string killer);
     }
@@ -64,6 +65,7 @@ public static class GangWarAbsent
         public Task LogPvP(string attacker, string defender, int attackerLevel, int defenderLevel, string winner, long attackerHp, int rounds) =>
             backend.LogPvPCombat(attacker, defender, attackerLevel, defenderLevel, winner, 0, 0, attackerHp, rounds);
         public Task MarkSleeperDead(string key) => backend.MarkSleepingPlayerDead(key);
+        public Task AppendSleepLog(string key, string jsonEntry) => backend.AppendSleepAttackLog(key, jsonEntry);
         public Task Mail(string from, string key, Func<string, string> textIn) => backend.SendMessageToKeyLocalized(from, key, "gang_war", textIn);
         public void DeathNews(string fallen, string killer) => NewsSystem.Instance?.WriteDeathNews(fallen, killer, GangWar.Place);
     }
@@ -246,8 +248,9 @@ public static class GangWarAbsent
     /// <summary>
     /// After the war, for each absent player who fell: online again (session or heartbeat) means a mail and no other
     /// write; else the PvP log row, the sleeper's death mark, a mail and a death line in the news (the leader's own
-    /// kill has its line from the PvP fight). The war's leader is the row's attacker and winner. A write that fails is
-    /// logged and the rest go on; an absent survivor gets nothing.
+    /// kill has its line from the PvP fight). The war's leader is the row's attacker and winner. The death mark comes
+    /// with a gang war entry in the sleeper's attack log, so the next login's sleep report tells of the war. A write
+    /// that fails is logged and the rest go on; an absent survivor gets nothing.
     /// </summary>
     public static async Task WriteBack(IStore store, Gathered gathered, GangWar.Result war, Character leader, string leaderKey,
         string leadersTeam, string targetTeam)
@@ -276,6 +279,7 @@ public static class GangWarAbsent
             await Try($"PvP log row for {fallen.Username}", () => store.LogPvP(leaderKey, fallen.Username, leader.Level,
                 fallen.Fighter.Level, leaderKey, Math.Max(0, leader.HP), bout.Rounds));
             await Try($"death mark for {fallen.Username}", () => store.MarkSleeperDead(fallen.Username));
+            await Try($"sleep report entry for {fallen.Username}", () => store.AppendSleepLog(fallen.Username, SleepLogEntry(leaderName, killerName)));
             string key = fallen.LeadersSide ? "anchor_road.mail_war_fell_attacking" : "anchor_road.mail_war_fell_defending";
             string otherTeam = fallen.LeadersSide ? targetTeam : leadersTeam;
             await Try($"mail to {fallen.Username}", () => store.Mail(killerName, fallen.Username,
@@ -284,6 +288,13 @@ public static class GangWarAbsent
                 await Try($"news for {fallen.Username}", () => { store.DeathNews(fallen.DisplayName, killerName); return Task.CompletedTask; });
         }
     }
+
+    /// <summary>The sleeper's attack log entry for a death in the war: the war's leader and the one who struck the blow.</summary>
+    public static string SleepLogEntry(string leaderName, string killerName) =>
+        System.Text.Json.JsonSerializer.Serialize(new { attacker = leaderName, killer = killerName, type = "gang_war", result = SleepResultGangWar });
+
+    /// <summary>The attack log result of a death in the war; the sleep report words it as the war.</summary>
+    public const string SleepResultGangWar = "gang_war_killed";
 
     private static async Task Try(string what, Func<Task> write)
     {

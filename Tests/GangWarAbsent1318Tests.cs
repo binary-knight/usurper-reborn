@@ -76,6 +76,7 @@ public class GangWarAbsent1318Tests : IDisposable
         public Task LogPvP(string attacker, string defender, int attackerLevel, int defenderLevel, string winner, long attackerHp, int rounds)
         { Writes.Add($"log:{attacker}:{defender}:{winner}"); return Task.CompletedTask; }
         public Task MarkSleeperDead(string key) { Writes.Add($"dead:{key}"); return Task.CompletedTask; }
+        public Task AppendSleepLog(string key, string jsonEntry) { Writes.Add($"sleeplog:{key}:{jsonEntry}"); return Task.CompletedTask; }
         public Task Mail(string from, string key, Func<string, string> textIn) { Writes.Add($"mail:{key}:{textIn("en")}"); return Task.CompletedTask; }
         public void DeathNews(string fallen, string killer) => Writes.Add($"news:{fallen}:{killer}");
     }
@@ -412,7 +413,7 @@ public class GangWarAbsent1318Tests : IDisposable
         back.Should().BeLessThan(body.IndexOf("anchor_road.ghost_takeover"));
     }
 
-    // ---------- a failed team read ----------
+    // ---------- the three fixes: a failed team read, the log row's names, the war in the sleep report ----------
 
     /// <summary>A team list that cannot be read, on either side, refuses the war; a ghost takeover is never the result.</summary>
     [Fact]
@@ -483,6 +484,43 @@ public class GangWarAbsent1318Tests : IDisposable
                 $"log:{Leader}:npc_victim:{Leader}", $"log:{Leader}:fallen_mate:{Leader}");
         }
         finally { g.Release(); }
+    }
+
+    /// <summary>
+    /// The death mark comes with a gang war entry in the sleeper's attack log (the Inn's path), and the next login's
+    /// report then words the death as the war, not as the Inn's killing; an Inn killing keeps its own lines.
+    /// </summary>
+    [Fact]
+    public async Task AFallenSleeper_GetsAWarEntry_AndTheReportTellsTheWar()
+    {
+        var db = new SqlSaveBackend(_path);
+        (await db.WriteGameData("sleeper", Save("Sleeper", TheirTeam))).Should().BeTrue();
+        await db.RegisterSleepingPlayer("sleeper", "inn", "[]", 0);
+        var store = new GangWarAbsent.SqlStore(db, () => Array.Empty<string>());
+        var g = await GangWarAbsent.Gather(store, Leader, MyTeam, TheirTeam);
+        var news = new List<string>();
+        NewsSystem.Instance.SetCatchUpBuffer(news);
+        try
+        {
+            var copy = g.Enemies.Single().Fighter;
+            await GangWarAbsent.WriteBack(store, g, War((Npc("Blow Mate", MyTeam), copy, copy)), LeaderChar(), Leader, MyTeam, TheirTeam);
+        }
+        finally { NewsSystem.Instance.ClearCatchUpBuffer(); g.Release(); }
+
+        var info = (await db.GetSleepingPlayerInfo("sleeper"))!;
+        info.IsDead.Should().BeTrue();
+        var log = System.Text.Json.Nodes.JsonNode.Parse(info.AttackLogJson)!.AsArray().Select(n => n!).ToList();
+        log.Should().ContainSingle();
+        GameEngine.SleepResult(log[0]).Should().Be(GangWarAbsent.SleepResultGangWar);
+        GameEngine.SleepAttackerName(log[0]).Should().Be("Leader");
+        log[0]["killer"]!.GetValue<string>().Should().Be("Blow Mate");
+        GameEngine.SleepDeathKeys(log).Should().Be(("engine.killed_gang_war", "engine.wake_temple_war"));
+
+        var inn = System.Text.Json.Nodes.JsonNode.Parse("{\"attacker\":\"Thief\",\"type\":\"player\",\"result\":\"attacker_won\"}")!;
+        GameEngine.SleepDeathKeys(new[] { inn }).Should().Be(("engine.killed_sleeping", "engine.wake_temple"));
+        GameEngine.SleepDeathKeys(new[] { log[0], inn }).Should().Be(("engine.killed_sleeping", "engine.wake_temple"), "robbed at the Inn as well");
+        foreach (var key in new[] { "engine.gang_war_fell", "engine.killed_gang_war", "engine.wake_temple_war" })
+            Loc.Get(key).Should().NotBe(key);
     }
 
     private static string StartGangWarBody()
