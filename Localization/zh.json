@@ -13425,6 +13425,7 @@
   "old_god.counter_breaks_armour": "  你的 {0} 附魔击破了神的神圣护甲！",
   "old_god.ward_on_riders": "  造物主之守护仍会挡下你装备附魔所加成部分的 {0}%。",
   "old_god.press_enter_face": "按回车键面对旧神...",
+  "old_god.initial_hp": "生命值：{0}，尚未计入队伍人数和对话选择的影响",
   "old_god.enters_with_hp": "{0}带着 {1} 点生命值进入战斗。",
   "old_god.mod_fury_bright": "你的怒火炽烈！+25% 伤害，-15% 防御，+15% 暴击",
   "old_god.mod_maelketh_teachings": "梅尔凯斯的教诲指引着你。+20% 防御，首领 -15% 伤害",

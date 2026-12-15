@@ -454,7 +454,8 @@ namespace UsurperRemake.Systems
 
             // Show boss stats
             terminal.WriteLine($"  {Loc.Get("ui.level")}: {boss.Level}", "gray");
-            terminal.WriteLine($"  {Loc.Get("ui.stat_hp")}: {FightHP(boss):N0}", "red");   // v1.1.10: the fight's HP, not the data's
+            // BuildBossFight applies the party count and answers after the introduction.
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("old_god.initial_hp", FightHP(boss).ToString("N0"))}", "red");
 
             // Warning for gods with divine armor. 1.3.5 (CT-3): it names the full cut, which reaches every hit, spells
             // included, and the counter that removes it; with that counter on either hand it says the counter breaks it.

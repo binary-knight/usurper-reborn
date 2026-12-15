@@ -34888,7 +34888,10 @@ public partial class CombatEngine
     /// </summary>
     internal static List<string> MonsterSaysRows(Monster m, string phrase, string indent)
     {
-        string said = m.CanSpeak ? Loc.Get("combat.monster_says", MonsterNames.TheName(m), phrase) : $"{MonsterNames.TheName(m)} {phrase}";
+        // Old Gods use the opening line of the room description as their phrase.
+        string said = m.OldGod.HasValue ? phrase
+            : m.CanSpeak ? Loc.Get("combat.monster_says", MonsterNames.TheName(m), phrase)
+            : $"{MonsterNames.TheName(m)} {phrase}";
         return UIHelper.WordWrap(said, UIHelper.WrapWidth - indent.Length).Select(r => indent + r).ToList();
     }
 
