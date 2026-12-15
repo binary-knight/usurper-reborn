@@ -109,7 +109,7 @@ public partial class CombatEngine
     {
         var allies = (currentTeammates ?? new List<Character>())
             .Concat(_allyStats.Keys).Distinct()
-            .Where(t => t != null && !t.IsGroupedPlayer).ToList();
+            .Where(t => t != null && !t.IsGroupedPlayer && !followerFights.ContainsKey(t)).ToList();
         if (allies.Count == 0) return;
         terminal.WriteLine("");
         terminal.SetColor("cyan");
@@ -1267,8 +1267,23 @@ public partial class CombatEngine
         // during this loop's enumerations threw InvalidOperationException and aborted
         // the fight. Membership changes now take effect at the next combat; a follower
         // [R]-retreat removes from this combat-local list only (they stay in the group).
-        currentTeammates = teammates != null ? new List<Character>(teammates) : new List<Character>();
-        currentTeammates.RemoveAll(t => t != null && t.IsWaiting);   // 1.3.8 H: an ally told to wait is in no fight
+        followerFights.Clear();
+        currentTeammates = new List<Character>();
+        if (teammates != null)
+        {
+            // Capture the visit while the roster still belongs to these sessions.
+            lock (teammates)
+            {
+                foreach (var mate in teammates)
+                {
+                    if (mate == null || mate.IsWaiting) continue;
+                    currentTeammates.Add(mate);
+                    if (mate.IsGroupedPlayer && mate.IsAlive && !mate.IsNPC && !mate.IsCompanion
+                        && !mate.IsEcho && !ReferenceEquals(mate, player))
+                        followerFights.TryAdd(mate, new FollowerFight(mate));
+                }
+            }
+        }
         var settlementMilitia = SettlementMilitia.JoinFight(player, currentTeammates);   // 1.3.10 (P6): the Barracks militia, this fight only
 
         // Reset temporary flags per battle
@@ -1377,11 +1392,6 @@ public partial class CombatEngine
             CombatLog = new List<string>()
         };
         _combatOwner = player;
-        // Capture participants before an individual retreat or disconnect
-        // can remove a follower from this fight or clear their terminal.
-        var participatingFollowers = currentTeammates.Where(t => t != null && t.IsGroupedPlayer
-            && t.IsAlive && !t.IsNPC && !t.IsCompanion && !t.IsEcho && !ReferenceEquals(t, player))
-            .Distinct().ToArray();
         _lastChosenTarget = null;   // 1.3.9: Enter at the target prompt repeats a target chosen in this fight only
         BeginFightEvents(result);   // 1.2.6: the combat event stream for this fight
         // v1.1.1: per-combat buffs are consumed in the finally below so that every exit
@@ -1394,11 +1404,8 @@ public partial class CombatEngine
         // while the fight is open; the finally closes it on every exit)
         player.PotionCooldownRounds = 0;
         player.BeginIronRationsFight();
-        foreach (var follower in participatingFollowers)
-        {
-            follower.PotionCooldownRounds = 0;
-            follower.BeginIronRationsFight();
-        }
+        foreach (var fight in followerFights.Values) fight.Begin();
+        PruneDetachedFollowers();
 
         // Log all monster stats at combat start for diagnosis
         foreach (var m in monsters)
@@ -1577,6 +1584,7 @@ public partial class CombatEngine
         int floorEstimate = monsters.Max(m => m.Level);
         DebugLogger.Instance.LogCombatStart(player.Name, player.Level, monsterNames, floorEstimate);
 
+        PruneDetachedFollowers();
         // Broadcast combat introduction to group followers
         // v1.2.4: built for each member in their own language
         if (result.Teammates?.Any(t => t.IsGroupedPlayer) == true)
@@ -1718,10 +1726,11 @@ public partial class CombatEngine
         }
 
         // Combat continues as long as ANY party member is alive (not just leader)
-        bool anyGroupedAlive() => result.Teammates?.Any(t => t.IsGroupedPlayer && t.IsAlive) == true;
+        bool anyGroupedAlive() => result.Teammates?.Any(t => t.IsGroupedPlayer && t.IsAlive && !DetachedFollower(t)) == true;
         var voidFed = new HashSet<Monster>();   // the foes Void Hunger has fed on this fight
         while ((player.IsAlive || anyGroupedAlive()) && monsters.Any(m => m.IsAlive) && !globalEscape)
         {
+            PruneDetachedFollowers();
             roundNumber++;
             result.CurrentRound = roundNumber;
             _pvpTurnTakenThisRound.Clear(); // v1.1.13: the player has not had this round's turn yet
@@ -1740,8 +1749,7 @@ public partial class CombatEngine
             if (BossContext != null)
             {
                 if (player.PotionCooldownRounds > 0) player.PotionCooldownRounds--;
-                foreach (var member in participatingFollowers)
-                    if (member.PotionCooldownRounds > 0) member.PotionCooldownRounds--;
+                foreach (var fight in followerFights.Values) fight.Tick();
             }
 
             // Display combat status at start of each round
@@ -2047,6 +2055,7 @@ public partial class CombatEngine
                     if (enableAuto) autoCombat = true;
                 }
 
+                PruneDetachedFollowers();
                 // Capture output during leader's action for broadcasting to followers
                 // v1.2.4: with the Loc calls recorded, so each member reads it in their own language
                 LocRecording? leaderRecording = null;
@@ -2089,11 +2098,13 @@ public partial class CombatEngine
             // which threw InvalidOperationException and aborted combat for the party.
             foreach (var teammate in result.Teammates.Where(t => t.IsAlive).ToList())
             {
+                PruneDetachedFollowers();
+                if (DetachedFollower(teammate)) continue;
                 // A retreat or a status tick can take the last human out mid-round.
                 if (!player.IsAlive && !anyGroupedAlive()) break;
                 if (monsters.Any(m => m.IsAlive))
                 {
-                    if (teammate.IsGroupedPlayer && teammate.RemoteTerminal != null)
+                    if (followerFights.ContainsKey(teammate) || teammate.IsGroupedPlayer)
                     {
                         await ProcessGroupedPlayerTurn(teammate, player, monsters, result);
                     }
@@ -2125,6 +2136,7 @@ public partial class CombatEngine
             if (globalEscape)
                 break;
 
+            PruneDetachedFollowers();
             // === ALL MONSTERS' TURNS ===
             // v1.1.13: a hold put on the player from here must be at least 2 to cost a turn
             _pvpTurnTakenThisRound.Add(player);
@@ -2241,6 +2253,7 @@ public partial class CombatEngine
                 AnnounceFallenLeader();
             }
 
+            PruneDetachedFollowers();
             // Process end-of-round effects: decrement ability cooldowns and buff durations
             TickDominatedMonsters(monsters);   // 1.3.6 G11 (rule 4): Prison Warden's Command, once a round
             if (player.IsAlive)
@@ -2321,6 +2334,7 @@ public partial class CombatEngine
         result.Teammates?.RemoveAll(t => t != null && t.IsMiracleAlly);
         result.Teammates?.RemoveAll(t => t != null && t.IsSettlementMilitia);   // 1.3.10 (P6): the Barracks militia leaves the same way
 
+        PruneDetachedFollowers();
         // Determine combat outcome
         if (globalEscape)
         {
@@ -2507,8 +2521,8 @@ public partial class CombatEngine
 
         // Reverse Iron Rations temporary MaxHP boost after multi-monster combat
         player.EndIronRationsFight();
-        foreach (var follower in participatingFollowers)
-            follower.EndIronRationsFight();
+        PruneDetachedFollowers();
+        foreach (var fight in followerFights.Values) fight.EndRations();
 
         // Clean up temporary combat buffs (matches single-monster/PvP cleanup)
         player.IsRaging = false;
@@ -2607,6 +2621,7 @@ public partial class CombatEngine
         // one announcement per player. Strain only in the dungeon, on the leader's floor.
         // 1.2.0 Temple gods piece 5: vanishing with Umbrath's Miracle is not fleeing (no Mental flee loss, no taboo)
         bool fledThisFight = globalEscape && !_miracleVanished;
+        PruneDetachedFollowers();
         ApplyMentalFightEnd(result, mentalFloor, fledThisFight, BossContext != null, terminal, mentalAtFightStart);
         if (fledThisFight && !result.PlayerActuallyDied) GodDeedSystem.Record(player, GodAct.Fled, terminal);   // 1.2.0 Temple gods: War taboo
         // v1.1.15: checked right after the fight; the next fight in a chain is not entered (see the top)
@@ -2657,13 +2672,9 @@ public partial class CombatEngine
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
             player.PotionCooldownRounds = 0;
-            foreach (var follower in participatingFollowers)
-            {
-                follower.PotionCooldownRounds = 0;
-                follower.EndIronRationsFight();
-                ConsumeMealAndRest(follower);
-                ConsumeSong(follower);
-            }
+            PruneDetachedFollowers();
+            foreach (var fight in followerFights.Values) fight.Finish();
+            followerFights.Clear();
             ResolveDownedAtFightEnd(result);   // 1.3.3: no-op after the normal end; a fight left by a throw leaves no ally Downed
             EndFightEvents(player);   // 1.2.6: no-op after the normal end; closes a fight left by a throw
             _eventTally = null;
@@ -5163,6 +5174,7 @@ public partial class CombatEngine
     /// </summary>
     private async Task ProcessMonsterAction(Monster monster, Character player, CombatResult result, List<Monster>? liveMonsterList = null)
     {
+        PruneDetachedFollowers();
         // 1.3.3 party survival: a finisher whose first action of the round never reached the finish gate
         // (a stun, sleep, fear, freeze, a confused stumble, a sluggish slow) was held and loses its finish.
         // The body is deliberately not re-indented to keep the diff reviewable.
@@ -9019,7 +9031,7 @@ public partial class CombatEngine
     /// <summary>1.3.6 G11 (rule 2): the allies Empathic Link can link: every living member of LivingPartyOf but the
     /// caster.</summary>
     private List<Character> EmpathicLinkAllies(Character caster, CombatResult? result) =>
-        LivingPartyOf(caster, result).Where(c => c != caster).ToList();
+        LivingPartyOf(caster, result).Where(c => c != caster && !DetachedFollower(c)).ToList();
 
     /// <summary>1.3.6 G11 (rule 2): the ally to link: the player's pick when it is still a living ally, else the most
     /// hurt living ally (an NPC caster's pick, and the player's on Enter); null with no living ally.</summary>
@@ -9047,7 +9059,8 @@ public partial class CombatEngine
     internal long ShareLinkedHit(Character victim, long damage, CombatResult? result, CombatEventKind kind)
     {
         var caster = victim?.EmpathicLinkCaster;
-        if (victim == null || caster == null || damage < 2 || victim.EmpathicLinkRounds <= 0 || !victim.IsAlive || !caster.IsAlive)
+        if (victim == null || caster == null || damage < 2 || victim.EmpathicLinkRounds <= 0 || !victim.IsAlive
+            || !caster.IsAlive || DetachedFollower(caster))
             return damage;
         long take = Math.Min(damage / 2, caster.HP - 1);
         if (take <= 0) return damage;
@@ -10611,6 +10624,7 @@ public partial class CombatEngine
         if (result.DefeatedMonsters == null || result.DefeatedMonsters.Count == 0)
             return;
 
+        PruneDetachedFollowers();
         // Build list of all players for round-robin loot distribution
         // Leader is always index 0, then grouped players in order
         var allPlayers = new List<Character> { result.Player };
@@ -10618,11 +10632,18 @@ public partial class CombatEngine
         if (groupedPlayers != null)
             allPlayers.AddRange(groupedPlayers);
 
+        Character NextRecipient()
+        {
+            allPlayers.RemoveAll(DetachedFollower);
+            return allPlayers[_lootRoundRobinIndex++ % allPlayers.Count];
+        }
+
         // Calculate drop chance based on number and level of defeated monsters
         // Base 15% per monster, higher level monsters have better drop rates
         foreach (var monster in result.DefeatedMonsters)
         {
             if (monster.CallerPaysReward) continue;   // 1.2.8: no loot roll; the caller pays a flat reward
+            PruneDetachedFollowers();
             Item? loot = null;
 
             // Mini-bosses (Champions) — v0.56.1: guaranteed 2 items to justify new tuning
@@ -10644,9 +10665,7 @@ public partial class CombatEngine
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("combat.loot_champion_drop"));
                     // Round-robin: pick primary recipient
-                    var recipient = allPlayers[_lootRoundRobinIndex % allPlayers.Count];
-                    _lootRoundRobinIndex++;
-                    await DisplayEquipmentDrop(loot, monster, recipient);
+                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
                 }
                 continue; // Skip normal drop logic for mini-bosses
             }
@@ -10668,9 +10687,7 @@ public partial class CombatEngine
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("combat.loot_boss_drop"));
                     // Round-robin: pick primary recipient
-                    var recipient = allPlayers[_lootRoundRobinIndex % allPlayers.Count];
-                    _lootRoundRobinIndex++;
-                    await DisplayEquipmentDrop(loot, monster, recipient);
+                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
                 }
                 continue; // Skip normal drop logic for bosses
             }
@@ -10721,9 +10738,7 @@ public partial class CombatEngine
                     // drop screen and the equip screen disagree.
                     loot.EnforceMinLevelFromPower();
                     // Round-robin: pick primary recipient
-                    var recipient = allPlayers[_lootRoundRobinIndex % allPlayers.Count];
-                    _lootRoundRobinIndex++;
-                    await DisplayEquipmentDrop(loot, monster, recipient);
+                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
                 }
             }
         }
@@ -10835,6 +10850,21 @@ public partial class CombatEngine
                 choice = (await terminal.GetKeyInput()).Trim().ToUpper();
             }
 
+            // A selected recipient may have quit while the leader was deciding.
+            if (party.RemoveAll(DetachedFollower) > 0)
+            {
+                _droppedEquipmentPartyIdx = party.IndexOf(selectedCharacter);
+                if (_droppedEquipmentPartyIdx < 0)
+                {
+                    _droppedEquipmentPartyIdx = 0;
+                    selectedCharacter = currentPlayer;
+                    if (lootItem.IsIdentified)
+                        (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
+                    await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
+                    continue;
+                }
+            }
+
             if (choice == ">" && party.Count > 1)
             {
                 _droppedEquipmentPartyIdx = (_droppedEquipmentPartyIdx + 1) % (party.Count);
@@ -10935,7 +10965,7 @@ public partial class CombatEngine
                 if (Character.RequiresSlotSelection(equipment))
                 {
                     targetSlot = await PromptForWeaponSlot(player);
-                    if (targetSlot == null)
+                    if (targetSlot == null || DetachedFollower(player))
                     {
                         // Player cancelled - add to ACTUAL player inventory (not companion's)
                         actualPlayer.Inventory.Add(lootItem);
@@ -10954,7 +10984,7 @@ public partial class CombatEngine
                     if (leftRing != null && rightRing != null)
                     {
                         targetSlot = await PromptForRingSlot(player);
-                        if (targetSlot == null)
+                        if (targetSlot == null || DetachedFollower(player))
                         {
                             // Player chose inventory - route to ACTUAL player (not companion)
                             actualPlayer.Inventory.Add(lootItem);
@@ -11125,6 +11155,7 @@ public partial class CombatEngine
                     {
                         var (teammate, upgradePercent, slot) = pickup.Value;
                         bool playerApproved = await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot);
+                        if (DetachedFollower(player)) player = currentPlayer;
                         if (playerApproved)
                         {
                             var teammateEquip = ConvertLootItemToEquipment(lootItem);
@@ -11399,6 +11430,8 @@ public partial class CombatEngine
     /// </summary>
     private async Task DisplayEquipmentDrop(Item lootItem, Monster monster, Character player)
     {
+        PruneDetachedFollowers();
+        if (DetachedFollower(player)) player = currentPlayer;
         var lootBroadcastSb = new LocalizedLines();
 
         // v0.65.2 (co-op feedback): make it unmistakable WHO earns a group drop. A
@@ -11432,7 +11465,7 @@ public partial class CombatEngine
         // GROUP LOOT: Round-robin — primary recipient gets first dibs
         // If the round-robin recipient is a grouped follower, prompt them via RemoteTerminal
         // If they pass, cascade to other players, then companions
-        if (player.IsGroupedPlayer && player.RemoteTerminal != null)
+        if (player.RemoteTerminal is { } followerTerm && !DetachedFollower(player))
         {
             // This recipient is a grouped follower — prompt them via their RemoteTerminal.
             // (recipientName computed at the top of the method.)
@@ -11442,7 +11475,7 @@ public partial class CombatEngine
             terminal.WriteLine(Loc.Get("combat.loot_offered_to", recipientName));
 
             // Show loot details on the follower's terminal
-            var followerTerm = player.RemoteTerminal;
+            var originalChannel = player.CombatInputChannel;
             string followerLang = LanguageOf(player);   // v1.2.2: the lines on followerTerm are in their language
             followerTerm.FlushIncomingMessages();
             followerTerm.SetColor("bright_yellow");
@@ -11500,10 +11533,11 @@ public partial class CombatEngine
             string followerChoice = "P";
             try
             {
-                string? answer = await ReadLootChoice(player, followerTerm, followerLang, ShowLootOptions, 30);
+                string? answer = await ReadLootChoice(player, originalChannel, followerTerm, followerLang, ShowLootOptions, 30);
                 if (answer == null)
                 {
-                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_timed_out"), "yellow");
+                    if (!DetachedFollower(player) && player.CombatInputChannel == originalChannel)
+                        followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_timed_out"), "yellow");
                 }
                 else if (answer is "T" or "P" || (answer == "E" && lootItem.IsIdentified && followerCanUse))
                 {
@@ -11515,6 +11549,12 @@ public partial class CombatEngine
                 }
             }
             catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[DisplayEquipmentDrop] Follower loot input failed: {ex.Message}"); }
+
+            if (DetachedFollower(player) || player.CombatInputChannel != originalChannel)
+            {
+                currentTeammates?.Remove(player);
+                followerChoice = "P";
+            }
 
             void ReportChoice(string key)
             {
@@ -11563,8 +11603,8 @@ public partial class CombatEngine
             else
             {
                 // Follower passed — try NPC auto-pickup first, then cascade to other players
-                followerTerm.SetColor("gray");
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_you_pass"));
+                if (player.CombatInputChannel == originalChannel && !DetachedFollower(player))
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_you_pass"), "gray");
                 terminal.SetColor("gray");
                 ReportChoice("combat.loot_teammate_passes");
 
@@ -11593,24 +11633,26 @@ public partial class CombatEngine
                                 {
                                     teammate.RecalculateStats();
                                     // Move displaced items from companion inventory to player inventory
-                                    // (v0.57.1 cap-honoring variant — mirrors the main-player branch above)
+                                    // The original recipient may have quit during the leader's confirmation.
+                                    var recipient = DetachedFollower(player) || player.CombatInputChannel != originalChannel
+                                        ? currentPlayer : player;
                                     if (teammate.Inventory != null && teammate.Inventory.Count > invBefore)
                                     {
                                         var displaced = teammate.Inventory.Skip(invBefore).ToList();
                                         foreach (var d in displaced)
                                         {
                                             teammate.Inventory.Remove(d);
-                                            if (player.IsInventoryFull)
+                                            if (recipient.IsInventoryFull)
                                             {
                                                 terminal.SetColor("red");
                                                 WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(d)));
                                             }
                                             else
                                             {
-                                                player.Inventory?.Add(d);
+                                                recipient.Inventory?.Add(d);
                                             }
                                         }
-                                        if (displaced.Count > 0 && !player.IsInventoryFull)
+                                        if (displaced.Count > 0 && !recipient.IsInventoryFull)
                                         {
                                             terminal.SetColor("cyan");
                                             WriteItemRow(Loc.Get("combat.loot_displaced_to_inventory", ItemNames.Display(displaced[0])));
@@ -11682,10 +11724,10 @@ public partial class CombatEngine
 
     // GroupFollowerLoop owns the only stream read. A second terminal read here races
     // the dungeon's P (potion) shortcut and can also outlive the offer's timeout.
-    private static async Task<string?> ReadLootChoice(Character recipient, TerminalEmulator term, string lang,
-        Action showChoices, int seconds, bool allowLocal = false)
+    private async Task<string?> ReadLootChoice(Character recipient, Channel<string>? channel, TerminalEmulator term,
+        string lang, Action showChoices, int seconds, bool allowLocal = false)
     {
-        var channel = recipient.CombatInputChannel;
+        if (DetachedFollower(recipient) || recipient.CombatInputChannel != channel) return null;
         string input;
         try
         {
@@ -11696,15 +11738,18 @@ public partial class CombatEngine
                 try
                 {
                     showChoices();
+                    if (recipient.CombatInputChannel != channel) return null;
                     term.SetFollowerPrompt(() => Loc.GetIn(lang, "ui.your_choice"));
                     using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds));
                     input = await channel.Reader.ReadAsync(deadline.Token);
                 }
                 finally
                 {
-                    term.SetFollowerPrompt(null);
                     if (recipient.CombatInputChannel == channel)
+                    {
+                        term.SetFollowerPrompt(null);
                         recipient.IsAwaitingCombatInput = false;
+                    }
                 }
             }
             else
@@ -11730,6 +11775,8 @@ public partial class CombatEngine
     /// </summary>
     private async Task PromptLootWinner(Item lootItem, Monster monster, Character winner, TerminalEmulator winnerTerm)
     {
+        if (DetachedFollower(winner)) return;
+        var originalChannel = winner.CombatInputChannel;
         string winnerLang = LanguageOf(winner);   // v1.2.2: the winner reads these on their own terminal
         if (!winner.IsGroupedPlayer) winnerTerm.FlushPendingInput();
 
@@ -11757,7 +11804,9 @@ public partial class CombatEngine
         string choice = "T";
         try
         {
-            if (await ReadLootChoice(winner, winnerTerm, winnerLang, ShowWinnerChoices, 30, allowLocal: true) is string answer)
+            string? answer = await ReadLootChoice(winner, originalChannel, winnerTerm, winnerLang, ShowWinnerChoices, 30, allowLocal: true);
+            if (DetachedFollower(winner) || winner.CombatInputChannel != originalChannel) return;
+            if (answer != null)
             {
                 choice = answer;
                 // Only accept valid choices; default to Take for invalid input
@@ -11895,7 +11944,7 @@ public partial class CombatEngine
             if (!teammate.IsAlive) continue;
 
             // Skip grouped players — they already had their chance in the pass-down chain
-            if (teammate.IsGroupedPlayer) continue;
+            if (teammate.IsGroupedPlayer || followerFights.ContainsKey(teammate)) continue;
 
             // Skip player echoes (issue #109). An echo is a read-only snapshot loaded from a
             // real character's save; gear equipped onto it during the run is never persisted,
@@ -12246,9 +12295,8 @@ public partial class CombatEngine
     {
         foreach (var otherPlayer in otherPlayers)
         {
-            if (!otherPlayer.IsAlive || otherPlayer.RemoteTerminal == null) continue;
-
-            var otherTerm = otherPlayer.RemoteTerminal;
+            if (!otherPlayer.IsAlive || otherPlayer.RemoteTerminal is not { } otherTerm || DetachedFollower(otherPlayer)) continue;
+            var originalChannel = otherPlayer.CombatInputChannel;
             string otherLang = LanguageOf(otherPlayer);   // v1.2.2: the lines on otherTerm are in their language
             string otherName = otherPlayer.DisplayName ?? otherPlayer.Name2 ?? Loc.GetIn(otherLang, "combat.unknown_name");
 
@@ -12324,7 +12372,7 @@ public partial class CombatEngine
             string otherChoice = "P";
             try
             {
-                if (await ReadLootChoice(otherPlayer, otherTerm, otherLang, ShowOtherChoices, 10) is string answer)
+                if (await ReadLootChoice(otherPlayer, originalChannel, otherTerm, otherLang, ShowOtherChoices, 10) is string answer)
                 {
                     otherChoice = answer;
                     bool valid = otherChoice == "T" || otherChoice == "P"
@@ -12336,7 +12384,7 @@ public partial class CombatEngine
                         otherChoice = "P";
                     }
                 }
-                else
+                else if (!DetachedFollower(otherPlayer) && otherPlayer.CombatInputChannel == originalChannel)
                 {
                     otherTerm.SetColor("yellow");
                     otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.timed_out_pass"));
@@ -12344,6 +12392,7 @@ public partial class CombatEngine
             }
             catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[OfferLootToOtherPlayers] Other player loot input failed: {ex.Message}"); otherChoice = "P"; }
 
+            if (DetachedFollower(otherPlayer) || otherPlayer.CombatInputChannel != originalChannel) continue;
             if (otherChoice == "E" && lootItem.IsIdentified && otherCanUse)
             {
                 var equipResult = ConvertLootItemToEquipment(lootItem);
@@ -15036,7 +15085,10 @@ public partial class CombatEngine
                         action.TargetIndex = qbAction.Value.target;
                         action.AbilityId = qbAction.Value.abilityId;
                         action.SpellIndex = qbAction.Value.spellIndex;
-                        action.AllyTargetIndex = qbAction.Value.allyTarget;
+                        // Bind the choice before the combat snapshot drops anyone who left during the menu.
+                        if (qbAction.Value.allyTarget is int slot && currentTeammates != null
+                            && slot >= 0 && slot < currentTeammates.Count)
+                            action.HealTargetOverride = currentTeammates[slot];
                         action.TargetAllMonsters = qbAction.Value.targetAll;
                         return (action, false);
                     }
@@ -15946,6 +15998,8 @@ public partial class CombatEngine
             }
 
             // Apply ability effects
+            PruneDetachedFollowers();
+            if (DetachedFollower(player)) return;
             await ApplyAbilityEffectsMultiMonster(player, target, monsters, abilityResult, result);
 
             // Bard passive: Bardic Inspiration — 15% chance to buff a random teammate after any ability
@@ -16394,6 +16448,12 @@ public partial class CombatEngine
                 }
             }
 
+            // A spent elixir defaults to the caster if the ally left during the prompt.
+            if (DetachedFollower(healTarget))
+            {
+                healTarget = player;
+                healedAlly = false;
+            }
             long actualHealing = Math.Min(abilityResult.Healing, healTarget.MaxHP - healTarget.HP);
             if (actualHealing > 0)
             {
@@ -18745,6 +18805,9 @@ public partial class CombatEngine
         bool casterOnly = SpellSystem.IsCasterOnly(player.Class, spellInfo);
         int? allyTargetIndex = casterOnly ? null : action.AllyTargetIndex;
         Character? healTargetOverride = casterOnly ? null : action.HealTargetOverride;
+        if (healTargetOverride == null && allyTargetIndex is int slot && currentTeammates != null
+            && slot >= 0 && slot < currentTeammates.Count)
+            healTargetOverride = currentTeammates[slot];
 
         // Check weapon requirement for spell casting
         if (!SpellSystem.HasRequiredSpellWeapon(player))
@@ -18788,6 +18851,10 @@ public partial class CombatEngine
         foreach (var row in SpellSystem.MessageRows(displayMsg)) terminal.WriteLine(row);   // v1.2.5: fits 79 columns
         await Pacing.Wait(GetCombatDelay(1000));
 
+        // A caster or target may leave during the spell animation.
+        PruneDetachedFollowers();
+        if (DetachedFollower(player)) return;
+
         // Only apply effects if spell succeeded (not fumbled/failed)
         if (!spellResult.Success)
         {
@@ -18809,11 +18876,8 @@ public partial class CombatEngine
             result.CombatLog.Add($"{player.DisplayName} casts {spellInfo.Name}.");
         }
         // Handle buff/heal spells - apply effects to caster or targeted ally
-        // AllyTargetIndex is a stable index into currentTeammates (not a filtered list)
         else if (spellInfo.SpellType == "Buff" || spellInfo.SpellType == "Heal")
         {
-            // v0.65.1: shared single-target apply helpers, used by BOTH the new group-follower
-            // override branch and the leader's existing AllyTargetIndex branch.
             void ApplyHealTo(Character tgt)
             {
                 // 1.3.2: Purify aimed at an ally cures that ally's poison and disease; 1.3.6 G6 (CP10): so does every
@@ -18842,13 +18906,11 @@ public partial class CombatEngine
                 result.CombatLog.Add($"{player.DisplayName} casts {spellInfo.Name} on {tgt.DisplayName}.");
             }
 
-            // v0.65.1: group-follower direct heal/buff target. Reaches the leader (who is NOT in
-            // currentTeammates) and self/any teammate. Highest precedence; only set on the
-            // follower path so the leader's own combat is unaffected.
+            // The chosen character stays the target even if another slot disappeared.
             if (healTargetOverride != null && !spellInfo.IsMultiTarget)
             {
                 var overrideTgt = healTargetOverride;
-                if (!overrideTgt.IsAlive || overrideTgt == player)
+                if (!overrideTgt.IsAlive || overrideTgt == player || DetachedFollower(overrideTgt))
                 {
                     // Dead target or self -> apply to caster (matches the dead-ally fallback).
                     ApplySpellEffectsAs(player, null, spellResult, SpellSlotSource(player, spellResult, spellInfo.Level), monsters: monsters);
@@ -18983,20 +19045,6 @@ public partial class CombatEngine
                 WardPartyFromHeal(player, spellResult, result);
 
                 result.CombatLog.Add($"{player.DisplayName} casts {spellInfo.Name} on the whole party.");
-            }
-            else if (allyTargetIndex.HasValue && currentTeammates != null
-                && allyTargetIndex.Value < currentTeammates.Count)
-            {
-                var allyTarget = currentTeammates[allyTargetIndex.Value];
-
-                if (!allyTarget.IsAlive)
-                {
-                    // Ally died between selection and execution — fall back to self
-                    ApplySpellEffectsAs(player, null, spellResult, SpellSlotSource(player, spellResult, spellInfo.Level), monsters: monsters);
-                    result.CombatLog.Add($"{player.DisplayName} casts {spellInfo.Name}.");
-                }
-                else if (spellInfo.SpellType == "Heal") ApplyHealTo(allyTarget);
-                else ApplyBuffTo(allyTarget); // Buff targeting ally
             }
             else
             {
@@ -19768,6 +19816,7 @@ public partial class CombatEngine
         }
 
         var targetAlly = livingTeammates[targetChoice - 1];
+        if (DetachedFollower(targetAlly)) return null;
 
         // Execute the aid
         if (selectedOption.type == "mana_potion")
@@ -19813,6 +19862,7 @@ public partial class CombatEngine
             terminal.SetColor("white");
             terminal.Write(Loc.Get("ui.choice"));
             var potionChoice = await terminal.GetInput("");
+            if (DetachedFollower(targetAlly)) return null;
 
             if (string.IsNullOrEmpty(potionChoice) || potionChoice.ToUpper() == "0")
             {
@@ -19903,6 +19953,7 @@ public partial class CombatEngine
             terminal.SetColor("white");
             terminal.Write(Loc.Get("ui.choice"));
             var potionChoice = await terminal.GetInput("");
+            if (DetachedFollower(targetAlly)) return null;
 
             if (string.IsNullOrEmpty(potionChoice) || potionChoice.ToUpper() == "0")
             {
@@ -22977,6 +23028,7 @@ public partial class CombatEngine
     /// </summary>
     private async Task HandleVictoryMultiMonster(CombatResult result, bool offerMonkEncounter)
     {
+        PruneDetachedFollowers();
         // 1.2.8: before any reward, loot screen or the victory autosave below
         RunVictoryPreSaveHook(result);
 
@@ -23256,6 +23308,7 @@ public partial class CombatEngine
 
         // v1.0.4: resolve this combat's split from the stored preference and the party present.
         // Combat never writes the preference back (see ResolveTeamXPShares).
+        PruneDetachedFollowers();
         var xpSharesMM = ResolveTeamXPShares(result.Player, result.Teammates);
 
         // Apply per-slot XP percentage distribution
@@ -23415,6 +23468,7 @@ public partial class CombatEngine
         AutoHealWithPotions(result.Player);
         AutoRestoreManaWithPotions(result.Player);
 
+        PruneDetachedFollowers();
         // Auto-heal grouped followers with their own potions
         if (result.Teammates != null)
         {
@@ -23888,6 +23942,7 @@ public partial class CombatEngine
 
         // v1.0.4: resolve this combat's split from the stored preference and the party present.
         // Combat never writes the preference back (see ResolveTeamXPShares).
+        PruneDetachedFollowers();
         var xpSharesPV = ResolveTeamXPShares(result.Player, result.Teammates);
 
         // Apply per-slot XP percentage distribution
@@ -24165,6 +24220,7 @@ public partial class CombatEngine
                 own.WriteLine(Loc.GetIn(ownLang, "mental.collapse_rescue"));
                 if (fee > 0) own.WriteLine(Loc.GetIn(ownLang, "mental.collapse_fee", fee.ToString("N0")));
             }
+            follower.FinishFollowerFight();
             follower.PendingMentalRescue = true;
             follower.IsAwaitingCombatInput = false;
             var session = string.IsNullOrEmpty(follower.GroupPlayerUsername) ? null : GroupSystem.GetSession(follower.GroupPlayerUsername);
@@ -32422,9 +32478,9 @@ public partial class CombatEngine
         !string.IsNullOrEmpty(nameOrKey) && Loc.Has(nameOrKey) ? Loc.Get(nameOrKey)
             : UsurperRemake.Data.OldGodsData.AbilityLabel(nameOrKey);   // v1.2.5: an Old God ability's English name through its key
 
-    private async Task ProcessBossAoE(Monster boss, Character player, CombatResult result)
+    private Task ProcessBossAoE(Monster boss, Character player, CombatResult result)
     {
-        if (BossContext == null) return;
+        if (BossContext == null) return Task.CompletedTask;
 
         int baseDamage = BossContext.AoEDamage > 0 ? BossContext.AoEDamage : (int)(boss.Strength * 2);
         string abilityName = !string.IsNullOrEmpty(BossContext.AoEAbilityName) ? BossAbilityLabel(BossContext.AoEAbilityName) : Loc.Get("combat.boss_aoe_default");
@@ -32498,7 +32554,7 @@ public partial class CombatEngine
             terminal.WriteLine($"  {Loc.Get("combat.no_tank_aoe")}");
         }
 
-        await Pacing.Wait(GetCombatDelay(500));
+        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -32759,6 +32815,7 @@ public partial class CombatEngine
     {
         if (BossContext == null) return;
 
+        PruneDetachedFollowers(); // phase dialogue may have paused for a departing follower
         // Track round
         BossContext.CombatRound = roundNumber;
 
@@ -32776,8 +32833,9 @@ public partial class CombatEngine
         }
 
         // 4. Boss AoE if frequency hit
-        if (BossContext.AoEFrequency > 0 && roundNumber > 1 &&
-            roundNumber % BossContext.AoEFrequency == 0)
+        bool areaAttack = BossContext.AoEFrequency > 0 && roundNumber > 1 &&
+            roundNumber % BossContext.AoEFrequency == 0;
+        if (areaAttack)
         {
             await ProcessBossAoE(bossMonster, player, result);
         }
@@ -32859,6 +32917,10 @@ public partial class CombatEngine
                 }
             }
         }
+
+        // Resolve lethal hits before the display pause so a quit cannot turn a dead follower into an NPC.
+        if (areaAttack) await Pacing.Wait(GetCombatDelay(500));
+        PruneDetachedFollowers();
 
         // 7. Phase immunity countdown
         if (bossMonster.PhaseImmunityRounds > 0)
@@ -33058,10 +33120,9 @@ public partial class CombatEngine
     {
         var remoteTerminal = teammate.RemoteTerminal;
         var channel = teammate.CombatInputChannel;
-        if (remoteTerminal == null || channel == null)
+        if (remoteTerminal == null || channel == null || DetachedFollower(teammate))
         {
-            // Fallback to AI if RemoteTerminal/channel was lost (disconnect)
-            await ProcessTeammateActionMultiMonster(teammate, monsters, result);
+            result.Teammates?.Remove(teammate);
             return;
         }
 
@@ -33185,7 +33246,7 @@ public partial class CombatEngine
                     (s.SpellType == "Heal" || s.SpellType == "Buff")
                     && teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate)))
             {
-                var healTargets = BuildFollowerHealTargets(teammate, leader);
+                var healTargets = _followerHealChoices = BuildFollowerHealTargets(teammate, leader);
                 terminal.SetColor("darkgray");
                 terminal.Write($" {Loc.Get("combat.follower_heal_targets_label")} ");
                 for (int ti = 0; ti < healTargets.Count; ti++)
@@ -33214,6 +33275,11 @@ public partial class CombatEngine
                     int left = Math.Max(0, seconds - (int)elapsed.Elapsed.TotalSeconds);
                     return Loc.GetIn(remoteLang, "combat.group_turn_prompt", left);
                 }
+                if (DetachedFollower(teammate) || teammate.CombatInputChannel != channel)
+                {
+                    result.Teammates?.Remove(teammate);
+                    return;
+                }
                 terminal.SetFollowerPrompt(Prompt);
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
@@ -33226,6 +33292,7 @@ public partial class CombatEngine
                     {
                         cts.Token.ThrowIfCancellationRequested();
                         input = await channel.Reader.ReadAsync(cts.Token);
+                        if (teammate.CombatInputChannel != channel) break;
                         if (!input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
                             || BossPotionWait(teammate) is not string wait) break;
                         terminal.WriteLine(wait, "yellow");
@@ -33239,19 +33306,33 @@ public partial class CombatEngine
                     terminal.WriteLine($"  {Loc.Get("combat.timed_out_auto")}");
                     input = "A";
                 }
+                catch (ChannelClosedException)
+                {
+                    result.Teammates?.Remove(teammate);
+                    return;
+                }
                 catch (Exception ex)
                 {
-                    // Channel closed (disconnect) — auto-attack
+                    // Unexpected input failure
                     DebugLogger.Instance.LogError("COMBAT", $"[ProcessGroupedPlayerTurn] Combat input channel error: {ex.Message}");
                     input = "A";
                 }
 
+                if (DetachedFollower(teammate) || teammate.CombatInputChannel != channel)
+                {
+                    result.Teammates?.Remove(teammate);
+                    return;
+                }
+                PruneDetachedFollowers();
                 action = ParseGroupCombatInput(input, teammate, leader, monsters, result);
             }
             finally
             {
-                terminal.SetFollowerPrompt(null);
-                teammate.IsAwaitingCombatInput = false;
+                if (teammate.CombatInputChannel == channel)
+                {
+                    terminal.SetFollowerPrompt(null);
+                    teammate.IsAwaitingCombatInput = false;
+                }
             }
 
             // A retreat or vanish ends participation in this fight only. The
@@ -33313,11 +33394,16 @@ public partial class CombatEngine
         }
         finally
         {
-            teammate.IsAwaitingCombatInput = false; // also close a menu interrupted during rendering
+            _followerHealChoices = null;
+            if (teammate.CombatInputChannel == channel)
+                teammate.IsAwaitingCombatInput = false; // also close a menu interrupted during rendering
             terminal = savedTerminal;
             currentPlayer = savedPlayer;
         }
     }
+
+    // Keep T# bound to the actual menu during a follower's turn, even if someone leaves.
+    private List<Character>? _followerHealChoices;
 
     /// <summary>
     /// v0.65.1: the ordered heal/buff target list a group FOLLOWER can reference with T#:
@@ -33348,7 +33434,7 @@ public partial class CombatEngine
         if (isHeal)
         {
             var injured = healTargets
-                .Where(t => t.IsAlive && t.HP < t.MaxHP)
+                .Where(t => t.IsAlive && !DetachedFollower(t) && t.HP < t.MaxHP)
                 .OrderBy(t => t.MaxHP > 0 ? (double)t.HP / t.MaxHP : 1.0)
                 .FirstOrDefault();
             return injured ?? healTargets.FirstOrDefault();
@@ -33429,7 +33515,7 @@ public partial class CombatEngine
                     {
                         // v0.65.1: heal/buff an ALLY via T# (T1=self, T2=leader, T3+=teammates).
                         // No/invalid T# -> most-injured (heal) or self (buff).
-                        var healTargets = BuildFollowerHealTargets(teammate, leader);
+                        var healTargets = _followerHealChoices ?? BuildFollowerHealTargets(teammate, leader);
                         if (SpellSystem.IsCasterOnly(teammate.Class, spell))
                             action.HealTargetOverride = teammate;   // 1.3.6 G6 (CP10): on the caster alone, whatever T# says
                         else if (targetNum >= 1 && targetNum <= healTargets.Count)
@@ -33783,6 +33869,7 @@ public partial class CombatEngine
     {
         if (result.Teammates == null) return;
 
+        PruneDetachedFollowers();
         var groupedPlayers = result.Teammates.Where(t => t.IsGroupedPlayer && t.IsAlive).ToList();
         if (groupedPlayers.Count == 0) return;
 
@@ -34643,10 +34730,7 @@ public class CombatAction
     // Ally targeting for heal spells
     public int? AllyTargetIndex { get; set; }     // Which teammate to heal (null = self)
 
-    // v0.65.1: group-FOLLOWER heal/buff direct target (self / leader / any teammate). Set ONLY
-    // by ParseGroupCombatInput and checked at highest precedence in ExecuteSpellMultiMonster.
-    // The leader is NOT in currentTeammates during a follower's turn, so an index can't reach
-    // them; a direct Character reference can, and is stable if HP changes between select and apply.
+    // The selected leader, self or teammate. Roster indices can change while a menu is open.
     public Character? HealTargetOverride { get; set; }
 
     // v1.1.15: a party heal chosen from the Heal Ally menu, cast as a CastSpell. It still counts

@@ -72,6 +72,12 @@ public class Character
     /// <summary>True if this character is a grouped player (has a RemoteTerminal assigned).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool IsGroupedPlayer => RemoteTerminal != null;
+    internal readonly object FollowerFightLock = new();
+    internal CombatEngine.FollowerFight? ActiveFollowerFight;
+    internal void FinishFollowerFight()
+    {
+        lock (FollowerFightLock) ActiveFollowerFight?.Finish();
+    }
     /// <summary>The player's username (for group XP/gold tracking).</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? GroupPlayerUsername { get; set; }

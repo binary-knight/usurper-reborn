@@ -23,6 +23,7 @@ public static class GroupFollowerDeath
     /// </summary>
     public static void Mark(global::Character follower, string killerName)
     {
+        follower.FinishFollowerFight();
         follower.PendingGroupDeath = string.IsNullOrWhiteSpace(killerName) ? "?" : killerName;
         follower.IsAwaitingCombatInput = false;
         if (string.IsNullOrEmpty(follower.GroupPlayerUsername)) return;

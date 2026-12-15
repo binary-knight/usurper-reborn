@@ -19577,7 +19577,9 @@ public class DungeonLocation : BaseLocation
                 {
                     try
                     {
-                        await player.CombatInputChannel.Writer.WriteAsync(trimmed);
+                        // One reply per prompt. A second buffered reply must not block
+                        // the follower loop when the leader ends the fight or run.
+                        player.CombatInputChannel.Writer.TryWrite(trimmed);
                     }
                     catch (Exception ex) { DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Combat input channel write failed: {ex.Message}"); }
                     continue;
@@ -20225,12 +20227,18 @@ public class DungeonLocation : BaseLocation
             }
         }
 
-        // Clear group follower state
-        player.RemoteTerminal = null;
-        player.CombatInputChannel?.Writer.TryComplete();
+        // End this visit before waking any outstanding combat or loot read.
+        var channel = player.CombatInputChannel;
+        lock (player.FollowerFightLock)
+        {
+            player.FinishFollowerFight();
+            player.RemoteTerminal = null;
+        }
         player.GroupPlayerUsername = null;
         player.CombatInputChannel = null;
         player.IsAwaitingCombatInput = false;
+        term.SetFollowerPrompt(null);
+        channel?.Writer.TryComplete();
         mySession.IsGroupFollower = false;
         mySession.GroupLeaderSession = null;
 
