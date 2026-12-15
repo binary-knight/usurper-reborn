@@ -16873,8 +16873,7 @@ public class DungeonLocation : BaseLocation
             player.Statistics.RecordSecretFound();
 
             // v1.1.15: every grouped player who fought and is standing at the end gets the chamber
-            // cleared in their own floor state and the victory reward once (the boss monster pays
-            // nothing on the kill)
+            // spent in their own floor state and the separate victory reward once.
             foreach (var mate in groupedAtStart.Where(m => m != null && m.IsAlive && !ReferenceEquals(m, player)))
                 RewardSecretBossParticipant(mate, bossType, room.Id);
 
@@ -16916,10 +16915,20 @@ public class DungeonLocation : BaseLocation
         long xp = TeamHQBonus.ApplyXP(mate, boss.RewardXP);
         mate.Experience += xp;
         mate.Gold += boss.RewardGold;
-        if (mate.AutoLevelUp)
-            LevelMasterLocation.CheckAutoLevelUp(mate);
+        int levels = mate.AutoLevelUp ? LevelMasterLocation.CheckAutoLevelUp(mate) : 0;
 
-        session?.EnqueueMessage(UsurperRemake.UI.UIHelper.AnsiRows("\u001b[1;33m", $"  {Loc.Get("secretboss.group_share", MonsterNames.Display(boss.Name), xp, boss.RewardGold)}"));   // v1.2.5: wrapped at 79
+        if (session == null) return;
+        using var language = Loc.RenderLanguage(session.Context?.Language);
+        var notice = new List<string>();
+        foreach (string line in boss.WitnessFarewell())
+            notice.Add(UIHelper.AnsiRows("\u001b[36m", $"  {line}"));
+        notice.Add(UIHelper.AnsiRows("\u001b[1;33m", $"  {Loc.Get("secretboss.group_share", MonsterNames.Display(boss.Name), xp, boss.RewardGold)}"));
+        if (levels > 0)
+        {
+            notice.Add(UIHelper.AnsiRows("\u001b[1;35m", $"  {Loc.Get("combat.group_level_up", mate.Level)}"));
+            notice.Add(UIHelper.AnsiRows("\u001b[35m", $"  {Loc.Get("combat.group_levelup_restored")}"));
+        }
+        session.EnqueueMessage(string.Join("\n", notice));
     }
 
     /// <summary>

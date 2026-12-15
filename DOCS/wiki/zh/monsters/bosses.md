@@ -1,7 +1,7 @@
 ---
 title: 首领资料
 path: /wiki/zh/monsters/bosses/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Data/WorldBossData.cs, Scripts/Systems/SpellSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Data/SecretBosses.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Core/Monster.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MiracleSystem.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -60,7 +60,11 @@ history: 1.2.4 | 在组队战斗中，秘密首领的战吼会以每位玩家自
 :::spoiler 剧透：秘密首领
 四个秘密首领分别在 25、50、75 和 99 层的秘密金库中等待。秘密首领会以其基础等级和你的等级 + 5 中较高者进行战斗。它的 HP 为列出的基础 HP + 每级 100，其力量和拳力各为列出的攻击 + 每级 2，其防御为列出的防御 + 每级 1。它列出的其他数值（魔法威力、速度、暴击几率和技能）在战斗中不使用：它只进行普通攻击。
 
-50 层的首领首先会问你一个问题。正确答案是第四个；任何其他答案都会让它的攻击在那场战斗中乘以 1.5。击杀本身不支付任何东西；获胜会支付该首领的奖励：25 层为 10,000 点经验和 5,000 枚金币，50 层为 25,000 点经验和 12,000 枚金币，75 层为 50,000 点经验和 25,000 枚金币，99 层为 100,000 点经验且没有金币。与你并肩作战的组队玩家也会得到相同的奖励。只有获胜才会消耗这次遭遇：逃跑或失败后你可以再次尝试。
+50 层的首领会在战前提问。第四个答案正确。选其他答案会让首领的攻击力变为 1.5 倍，仅限本场战斗。
+
+战斗结算时可能会获得少量经验和掉落物品。秘密首领的胜利奖励会另行发放。基础奖励为 25 层 10,000 点经验和 5,000 枚金币，50 层 25,000 点经验和 12,000 枚金币，75 层 50,000 点经验和 25,000 枚金币，99 层 100,000 点经验且没有金币。队伍训练可提高每位玩家获得的经验。
+
+参战并存活的队员会听到首领临别时的话，并获得胜利奖励。队长会看到自己的幻象，收集碎片，或认出已经收集过的碎片。胜利后，所有生还者都算完成了这次首领遭遇，房间里可能还有其他怪物。逃跑或战败后可以再次尝试。
 :::
 
 :::spoiler 剧透：旧神战

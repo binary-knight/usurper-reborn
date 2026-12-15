@@ -61,7 +61,11 @@ The disclosures contain names, base stats and phase definitions that can spoil d
 :::spoiler Spoiler: secret bosses
 Four secret bosses wait in a secret vault on floors 25, 50, 75 and 99. A secret boss fights at the higher of its base level and your level + 5. Its HP is its listed base HP + 100 per level, its Strength and its punch are each its listed attack + 2 per level, and its Defense is its listed defense + 1 per level. Its other listed values (magic power, speed, critical chance and abilities) are not used in the fight: it makes normal attacks.
 
-The floor 50 boss asks you a question first. The right answer is the fourth; any other answer multiplies its attack by 1.5 for that fight only. The kill itself pays nothing; a win pays the boss's reward: 10,000 experience and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 experience and no gold on floor 99. Grouped players who fought with you are paid the same. Only a win spends the encounter: after a flight or a loss you can try again.
+The floor 50 boss asks a question before the fight. The fourth answer is correct. Any other answer multiplies its attack by 1.5 for that fight only.
+
+The combat screen can show a small XP award and a drop. The secret boss reward comes separately. Its base amounts are 10,000 XP and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 XP and no gold on floor 99. Team training can increase each player's XP.
+
+Group members who joined the fight and survive hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. After a flight or loss you can try again.
 :::
 
 :::spoiler Spoiler: Old God fights

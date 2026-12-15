@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using UsurperRemake.Systems;
 using UsurperRemake.Utils;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Data
 {
@@ -37,6 +38,8 @@ namespace UsurperRemake.Data
             {
                 Type = SecretBossType.TheFirstWave,
                 LocKey = "first_wave",
+                FragmentLine = 11,
+                WitnessLines = new[] { 0, 2 },
                 Name = "The First Wave",
                 Title = "Primordial Separation",
                 FloorLevel = 25,
@@ -115,6 +118,8 @@ namespace UsurperRemake.Data
             {
                 Type = SecretBossType.TheForgottenEighth,
                 LocKey = "forgotten_eighth",
+                FragmentLine = 14,
+                WitnessLines = new[] { 0, 2, 3, 5, 7, 8, 9 },
                 Name = "The Forgotten Eighth",
                 Title = "Erased from Existence",
                 FloorLevel = 50,
@@ -204,6 +209,8 @@ namespace UsurperRemake.Data
             {
                 Type = SecretBossType.EchoOfSelf,
                 LocKey = "echo_of_self",
+                FragmentLine = 20,
+                WitnessLines = new[] { 3, 4, 18 },
                 Name = "Echo of Self",
                 Title = "The Life Before",
                 FloorLevel = 75,
@@ -301,6 +308,8 @@ namespace UsurperRemake.Data
             {
                 Type = SecretBossType.TheOceanSpeaks,
                 LocKey = "ocean_speaks",
+                FragmentLine = 20,
+                WitnessLines = new[] { 1, 15, 16, 17, 18 },
                 Name = "The Ocean Speaks",
                 Title = "The Source of All",
                 FloorLevel = 99,
@@ -474,7 +483,7 @@ namespace UsurperRemake.Data
             terminal.WriteLine("╚══════════════════════════════════════════════════════════════════╝", "bright_yellow");
             terminal.WriteLine("");
 
-            foreach (var line in boss.LocVictory())
+            foreach (var line in boss.VictoryFor(OceanPhilosophySystem.Instance.CollectedFragments))
             {
                 if (string.IsNullOrEmpty(line))
                 {
@@ -482,11 +491,11 @@ namespace UsurperRemake.Data
                 }
                 else if (line.StartsWith("("))
                 {
-                    terminal.WriteLine(line, "bright_cyan");
+                    UIHelper.WriteRow(terminal, line, "bright_cyan");
                 }
                 else
                 {
-                    terminal.WriteLine(line, "white");
+                    UIHelper.WriteRow(terminal, line, "white");
                 }
                 await Pacing.Wait(150);
             }
@@ -626,8 +635,8 @@ namespace UsurperRemake.Data
                 Defence = boss.Stats.Defense + effectiveLevel,          // Defence (Pascal spelling)
                 Punch = attack + (effectiveLevel * 2),       // Punch used in combat
                 MagicLevel = (byte)Math.Min(255, boss.Stats.MagicPower / 10),
-                // v1.1.15: the kill pays nothing of its own; HandleVictory (leader) and
-                // DungeonLocation.FinishSecretBoss (grouped players) pay RewardXP and RewardGold once
+                // The regular combat XP minimum and drop still apply. HandleVictory
+                // and FinishSecretBoss pay the separate victory reward to each survivor.
                 Gold = 0,
                 Experience = 0,
                 IsBoss = true,
@@ -686,6 +695,27 @@ namespace UsurperRemake.Data
         public string LocTitle() => LocScalar("title", Title);
         public string[] LocPreDialogue() => LocArr("predialogue", DialogueBeforeFight);
         public string[] LocVictory() => LocArr("victory", VictoryText);
+
+        // Victory indices refer to the same rows in every language. Share the words
+        // heard in the chamber, keeping personal visions and unlocks on the owner's screen.
+        internal int[] WitnessLines { get; init; } = Array.Empty<int>();
+        internal int FragmentLine { get; init; } = -1;
+
+        internal IEnumerable<string> WitnessFarewell()
+        {
+            var lines = LocVictory();
+            foreach (int index in WitnessLines)
+                yield return lines[index];
+        }
+
+        internal string[] VictoryFor(ISet<WaveFragment> known)
+        {
+            var lines = LocVictory();
+            if (GrantsFragment is WaveFragment fragment && known.Contains(fragment) && FragmentLine >= 0)
+                lines[FragmentLine] = Loc.Get("secretboss.fragment_recalled", AwakeningScreens.FragmentTitle(fragment));
+            return lines;
+        }
+
         public string[] LocChoiceOptions() => LocArr("choice", ChoiceOptions);
 
         public SecretBossStats Stats { get; set; } = new();
