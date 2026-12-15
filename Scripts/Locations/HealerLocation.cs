@@ -1362,7 +1362,12 @@ public class HealerLocation : BaseLocation
 
         if (!MentalSystem.NeedsTherapy(player))
         {
-            terminal.WriteLine(Loc.Get("healer.therapy_nothing", player.Name2, Manager), "cyan");
+            var grief = GriefSystem.Instance.GetActiveGriefDetails();
+            string line = grief.Count == 0 ? Loc.Get("healer.therapy_nothing", player.Name2, Manager)
+                : grief.Count == 1 && !string.IsNullOrWhiteSpace(grief[0].name)
+                    ? Loc.Get("healer.tales_missing", Manager, grief[0].name)
+                    : Loc.Get("healer.tales_listen", Manager);
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, line, "cyan");
             await terminal.PressAnyKey();
             return;
         }

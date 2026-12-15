@@ -2943,7 +2943,8 @@ public class InnLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("inn.companion_shares_story", companion.Name));
                 terminal.WriteLine("");
                 terminal.SetColor("white");
-                UIHelper.WriteWrapped(terminal, $"\"{companion.LocDialogueHint(1)}\"");   // v1.2.5: fits 79 columns
+                string story = companion.Id == CompanionId.Vex ? Loc.Get("inn.tales_vex_apple") : companion.LocDialogueHint(1);
+                UIHelper.WriteWrapped(terminal, $"\"{story}\"");
                 if (!string.IsNullOrEmpty(companion.PersonalQuestDescription))
                 {
                     terminal.WriteLine("");
@@ -3355,6 +3356,14 @@ public class InnLocation : BaseLocation
 
         bool sr = GameConfig.ScreenReaderMode;
 
+        bool sitWithMira = companion.Id == CompanionId.Mira;
+        if (sitWithMira)
+            terminal.WriteLine($"  {(sr ? "S." : "[S]")} {Loc.Get("inn.tales_mira_sit")}", "cyan");
+
+        bool shareDream = sitWithMira && DreamSystem.Instance?.ExperiencedDreams.Contains("dream_with_mira") == true;
+        if (shareDream)
+            terminal.WriteLine($"  {(sr ? "D." : "[D]")} {Loc.Get("inn.tales_mira_dream")}", "cyan");
+
         // Show personal quest option if available
         if (!companion.PersonalQuestStarted && companion.LoyaltyLevel >= 50)
         {
@@ -3421,6 +3430,13 @@ public class InnLocation : BaseLocation
 
         switch (choice.ToUpper())
         {
+            case "D" when shareDream:
+            case "S" when sitWithMira:
+                terminal.WriteLine("");
+                UIHelper.WriteRow(terminal, choice.Equals("D", StringComparison.OrdinalIgnoreCase)
+                    ? Loc.Get("inn.tales_mira_bandage") : MiraAtTheTable(companion), "cyan");
+                await terminal.PressAnyKey();
+                break;
             case "Q":
                 await HandlePersonalQuestInteraction(companion);
                 break;
@@ -3441,6 +3457,15 @@ public class InnLocation : BaseLocation
                 await ManageCompanionAbilities(companion);
                 break;
         }
+    }
+
+    private static string MiraAtTheTable(Companion mira)
+    {
+        // The memorial survives after grief ends. A buckler by itself has no known owner.
+        if (mira.History.Any(e => e.Description == "cbeat.mira1.c3") &&
+            CompanionSystem.Instance.GetFallenCompanions().Any(f => f.Companion.Id == CompanionId.Aldric && f.Companion.IsDead))
+            return Loc.Get("inn.tales_mira_empty_chair");
+        return Loc.Get("inn.tales_mira_quiet");
     }
 
     /// <summary>
@@ -3468,7 +3493,8 @@ public class InnLocation : BaseLocation
             {
                 CompanionId.Lyris => Loc.Get("inn.companion_mid_lyris"),
                 CompanionId.Aldric => Loc.Get("inn.companion_mid_aldric"),
-                CompanionId.Mira => Loc.Get("inn.companion_mid_mira"),
+                CompanionId.Mira => companion.History.Any(e => e.Description == "cbeat.mira1.c1")
+                    ? Loc.Get("inn.tales_mira_hands") : Loc.Get("inn.companion_mid_mira"),
                 CompanionId.Vex => Loc.Get("inn.companion_mid_vex"),
                 CompanionId.Melodia => Loc.Get("inn.companion_mid_melodia"),
                 _ => Loc.Get("inn.companion_mid_default")

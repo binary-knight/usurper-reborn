@@ -104,6 +104,8 @@ A personal quest can start at loyalty 50, so a new companion can start it at onc
 
 ### Companion story scenes
 
+At the Inn, press P, select Mira and press S to sit with her. After a dream about Mira, press D to tell her about it. Both options are free and leave loyalty unchanged.
+
 Before the quest, each companion has two story scenes, in order, on any floor at or below a minimum: Aldric 10 then 30, Lyris 15 then 45, Mira 20 then 32, Melodia 20 then 38, Vex 25 then 45. Each new room has a 12 percent chance per active companion, with one scene per companion per dungeon visit and none on an Old God's floor. A room that plays a story scene plays no quest scene. Story scenes stop once the companion's quest is complete.
 
 After you accept a personal quest, `/journal` shows its objective. At the Inn, press P, select a companion and press H to see the ten most recent entries and current loyalty. Your save keeps up to 100 events per companion. Older saves may show only a scene title. Events missing from a previous save cannot be recovered.

@@ -843,7 +843,7 @@ namespace UsurperRemake.Systems
             var disguise = validDisguises.First().Key;
             var disguiseData = Disguises[disguise];
 
-            return new StrangerEncounter
+            var encounter = new StrangerEncounter
             {
                 Disguise = disguise,
                 DisguiseData = disguiseData,
@@ -876,6 +876,48 @@ namespace UsurperRemake.Systems
                     ReceptivityChange = r.ReceptivityChange
                 }).ToList()
             };
+            AddRememberedReplies(encounter, player);
+            return encounter;
+        }
+
+        // Modify only the rendered options for this character, never the shared dialogue pool.
+        private static void AddRememberedReplies(StrangerEncounter encounter, Character player)
+        {
+            var options = encounter.ResponseOptions;
+            if (options == null) return;
+            if (encounter.ContextualDialogueId == "ctx_mid_wave" && encounter.Disguise == StrangerDisguise.OldBeggar)
+            {
+                var companions = CompanionSystem.Instance;
+                if (companions.IsCompanionActive(CompanionId.Melodia) &&
+                    companions.GetCompanion(CompanionId.Melodia)?.History.Any(e => e.Description == "cbeat.melodia1.c1") == true &&
+                    options.FirstOrDefault(o => o.Key == "1") is { } wave)
+                    wave.StrangerReply = [.. wave.StrangerReply, Loc.Get("stranger.tales_watch")];
+                return;
+            }
+            if (encounter.ContextualDialogueId != "ctx_mid_sleep") return;
+            string question, reply;
+            if (encounter.Disguise == StrangerDisguise.WoundedKnight &&
+                DreamSystem.Instance?.ExperiencedDreams.Contains("dream_maelketh_before") == true)
+            {
+                question = Loc.Get("stranger.tales_swords");
+                reply = Loc.Get("stranger.tales_kneeling");
+            }
+            else if (encounter.Disguise == StrangerDisguise.OldBeggar && player.PlaythroughDeaths > 0 &&
+                CompanionSystem.Instance.GetFallenCompanions().Where(f => f.Companion.IsDead)
+                    .OrderByDescending(f => f.Death.DeathDay).FirstOrDefault().Companion is { } fallen)
+            {
+                question = Loc.Get("stranger.tales_returned", fallen.Name);
+                reply = Loc.Get("stranger.tales_name", fallen.Name);
+            }
+            else return;
+
+            // Another way to answer thoughtfully. Leave the joke and the silent exit intact.
+            var reflective = options.First(o => o.ResponseType == StrangerResponseType.Reflective);
+            options.Insert(options.Count - 1, new StrangerResponseOption
+            {
+                Key = "3", Text = question, StrangerReply = [reply],
+                ResponseType = reflective.ResponseType, ReceptivityChange = reflective.ReceptivityChange
+            });
         }
 
         /// <summary>

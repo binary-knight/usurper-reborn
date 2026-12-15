@@ -779,6 +779,17 @@ namespace UsurperRemake.Systems
             };
             if (string.IsNullOrEmpty(stageKey)) return null;
             int idx = random.Next(5);
+            if (grief.CurrentStage == GriefStage.Denial)
+            {
+                if (idx == 3 && !grief.IsNpcGrief && grief.CompanionId == CompanionId.Aldric)
+                    return Loc.Get("grief.tales_shield", name);
+                if (idx == 0)
+                {
+                    // Alternate during this spell of grief, independently for each loss.
+                    grief.ReachedForShadow = !grief.ReachedForShadow;
+                    if (!grief.ReachedForShadow) return Loc.Get("grief.tales_shadow_again", name);
+                }
+            }
             return Loc.Get($"grief.flashback_{stageKey}_{idx}", name);
         }
 
@@ -956,6 +967,7 @@ namespace UsurperRemake.Systems
         public int GriefStartDay { get; set; }
         public int ResurrectionAttempts { get; set; }
         public bool IsComplete { get; set; }
+        internal bool ReachedForShadow { get; set; }
         public bool IsNpcGrief => !string.IsNullOrEmpty(NpcId);
     }
 

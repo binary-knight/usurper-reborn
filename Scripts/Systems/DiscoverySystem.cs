@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Systems
 {
@@ -74,7 +75,7 @@ namespace UsurperRemake.Systems
             terminal.WriteLine("");
             terminal.SetColor("cyan");
             foreach (var line in ResolveArray(def.Id, "intro", o.Intro))
-                terminal.WriteLine("  " + line);
+                UIHelper.WriteRow(terminal, "  " + line);
             terminal.WriteLine("");
 
             switch (o.Kind)
@@ -164,15 +165,19 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "test.success", o.SuccessLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.SuccessEffects, player, floor, terminal, outcome, teammates);
             }
             else
             {
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "test.fail", o.FailLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
+                if (def.Id == "cav_singing_crystal" && player.IsAlive &&
+                    teammates?.Any(t => t.IsCompanion && t.CompanionId == CompanionId.Melodia && t.IsAlive) == true &&
+                    CompanionSystem.Instance.GetCompanion(CompanionId.Melodia) is { IsDead: false, PersonalQuestBeat: >= 1 })
+                    UIHelper.WriteRow(terminal, Loc.Get("discovery.tales_crystal"), "cyan");
                 outcome.Success = false;
             }
         }

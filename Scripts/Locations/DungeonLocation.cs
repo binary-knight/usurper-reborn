@@ -7491,6 +7491,21 @@ public class DungeonLocation : BaseLocation
         RequestRedisplay();
     }
 
+    private bool sawMelodiaAtCamp;
+
+    // The necklace may have come from any drop. The reflection needs only the worn amulet.
+    internal string? MelodiaAtCamp(IEnumerable<Character> party)
+    {
+        static bool Warding(Equipment? item) => item is { IsIdentified: true } &&
+            (item.Family == "Amulet of Warding" || item.Name == "Amulet of Warding");
+
+        if (sawMelodiaAtCamp || !party.Any(m => m is { IsCompanion: true, CompanionId: CompanionId.Melodia, IsAlive: true } &&
+            (Warding(m.GetEquipment(EquipmentSlot.Neck)) || Warding(m.GetEquipment(EquipmentSlot.Neck2)))))
+            return null;
+        sawMelodiaAtCamp = true;
+        return Loc.Get("dungeon.tales_camp_light");
+    }
+
     /// <summary>
     /// Rest in a cleared room (once per floor)
     /// </summary>
@@ -7552,6 +7567,8 @@ public class DungeonLocation : BaseLocation
                     }
                 }
             }
+            if (MelodiaAtCamp(teamSnap) is string light)
+                UIHelper.WriteRow(terminal, light, "cyan");
         }
 
         if (restEfficiency < 1.0f)
@@ -17338,7 +17355,7 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("white");
         for (int i = 0; i < def.IntroLines; i++)
         {
-            terminal.WriteLine($"  {Loc.Get($"{k}.i{i}")}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.i{i}")}");
             await Pacing.Wait(600);
         }
 
@@ -17347,7 +17364,7 @@ public class DungeonLocation : BaseLocation
             string fightName = Loc.Get($"{k}.fight");
             terminal.WriteLine("");
             terminal.SetColor("red");
-            terminal.WriteLine($"  {Loc.Get("cbeat.fight_approaches", fightName)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("cbeat.fight_approaches", fightName)}");
             terminal.SetColor("white");
             await terminal.PressAnyKey();
 
@@ -17370,7 +17387,7 @@ public class DungeonLocation : BaseLocation
             // resolved -- swap in the past-tense variant for that one line.
             if (companion.Id == UsurperRemake.Systems.CompanionId.Mira && beat == 2 && i == 4 && IsVelouraResolved())
                 lineKey = $"{k}.p4_alt";
-            terminal.WriteLine($"  {Loc.Get(lineKey)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(lineKey)}");
             await Pacing.Wait(600);
         }
 
@@ -17379,7 +17396,7 @@ public class DungeonLocation : BaseLocation
         for (int c = 1; c <= 3; c++)
         {
             terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"  [{c}] {Loc.Get($"{k}.c{c}")}");
+            UIHelper.WriteRow(terminal, $"  [{c}] {Loc.Get($"{k}.c{c}")}");
         }
         terminal.SetColor("white");
         terminal.WriteLine("");
@@ -17388,16 +17405,19 @@ public class DungeonLocation : BaseLocation
 
         terminal.WriteLine("");
         terminal.SetColor("cyan");
-        terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}a")}");
-        await Pacing.Wait(600);
-        terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}b")}");
+        string lines = companion.Id == CompanionId.Melodia && beat == 1 && choice == 1 ? "abcdef" : "ab";
+        foreach (char line in lines)
+        {
+            if (line != 'a') await Pacing.Wait(600);
+            UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.r{choice}{line}")}");
+        }
         terminal.WriteLine("");
 
         RecordChainChoice(companion, beat, choice);
         ApplyChainBeatReward(player, companion, beat);
 
         terminal.SetColor("bright_green");
-        terminal.WriteLine($"  {Loc.Get($"{k}.reward")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.reward")}");
         terminal.SetColor("white");
 
         companion.PersonalQuestBeat = beat;

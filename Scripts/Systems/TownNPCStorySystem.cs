@@ -317,7 +317,10 @@ namespace UsurperRemake.Systems
                         Dialogue = new[] {
                             "You're getting deep into the dungeon. I can smell it on you.",
                             "I made it to floor 70 once. There's... someone there. A woman. Maybe a goddess.",
-                            "She offered me a deal. I don't remember what I answered. Just waking up... changed."
+                            "She offered me a deal. I don't remember what I answered.",
+                            "*sets down the blade* When I woke up, I had one arm.",
+                            "First thing I thought was, I can still hold a sword.",
+                            "You'd think I'd have screamed."
                         }
                     },
                     new NPCStoryStage

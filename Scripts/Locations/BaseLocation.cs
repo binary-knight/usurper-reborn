@@ -1220,7 +1220,7 @@ public abstract class BaseLocation
                 foreach (var replyLine in selectedOpt.StrangerReply)
                 {
                     terminal.SetColor("magenta");
-                    terminal.WriteLine($"  {replyLine}");
+                    UIHelper.WriteRow(terminal, $"  {replyLine}");
                     await Pacing.Wait(800);
                 }
                 terminal.WriteLine("");
@@ -1415,7 +1415,7 @@ public abstract class BaseLocation
         terminal.SetColor("white");
         foreach (var line in TownNPCStorySystem.GetLocalizedDialogue(npcKey, stage))
         {
-            terminal.WriteLine($"  {line}");
+            UIHelper.WriteRow(terminal, $"  {line}");
             await Pacing.Wait(1500);
         }
         terminal.WriteLine("");

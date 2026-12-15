@@ -8230,7 +8230,7 @@ public partial class CombatEngine
             {
                 terminal.WriteLine("");
                 terminal.SetColor("dark_magenta");
-                terminal.WriteLine($"  {flashback}");
+                UIHelper.WriteRow(terminal, $"  {flashback}");
                 await Pacing.Wait(GetCombatDelay(2000));
             }
         }
@@ -23281,7 +23281,7 @@ public partial class CombatEngine
             {
                 terminal.WriteLine("");
                 terminal.SetColor("dark_magenta");
-                terminal.WriteLine($"  {flashback}");
+                UIHelper.WriteRow(terminal, $"  {flashback}");
                 await Pacing.Wait(GetCombatDelay(2000));
             }
         }
