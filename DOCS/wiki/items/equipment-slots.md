@@ -73,7 +73,7 @@ There are two weapon slots, Main Hand and Off Hand. Each weapon is one-handed, t
 
 The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces.
 
-With timed party loot, trying to take an item with a full pack passes it along. If you already won the roll and cannot carry the item, it drops. Unequip All stops when the pack fills.
+With timed party loot, trying to take an item with a full pack passes it along. Unequip All stops when the pack fills.
 
 ## Rings
 

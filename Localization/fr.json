@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** BUTIN ÉPIQUE! **",
   "combat.loot_displaced_to_player": "{0} de {1} a été déplacé dans votre inventaire.",
   "combat.loot_equip_failed": "Impossible d’équiper : {0}",
-  "combat.loot_equip_failed_inventory": "Impossible d’équiper : {0}. Ajouté à l’inventaire.",
+  "combat.loot_equip_failed_inventory": "Vous rangez l'objet dans votre sac au lieu de l'équiper. {0}",
   "combat.loot_change_character_option": "(</>) Changer de personnage",
   "combat.loot_equip_option": "(E)quiper immédiatement",
   "combat.loot_equip_on_companion_option": "(E)quiper à {0}",

@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** EPIKUS ZSÁKMÁNY! **",
   "combat.loot_displaced_to_player": "{0} tőle: {1} a hátizsákodba került.",
   "combat.loot_equip_failed": "Nem sikerült felszerelni: {0}",
-  "combat.loot_equip_failed_inventory": "Nem sikerült felszerelni: {0}. A hátizsákba rakod.",
+  "combat.loot_equip_failed_inventory": "A tárgyat felszerelés helyett a hátizsákodba raktad. {0}",
   "combat.loot_change_character_option": "(</>) Karakter módosítása",
   "combat.loot_equip_option": "(E) Felszerelés azonnal",
   "combat.loot_equip_on_companion_option": "(E) Felszerelés {0} számára",

@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** BOTTINO EPICO! **",
   "combat.loot_displaced_to_player": "{0} da {1} è stato spostato nel tuo inventario.",
   "combat.loot_equip_failed": "Impossibile equipaggiare: {0}",
-  "combat.loot_equip_failed_inventory": "Impossibile equipaggiare: {0}. Aggiunto all'inventario.",
+  "combat.loot_equip_failed_inventory": "Riponi l'oggetto nello zaino invece di equipaggiarlo. {0}",
   "combat.loot_change_character_option": "(</>) Cambia personaggio",
   "combat.loot_equip_option": "(E)quipaggia subito",
   "combat.loot_equip_on_companion_option": "(E)quipaggia a {0}",

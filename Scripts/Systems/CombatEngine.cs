@@ -11100,6 +11100,10 @@ public partial class CombatEngine
 
     private static void ShowOfferStats(TerminalEmulator term, Item lootItem, LocalizedLines? broadcast = null)
     {
+        // The first offer carries the warning in its broadcast. A later recipient
+        // sees a fresh comparison without that broadcast.
+        if (broadcast == null && lootItem.IsIdentified && lootItem.IsCursed)
+            UIHelper.WriteRow(term, Loc.Get("combat.loot_cursed_warning"), "red");
         var offered = ConvertLootItemToEquipment(lootItem);
         void Power(string key, int value)
         {
@@ -11433,7 +11437,7 @@ public partial class CombatEngine
                     {
                         player.Inventory.Add(lootItem);
                         followerTerm.SetColor("yellow");
-                        followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
+                        UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         ReportChoice("combat.loot_teammate_takes");
                     }
@@ -11508,6 +11512,7 @@ public partial class CombatEngine
         string lang, Action showChoices, int seconds, bool allowLocal = false)
     {
         if (DetachedFollower(recipient) || recipient.CombatInputChannel != channel) return null;
+        bool prompted = false;
         string input;
         try
         {
@@ -11520,6 +11525,7 @@ public partial class CombatEngine
                     showChoices();
                     if (recipient.CombatInputChannel != channel) return null;
                     term.SetFollowerPrompt(() => Loc.GetIn(lang, "ui.your_choice"));
+                    prompted = true;
                     using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds));
                     input = await channel.Reader.ReadAsync(deadline.Token);
                 }
@@ -11539,12 +11545,19 @@ public partial class CombatEngine
                 if (!allowLocal || recipient.IsGroupedPlayer || recipient.GroupPlayerUsername != null) return null;
                 showChoices();
                 term.Write(Loc.GetIn(lang, "ui.your_choice"));
+                prompted = true;
                 input = await term.GetKeyInput().WaitAsync(TimeSpan.FromSeconds(seconds));
             }
         }
         catch (OperationCanceledException) { return null; }
         catch (ChannelClosedException) { return null; }
         catch (TimeoutException) { return null; }
+        finally
+        {
+            // An asynchronous reply can arrive without a line ending on this terminal.
+            if (prompted && !DetachedFollower(recipient) && recipient.CombatInputChannel == channel && term.Column > 0)
+                term.WriteLine("");
+        }
         string choice = input.Trim().ToUpperInvariant();
         return choice == "L" ? "P" : choice;
     }
@@ -11557,6 +11570,9 @@ public partial class CombatEngine
     {
         if (DetachedFollower(winner)) return;
         var originalChannel = winner.CombatInputChannel;
+        if (winner.IsGroupedPlayer && originalChannel == null) return;
+        bool LeftOffer() => DetachedFollower(winner) || winner.CombatInputChannel != originalChannel
+            || originalChannel?.Reader.Completion.IsCompleted == true;
         string winnerLang = LanguageOf(winner);   // v1.2.2: the winner reads these on their own terminal
         if (!winner.IsGroupedPlayer) winnerTerm.FlushPendingInput();
 
@@ -11572,11 +11588,15 @@ public partial class CombatEngine
                 ShowEquipmentComparison(winnerTerm, lootItem, winner);
             }
         }
+        var (eligible, reason) = lootItem.IsIdentified
+            ? InLanguage(winnerLang, () => GetLootEquipEligibility(winner, lootItem))
+            : (true, (string?)null);
         void ShowWinnerChoices()
         {
             if (lootItem.IsIdentified)
             {
-                if (CanWearTimedLoot(winnerLang, winner, lootItem, false, out var refusal))
+                string refusal = reason ?? "";
+                if (eligible && CanWearTimedLoot(winnerLang, winner, lootItem, false, out refusal))
                     winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
                 else
                     UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_cannot_equip", refusal));
@@ -11590,7 +11610,7 @@ public partial class CombatEngine
         try
         {
             string? answer = await ReadLootChoice(winner, originalChannel, winnerTerm, winnerLang, ShowWinnerChoices, 30, allowLocal: true);
-            if (DetachedFollower(winner) || winner.CombatInputChannel != originalChannel) return;
+            if (LeftOffer()) return;
             if (answer != null)
             {
                 choice = answer;
@@ -11598,19 +11618,25 @@ public partial class CombatEngine
                 if (choice != "E" && choice != "T" && choice != "P")
                 {
                     winnerTerm.SetColor("yellow");
-                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_invalid_taking", choice));
+                    if (!winner.IsInventoryFull)
+                        UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_invalid_taking", choice));
                     choice = "T";
                 }
             }
             else
             {
                 winnerTerm.SetColor("yellow");
-                winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_timed_out_taken"));
+                if (!winner.IsInventoryFull)
+                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_timed_out_taken"));
                 choice = "T";
             }
         }
         catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[PromptLootWinner] Loot winner input failed: {ex.Message}"); choice = "T"; }
 
+        if (LeftOffer()) return;
+        // A winner's refused equip falls back to their pack, as with a late refusal.
+        if (choice == "E" && !eligible) choice = "T";
+        bool claimed = false;
         switch (choice)
         {
             case "E":
@@ -11621,6 +11647,7 @@ public partial class CombatEngine
                     if (!winner.IsInventoryFull)
                     {
                         winner.Inventory.Add(lootItem);
+                        claimed = true;
                         string unidName = LootGenerator.GetUnidentifiedNameIn(winnerLang, lootItem);
                         winnerTerm.SetColor("cyan");
                         winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", unidName));
@@ -11636,6 +11663,7 @@ public partial class CombatEngine
                 var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
                 if (EquipIn(winnerLang, winner, equipment, out string equipMsg))
                 {
+                    claimed = true;
                     if (lootItem.IsCursed)
                     {
                         winnerTerm.SetColor("red");
@@ -11650,10 +11678,11 @@ public partial class CombatEngine
                 else
                 {
                     winnerTerm.SetColor("yellow");
-                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_failed", equipMsg));
+                    UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_equip_failed", equipMsg));
                     if (!winner.IsInventoryFull)
                     {
                         winner.Inventory.Add(lootItem);
+                        claimed = true;
                         winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", ItemNames.DisplayIn(winnerLang, lootItem)));
                     }
                     else
@@ -11673,6 +11702,7 @@ public partial class CombatEngine
                 else
                 {
                     winner.Inventory.Add(lootItem);
+                    claimed = true;
                     winnerTerm.SetColor("cyan");
                     string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(winnerLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(winnerLang, lootItem);
                     winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", invName));
@@ -11685,10 +11715,10 @@ public partial class CombatEngine
                 break;
         }
 
-        // Announce to the group what the winner chose
-        string itemName = lootItem.IsIdentified ? ItemNames.Display(lootItem) : Loc.Get("combat.loot_unidentified_item");
-        if (choice.ToUpper() == "E" || choice.ToUpper() == "T")
+        // Never announce a take when the item could not be kept.
+        if (claimed)
         {
+            string itemName = lootItem.IsIdentified ? ItemNames.Display(lootItem) : Loc.Get("combat.loot_unidentified_item");
             terminal.SetColor("cyan");
             terminal.WriteLine(Loc.Get("combat.loot_teammate_takes", winner.DisplayName, itemName));
         }
@@ -12196,7 +12226,7 @@ public partial class CombatEngine
                     {
                         otherPlayer.Inventory.Add(lootItem);
                         otherTerm.SetColor("yellow");
-                        otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_equip_failed_inventory", equipMsg));
+                        UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         UIHelper.WriteRow(terminal, Loc.Get("combat.other_takes_to_inventory", otherName, ItemNames.Display(lootItem)));
                         return true;

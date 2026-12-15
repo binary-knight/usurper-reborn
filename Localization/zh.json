@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** 史诗掉落！ **",
   "combat.loot_displaced_to_player": "来自{1}的{0}已移入你的背包。",
   "combat.loot_equip_failed": "无法装备：{0}",
-  "combat.loot_equip_failed_inventory": "无法装备：{0}。已放入背包。",
+  "combat.loot_equip_failed_inventory": "物品未能装备，已放入背包。{0}",
   "combat.loot_change_character_option": "(</>) 切换角色",
   "combat.loot_equip_option": "(E)立即装备",
   "combat.loot_equip_on_companion_option": "(E)装备给{0}",

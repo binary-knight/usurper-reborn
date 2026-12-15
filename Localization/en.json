@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** EPIC DROP! **",
   "combat.loot_displaced_to_player": "{0} from {1} moved to your inventory.",
   "combat.loot_equip_failed": "Could not equip: {0}",
-  "combat.loot_equip_failed_inventory": "Could not equip: {0}. Added to inventory.",
+  "combat.loot_equip_failed_inventory": "You put the item in your pack instead. {0}",
   "combat.loot_change_character_option": "(</>) Change character",
   "combat.loot_equip_option": "(E)quip immediately",
   "combat.loot_equip_on_companion_option": "(E)quip on {0}",

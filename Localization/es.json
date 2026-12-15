@@ -959,7 +959,7 @@
   "combat.loot_epic_drop": "      ** ¡BOTÍN ÉPICO! **",
   "combat.loot_displaced_to_player": "{0} de {1} se movió a tu inventario.",
   "combat.loot_equip_failed": "No se pudo equipar: {0}",
-  "combat.loot_equip_failed_inventory": "No se pudo equipar: {0}. Añadido al inventario.",
+  "combat.loot_equip_failed_inventory": "Guardas el objeto en la mochila en vez de equiparlo. {0}",
   "combat.loot_change_character_option": "(</>) Cambiar de personaje",
   "combat.loot_equip_option": "(E)quipar inmediatamente",
   "combat.loot_equip_on_companion_option": "(E)quipar a {0}",

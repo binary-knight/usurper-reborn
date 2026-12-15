@@ -414,7 +414,7 @@ public class CombatLocA122Tests
         string src = File.ReadAllText(Path.Combine(RepoRoot(), "Scripts", "Systems", "CombatEngine.cs"));
         src.Should().NotContain("Could not equip: {equipMsg}").And.NotContain("Your inventory is full ({GameConfig");
         Regex.Matches(src, "winnerTerm\\.WriteLine\\(Loc\\.GetIn\\(winnerLang, \"combat\\.inventory_full_item_dropped\"\\)\\)").Count.Should().Be(2);
-        src.Should().Contain("otherTerm.WriteLine(Loc.GetIn(otherLang, \"combat.loot_equip_failed_inventory\", equipMsg))");
+        src.Should().Contain("UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, \"combat.loot_equip_failed_inventory\", equipMsg))");
         src.Should().Contain("string winnerLang = LanguageOf(winner);").And.Contain("string otherLang = LanguageOf(otherPlayer);");
         // nothing on the winner's or the other player's terminal falls back to the leader's language
         foreach (Match m in Regex.Matches(src, "(winnerTerm|otherTerm)\\.Write(Line)?\\([^\\n]*"))
