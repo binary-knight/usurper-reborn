@@ -13,7 +13,7 @@ namespace UsurperReborn.Tests;
 
 /// <summary>
 /// 1.3.18: the gang war in battle rounds (GangWar, after GANGWARS.PAS). Pairing and waiting, engine bouts to the
-/// death, no healing between rounds, the player's fall or flight halting the attack, the war going on with the
+/// death, no healing between rounds, the player's fall or flight halting the attack once the round is fought out, the war going on with the
 /// teammates dead and the player standing, victory when every enemy is dead, the deaths marked for real, the sides
 /// up to the cap, and the (F)ast or (D)etailed answer. Full wars are driven with a seeded random and a scripted
 /// player's bout; no terminal.
@@ -189,22 +189,21 @@ public class GangWar1318Tests
     }
 
     [Fact]
-    public async Task ThePlayersFall_HaltsTheAttack_AtOnce_WithMatesStanding()
+    public async Task ThePlayersFall_HaltsTheAttack_OnceTheRoundIsFoughtOut()
     {
         var hero = Hero();
         var mates = Gang("Hero Gang", 3, level: 40, hp: 5000, str: 400);
-        var enemies = Gang("Foes", 4);
+        var enemies = Gang("Foes", 5);
         var deaths = new List<(NPC, Character, bool)>();
         var result = await GangWar.Fight(hero, mates, enemies, new Random(5),
             _ => { hero.HP = 0; return Task.FromResult((CombatOutcome.PlayerDied, 4)); }, Record(deaths));
         result.Ending.Should().Be(GangWar.Ending.Halted);
-        result.Rounds.Should().HaveCount(1);
-        deaths.Should().BeEmpty("the rest of the round is not fought once the leader falls");
-        mates.Should().OnlyContain(m => m.HP == m.MaxHP);
-        enemies.Should().OnlyContain(e => e.HP > 0);
+        result.Rounds.Should().HaveCount(1, "no round follows the leader's fall");
         result.Rounds[0].Bouts[0].Loser.Should().BeSameAs(hero);
-        result.Rounds[0].Bouts.Where(b => b.Fought).Should().ContainSingle("only the player's bout was fought; the round shows no others")
-            .Which.IsPlayers.Should().BeTrue();
+        result.Rounds[0].Bouts.Should().OnlyContain(b => b.Fought, "as GANGWARS.PAS, the teammates' bouts of that round are still fought");
+        result.Rounds[0].Bouts.Should().HaveCount(4);
+        deaths.Should().HaveCount(3, "each teammate's bout ends in a death");
+        enemies[4].HP.Should().Be(enemies[4].MaxHP, "the unpaired enemy waited and nobody fights it after the halt");
     }
 
     [Fact]

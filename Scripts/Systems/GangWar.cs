@@ -10,8 +10,8 @@ namespace UsurperRemake.Systems;
 /// living NPC teammates) meets the enemy team's living members. Each round the player faces the first living enemy,
 /// each living teammate takes the next living enemy not yet taken, and the unpaired wait for the next round. The
 /// player's bout is fought live (the caller's callback, CombatEngine.PlayerVsPlayer); every other bout is fought here
-/// to the death (FightToDeath). Nobody heals between rounds. The player's death or flight halts the attack at once:
-/// the rest of that round is not fought. The war is won when every enemy is dead. No terminal here: the caller shows
+/// to the death (FightToDeath). Nobody heals between rounds. The player's death or flight halts the attack once that
+/// round is fought out (the teammates' bouts of the round are still fought, as in the Pascal). The war is won when every enemy is dead. No terminal here: the caller shows
 /// the rounds through the callbacks and marks the deaths.
 /// </summary>
 public static class GangWar
@@ -224,9 +224,9 @@ public static class GangWar
                     }
                     else
                     {
+                        // as GANGWARS.PAS: the round is fought out, then the leader's fall halts the attack
                         if (player.HP <= 0) bout.Loser = player;
                         halted = true;
-                        break;
                     }
                     continue;
                 }
