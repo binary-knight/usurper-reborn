@@ -49,7 +49,9 @@ public partial class CavernMemory1318Tests : IDisposable
         var term = new TerminalEmulator(new LineStream(new[] { choice, "", "" }), output);
         var outcome = await system.RunDiscovery(DiscoveryCatalog.ById(id)!, hero, floor, term, roomId: room);
         term.StreamWriterInternal!.Flush();
-        return (UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray())), outcome);
+        // Dialogue and outcomes wrap independently in the terminal.
+        string screen = UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray()));
+        return (string.Join(" ", screen.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), outcome);
     }
 
     [Theory]

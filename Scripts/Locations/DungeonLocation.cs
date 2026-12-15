@@ -6758,7 +6758,7 @@ public class DungeonLocation : BaseLocation
             }
 
             if (outcome.ExperienceGained > 0)
-                CompanionSystem.Instance.SyncCompanionLevelToWrappers(party);
+                CompanionSystem.Instance?.SyncCompanionLevelToWrappers(party);
         }
     }
 
@@ -19220,7 +19220,7 @@ public class DungeonLocation : BaseLocation
         }
 
         if (totalXP > 0)
-            CompanionSystem.Instance.SyncCompanionLevelToWrappers(teamSnap);
+            CompanionSystem.Instance?.SyncCompanionLevelToWrappers(teamSnap);
 
         // Leader's share
         float leaderMult = GroupSystem.GetGroupXPMultiplier(player.Level, highestLevel);

@@ -339,7 +339,7 @@ namespace UsurperRemake.Systems
             switch (condition.Type)
             {
                 case ConditionType.KnowsMaelkethRecordAndDream:
-                    return story?.HasStoryFlag("maelketh_read_record") == true
+                    return story?.HasStoryFlag(StoryProgressionSystem.MaelkethBattleRecord) == true
                         && DreamSystem.Instance?.ExperiencedDreams.Contains("dream_maelketh_before") == true;
 
                 case ConditionType.HasStoryFlag:
@@ -863,7 +863,7 @@ namespace UsurperRemake.Systems
         private static bool ShareMaelkethGlance()
         {
             var ctx = SessionContext.Current;
-            if (ctx?.Story?.HasStoryFlag("maelketh_read_record") != true) return false;
+            if (ctx?.Story?.HasStoryFlag(StoryProgressionSystem.MaelkethBattleRecord) != true) return false;
             var groups = GroupSystem.Instance;
             var group = groups?.GetGroupFor(ctx.Username);
             if (group?.IsInDungeon != true || !group.IsLeader(ctx.Username)) return false;
