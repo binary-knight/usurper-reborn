@@ -16967,6 +16967,7 @@
   "dungeon.npc_joins": "¡{0} se une a tu grupo de mazmorra!",
   "dungeon.fight_alongside": "Lucharán a tu lado contra los monstruos.",
   "dungeon.xp_penalty_warning": "Advertencia: Penalización de XP activa ({0}% por aliado de alto nivel)",
+  "dungeon.ally_xp_share": "Porcentaje actual de XP de combate para {0}: {1}%.",
   "dungeon.team_bonus": "¡Bonificación de equipo: +15% XP y oro en batallas!",
   "dungeon.enter_party_remove": "Ingresa número del grupo a eliminar (2-{0}): ",
   "dungeon.grouped_player_leave": "{0} es un jugador agrupado -- debe escribir /leave para salir del grupo.",

@@ -16967,6 +16967,7 @@
   "dungeon.npc_joins": "{0} rejoint votre groupe dans le donjon!",
   "dungeon.fight_alongside": "Ils combattront à vos côtés contre les monstres.",
   "dungeon.xp_penalty_warning": "Attention : pénalité d’XP active (taux {0}% dû à un allié de haut niveau)",
+  "dungeon.ally_xp_share": "Part actuelle d’XP de combat de {0} : {1} %.",
   "dungeon.team_bonus": "Bonus d’équipe : +15% XP et or en combat!",
   "dungeon.enter_party_remove": "Entrez le numéro du membre à retirer (2-{0}) : ",
   "dungeon.grouped_player_leave": "{0} est un joueur groupé -- il doit taper /leave pour quitter le groupe.",

@@ -16975,6 +16975,7 @@
   "dungeon.npc_joins": "{0} csatlakozik a csapatodhoz!",
   "dungeon.fight_alongside": "Vállvetve harcolnak veled a szörnyek ellen.",
   "dungeon.xp_penalty_warning": "Figyelem: TP büntetés aktív ({0}%-os arány a magas szintű szövetséges miatt)",
+  "dungeon.ally_xp_share": "{0} jelenlegi részesedése a harci TP-ből: {1}%.",
   "dungeon.team_bonus": "Csapat bónusz: +15% TP és arany a csatákból!",
   "dungeon.enter_party_remove": "Add meg az eltávolítandó csapattag számát (2-{0}): ",
   "dungeon.grouped_player_leave": "{0} egy csoportban lévő játékos -- a kilépéshez a /leave parancsot kell írnia.",

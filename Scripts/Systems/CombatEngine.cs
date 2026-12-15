@@ -7896,9 +7896,7 @@ public partial class CombatEngine
             // (paid hirelings) and pure-NPC fillers shouldn't trigger the +15%
             // because they're available to anyone with gold and create a solo-with-
             // -hirelings grind that out-paces actual party play.
-            bool hasCooperativeTeammate = result.Teammates.Any(t =>
-                t.IsAlive && (t.IsGroupedPlayer || t.IsCompanion));
-            if (hasCooperativeTeammate)
+            if (QualifiesForTeamBonus(result.Teammates))
             {
                 teamXPBonus = (long)(expReward * 0.15);
                 teamGoldBonus = (long)(goldReward * 0.15);
@@ -23560,9 +23558,7 @@ public partial class CombatEngine
         long teamGoldBonus = 0;
         if (result.Teammates != null && result.Teammates.Count > 0)
         {
-            bool hasCooperativeTeammate = result.Teammates.Any(t =>
-                t.IsAlive && (t.IsGroupedPlayer || t.IsCompanion));
-            if (hasCooperativeTeammate)
+            if (QualifiesForTeamBonus(result.Teammates))
             {
                 teamXPBonus = (long)(adjustedExp * 0.15);
                 teamGoldBonus = (long)(adjustedGold * 0.15);
@@ -30891,6 +30887,9 @@ public partial class CombatEngine
             DebugLogger.Instance.LogWarning("GOD_XP", $"Failed to notify online god: {ex.Message}");
         }
     }
+
+    internal static bool QualifiesForTeamBonus(IEnumerable<Character> fighters) =>
+        fighters.Any(t => t.IsAlive && (t.IsGroupedPlayer || t.IsCompanion));
 
     /// <summary>
     /// Build the slot->liveness map using the SAME walk DistributeTeamSlotXP uses to pay teammates:

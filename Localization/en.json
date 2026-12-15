@@ -17204,6 +17204,7 @@
   "dungeon.npc_joins": "{0} joins your dungeon party!",
   "dungeon.fight_alongside": "They will fight alongside you against monsters.",
   "dungeon.xp_penalty_warning": "Warning: XP penalty active ({0}% rate due to high-level ally)",
+  "dungeon.ally_xp_share": "Current XP share for {0} in combat: {1}%.",
   "dungeon.team_bonus": "Team bonus: +15% XP and gold from battles!",
   "dungeon.enter_party_remove": "Enter party number to remove (2-{0}): ",
   "dungeon.grouped_player_leave": "{0} is a grouped player -- they must type /leave to exit the group.",

@@ -17091,6 +17091,7 @@
   "dungeon.npc_joins": "{0}加入了你的地牢队伍！",
   "dungeon.fight_alongside": "他们会与你并肩对抗怪物。",
   "dungeon.xp_penalty_warning": "警告：经验惩罚生效（因有高阶盟友，获得率 {0}%）",
+  "dungeon.ally_xp_share": "{0} 当前的战斗经验分成：{1}%。",
   "dungeon.team_bonus": "队伍加成：战斗所得经验与金币 +15%！",
   "dungeon.enter_party_remove": "输入要移除的队员编号（2-{0}）： ",
   "dungeon.grouped_player_leave": "{0}是组队玩家 -- 必须本人输入 /leave 才能离队。",

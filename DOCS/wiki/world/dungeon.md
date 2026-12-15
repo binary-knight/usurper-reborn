@@ -74,7 +74,7 @@ New rooms add depth strain, while already explored rooms do not charge that room
 
 While Broken you cannot take the stairs down or change to a deeper floor, and in the Breaking band the game asks you twice before you go deeper. [Mental treatment](/wiki/en/characters/mental/) belongs in your expedition plan.
 
-With companions or teammates along, entering a new room has a 15% chance that one of them makes a remark.
+When you enter a new room, a story companion has a 15% chance to make a remark. Only story companions and NPC allies offer directions. They skip backtracking comments while you follow a route chosen with G.
 
 ## Dungeon outposts
 

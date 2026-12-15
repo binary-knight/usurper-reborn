@@ -16967,6 +16967,7 @@
   "dungeon.npc_joins": "{0} si unisce al tuo gruppo nel sotterraneo!",
   "dungeon.fight_alongside": "Combatteranno al tuo fianco contro i mostri.",
   "dungeon.xp_penalty_warning": "Attenzione: Penalità PE attiva ({0}% a causa di un alleato di livello elevato)",
+  "dungeon.ally_xp_share": "Quota attuale di PE in combattimento per {0}: {1}%.",
   "dungeon.team_bonus": "Bonus squadra: +15% PE e oro dalle battaglie!",
   "dungeon.enter_party_remove": "Inserisci il numero del membro da rimuovere (2-{0}): ",
   "dungeon.grouped_player_leave": "{0} è un giocatore raggruppato -- deve digitare /leave per uscire dal gruppo.",

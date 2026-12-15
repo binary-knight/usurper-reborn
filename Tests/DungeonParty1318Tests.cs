@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using FluentAssertions;
+using UsurperRemake;
+using UsurperRemake.Systems;
+using Xunit;
+using static UsurperReborn.Tests.PartySurvival133Harness;
+
+namespace UsurperReborn.Tests;
+
+[Collection("SharedGameSingletons")]
+public class DungeonParty1318Tests : IDisposable
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private const string Team = "Dungeon Scouts 1318";
+    private readonly bool pacing = Pacing.Disabled;
+    private readonly Character? previousHero = GameEngine.Instance.CurrentPlayer;
+    private readonly List<string> previousNpcs = GameEngine.Instance.DungeonPartyNPCIds;
+    private readonly List<string> previousPlayers = GameEngine.Instance.DungeonPartyPlayerNames;
+    private readonly DungeonLocation dungeon = new();
+    private readonly Character hero = TeamCornerRig.Hero(team: Team);
+
+    public DungeonParty1318Tests()
+    {
+        Pacing.Disabled = true;
+        GameEngine.Instance.CurrentPlayer = hero;
+        typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(dungeon, hero);
+    }
+
+    public void Dispose()
+    {
+        Pacing.Disabled = pacing;
+        GameEngine.Instance.CurrentPlayer = previousHero;
+        GameEngine.Instance.SetDungeonPartyNPCs(previousNpcs);
+        GameEngine.Instance.SetDungeonPartyPlayers(previousPlayers);
+    }
+
+    private async Task<string> Screen(string method, string[] lines, object? argument = null, Action<int>? before = null)
+    {
+        var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(lines, before), output);
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, term);
+        var run = typeof(DungeonLocation).GetMethod(method, Private)!;
+        await (Task)run.Invoke(dungeon, argument == null ? null : new[] { argument })!;
+        term.StreamWriterInternal!.Flush();
+        return Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "");
+    }
+
+    private Task<string> Join(NPC npc, Action<int>? before = null) =>
+        Screen("AddTeammateToParty", new[] { "1", "y" }, new List<NPC> { npc }, before);
+
+    private static NPC Sage(int level = 20) => TeamCornerRig.Npc("dungeon_1318_sage", "Sage", Team, level);
+
+    [Theory]
+    [InlineData(CombatOutcome.PlayerEscaped, false)]
+    [InlineData(CombatOutcome.Victory, true)]
+    public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)
+    {
+        var aldric = FreshCompanion(loyalty: 100);
+        var system = CompanionSystem.Instance;
+        system.OnCompanionDeath += dungeon.RemoveFallenCompanion;
+        try
+        {
+            var token = new Item { Name = "Keepsake" };
+            var data = system.GetCompanion(CompanionId.Aldric)!;
+            data.Inventory.Add(token);
+            data.PersonalQuestStarted = true;
+            dungeon.teammates.Add(aldric);
+            if (second)
+            {
+                system.GetCompanion(CompanionId.Lyris)!.IsRecruited = true;
+                system.ActivateCompanion(CompanionId.Lyris);
+                dungeon.teammates.Add(system.GetCompanionsAsCharacters().Single(w => w.CompanionId == CompanionId.Lyris));
+            }
+            while (dungeon.teammates.Count < 4)
+                dungeon.teammates.Add(TeamCornerRig.Npc($"guard_{dungeon.teammates.Count}", "Guard", Team));
+
+            hero.HP = 10;
+            var fight = NewRig(owner: hero, team: dungeon.teammates, script: Enters);
+            fight.Team.Should().NotBeSameAs(dungeon.teammates);
+            await CallAsync(fight.Engine, "CheckCompanionSacrifice", hero, 50, fight.Result);
+            hero.HP.Should().Be(1);
+            fight.Team.Should().NotContain(aldric);
+            dungeon.teammates.Should().HaveCount(3).And.NotContain(aldric);
+
+            fight.Result.Outcome = outcome;
+            fight.Engine.ResolveDownedAtFightEnd(fight.Result);
+            var healable = (List<Character>)typeof(DungeonLocation).GetMethod("GetAllPartyMembers", Private)!.Invoke(dungeon, null)!;
+            healable.Should().NotContain(t => t.CompanionId == CompanionId.Aldric);
+            healable.Count(t => t.CompanionId == CompanionId.Lyris).Should().Be(second ? 1 : 0);
+            hero.Inventory.Count(i => i == token).Should().Be(1);
+            var save = system.Serialize();
+            save.ActiveCompanions.Should().NotContain(CompanionId.Aldric);
+            save.FallenCompanions.Should().ContainSingle(f => f.CompanionId == CompanionId.Aldric);
+            var state = save.CompanionStates.Single(c => c.Id == CompanionId.Aldric);
+            state.IsDead.Should().BeTrue();
+            state.IsActive.Should().BeFalse();
+            state.PersonalQuestStarted.Should().BeTrue();
+            state.Inventory.Should().BeEmpty();
+
+            var sage = Sage();
+            var live = NPCSpawnSystem.Instance.ActiveNPCs;
+            live.Add(sage);
+            try
+            {
+                var shown = await Screen("ManageTeam", new[] { "A", "1" });
+                shown.Should().NotContain(Loc.Get("combat.injured")).And.Contain(Loc.Get("dungeon.npc_joins", sage.DisplayName));
+                dungeon.teammates.Should().HaveCount(4).And.Contain(sage);
+            }
+            finally { live.Remove(sage); }
+        }
+        finally
+        {
+            system.OnCompanionDeath -= dungeon.RemoveFallenCompanion;
+            RestoreSilence();
+        }
+    }
+
+    [Fact]
+    public async Task DownedCompanion_KeepsSlotAndRecovers()
+    {
+        var ally = FreshCompanion();
+        var system = CompanionSystem.Instance;
+        system.OnCompanionDeath += dungeon.RemoveFallenCompanion;
+        try
+        {
+            dungeon.teammates.Add(ally);
+            var fight = NewRig(team: dungeon.teammates);
+            await Down(fight, ally);
+            ally.IsDowned.Should().BeTrue();
+            dungeon.teammates.Should().ContainSingle().Which.Should().BeSameAs(ally);
+            fight.Engine.ResolveDownedAtFightEnd(fight.Result);
+            ally.IsAlive.Should().BeTrue();
+            dungeon.teammates.Should().Contain(ally);
+        }
+        finally
+        {
+            system.OnCompanionDeath -= dungeon.RemoveFallenCompanion;
+            RestoreSilence();
+        }
+    }
+
+    [Fact]
+    public async Task EmptyRefresh_RemovesOnlyTheOldCompanion()
+    {
+        var previous = FreshCompanion();
+        try
+        {
+            var sage = Sage();
+            dungeon.teammates.AddRange(new[] { previous, sage });
+            CompanionSystem.Instance.DeactivateCompanion(CompanionId.Aldric);
+            var refresh = typeof(DungeonLocation).GetMethod("AddCompanionsToParty", Private)!;
+            await (Task)refresh.Invoke(dungeon, new object[] { hero, new TerminalEmulator(new MemoryStream(), new MemoryStream()) })!;
+            dungeon.teammates.Should().ContainSingle().Which.Should().BeSameAs(sage);
+        }
+        finally { RestoreSilence(); }
+    }
+
+    [Fact]
+    public async Task MissingNpcIds_OnlyExcludeTheSameInstance()
+    {
+        var one = TeamCornerRig.Npc("", "Scout", Team);
+        var two = TeamCornerRig.Npc("", "Lookout", Team);
+        dungeon.teammates.Add(one);
+        var live = NPCSpawnSystem.Instance.ActiveNPCs;
+        live.AddRange(new[] { one, two });
+        try
+        {
+            string shown = await Screen("ManageTeam", new[] { "A", "1" });
+            shown.Should().Contain(Loc.Get("dungeon.npc_joins", two.DisplayName));
+            await Screen("ManageTeam", new[] { "B" });
+            dungeon.teammates.Should().Equal(one, two);
+        }
+        finally { live.Remove(one); live.Remove(two); }
+    }
+
+    [Fact]
+    public async Task ReloadedNpc_OnlyTheWoundedPartyMemberAppears()
+    {
+        var held = Sage(30);
+        var copy = TeamCornerRig.Reloaded(held);
+        held.HP = 27;
+        dungeon.teammates.Add(held);
+        var live = NPCSpawnSystem.Instance.ActiveNPCs;
+        live.Add(copy);
+        try
+        {
+            string screen = await Screen("ManageTeam", new[] { "B" });
+            screen.Should().Contain("27/100").And.NotContain("100/100");
+            screen.Should().NotContain(Loc.Get("dungeon.fee_label", TeamBalanceSystem.Instance.CalculateEntryFee(hero, copy)));
+        }
+        finally { live.Remove(copy); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DuplicateNpc_NeverChargesOrAnnouncesAJoin(bool duringConfirmation)
+    {
+        var held = Sage(30);
+        var copy = TeamCornerRig.Reloaded(held);
+        long before = hero.Gold;
+        long fee = TeamBalanceSystem.Instance.CalculateEntryFee(hero, copy);
+        fee.Should().BePositive();
+        if (!duringConfirmation) dungeon.teammates.Add(held);
+        string screen = await Join(copy, line => { if (duringConfirmation && line == 1) dungeon.teammates.Add(held); });
+        if (!duringConfirmation) screen.Should().NotContain(Loc.Get("dungeon.npc_demand_fee", fee));
+        screen.Should().NotContain(Loc.Get("dungeon.npc_joins", copy.DisplayName)).And.NotContain(Loc.Get("dungeon.paid_fee", fee));
+        hero.Gold.Should().Be(before);
+        copy.CurrentLocation.Should().Be("Main Street");
+        dungeon.teammates.Should().ContainSingle().Which.Should().BeSameAs(held);
+    }
+
+    [Fact]
+    public async Task FreshHigherLevelNpc_PaysOnceAndKeepsPenalty()
+    {
+        var npc = Sage(30);
+        long before = hero.Gold;
+        long fee = TeamBalanceSystem.Instance.CalculateEntryFee(hero, npc);
+        string shown = await Join(npc);
+        shown.Should().Contain(Loc.Get("dungeon.paid_fee", fee)).And.Contain(Loc.Get("dungeon.xp_penalty_warning", 75));
+        hero.Gold.Should().Be(before - fee);
+        dungeon.teammates.Should().ContainSingle().Which.Should().BeSameAs(npc);
+    }
+
+    private static Character Follower() => new()
+    {
+        HP = 30, Name2 = "Follower", RemoteTerminal = new TerminalEmulator(new MemoryStream(), new MemoryStream())
+    };
+
+    [Theory]
+    [InlineData("solo", false, 50)]
+    [InlineData("waiting", false, 50)]
+    [InlineData("fallen", false, 50)]
+    [InlineData("companion", true, 33)]
+    [InlineData("player", true, 50)]
+    [InlineData("custom", false, 13)]
+    public async Task NewAlly_ShowsCurrentShare_AndOnlyEarnedBonus(string party, bool bonus, int share)
+    {
+        var companion = new Character { IsCompanion = true, HP = 50, Level = 20 };
+        switch (party)
+        {
+            case "player": dungeon.teammates.Add(Follower()); break;
+            case "companion": dungeon.teammates.Add(companion); break;
+            case "waiting": companion.WaitingAt = new WaitMark(6, "hall"); dungeon.teammates.Add(companion); break;
+            case "fallen": companion.HP = 0; dungeon.teammates.Add(companion); break;
+            case "custom": hero.TeamXPIsExplicit = true; hero.TeamXPPercent = new[] { 87, 13, 0, 0, 0 }; break;
+        }
+        var sage = Sage();
+        string shown = await Join(sage);
+        shown.Should().Contain(Loc.Get("dungeon.ally_xp_share", sage.DisplayName, share));
+        shown.Contains(Loc.Get("dungeon.team_bonus")).Should().Be(bonus);
+    }
+
+    private sealed class FirstChoice : Random
+    {
+        public override int Next(int maxValue) => 0;
+    }
+
+    private DungeonRoom Route(bool cleared)
+    {
+        var floor = new DungeonFloor { Level = 6, CurrentRoomId = "hall", BossDefeated = true };
+        var hall = new DungeonRoom { Id = "hall", Name = "Hall", IsExplored = true, IsCleared = true };
+        var path = new DungeonRoom { Id = "path", Name = "Path", IsExplored = cleared, IsCleared = cleared };
+        var stairs = new DungeonRoom { Id = "stairs", Name = "Stairs", IsExplored = true, IsCleared = true, HasStairsDown = true };
+        hall.Exits[Direction.East] = new RoomExit(path.Id, "east");
+        path.Exits[Direction.East] = new RoomExit(stairs.Id, "east");
+        floor.Rooms.AddRange(new[] { hall, path, stairs });
+        typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, floor);
+        typeof(DungeonLocation).GetField("_companionCommentRng", Private)!.SetValue(dungeon, new FirstChoice());
+        return hall;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DirectionsAndBacktracking_OnlyUseLivingPresentNpcSpeakers(bool mixed)
+    {
+        var hall = Route(false);
+        dungeon.teammates.AddRange(new[] { Follower(), Follower() });
+        if (mixed) dungeon.teammates.Add(Sage());
+        for (int i = 0; i < 3; ++i)
+        {
+            var direction = await Screen("TryCompanionNavigationComment", Array.Empty<string>(), hall);
+            var backtrack = await Screen("TryCompanionBacktrackComment", Array.Empty<string>());
+            foreach (var text in new[] { direction, backtrack })
+            {
+                if (mixed) text.Should().Contain("Sage").And.NotContain("Follower");
+                else text.Should().BeEmpty();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task AbsentAndIneligibleTeammates_CannotGiveDirections()
+    {
+        var hall = Route(false);
+        var waiting = Sage();
+        waiting.WaitingAt = new WaitMark(6, "elsewhere");
+        dungeon.teammates.AddRange(new Character[]
+        {
+            waiting, new NPC { HP = 0 }, new Character { HP = 10, IsEcho = true }, new Character { HP = 10, IsPet = true }
+        });
+        (await Screen("TryCompanionNavigationComment", Array.Empty<string>(), hall)).Should().BeEmpty();
+        (await Screen("TryCompanionBacktrackComment", Array.Empty<string>())).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GuidedSteps_SkipBacktracking_ManualCommentsDoNotRepeat()
+    {
+        Route(true);
+        dungeon.teammates.Add(new Character { IsCompanion = true, CompanionId = CompanionId.Lyris, HP = 50, Name2 = "Lyris" });
+        var guided = await Screen("ShowDungeonNavigator", new[] { "S" });
+        dungeon.CurrentRoom!.Id.Should().Be("stairs");
+        guided.Should().NotContain("Lyris");
+        var first = await Screen("MoveToRoom", Array.Empty<string>(), "path");
+        var second = await Screen("MoveToRoom", Array.Empty<string>(), "stairs");
+        first.Should().Contain(Loc.Get("companion.backtrack.lyris.0"));
+        second.Should().Contain(Loc.Get("companion.backtrack.lyris.1"));
+    }
+}
