@@ -101,6 +101,25 @@ public partial class CA140Carries
         Assert.DoesNotContain("Lyris", screen);
     }
 
+    [Fact]
+    public async Task Road1318_AnEarlierNpcLossStaysBeforeTheRecruitWithoutBorrowingAName()
+    {
+        FreshProcess();
+        var ocean = OceanPhilosophySystem.Instance;
+        var moments = new[] { AwakeningMoment.FirstCompanionDeath, AwakeningMoment.SacrificedForAnother };
+        ocean.RestoreFromSave(Array.Empty<WaveFragment>(), moments, null, 0, CompanionId.Aldric);
+        var snapshot = ocean.Serialize();
+        snapshot.ExperiencedMoments.Add(AwakeningMoment.FirstCompanionDeath);
+        ocean.Reset();
+        ocean.Deserialize(snapshot);
+        Assert.Equal(moments, ocean.ExperiencedMoments);
+        Assert.Null(ocean.FirstLoss);
+        var screen = await RoadScreen(AwakeningScreens.ShowJournal, "");
+        Assert.Contains("You lost a companion.", screen);
+        Assert.Contains("Aldric joined you", screen);
+        Assert.True(screen.IndexOf("You lost a companion.") < screen.IndexOf("Aldric joined you"));
+    }
+
     [Theory]
     [InlineData("E", true)]
     [InlineData("L", false)]

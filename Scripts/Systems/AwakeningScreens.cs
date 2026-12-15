@@ -98,8 +98,12 @@ namespace UsurperRemake.Systems
             }
 
             term.WriteLine($"  {Loc.Get("ocean.journal_moments", ocean.ExperiencedMoments.Count)}", "bright_magenta");
-            foreach (var moment in ocean.ExperiencedMoments.OrderBy(m => m == AwakeningMoment.SacrificedForAnother ? -1 : (int)m))
+            AwakeningMoment? previous = null;
+            foreach (var moment in ocean.ExperiencedMoments)
             {
+                if (previous == AwakeningMoment.SacrificedForAnother && moment == AwakeningMoment.FirstCompanionDeath)
+                    term.WriteLine("");
+                previous = moment;
                 string label = MomentLabel(moment);
                 if (moment == AwakeningMoment.SacrificedForAnother && ocean.FirstRecruit is CompanionId joined
                     && CompanionSystem.Instance.GetCompanion(joined) is Companion recruit)
