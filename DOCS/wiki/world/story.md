@@ -43,6 +43,8 @@ The Old Gods are ancient bosses deep in the dungeon. Each encounter needs a mini
 
 The Awakening measures what your character comes to understand. It rises through stages from loss, mercy and wonder: companions, sparing a beaten foe, dreams, visions, discoveries, Wave Fragments and the songs of the Old Gods. Each of the seven stages brings a lasting boon: 3 Wisdom at stage 1, then more mana, experience, HP, damage and less damage taken, all listed under [Awakening boons](/wiki/en/characters/stats/#awakening-boons). Your Ocean Journal is under Progress. From Main Street press P for Progress. With the district layout, open the Status district with S, then press P. The last stage has its own condition, which the journal describes.
 
+The journal lists fragments in story order. Enter a found fragment's number to read it again. A gap marks a missing fragment. The journal names the first companion to join and the first one lost when those names are known.
+
 ## Endings: how to get each ending
 
 Your choices with the Old Gods, your alignment, the seals and your Awakening decide which ending you reach. The requirements of each ending, the True Ending's among them, are in the spoiler below. Most endings offer a choice between [ascending as an immortal](/wiki/en/gods/player-gods/) and starting [New Game Plus](/wiki/en/characters/new-game-plus/). The ending spoilers below explain the exception.

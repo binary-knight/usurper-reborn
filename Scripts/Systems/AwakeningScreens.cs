@@ -75,13 +75,21 @@ namespace UsurperRemake.Systems
 
             term.WriteLine($"  {Loc.Get("ocean.journal_fragments", ocean.CollectedFragments.Count, OceanPhilosophySystem.FragmentData.Count)}", "bright_cyan");
             term.WriteLine("");
-            foreach (var f in ocean.CollectedFragments.OrderBy(f => OceanPhilosophySystem.FragmentData[f].RequiredAwakening).ThenBy(f => (int)f))
+            var chapters = OceanPhilosophySystem.FragmentData.Keys.OrderBy(f => (int)f).ToArray();
+            void ReadChapter(int number)
             {
-                term.WriteLine($"  [{FragmentTitle(f)}]", "bright_white");
-                foreach (var line in Wrap(FragmentText(f), 72))
+                var fragment = chapters[number - 1];
+                if (!ocean.CollectedFragments.Contains(fragment))
+                {
+                    term.WriteLine($"  [{number}] ...", "dark_gray");
+                    return;
+                }
+                term.WriteLine($"  [{number}] {FragmentTitle(fragment)}", "bright_white");
+                foreach (var line in UIHelper.WordWrap(FragmentText(fragment), 72))
                     term.WriteLine($"    {line}", "cyan");
                 term.WriteLine("");
             }
+            for (int number = 1; number <= chapters.Length; number++) ReadChapter(number);
             int hidden = OceanPhilosophySystem.FragmentData.Count - ocean.CollectedFragments.Count;
             if (hidden > 0)
             {
@@ -90,30 +98,30 @@ namespace UsurperRemake.Systems
             }
 
             term.WriteLine($"  {Loc.Get("ocean.journal_moments", ocean.ExperiencedMoments.Count)}", "bright_magenta");
-            foreach (var m in ocean.ExperiencedMoments.OrderBy(m => (int)m))
-                term.WriteLine($"    - {MomentLabel(m)}", "magenta");
+            foreach (var moment in ocean.ExperiencedMoments.OrderBy(m => m == AwakeningMoment.SacrificedForAnother ? -1 : (int)m))
+            {
+                string label = MomentLabel(moment);
+                if (moment == AwakeningMoment.SacrificedForAnother && ocean.FirstRecruit is CompanionId joined
+                    && CompanionSystem.Instance.GetCompanion(joined) is Companion recruit)
+                    label = Loc.Get("ocean.journal_joined", recruit.Name);
+                if (moment == AwakeningMoment.FirstCompanionDeath && ocean.FirstLoss is CompanionId lost
+                    && CompanionSystem.Instance.GetCompanion(lost) is Companion fallen)
+                    label = Loc.Get("ocean.journal_lost", fallen.Name);
+                foreach (var row in UIHelper.WordWrap(label, 73))
+                    term.WriteLine($"    - {row}", "magenta");
+            }
             if (ocean.ExperiencedMoments.Count == 0)
                 term.WriteLine($"    {Loc.Get("ocean.journal_no_moments")}", "dark_gray");
             term.WriteLine("");
 
-            await term.PressAnyKey();
-        }
-
-        private static List<string> Wrap(string text, int width)
-        {
-            var lines = new List<string>();
-            string current = "";
-            foreach (var word in text.Split(' '))
+            if (ocean.CollectedFragments.Count == 0)
             {
-                if (current.Length > 0 && current.Length + 1 + word.Length > width)
-                {
-                    lines.Add(current);
-                    current = word;
-                }
-                else current = current.Length == 0 ? word : current + " " + word;
+                await term.PressAnyKey();
+                return;
             }
-            if (current.Length > 0) lines.Add(current);
-            return lines;
+            while (int.TryParse(await term.GetInput(Loc.Get("ocean.journal_read_again")), out int page)
+                && page >= 1 && page <= chapters.Length)
+                ReadChapter(page);
         }
 
         /// <summary>Show the pending announcement, once. Returns false when nothing was pending.</summary>

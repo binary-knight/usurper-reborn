@@ -4603,7 +4603,7 @@ public class DungeonLocation : BaseLocation
         if (fragmentCount > 0)
         {
             terminal.SetColor("dark_cyan");
-            foreach (var fragment in ocean.CollectedFragments)
+            foreach (var fragment in ocean.CollectedFragments.OrderBy(f => (int)f))
             {
                 if (OceanPhilosophySystem.FragmentData.TryGetValue(fragment, out var data))
                 {

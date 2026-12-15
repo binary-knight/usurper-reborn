@@ -71,6 +71,9 @@ namespace UsurperRemake.Systems
             : AwakeningLevel < MaxStage ? StageThresholds[StageThresholds.Length - 1]
             : -1;
 
+        public CompanionId? FirstRecruit { get; private set; }
+        public CompanionId? FirstLoss { get; private set; }
+
         /// <summary>
         /// Wave Fragments: Cryptic lore pieces found throughout the game
         /// </summary>
@@ -134,11 +137,13 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Record that the player experienced a key awakening moment
         /// </summary>
-        public void ExperienceMoment(AwakeningMoment moment)
+        public void ExperienceMoment(AwakeningMoment moment, CompanionId? companion = null)
         {
             if (ExperiencedMoments.Add(moment))
             {
-                // GD.Print($"[Ocean] Experienced moment: {moment}");
+                // Recruits and losses after the first must not rename an earlier memory.
+                if (moment == AwakeningMoment.SacrificedForAnother) FirstRecruit = companion;
+                if (moment == AwakeningMoment.FirstCompanionDeath) FirstLoss = companion;
 
                 // Add insight based on moment
                 var insight = CreateInsightForMoment(moment);
@@ -241,13 +246,19 @@ namespace UsurperRemake.Systems
         /// v1.1.12: replay a save. Nothing is announced, and the level is at least the saved level.
         /// </summary>
         public void RestoreFromSave(IEnumerable<WaveFragment> fragments, IEnumerable<AwakeningMoment> moments,
-            IEnumerable<string>? insightIds, int savedLevel)
+            IEnumerable<string>? insightIds, int savedLevel, CompanionId? firstRecruit = null, CompanionId? firstLoss = null)
         {
             _restoring = true;
             try
             {
                 foreach (var f in fragments) CollectFragment(f);
-                foreach (var m in moments) ExperienceMoment(m);
+                foreach (var m in moments)
+                    ExperienceMoment(m, m switch
+                    {
+                        AwakeningMoment.SacrificedForAnother => firstRecruit,
+                        AwakeningMoment.FirstCompanionDeath => firstLoss,
+                        _ => null
+                    });
                 if (insightIds != null)
                     foreach (var id in insightIds)
                         if (!string.IsNullOrEmpty(id) && InsightIds.Add(id)) CheckAwakeningProgress();
@@ -430,6 +441,8 @@ namespace UsurperRemake.Systems
                 AwakeningLevel = AwakeningLevel,
                 CollectedFragments = CollectedFragments.ToList(),
                 ExperiencedMoments = ExperiencedMoments.ToList(),
+                FirstRecruit = FirstRecruit,
+                FirstLoss = FirstLoss,
                 Insights = Insights.ToList()
             };
         }
@@ -444,6 +457,8 @@ namespace UsurperRemake.Systems
             AwakeningLevel = data.AwakeningLevel;
             CollectedFragments = new HashSet<WaveFragment>(data.CollectedFragments);
             ExperiencedMoments = new HashSet<AwakeningMoment>(data.ExperiencedMoments);
+            FirstRecruit = data.FirstRecruit;
+            FirstLoss = data.FirstLoss;
             Insights = data.Insights?.ToList() ?? new List<OceanInsight>();
             StampPlayer();
         }
@@ -456,6 +471,8 @@ namespace UsurperRemake.Systems
             AwakeningLevel = 0;
             CollectedFragments = new HashSet<WaveFragment>();
             ExperiencedMoments = new HashSet<AwakeningMoment>();
+            FirstRecruit = null;
+            FirstLoss = null;
             Insights = new List<OceanInsight>();
             InsightIds = new HashSet<string>();
             PendingAnnouncementStage = 0;
@@ -551,6 +568,8 @@ namespace UsurperRemake.Systems
     {
         public int AwakeningLevel { get; set; }
         public List<WaveFragment> CollectedFragments { get; set; } = new();
+        public CompanionId? FirstRecruit { get; set; }
+        public CompanionId? FirstLoss { get; set; }
         public List<AwakeningMoment> ExperiencedMoments { get; set; } = new();
         public List<OceanInsight> Insights { get; set; } = new();
     }

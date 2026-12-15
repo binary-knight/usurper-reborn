@@ -897,14 +897,18 @@ namespace UsurperRemake.Systems
                         terminal.SetColor("bright_yellow");
                         terminal.WriteLine(Loc.Get("encounter.damsel.princess_escort_reward"));
 
+                        long chivalryBefore = player.Chivalry;
                         long royalReward = level * 1000;
                         player.Gold += royalReward;
                         player.Chivalry += 200;
                         player.Experience += level * 500;
 
                         terminal.WriteLine(Loc.Get("encounter.reward_gold", royalReward));
-                        terminal.WriteLine(Loc.Get("encounter.reward_chivalry", 200));
+                        terminal.WriteLine(Loc.Get("encounter.reward_chivalry", player.Chivalry - chivalryBefore));
                         terminal.WriteLine(Loc.Get("encounter.reward_exp", level * 500));
+                        terminal.WriteLine("");
+                        foreach (var row in UIHelper.WordWrap(Loc.Get("encounter.damsel.princess_return")))
+                            terminal.WriteLine(row, "cyan");
                     }
                     else if (choice.ToUpper() == "R")
                     {

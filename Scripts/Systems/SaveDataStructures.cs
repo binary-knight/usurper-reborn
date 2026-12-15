@@ -32,6 +32,8 @@ namespace UsurperRemake.Systems
         // Ocean Philosophy
         public int AwakeningLevel { get; set; }
         public List<int> CollectedFragments { get; set; } = new();
+        public CompanionId? FirstRecruit { get; set; }
+        public CompanionId? FirstLoss { get; set; }
         public List<int> ExperiencedMoments { get; set; } = new();
         public List<string> OceanInsightIds { get; set; } = new(); // v1.1.12: distinct insights, by source id
 

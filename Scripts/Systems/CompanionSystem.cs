@@ -510,7 +510,7 @@ namespace UsurperRemake.Systems
             DebugLogger.Instance.LogCompanionRecruit(companion.Name, player.Level);
 
             // Track for Ocean Philosophy
-            OceanPhilosophySystem.Instance.ExperienceMoment(AwakeningMoment.SacrificedForAnother);
+            OceanPhilosophySystem.Instance.ExperienceMoment(AwakeningMoment.SacrificedForAnother, id);
 
             // Auto-save after recruiting a companion - this is a major milestone
             await SaveSystem.Instance.AutoSave(player);
@@ -1249,7 +1249,7 @@ namespace UsurperRemake.Systems
             // Trigger Ocean Philosophy awakening
             if (!OceanPhilosophySystem.Instance.ExperiencedMoments.Contains(AwakeningMoment.FirstCompanionDeath))
             {
-                OceanPhilosophySystem.Instance.ExperienceMoment(AwakeningMoment.FirstCompanionDeath);
+                OceanPhilosophySystem.Instance.ExperienceMoment(AwakeningMoment.FirstCompanionDeath, id);
             }
 
             OnCompanionDeath?.Invoke(id, type);
