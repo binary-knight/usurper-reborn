@@ -293,4 +293,87 @@ public class GroupCombat1318Tests : IDisposable
         input.Lines.Writer.TryWrite("town");
         Assert.Equal("town", await follower.RemoteTerminal.GetInput("").WaitAsync(TimeSpan.FromSeconds(3)));
     }
+
+    [Theory]
+    [InlineData("Burn")]
+    [InlineData("Immolate")]
+    [InlineData("")]
+    public async Task FollowerAbility_OneLocalizedHitPerSessionAndRealStatus(string ability)
+    {
+        var target = new Player
+        {
+            Name1 = "scout", Name2 = "scout", Class = CharacterClass.Warrior, Level = 20,
+            HP = 1000000, MaxHP = 1000000, Mental = 80, CombatSpeed = CombatSpeed.Instant,
+            RemoteTerminal = follower.RemoteTerminal, GroupPlayerUsername = actor.Username
+        };
+        result.Teammates![0] = target;
+        var foe = new Monster
+        {
+            Name = "Drake", TierName = "Drake", FamilyName = "Beast", Level = 400,
+            HP = 1000000, MaxHP = 1000000, Strength = 600, WeapPow = 50, IsActive = true,
+            SpecialAbilities = ability.Length == 0 ? new List<string>() : new List<string> { ability }
+        };
+        engine.SeedRandomForTests(1318);
+        bool tactics = GameConfig.MonsterTacticsEnabled;
+        try
+        {
+            GameConfig.MonsterTacticsEnabled = false;
+            for (int attempt = 0; attempt < 10; ++attempt)
+            {
+                long before = target.HP;
+                actor.IncomingMessages.Clear();
+                observer.IncomingMessages.Clear();
+                await Combat("MonsterAttacksCompanion", foe, target, result, new List<Monster> { foe });
+                long amount = before - target.HP;
+                Assert.True(amount > 0);
+                string hu = UIHelper.StripAnsi(string.Join("\n", actor.IncomingMessages));
+                string fr = UIHelper.StripAnsi(string.Join("\n", observer.IncomingMessages));
+                Assert.Equal(2, hu.Split(Loc.GetIn("hu", "combat.group_hits_you",
+                    MonsterNames.DisplayIn("hu", foe), amount, target.HP, target.MaxHP)).Length);
+                Assert.Equal(2, fr.Split(Loc.GetIn("fr", "combat.group_hits_ally",
+                    MonsterNames.DisplayIn("fr", foe), target.DisplayName, amount)).Length);
+                Assert.Empty(lead.IncomingMessages);
+                if (ability.Length == 0) return;
+                if (ability == "Burn")
+                {
+                    string text = Plain(leaderScreen);
+                    Assert.Contains(Loc.Get("mability.burn_scorch.ally", MonsterNames.Display(foe), target.DisplayName), text);
+                    Assert.DoesNotContain(Loc.Get("mability.burn_scorch.you", MonsterNames.Display(foe)), text);
+                }
+                if (!target.HasStatus(StatusEffect.Burning)) continue;
+                Assert.Contains(Loc.GetIn("hu", "combat.afflicted_with", Loc.GetIn("hu", "status.burning")), hu);
+                Assert.Contains(Loc.GetIn("fr", "combat.companion_afflicted", target.DisplayName,
+                    Loc.GetIn("fr", "status.burning")), fr);
+                return;
+            }
+            Assert.Fail("Seed must exercise the applied status path.");
+        }
+        finally { GameConfig.MonsterTacticsEnabled = tactics; }
+    }
+
+    [Fact]
+    public async Task Death_StopsIdleFollowerAndResolvesOnceAtTemple()
+    {
+        follower.Location = (int)GameLocation.Dungeons;
+        var loop = Follow();
+        follower.HP = 0;
+        GroupFollowerDeath.Mark(follower, "Ogre");
+        await loop.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.True(input.Cancelled);
+        Assert.Empty(actor.IncomingMessages);
+        Assert.Equal("Ogre", follower.PendingGroupDeath);
+        Assert.Equal(0, follower.PlaythroughDeaths);
+        SessionContext.Current = actor.Context;
+        try
+        {
+            Assert.True(await GroupFollowerDeath.Resolve(follower, actor.Context!.Terminal, follower.PendingGroupDeath!));
+            string header = Loc.Get("group.follower_death_header", MonsterNames.Display("Ogre"));
+            Assert.Equal(2, Plain(screen).Split(header).Length);
+        }
+        finally { SessionContext.Current = lead.Context; }
+        Assert.Null(follower.PendingGroupDeath);
+        Assert.Equal(1, follower.PlaythroughDeaths);
+        Assert.Equal((int)GameLocation.Temple, follower.Location);
+        Assert.True(follower.IsAlive);
+    }
 }

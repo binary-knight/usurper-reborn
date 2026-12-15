@@ -22517,7 +22517,19 @@ public partial class CombatEngine
         if (!ally.IsGroupedPlayer || ally.GroupPlayerUsername == null) return;
         var group = GroupSystem.Instance?.GetGroupFor(ally.GroupPlayerUsername);
         if (group == null) return;
-        GroupSystem.Instance!.BroadcastToGroupSessionsLocalized(group, ally.GroupPlayerUsername, toAlly, toOthers, inDungeonOnly: true);
+        GroupSystem.Instance!.BroadcastToGroupSessionsLocalized(group, ally.GroupPlayerUsername, toAlly, toOthers,
+            inDungeonOnly: true, skipLeader: true);
+    }
+
+    // The group capture is suppressed for the whole attack when a follower is hit.
+    // Send every resolved hit, including those that consume the monster's turn.
+    private static void SendFollowerHit(Monster monster, Character target, long amount)
+    {
+        if (!target.IsGroupedPlayer) return;
+        long hp = target.HP;
+        SendAllyLines(target,
+            lang => GroupLineWrapped(lang, "\u001b[31m", "combat.group_hits_you", MonsterNames.DisplayIn(lang, monster), amount, hp, target.MaxHP),
+            lang => GroupLineWrapped(lang, "\u001b[31m", "combat.group_hits_ally", MonsterNames.DisplayIn(lang, monster), target.DisplayName, amount));
     }
 
     private async Task MonsterAttacksCompanion(Monster monster, Character companion, CombatResult result, List<Monster>? liveMonsterList = null)
@@ -22582,6 +22594,7 @@ public partial class CombatEngine
                         RecordAllyHit(companion, actualDmg); // v1.1.3
                         companion.HP = Math.Max(0, companion.HP - actualDmg);
                         EvHurt(companion, actualDmg, MonsterAbilityEventKind(abilityType));   // 1.2.6
+                        SendFollowerHit(monster, companion, actualDmg);
                         UIHelper.WriteRow(terminal, Loc.Get("combat.target_takes_damage_flat", companion.DisplayName, actualDmg), "red");
                         result.CombatLog.Add($"{monster.Name} uses {abilityName} on {companion.DisplayName} for {actualDmg}");
                         AllyDeathsEmbraceRevive(companion, result);   // 1.3.6 G6 (CP4)
@@ -22613,6 +22626,7 @@ public partial class CombatEngine
                         RecordAllyHit(companion, dmg); // v1.1.3
                         companion.HP = Math.Max(0, companion.HP - dmg);
                         EvHurt(companion, dmg, MonsterAbilityEventKind(abilityType));   // 1.2.6
+                        SendFollowerHit(monster, companion, dmg);
                         if (abilityResult.LifeStealPercent > 0)
                         {
                             long healAmt = dmg * abilityResult.LifeStealPercent / 100;
@@ -22666,7 +22680,13 @@ public partial class CombatEngine
                                 companion.ApplyStatus(abilityResult.InflictStatus, abilityResult.StatusDuration);
                             if (!abilityResult.InflictStatus.PreventsAction()
                                 || TryApplyPvPControl(companion, abilityResult.InflictStatus, abilityResult.StatusDuration))
-                                terminal.WriteLine(Loc.Get("combat.companion_afflicted", companion.DisplayName, StatusName(abilityResult.InflictStatus)), "yellow");
+                            {
+                                var status = abilityResult.InflictStatus;
+                                UIHelper.WriteRow(terminal, Loc.Get("combat.companion_afflicted", companion.DisplayName, StatusName(status)), "yellow");
+                                SendAllyLines(companion,
+                                    lang => GroupLineWrapped(lang, "\u001b[33m", "combat.afflicted_with", InLanguage(lang, () => StatusName(status))),
+                                    lang => GroupLineWrapped(lang, "\u001b[33m", "combat.companion_afflicted", companion.DisplayName, InLanguage(lang, () => StatusName(status))));
+                            }
                         }
                         else
                         {
@@ -22914,19 +22934,7 @@ public partial class CombatEngine
             }
         }
 
-        // Broadcast to grouped players: tell the target they got hit, tell others what happened
-        if (companion.IsGroupedPlayer && companion.GroupPlayerUsername != null)
-        {
-            var group = GroupSystem.Instance?.GetGroupFor(companion.GroupPlayerUsername);
-            if (group != null)
-            {
-                GroupSystem.Instance!.BroadcastToGroupSessionsLocalized(group,
-                    companion.GroupPlayerUsername,
-                    lang => GroupLine(lang, "\u001b[31m", "combat.group_hits_you", MonsterNames.DisplayIn(lang, monster), actualDamage, companion.HP, companion.MaxHP),
-                    lang => GroupLine(lang, "\u001b[31m", "combat.group_hits_ally", MonsterNames.DisplayIn(lang, monster), companion.DisplayName, actualDamage),
-                    inDungeonOnly: true);
-            }
-        }
+        SendFollowerHit(monster, companion, actualDamage);
 
         result.CombatLog.Add($"{monster.Name} attacks {companion.DisplayName} for {actualDamage} damage");
 
