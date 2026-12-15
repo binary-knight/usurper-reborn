@@ -2174,6 +2174,8 @@ namespace UsurperRemake.Systems
                     DeathType = c.DeathType,
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
+                    CurrentHP = c.CurrentHP,
+                    CurrentMana = c.CurrentMana,
                     // Level and experience
                     Level = c.Level,
                     Experience = c.Experience,
@@ -2602,6 +2604,8 @@ namespace UsurperRemake.Systems
                     DeathType = c.DeathType,
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
+                    CurrentHP = c.CurrentHP,
+                    CurrentMana = c.CurrentMana,
                     // Level and experience
                     Level = c.Level,
                     Experience = c.Experience,

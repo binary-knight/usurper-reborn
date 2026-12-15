@@ -10952,6 +10952,7 @@
   "companion.history_quest_completed": "Successfully completed: {0}",
   "companion.history_quest_failed": "Quest failed: {0}",
   "companion.history_level_combat": "Leveled up through shared combat",
+  "companion.history_level_travel": "Gained a level while traveling together",
   "companion.history_level_training": "Leveled up through shared training",
   "companion.death_reason_aldric_darkness": "Your darkness has grown too great. Aldric cannot stand by.",
   "companion.death_reason_vex_disease": "The disease has finally claimed Vex.",

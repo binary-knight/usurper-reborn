@@ -10722,6 +10722,7 @@
   "companion.history_quest_completed": "Sikeresen teljesítve: {0}",
   "companion.history_quest_failed": "Küldetés sikertelen: {0}",
   "companion.history_level_combat": "Szintet lépett a közös harcban",
+  "companion.history_level_travel": "Szintet lépett a közös út során",
   "companion.history_level_training": "Szintet lépett a közös edzésen",
   "companion.death_reason_aldric_darkness": "A sötétséged túl naggyá nőtt. Aldric nem nézheti tétlenül.",
   "companion.death_reason_vex_disease": "A betegség végül elvitte Vexet.",

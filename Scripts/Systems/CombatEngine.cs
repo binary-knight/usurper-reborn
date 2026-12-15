@@ -2666,6 +2666,9 @@ public partial class CombatEngine
             foreach (var fight in followerFights.Values) fight.Finish();
             followerFights.Clear();
             ResolveDownedAtFightEnd(result);   // 1.3.3: no-op after the normal end; a fight left by a throw leaves no ally Downed
+            // Include casts, drains and regeneration even on a retreat or a mid-round victory.
+            foreach (var mate in currentTeammates)
+                if (mate.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(mate);
             EndFightEvents(player);   // 1.2.6: no-op after the normal end; closes a fight left by a throw
             _eventTally = null;
         }
@@ -19904,6 +19907,7 @@ public partial class CombatEngine
                 targetAlly.Mana = Math.Min(targetAlly.MaxMana, targetAlly.Mana + restoreAmount);
             }
 
+            if (targetAlly.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(targetAlly);
             totalRestore = targetAlly.Mana - oldMana;
 
             terminal.WriteLine("");
@@ -20648,6 +20652,11 @@ public partial class CombatEngine
             teammate.Mana = Math.Min(teammate.MaxMana, teammate.Mana + restoreAmount);
         }
 
+        if (teammate.IsCompanion)
+        {
+            CompanionSystem.Instance.SyncCompanionVitals(teammate);
+            CompanionSystem.Instance.SyncCompanionPotions(teammate);
+        }
         StatsFor(teammate).ManaPotionsDrunk += potionsUsed;
         long actualRestore = teammate.Mana - oldMana;
 
@@ -27716,6 +27725,7 @@ public partial class CombatEngine
                 tm.Mana = Math.Min(tm.MaxMana, tm.Mana + manaRegen);
             }
             ApplyMemberGearRegenShare(tm);
+            if (tm.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(tm);
         }
     }
 
@@ -27741,8 +27751,6 @@ public partial class CombatEngine
         if (hpRegen > 0 && tm.HP < tm.MaxHP)
         {
             tm.HP = Math.Min(tm.MaxHP, tm.HP + GearRegenAmount(tm.MaxHP, hpRegen));
-            if (tm.IsCompanion && tm.CompanionId.HasValue)
-                CompanionSystem.Instance.SyncCompanionHP(tm);
         }
         int manaRegen = tm.GetEquipmentManaRegen();
         if (manaRegen > 0 && tm.Mana < tm.MaxMana)
@@ -30916,7 +30924,7 @@ public partial class CombatEngine
             if (teammate.IsCompanion)
             {
                 // Award to companion through CompanionSystem
-                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, slotXP, terminal);
+                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, slotXP, terminal, fromCombat: true);
                 terminal.SetColor("bright_magenta");
                 // v1.3.5: the companion's progress to its next level, as the NPC line shows it. Read from the
                 // Companion itself (the wrapper's Experience is not the companion's), after the award, so a level

@@ -218,6 +218,8 @@ namespace UsurperRemake.Systems
         public DeathType? DeathType { get; set; }
         public int HealingPotions { get; set; }
         public int ManaPotions { get; set; }
+        public int? CurrentHP { get; set; }
+        public long? CurrentMana { get; set; }
 
         // Level and experience
         public int Level { get; set; }

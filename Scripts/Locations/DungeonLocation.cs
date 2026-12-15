@@ -6753,6 +6753,9 @@ public class DungeonLocation : BaseLocation
                 }
             }
 
+            if (outcome.ExperienceGained > 0)
+                CompanionSystem.Instance.SyncCompanionLevelToWrappers(party);
+
             // Broadcast interaction narrative with outcome details
             string examiner = player?.Name2 ?? "";
             BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature, outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained));
@@ -13103,6 +13106,7 @@ public class DungeonLocation : BaseLocation
             int restoreAmount = 20 + player.Level * 3 + Random.Shared.Next(5, 25);
             target.Mana = Math.Min(target.MaxMana, target.Mana + restoreAmount);
         }
+        if (target.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(target);
         long totalRestore = target.Mana - oldMana;
 
         terminal.SetColor("bright_blue");
@@ -19183,7 +19187,7 @@ public class DungeonLocation : BaseLocation
             else if (teammate.IsCompanion && !teammate.IsEcho)
             {
                 // 1.3.5: a companion takes the NPC teammate's 0.75, on its own Companion record.
-                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, (long)(totalXP * 0.75), terminal);
+                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, (long)(totalXP * 0.75), terminal, fromCombat);
             }
             else if (!teammate.IsCompanion && !teammate.IsEcho)
             {
@@ -19192,6 +19196,9 @@ public class DungeonLocation : BaseLocation
                 teammate.Experience += npcXP; // hq-training: out (NPC teammate share, never the leader's bonus)
             }
         }
+
+        if (totalXP > 0)
+            CompanionSystem.Instance.SyncCompanionLevelToWrappers(teamSnap);
 
         // Leader's share
         float leaderMult = GroupSystem.GetGroupXPMultiplier(player.Level, highestLevel);

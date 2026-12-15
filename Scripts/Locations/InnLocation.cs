@@ -3778,7 +3778,7 @@ public class InnLocation : BaseLocation
         wrapper.IsCompanion = true;
         wrapper.CompanionId = companion.Id;
         wrapper.HP = Math.Min(wrapper.MaxHP, CompanionSystem.Instance.GetCompanionHP(companion.Id));
-        wrapper.Mana = wrapper.MaxMana;
+        wrapper.Mana = companion.ManaFor(wrapper.MaxMana);
 
         return wrapper;
     }
@@ -3825,7 +3825,11 @@ public class InnLocation : BaseLocation
 
             // Swapping gear may temporarily clamp the wrapper's HP while the old item is off.
             if (target.CompanionId is CompanionId id)
+            {
                 target.HP = Math.Min(target.MaxHP, CompanionSystem.Instance.GetCompanionHP(id));
+                if (CompanionSystem.Instance.GetCompanion(id) is Companion companion)
+                    target.Mana = companion.ManaFor(target.MaxMana);
+            }
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("inn.npc_stat_line", target.Level, target.ClassName, target.Race));
             terminal.WriteLine(Loc.Get("inn.npc_hp_mp_line", target.HP, target.MaxHP, target.Mana, target.MaxMana));

@@ -10714,6 +10714,7 @@
   "companion.history_quest_completed": "Completada con éxito: {0}",
   "companion.history_quest_failed": "Misión fallida: {0}",
   "companion.history_level_combat": "Subió de nivel combatiendo juntos",
+  "companion.history_level_travel": "Subió de nivel durante el viaje en compañía",
   "companion.history_level_training": "Subió de nivel entrenando juntos",
   "companion.death_reason_aldric_darkness": "Tu oscuridad ha crecido demasiado. Aldric no puede quedarse de brazos cruzados.",
   "companion.death_reason_vex_disease": "La enfermedad por fin se ha llevado a Vex.",

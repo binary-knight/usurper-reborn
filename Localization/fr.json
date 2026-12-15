@@ -10714,6 +10714,7 @@
   "companion.history_quest_completed": "Accomplie avec succès : {0}",
   "companion.history_quest_failed": "Quête échouée : {0}",
   "companion.history_level_combat": "A gagné un niveau en combattant à vos côtés",
+  "companion.history_level_travel": "A gagné un niveau en voyageant à vos côtés",
   "companion.history_level_training": "A gagné un niveau en s'entraînant avec vous",
   "companion.death_reason_aldric_darkness": "Vos ténèbres sont devenues trop grandes. Aldric ne peut pas rester les bras croisés.",
   "companion.death_reason_vex_disease": "La maladie a fini par emporter Vex.",

@@ -70,6 +70,8 @@ A companion uses the same experience table as you and stops at level 100. Each l
 
 A living companion and a living NPC teammate in your dungeon party each take 75 percent of the experience you gain from a room feature you examine. In a group with another player they also each take 75 percent of the experience from treasure, a treasure chest, a cleared floor and the floor boss bonus, on top of their part of the fight's experience.
 
+A companion who gains a level from a discovery fights at that level right away. The gain raises current HP by the increase in maximum HP and leaves current mana unchanged. The companion's history distinguishes levels gained on the road, in combat and in training.
+
 A companion can train a skill up to Superb; an NPC ally stops at Expert. At the Level Master, H (help a team member) gives an active companion, an NPC on your team or your spouse up to half of your own experience, which leaves your total.
 
 ## Companion gear in a fight
@@ -134,7 +136,9 @@ A companion who left cannot be recruited again in the usual way. The Faith room 
 
 ## Companion potions and rest
 
-A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions: a Healer or Bard to 2 plus half its level, any other companion to 5 plus half its level, within that limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level. A rest at Home and a night at the Inn also heal the whole party to full.
+Your companions keep their current HP, mana and remaining potions when you return to town or reload a save. Camping and sanctuary rest restore HP and mana for companions with you. Both use the same rest for that floor. Sleeping at the Inn or resting at Home restores your whole party to full HP and mana.
+
+A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions: a Healer or Bard to 2 plus half its level, any other companion to 5 plus half its level, within that limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level.
 
 Each living story companion in your dungeon party cuts dungeon Mental strain by {{balance:MentalStrainCompanionCutPct}} percent, up to {{balance:MentalStrainCompanionCutMaxPct}} percent.
 

@@ -644,7 +644,8 @@ namespace UsurperRemake.Systems
 
                 // Restore tracked combat HP (don't heal to full mid-combat)
                 charWrapper.HP = companionCurrentHP[companion.Id];
-                charWrapper.Mana = companion.BaseStats.MagicPower * 5;
+                charWrapper.Mana = companion.ManaFor(charWrapper.MaxMana);
+                companion.CurrentMana = charWrapper.Mana;
 
                 // Store companion ID in the character for tracking
                 charWrapper.CompanionId = companion.Id;
@@ -815,6 +816,14 @@ namespace UsurperRemake.Systems
             }
         }
 
+        internal void SyncCompanionVitals(Character wrapper)
+        {
+            if (!wrapper.IsCompanion || wrapper.CompanionId is not CompanionId id ||
+                !companions.TryGetValue(id, out var companion) || !companion.IsRecruited || companion.IsDead) return;
+            SyncCompanionHP(wrapper);
+            companion.CurrentMana = Math.Clamp(wrapper.Mana, 0, wrapper.MaxMana);
+        }
+
         /// <summary>
         /// Sync companion potions from Character wrapper after combat
         /// </summary>
@@ -835,7 +844,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public void SyncCompanionState(Character charWrapper)
         {
-            SyncCompanionHP(charWrapper);
+            SyncCompanionVitals(charWrapper);
             SyncCompanionPotions(charWrapper);
             SyncCompanionEquipment(charWrapper);
             SyncCompanionProficiency(charWrapper);
@@ -873,6 +882,13 @@ namespace UsurperRemake.Systems
                     {
                         companion.EquippedItems[kvp.Key] = kvp.Value;
                     }
+
+                    // A menu wrapper may have been clamped while the old item was off.
+                    // Only the final gear limits should reduce tracked resources.
+                    if (companionCurrentHP.TryGetValue(companion.Id, out var hp))
+                        companionCurrentHP[companion.Id] = Math.Min(hp, (int)charWrapper.MaxHP);
+                    if (companion.CurrentMana.HasValue)
+                        companion.CurrentMana = companion.ManaFor(charWrapper.MaxMana);
 
                     // Detect and log any equipment differences
                     foreach (var kvp in companion.EquippedItems)
@@ -1007,6 +1023,7 @@ namespace UsurperRemake.Systems
             companion.IsRecruited = false;
             activeCompanions.Remove(id);
             companionCurrentHP.Remove(id);
+            companion.CurrentMana = null;
 
             int returned = 0, kept = 0;
             foreach (var kvp in companion.EquippedItems.ToList())
@@ -1097,7 +1114,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         private static readonly string[] StoredTextKeys =
         {
-            "companion.history_level_combat", "companion.history_level_training",
+            "companion.history_level_combat", "companion.history_level_travel", "companion.history_level_training",
             "companion.death_reason_aldric_darkness", "companion.death_reason_vex_disease", "companion.death_reason_moral_choice",
         };
 
@@ -1695,6 +1712,8 @@ namespace UsurperRemake.Systems
                     History = c.History.ToList(),
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
+                    CurrentHP = c.IsRecruited && !c.IsDead && companionCurrentHP.TryGetValue(c.Id, out var hp) ? hp : null,
+                    CurrentMana = c.IsRecruited && !c.IsDead ? c.CurrentMana : null,
                     Level = c.Level,
                     Experience = c.Experience,
                     BaseStatsHP = c.BaseStats.HP,
@@ -1781,6 +1800,7 @@ namespace UsurperRemake.Systems
                 companion.Inventory.Clear();
                 companion.DisabledAbilities.Clear();
                 companion.DisabledSpells.Clear();
+                companion.CurrentMana = null;
                 companion.Level = companion.StartingLevel;
                 companion.Experience = GameConfig.GetExperienceForLevel(companion.Level);
             }
@@ -1799,6 +1819,7 @@ namespace UsurperRemake.Systems
             if (!companions.TryGetValue(id, out var companion)) return;
             activeCompanions.Remove(id);
             companionCurrentHP.Remove(id);
+            companion.CurrentMana = null;
             companion.IsActive = false;
             companion.IsRecruited = edited.IsRecruited;
             companion.IsDead = edited.IsDead;
@@ -1964,6 +1985,15 @@ namespace UsurperRemake.Systems
                     // Home, Team Corner, or dungeon). Must be a fresh list so GetCompanionsAsCharacters
                     // shares a stable reference with the wrapper.
                     companion.Inventory = save.Inventory?.Select(DataToItem).ToList() ?? new List<Item>();
+                    if (companion.IsRecruited && !companion.IsDead && (save.CurrentHP.HasValue || save.CurrentMana.HasValue))
+                    {
+                        var fighter = BuildCombatCharacter(companion);
+                        // A save taken while Downed resumes outside the fight, as at fight end.
+                        if (save.CurrentHP is int hp)
+                            companionCurrentHP[companion.Id] = hp <= 0 ? Math.Max(1, (int)fighter.MaxHP / 2) : Math.Min(hp, (int)fighter.MaxHP);
+                        if (save.CurrentMana is long mana)
+                            companion.CurrentMana = Math.Clamp(mana, 0, fighter.MaxMana);
+                    }
                     // v0.57.4: pair with the save-side COMPANION_BAG log so the full
                     // save → load round-trip is visible in logs. Confirms items that
                     // were written actually come back.
@@ -2042,19 +2072,19 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Award XP to a specific companion by name (used by per-slot XP distribution)
         /// </summary>
-        public void AwardSpecificCompanionXP(string companionName, long xp, TerminalEmulator? terminal)
+        public void AwardSpecificCompanionXP(string companionName, long xp, TerminalEmulator? terminal, bool fromCombat = false)
         {
             if (xp <= 0) return;
             var companion = GetActiveCompanions()?.FirstOrDefault(c => c.Name == companionName);
             if (companion == null || companion.IsDead || companion.Level >= 100) return;
             companion.Experience += xp;
-            CheckCompanionLevelUp(companion, terminal);
+            CheckCompanionLevelUp(companion, terminal, fromCombat);
         }
 
         /// <summary>
         /// Check if a companion should level up and apply stat gains
         /// </summary>
-        private void CheckCompanionLevelUp(Companion companion, TerminalEmulator? terminal)
+        private void CheckCompanionLevelUp(Companion companion, TerminalEmulator? terminal, bool fromCombat = false)
         {
             if (companion.Level >= 100) return;
 
@@ -2117,7 +2147,10 @@ namespace UsurperRemake.Systems
                 }
 
                 // Update loyalty slightly on level up (bonding through shared experience)
-                ModifyLoyalty(companion.Id, 1, Loc.GetIn("en", "companion.history_level_combat"));   // v1.2.5: saved English
+                if (fromCombat)
+                    ModifyLoyalty(companion.Id, 1, Loc.GetIn("en", "companion.history_level_combat"));
+                else
+                    ModifyLoyalty(companion.Id, 1, Loc.GetIn("en", "companion.history_level_travel"));
 
                 // Calculate next threshold
                 xpForNextLevel = GameConfig.GetExperienceForLevel(companion.Level + 1);
@@ -2138,7 +2171,7 @@ namespace UsurperRemake.Systems
 
                 if (companions.TryGetValue(wrapper.CompanionId.Value, out var companion))
                 {
-                    if (wrapper.Level == companion.Level) continue;
+                    if (wrapper.Level == companion.Level || companion.IsDead || !companion.IsActive || !wrapper.IsAlive) continue;
 
                     // Level changed — update the wrapper's base stats and recalculate
                     wrapper.Level = companion.Level;
@@ -2161,13 +2194,8 @@ namespace UsurperRemake.Systems
                     // Grant the HP increase (don't reset current HP, just add the gain)
                     long hpGain = wrapper.MaxHP - hpBefore;
                     if (hpGain > 0)
-                    {
-                        wrapper.HP += hpGain;
-                        // Update tracked combat HP too
-                        companionCurrentHP[companion.Id] = (int)wrapper.HP;
-                    }
-
-                    wrapper.Mana = companion.BaseStats.MagicPower * 5;
+                        wrapper.HP = Math.Min(wrapper.MaxHP, wrapper.HP + hpGain);
+                    SyncCompanionVitals(wrapper);
                 }
             }
         }
@@ -2469,15 +2497,16 @@ namespace UsurperRemake.Systems
         {
             int healed = 0;
 
-            // Companions: restore tracked current HP to full.
+            // Inn sleep and Home rest restore both pools once per active companion.
             foreach (var companion in GetActiveCompanions())
             {
                 if (companion == null || companion.IsDead) continue;
-                int maximum = GetCompanionMaxHP(companion);
-                // A missing entry means full HP, just as in GetCompanionHP.
-                if (companionCurrentHP.TryGetValue(companion.Id, out int before) && before < maximum)
+                var fighter = BuildCombatCharacter(companion);
+                if ((companionCurrentHP.TryGetValue(companion.Id, out int before) && before < fighter.MaxHP)
+                    || companion.CurrentMana < fighter.MaxMana)
                     healed++;
-                companionCurrentHP[companion.Id] = maximum;
+                companionCurrentHP[companion.Id] = (int)fighter.MaxHP;
+                companion.CurrentMana = fighter.MaxMana;
             }
 
             int companionsHealed = healed;
@@ -3142,6 +3171,10 @@ namespace UsurperRemake.Systems
         public int HealingPotions { get; set; } = 0;
         public int MaxHealingPotions => 5 + Level;
 
+        // Null until first use, including saves made before current mana was tracked.
+        internal long? CurrentMana { get; set; }
+        internal long ManaFor(long maximum) => Math.Clamp(CurrentMana ?? BaseStats.MagicPower * 5L, 0, maximum);
+
         // Mana potions (caster companions manage their own supply)
         public int ManaPotions { get; set; } = 0;
         public int MaxManaPotions => 3 + Level / 2;
@@ -3241,6 +3274,8 @@ namespace UsurperRemake.Systems
         public List<CompanionEvent> History { get; set; } = new();
         public int HealingPotions { get; set; }
         public int ManaPotions { get; set; }
+        public int? CurrentHP { get; set; }
+        public long? CurrentMana { get; set; }
 
         // Level and experience
         public int Level { get; set; }

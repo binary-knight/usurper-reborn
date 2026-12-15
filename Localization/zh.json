@@ -10931,6 +10931,7 @@
   "companion.history_quest_completed": "圆满完成：{0}",
   "companion.history_quest_failed": "任务失败：{0}",
   "companion.history_level_combat": "在并肩作战中升级",
+  "companion.history_level_travel": "在结伴旅行时升了一级",
   "companion.history_level_training": "在一起训练中升级",
   "companion.death_reason_aldric_darkness": "你的黑暗已经太重了。阿尔德里克不能再袖手旁观。",
   "companion.death_reason_vex_disease": "病终于带走了维克斯。",

@@ -1330,6 +1330,8 @@ namespace UsurperRemake.Systems
                 ss.ActiveCompanionIds?.Remove(idx);
                 ss.FallenCompanions?.RemoveAll(f => f.CompanionId == idx);
                 comp.IsDead = edit == CompanionEdit.Kill;
+                comp.CurrentHP = null;
+                comp.CurrentMana = null;
                 comp.DeathType = comp.IsDead ? DeathType.Combat : null;
                 if (comp.IsDead)
                 {
