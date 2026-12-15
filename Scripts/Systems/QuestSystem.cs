@@ -17,12 +17,22 @@ public partial class QuestSystem
     private static List<Quest> questDatabase = new List<Quest>();
     private static Random random = Random.Shared;
 
+    // The MUD shares this list across logins. Protect its membership, including
+    // the remove-and-replace step of a login. Quest objects stay live. Readers
+    // that call gameplay code work on a snapshot after releasing the lock.
+    private static readonly object questListLock = new();
+
+    private static int RemoveQuests(Predicate<Quest> matches)
+    {
+        lock (questListLock) return questDatabase.RemoveAll(matches);
+    }
+
     /// <summary>
     /// Add a pre-built quest to the database (for systems that create quests externally).
     /// </summary>
     public static void AddQuestToDatabase(Quest quest)
     {
-        questDatabase.Add(quest);
+        lock (questListLock) questDatabase.Add(quest);
     }
 
     /// <summary>
@@ -36,11 +46,6 @@ public partial class QuestSystem
         if (king.QuestsLeft < 1)
         {
             throw new InvalidOperationException("King has no quests left today");
-        }
-
-        if (questDatabase.Count >= GameConfig.MaxQuestsAllowed)
-        {
-            throw new InvalidOperationException("Quest database is full");
         }
 
         // Use king's level as fallback for target player level
@@ -65,8 +70,12 @@ public partial class QuestSystem
         // Set default rewards based on difficulty
         SetDefaultRewards(quest);
 
-        // Add to database
-        questDatabase.Add(quest);
+        lock (questListLock)
+        {
+            if (questDatabase.Count >= GameConfig.MaxQuestsAllowed)
+                throw new InvalidOperationException("Quest database is full");
+            questDatabase.Add(quest);
+        }
 
         // Update king's quest count
         king.QuestsLeft--;
@@ -118,7 +127,7 @@ public partial class QuestSystem
     {
         // Look up quest by ID, preferring the one owned by this player (handles duplicate IDs
         // that can occur from concurrent MUD sessions or save/load race conditions)
-        var quest = questDatabase.FirstOrDefault(q => q.Id == questId &&
+        var quest = GetAllQuests(includeCompleted: true).FirstOrDefault(q => q.Id == questId &&
             string.Equals(q.Occupier, player.Name2, StringComparison.OrdinalIgnoreCase));
         if (quest == null)
         {
@@ -216,7 +225,7 @@ public partial class QuestSystem
         if (player.RoyQuestsToday >= GameConfig.MaxQuestsPerDay)
             return new List<Quest>();
 
-        return questDatabase.Where(q =>
+        return GetAllQuests(includeCompleted: true).Where(q =>
             !q.Deleted &&
             !q.IsMercContract &&   // 1.3.10: Sellsword contracts are taken and paid at the Sellsword Hall only
             string.IsNullOrEmpty(q.Occupier) &&
@@ -236,10 +245,13 @@ public partial class QuestSystem
     /// </summary>
     public static List<Quest> GetPlayerQuests(string playerName)
     {
-        return questDatabase.Where(q =>
-            !q.Deleted &&
-            string.Equals(q.Occupier, playerName, StringComparison.OrdinalIgnoreCase)
-        ).ToList();
+        lock (questListLock)
+        {
+            return questDatabase.Where(q =>
+                !q.Deleted &&
+                string.Equals(q.Occupier, playerName, StringComparison.OrdinalIgnoreCase)
+            ).ToList();
+        }
     }
 
     /// <summary>
@@ -255,7 +267,7 @@ public partial class QuestSystem
     /// </summary>
     public static Quest GetQuestById(string questId)
     {
-        return questDatabase.FirstOrDefault(q => q.Id == questId);
+        lock (questListLock) return questDatabase.FirstOrDefault(q => q.Id == questId);
     }
     
     /// <summary>
@@ -333,7 +345,7 @@ public partial class QuestSystem
     {
         var failedQuests = new List<Quest>();
         
-        foreach (var quest in questDatabase.Where(q => !q.Deleted && !string.IsNullOrEmpty(q.Occupier)))
+        foreach (var quest in GetAllQuests(includeCompleted: true).Where(q => !q.Deleted && !string.IsNullOrEmpty(q.Occupier)))
         {
             quest.OccupiedDays++;
             
@@ -553,7 +565,7 @@ public partial class QuestSystem
         SetDefaultRewards(quest);
 
         // Add to database
-        questDatabase.Add(quest);
+        AddQuestToDatabase(quest);
 
         // GD.Print($"[QuestSystem] Dungeon quest created: {quest.Title}");
 
@@ -565,7 +577,7 @@ public partial class QuestSystem
     /// </summary>
     public static List<Quest> GetBountyBoardQuests(Character player)
     {
-        return questDatabase.Where(q =>
+        return GetAllQuests(includeCompleted: true).Where(q =>
             !q.Deleted &&
             string.IsNullOrEmpty(q.Occupier) &&
             q.Initiator == BountyBoardInitiator &&
@@ -580,11 +592,11 @@ public partial class QuestSystem
     public static void RefreshBountyBoard(int playerLevel, int deepestFloor = 0)
     {
         // Remove old unclaimed bounty board quests
-        questDatabase.RemoveAll(q => q.Initiator == BountyBoardInitiator && string.IsNullOrEmpty(q.Occupier) && q.Date < DateTime.Now.AddDays(-3));
+        RemoveQuests(q => q.Initiator == BountyBoardInitiator && string.IsNullOrEmpty(q.Occupier) && q.Date < DateTime.Now.AddDays(-3));
 
         // Count existing bounty board quests. 1.3.10: only those this level can take; online the board is shared,
         // and quests filled for a much higher level left a low level player's board empty
-        var existingCount = questDatabase.Count(q => q.Initiator == BountyBoardInitiator && !q.Deleted && string.IsNullOrEmpty(q.Occupier)
+        var existingCount = GetAllQuests(includeCompleted: true).Count(q => q.Initiator == BountyBoardInitiator && !q.Deleted && string.IsNullOrEmpty(q.Occupier)
             && playerLevel >= q.MinLevel && playerLevel <= q.MaxLevel);
 
         // Add quests until we have 5 available
@@ -675,7 +687,7 @@ public partial class QuestSystem
 
         // Drop unclaimed stale contracts (mirrors RefreshBountyBoard:511).
         var staleCutoff = DateTime.Now.AddDays(-GameConfig.MercContractStaleDays);
-        questDatabase.RemoveAll(q => q.IsMercContract
+        RemoveQuests(q => q.IsMercContract
             && !q.Deleted
             && string.IsNullOrEmpty(q.Occupier)
             && q.Date < staleCutoff);
@@ -687,7 +699,7 @@ public partial class QuestSystem
         {
             // 1.3.10: only contracts this player can take count; online the board is shared, and contracts filled
             // for a much higher level left a low level player's board bare
-            int existing = questDatabase.Count(q => q.IsMercContract
+            int existing = GetAllQuests(includeCompleted: true).Count(q => q.IsMercContract
                 && !q.Deleted
                 && string.IsNullOrEmpty(q.Occupier)
                 && q.IssuingFaction.HasValue
@@ -775,7 +787,7 @@ public partial class QuestSystem
         };
         quest.Objectives.Add(obj);
 
-        questDatabase.Add(quest);
+        AddQuestToDatabase(quest);
         return quest;
     }
 
@@ -786,7 +798,7 @@ public partial class QuestSystem
     public static List<Quest> GetAvailableMercContracts(Character player, UsurperRemake.Systems.Faction? faction = null)
     {
         if (player == null) return new List<Quest>();
-        return questDatabase.Where(q =>
+        return GetAllQuests(includeCompleted: true).Where(q =>
             q.IsMercContract
             && !q.Deleted
             && string.IsNullOrEmpty(q.Occupier)
@@ -826,7 +838,7 @@ public partial class QuestSystem
     public static List<Quest> GetClaimedMercContracts(Character player)
     {
         if (player == null) return new List<Quest>();
-        return questDatabase.Where(q =>
+        return GetAllQuests(includeCompleted: true).Where(q =>
             q.IsMercContract
             && !q.Deleted
             && q.Occupier == player.Name2
@@ -1089,7 +1101,7 @@ public partial class QuestSystem
     public static void AbandonQuest(Character player, string questId)
     {
         // Mark ALL matching quests in database (defense against duplicates)
-        foreach (var quest in questDatabase.Where(q => q.Id == questId).ToList())
+        foreach (var quest in GetAllQuests(includeCompleted: true).Where(q => q.Id == questId))
         {
             quest.Deleted = true;
             quest.IsAbandoned = true;
@@ -1138,6 +1150,11 @@ public partial class QuestSystem
     /// </summary>
     private static void CleanupOldQuests()
     {
+        lock (questListLock) CleanupOldQuestsLocked();
+    }
+
+    private static void CleanupOldQuestsLocked()
+    {
         int totalRemoved = 0;
 
         // Remove deleted quests older than 30 days
@@ -1185,9 +1202,12 @@ public partial class QuestSystem
     /// </summary>
     public static List<Quest> GetAllQuests(bool includeCompleted = false)
     {
-        return includeCompleted ?
-            questDatabase.ToList() :
-            questDatabase.Where(q => !q.Deleted).ToList();
+        lock (questListLock)
+        {
+            return includeCompleted ?
+                questDatabase.ToList() :
+                questDatabase.Where(q => !q.Deleted).ToList();
+        }
     }
 
     private static QuestObjective ClearFloorObjective(int floor) =>
@@ -1239,6 +1259,11 @@ public partial class QuestSystem
     /// Restore quests from save data
     /// </summary>
     public static void RestoreFromSaveData(List<QuestData> savedQuests)
+    {
+        lock (questListLock) RestoreFromSaveDataLocked(savedQuests);
+    }
+
+    private static void RestoreFromSaveDataLocked(List<QuestData> savedQuests)
     {
         // Clear existing quests
         questDatabase.Clear();
@@ -1320,7 +1345,17 @@ public partial class QuestSystem
     public static void MergeWorldQuests(List<QuestData> savedQuests)
     {
         if (savedQuests == null || savedQuests.Count == 0) return;
+        int total;
+        lock (questListLock)
+        {
+            MergeWorldQuestsLocked(savedQuests);
+            total = questDatabase.Count;
+        }
+        DebugLogger.Instance.LogDebug("QUEST", $"Merged {savedQuests.Count} world quests (total: {total})");
+    }
 
+    private static void MergeWorldQuestsLocked(List<QuestData> savedQuests)
+    {
         // Remove existing unclaimed quests (they'll be replaced by saved data)
         questDatabase.RemoveAll(q => string.IsNullOrEmpty(q.Occupier));
 
@@ -1385,8 +1420,6 @@ public partial class QuestSystem
 
             questDatabase.Add(quest);
         }
-
-        DebugLogger.Instance.LogDebug("QUEST", $"Merged {savedQuests.Count} world quests (total: {questDatabase.Count})");
     }
 
     /// <summary>
@@ -1411,7 +1444,7 @@ public partial class QuestSystem
         bool Matches(string? field) =>
             !string.IsNullOrEmpty(field) &&
             names.Any(n => string.Equals(field, n, StringComparison.OrdinalIgnoreCase));
-        return questDatabase.RemoveAll(q => Matches(q.Occupier) || Matches(q.OfferedTo));
+        return RemoveQuests(q => Matches(q.Occupier) || Matches(q.OfferedTo));
     }
 
     /// <summary>
@@ -1424,12 +1457,22 @@ public partial class QuestSystem
     public static int RemoveBountiesOnPlayer(string? playerName, ICollection<string>? claimKeys)
     {
         if (string.IsNullOrWhiteSpace(playerName)) return 0;
-        return questDatabase.RemoveAll(q =>
+        // The old unmarked bounties require an NPC roster lookup. Do that
+        // outside the list lock, and only purge those same quest instances.
+        var matches = new HashSet<Quest>(GetAllQuests(includeCompleted: true)
+            .Where(q => IsBountyOnPlayer(q.Initiator, q.TitleKey, q.TargetNPCName, q.IsPlayerBounty, playerName)),
+            ReferenceEqualityComparer.Instance);
+        if (matches.Count == 0) return 0;
+        var removed = new List<Quest>();
+        int count = RemoveQuests(q =>
         {
-            if (!IsBountyOnPlayer(q.Initiator, q.TitleKey, q.TargetNPCName, q.IsPlayerBounty, playerName)) return false;
-            claimKeys?.Add(BountyClaimKey(q));
+            if (!matches.Contains(q)) return false;
+            removed.Add(q);
             return true;
         });
+        if (claimKeys != null)
+            foreach (var quest in removed) claimKeys.Add(BountyClaimKey(quest));
+        return count;
     }
 
     /// <summary>
@@ -1470,12 +1513,17 @@ public partial class QuestSystem
         bool MatchesName(string? field) =>
             !string.IsNullOrEmpty(field) &&
             string.Equals(field, playerName, StringComparison.OrdinalIgnoreCase);
-        return questDatabase.RemoveAll(q =>
+        return RemoveQuests(q =>
             (MatchesName(q.Occupier) || MatchesName(q.OfferedTo)) &&
             !keepIds.Contains(q.Id));
     }
 
     public static void MergePlayerQuests(string playerName, List<QuestData> savedQuests)
+    {
+        lock (questListLock) MergePlayerQuestsLocked(playerName, savedQuests);
+    }
+
+    private static void MergePlayerQuestsLocked(string playerName, List<QuestData> savedQuests)
     {
         // 1.3.10: in the MUD the world reset aged this player's quests in the shared list while they were away, and
         // failed the ones whose time ran out (with mail). The save holds the days from the last save, so the shared
@@ -1567,7 +1615,7 @@ public partial class QuestSystem
     /// </summary>
     public static void ClearAllQuests()
     {
-        questDatabase.Clear();
+        lock (questListLock) questDatabase.Clear();
         // GD.Print("[QuestSystem] Quest database cleared");
     }
 
@@ -1773,7 +1821,7 @@ public partial class QuestSystem
         {
             // v1.1.14: a bounty from before the IsPlayerBounty mark is the player's too, by the same test the
             // delete purge uses (IsBountyOnPlayer: no TitleKey, a complete roster, no NPC of that name)
-            claimed = questDatabase.Where(q => !q.Deleted &&
+            claimed = GetAllQuests(includeCompleted: true).Where(q => !q.Deleted &&
                 names.Any(n => IsBountyOnPlayer(q.Initiator, q.TitleKey, q.TargetNPCName, q.IsPlayerBounty, n))).ToList();
             // v1.1.11: another process may hold the same bounty; only the one whose DB claim lands pays it.
             // A bounty claimed elsewhere is marked Deleted here too, unpaid.
@@ -1927,7 +1975,7 @@ public partial class QuestSystem
         lock (_bountyPayoutLock)
         {
         // Find ALL bounties targeting this NPC (claimed or unclaimed)
-        matchingBounties = questDatabase.Where(q =>
+        matchingBounties = GetAllQuests(includeCompleted: true).Where(q =>
             !q.Deleted &&
             !string.IsNullOrEmpty(q.TargetNPCName) &&
             q.TargetNPCName.Equals(npcName, StringComparison.OrdinalIgnoreCase) &&
@@ -1986,7 +2034,8 @@ public partial class QuestSystem
         if (string.IsNullOrEmpty(npcName)) return null;
 
         // Check claimed quests first (player accepted the bounty)
-        var claimed = questDatabase.FirstOrDefault(q =>
+        var quests = GetAllQuests(includeCompleted: true);
+        var claimed = quests.FirstOrDefault(q =>
             !q.Deleted &&
             !string.IsNullOrEmpty(q.TargetNPCName) &&
             q.TargetNPCName.Equals(npcName, StringComparison.OrdinalIgnoreCase) &&
@@ -1997,7 +2046,7 @@ public partial class QuestSystem
         if (claimed != null) return claimed.Initiator;
 
         // Also check unclaimed bounties (auto-complete path)
-        var unclaimed = questDatabase.FirstOrDefault(q =>
+        var unclaimed = quests.FirstOrDefault(q =>
             !q.Deleted &&
             !string.IsNullOrEmpty(q.TargetNPCName) &&
             q.TargetNPCName.Equals(npcName, StringComparison.OrdinalIgnoreCase) &&
@@ -2015,7 +2064,7 @@ public partial class QuestSystem
         if (string.IsNullOrEmpty(npcName)) return;
 
         // Find and remove unclaimed bounties targeting this NPC
-        var bountiesRemoved = questDatabase.RemoveAll(q =>
+        var bountiesRemoved = RemoveQuests(q =>
             !string.IsNullOrEmpty(q.TargetNPCName) &&
             q.TargetNPCName.Equals(npcName, StringComparison.OrdinalIgnoreCase) &&
             string.IsNullOrEmpty(q.Occupier) && // Only remove unclaimed bounties
@@ -2158,7 +2207,7 @@ public partial class QuestSystem
         // CreateStarterQuest would generate now. Skip the rest of the work
         // (don't reset progress / occupier / objectives) since the quest is
         // already in the DB.
-        var existing = questDatabase.FirstOrDefault(q => q.Id == stableId);
+        var existing = GetQuestById(stableId);
         if (existing != null)
         {
             if (string.IsNullOrEmpty(existing.TitleKey)) existing.TitleKey = titleKey;
@@ -2247,7 +2296,7 @@ public partial class QuestSystem
         // Set rewards
         SetDefaultRewards(quest);
 
-        questDatabase.Add(quest);
+        AddQuestToDatabase(quest);
     }
 
     /// <summary>
@@ -2346,7 +2395,7 @@ public partial class QuestSystem
     /// </summary>
     public static List<Quest> GetKingBounties()
     {
-        return questDatabase.Where(q =>
+        return GetAllQuests(includeCompleted: true).Where(q =>
             !q.Deleted &&
             q.Initiator == KING_BOUNTY_INITIATOR
         ).ToList();
@@ -2362,13 +2411,13 @@ public partial class QuestSystem
         if (king == null) return;
 
         // Remove old unclaimed King bounties (older than 7 days)
-        questDatabase.RemoveAll(q =>
+        RemoveQuests(q =>
             q.Initiator == KING_BOUNTY_INITIATOR &&
             string.IsNullOrEmpty(q.Occupier) &&
             q.Date < DateTime.Now.AddDays(-7));
 
         // Count existing King bounties
-        var existingCount = questDatabase.Count(q =>
+        var existingCount = GetAllQuests(includeCompleted: true).Count(q =>
             q.Initiator == KING_BOUNTY_INITIATOR &&
             !q.Deleted);
 
@@ -2390,7 +2439,7 @@ public partial class QuestSystem
     private static void CreateKingBounty(string kingName)
     {
         // Get list of NPCs that already have bounties on them (avoid duplicates)
-        var existingBountyTargets = questDatabase
+        var existingBountyTargets = GetAllQuests(includeCompleted: true)
             .Where(q => q.Initiator == KING_BOUNTY_INITIATOR && !q.Deleted && !string.IsNullOrEmpty(q.TargetNPCName))
             .Select(q => q.TargetNPCName.ToLower())
             .ToHashSet();
@@ -2421,7 +2470,7 @@ public partial class QuestSystem
 
         if (bounty != null)
         {
-            questDatabase.Add(bounty);
+            AddQuestToDatabase(bounty);
             NewsSystem.Instance?.Newsy(true, Loc.Get("quest.new_bounty_news", bounty.Title));
         }
     }
@@ -2552,7 +2601,7 @@ public partial class QuestSystem
 
         // Check if player already has an active bounty
         // v1.1.11: only a bounty on this PLAYER is topped up; an NPC of the same name keeps its own (review)
-        var existingBounty = questDatabase.FirstOrDefault(q => !q.Deleted && (onPlayer
+        var existingBounty = GetAllQuests(includeCompleted: true).FirstOrDefault(q => !q.Deleted && (onPlayer
             ? IsBountyOnPlayer(q.Initiator, q.TitleKey, q.TargetNPCName, q.IsPlayerBounty, playerName)
             : q.Initiator == KING_BOUNTY_INITIATOR && !q.IsPlayerBounty && string.Equals(q.TargetNPCName, playerName, StringComparison.OrdinalIgnoreCase)));
 
@@ -2592,7 +2641,7 @@ public partial class QuestSystem
             playerName
         ));
 
-        questDatabase.Add(bounty);
+        AddQuestToDatabase(bounty);
         NewsSystem.Instance?.Newsy(true, Loc.Get("quest.player_bounty_news", playerName));
         // GD.Print($"[QuestSystem] Bounty posted on player {playerName} for {crime}");
     }
@@ -2755,7 +2804,7 @@ public partial class QuestSystem
         // Actually the quest has CalculateReward which uses player level
         // Let's just set high rewards and let the system work
 
-        questDatabase.Add(quest);
+        AddQuestToDatabase(quest);
 
         // Also add to player's active quests if they're a Player
         if (player is Player p)
