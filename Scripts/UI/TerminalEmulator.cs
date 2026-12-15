@@ -1014,7 +1014,22 @@ public partial class TerminalEmulator
     private string? _pendingLine;
     internal bool HasPendingLine => _pendingLine != null;
 
+    // A timed interaction can end while the player is typing. Poll only local state
+    // while waiting, then validate against the authoritative state before accepting a line.
+    internal sealed record InputGuard(Func<bool> Expired, Func<Task<bool>> Validate);
+    internal sealed class InputClosedException : OperationCanceledException { }
+    private readonly AsyncLocal<InputGuard?> _inputGuard = new();
+    internal InputGuard? CurrentInputGuard { get => _inputGuard.Value; set => _inputGuard.Value = value; }
+
     public async Task<string> GetInput(string prompt = "> ")
+    {
+        var guard = CurrentInputGuard;
+        string line = await GetInputCore(prompt);
+        if (guard != null && !await guard.Validate()) throw new InputClosedException();
+        return line;
+    }
+
+    private async Task<string> GetInputCore(string prompt)
     {
         // 1.3.9: a web client session's footer values (HP, level, gold, potions, XP) as they are now, before
         // every prompt and pause; a no-op on every other session
@@ -2353,7 +2368,12 @@ public partial class TerminalEmulator
 
         // Kick off the first async read.  We reuse this task across the poll loop
         // so we never have two concurrent ReadAsync calls on the same stream.
-        var readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+        var guard = CurrentInputGuard;
+        using var cancel = guard == null ? null : new CancellationTokenSource();
+        Task<int> ReadCharacter() => cancel == null
+            ? _streamReader.ReadAsync(charBuf, 0, 1)
+            : _streamReader.ReadAsync(charBuf.AsMemory(), cancel.Token).AsTask();
+        var readTask = ReadCharacter();
 
         while (true)
         {
@@ -2363,6 +2383,15 @@ public partial class TerminalEmulator
 
             if (completed != readTask)
             {
+                if (guard != null && guard.Expired())
+                {
+                    // Await the cancelled read before releasing the stream lock. Leaving it
+                    // outstanding would steal input from the next prompt.
+                    cancel!.Cancel();
+                    try { await readTask; }
+                    catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+                    throw new InputClosedException();
+                }
                 // No character yet — only deliver messages if the user isn't
                 // actively typing (500ms grace period prevents input stomping).
                 bool userIsTyping = buffer.Length > 0
@@ -2390,7 +2419,7 @@ public partial class TerminalEmulator
             if (escState == 1) // after ESC
             {
                 escState = c == '[' ? 2 : 0; // CSI or unknown — either way, skip
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             if (escState == 2) // inside CSI (ESC [)
@@ -2398,13 +2427,13 @@ public partial class TerminalEmulator
                 // Final byte: letter or '~' ends the sequence
                 if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '~')
                     escState = 0;
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             if (c == '\x1b')
             {
                 escState = 1;
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
             // ────────────────────────────────────────────────────────────────
@@ -2413,7 +2442,7 @@ public partial class TerminalEmulator
             // telnet IAC bytes (0xFF) that the UTF-8 StreamReader can't decode.
             if (c == '\uFFFD')
             {
-                readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                readTask = ReadCharacter();
                 continue;
             }
 
@@ -2434,7 +2463,7 @@ public partial class TerminalEmulator
                 if (_prevInputWasCR)
                 {
                     _prevInputWasCR = false;
-                    readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+                    readTask = ReadCharacter();
                     continue;
                 }
                 // Bare \n (no preceding \r) — treat as line terminator
@@ -2478,7 +2507,7 @@ public partial class TerminalEmulator
                 string typed;
                 if (char.IsLowSurrogate(c))
                 {
-                    if (pendingHigh == '\0') { readTask = _streamReader.ReadAsync(charBuf, 0, 1); continue; } // a lone half is dropped
+                    if (pendingHigh == '\0') { readTask = ReadCharacter(); continue; } // a lone half is dropped
                     typed = new string(new[] { pendingHigh, c });
                 }
                 else
@@ -2496,7 +2525,7 @@ public partial class TerminalEmulator
             }
             // Control chars other than the above are silently dropped.
 
-            readTask = _streamReader.ReadAsync(charBuf, 0, 1);
+            readTask = ReadCharacter();
         }
     }
 

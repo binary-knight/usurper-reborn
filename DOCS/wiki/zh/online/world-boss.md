@@ -49,7 +49,7 @@ history: 1.3.2 | 你对世界首领的攻击会按你的完整暴击几率掷骰
 
 ### 世界首领的阶段、焦点和预兆
 
-- **阶段：** 第 2 阶段在其 HP 的 {{percent:WorldBossPhase2Threshold}}% 时开始，第 3 阶段在 {{percent:WorldBossPhase3Threshold}}% 时开始。
+- **阶段：** 第 2 阶段在其 HP 的 {{percent:WorldBossPhase2Threshold}}% 时开始，第 3 阶段在 {{percent:WorldBossPhase3Threshold}}% 时开始。首领在第 1、2 阶段每回合普通攻击一次，在第 3 阶段每回合普通攻击两次。面板会单独列出当前阶段有预兆的技能。
 - **焦点：** 首领的普通攻击对它聚焦的玩家造成 {{balance:WorldBossFocusMultiplier}} 倍伤害，对其他所有人造成 {{balance:WorldBossOffFocusMultiplier}} 倍伤害。F（挑战）会夺取焦点 {{balance:WorldBossChallengeHoldSeconds}} 秒。
 - **打击：** 有预兆的打击在你格挡（B）时消耗你最大 HP 的 {{percent:WorldBossTelegraphAnsweredPercent}}%，如果没有格挡，则消耗 {{percent:WorldBossTelegraphUnansweredPercent}}% 并附加其状态效果。
 - **引导：** 有预兆的引导会被打断（T）破坏：所需的打断次数等于参战玩家数，最多 {{balance:WorldBossInterruptsMax}} 次。被破坏的引导会使首领失衡 {{balance:WorldBossStaggerSeconds}} 秒。成功落地的引导会消耗每个人最大 HP 的 {{percent:WorldBossTelegraphUnansweredPercent}}%，格挡的玩家则减半。
@@ -59,7 +59,7 @@ history: 1.3.2 | 你对世界首领的攻击会按你的完整暴击几率掷骰
 
 ## 造成多少伤害才能获得世界首领战利品
 
-你的得分是你对首领造成的伤害除以一名玩家应分担的 HP，即其最大值的三分之一（首领是按 {{balance:WorldBossKillBudgetPlayers}} 名玩家设计的），最高为 1.0。得分达到 {{balance:WorldBossQualifyScore}} 或以上，你就有资格获得击杀奖励。
+排行榜显示你的伤害占榜上总伤害的比例。领取奖励时显示的奖励得分是你对首领造成的伤害除以一名玩家应分担的 HP，即其最大值的三分之一（首领是按 {{balance:WorldBossKillBudgetPlayers}} 名玩家设计的），最高为 1.0。得分达到 {{balance:WorldBossQualifyScore}} 或以上，你就有资格获得击杀奖励。
 
 ## 世界首领奖励
 

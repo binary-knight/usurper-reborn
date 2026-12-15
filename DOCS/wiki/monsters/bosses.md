@@ -50,6 +50,8 @@ Old Gods enrage after a set number of rounds, channel attacks that hit the whole
 
 World bosses belong to the shared online system: when they spawn, how the fight works and what a kill pays are on [the world boss](/wiki/en/online/world-boss/). Daily Miracles do not work in world boss fights.
 
+For world bosses the base attack count in the reference does not control combat. Each round has one basic attack in phases 1 and 2, then two in phase 3. Telegraphed abilities follow their own cycle.
+
 {{table:bosses}}
 
 ## Story and secret encounters

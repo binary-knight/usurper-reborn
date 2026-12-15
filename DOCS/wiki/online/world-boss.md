@@ -50,7 +50,7 @@ Your attack, Power Attack and Precise Strike set off the fire, lightning, poison
 
 ### World boss phases, focus and telegraphs
 
-- **Phases:** phase 2 starts at {{percent:WorldBossPhase2Threshold}} percent of its HP and phase 3 at {{percent:WorldBossPhase3Threshold}} percent.
+- **Phases:** phase 2 starts at {{percent:WorldBossPhase2Threshold}} percent of its HP and phase 3 at {{percent:WorldBossPhase3Threshold}} percent. The boss makes one basic attack each round in phases 1 and 2 and two in phase 3. The board lists the current phase’s telegraphed abilities separately.
 - **Focus:** the boss's basic attacks hit the player it focuses for {{balance:WorldBossFocusMultiplier}} times and everyone else for {{balance:WorldBossOffFocusMultiplier}} times. F (Challenge) takes the focus for {{balance:WorldBossChallengeHoldSeconds}} seconds.
 - **Strikes:** a telegraphed strike costs {{percent:WorldBossTelegraphAnsweredPercent}} percent of your maximum HP if you braced (B) and {{percent:WorldBossTelegraphUnansweredPercent}} percent and its status if you did not.
 - **Channels:** a telegraphed channel is broken by interrupts (T): it needs as many as the players engaged, at most {{balance:WorldBossInterruptsMax}}. A broken channel staggers the boss for {{balance:WorldBossStaggerSeconds}} seconds. A channel that lands costs everyone {{percent:WorldBossTelegraphUnansweredPercent}} percent of maximum HP, half that for a player who braced.
@@ -60,7 +60,7 @@ Each answer and the Challenge use your round. Daily Miracles do not work in a wo
 
 ## How much damage to qualify for world boss loot
 
-Your score is the damage you dealt to the boss over one player's share of its HP, a third of its maximum (the boss is built for {{balance:WorldBossKillBudgetPlayers}} players), at most 1.0. You qualify for the kill's pay with a score of {{balance:WorldBossQualifyScore}} or more.
+The board shows your share of the listed damage. The reward score on your receipt is the damage you dealt to the boss over one player's share of its HP, a third of its maximum (the boss is built for {{balance:WorldBossKillBudgetPlayers}} players), at most 1.0. You qualify for the kill's pay with a score of {{balance:WorldBossQualifyScore}} or more.
 
 ## World boss rewards
 
