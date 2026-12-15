@@ -1501,6 +1501,12 @@ public class Character
         if ((titanBefore > 0) != (EquippedTitanResolveCount() > 0)) RecalculateStats();
     }
 
+    // UnequipSlotCore returns null both for an empty slot and a bound item.
+    // Refuse a swap before overwriting its ID or moving it to the other hand.
+    internal bool IsCursedDestination(EquipmentSlot slot) =>
+        GetEquipment(slot)?.IsCursed == true ||
+        (slot == EquipmentSlot.OffHand && IsTwoHanding && GetEquipment(EquipmentSlot.MainHand)?.IsCursed == true);
+
     private bool EquipItemCore(Equipment item, EquipmentSlot? targetSlot, out string message)
     {
         message = "";
@@ -1642,6 +1648,12 @@ public class Character
                     slot = otherSlot; // Chosen slot full, other is empty — use other
                 // else both full — keep original slot (caller should prompt)
             }
+        }
+
+        if (IsCursedDestination(slot))
+        {
+            message = Loc.Get("inventory.cannot_remove_cursed");
+            return false;
         }
 
         // Handle shields/off-hand - must unequip 2H weapon first if equipping off-hand

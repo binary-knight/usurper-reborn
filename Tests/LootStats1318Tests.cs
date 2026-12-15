@@ -144,6 +144,81 @@ public class LootStats1318Tests
     }
 
     [Fact]
+    public async Task CursedFinger_AnExplicitChoiceCannotEraseTheRingOrConsumeTheReplacement()
+    {
+        var hero = TeamCornerRig.Hero();
+        var bound = new Equipment { Name = "Bound Ring", Slot = EquipmentSlot.LFinger, ArmorClass = 12, IsCursed = true };
+        hero.EquippedItems[EquipmentSlot.LFinger] = EquipmentDatabase.RegisterDynamic(bound);
+        var replacement = Perfection(ObjType.Fingers, 3, 2);
+        hero.Inventory.Add(replacement);
+        string text = await Bag(hero, "ManageBackpackItem", new object?[] { 1, null }, "E", "L", "Y");
+        Flat(text).Should().Contain(Loc.Get("inventory.cannot_remove_cursed"));
+        hero.GetEquipment(EquipmentSlot.LFinger).Should().BeSameAs(bound);
+        hero.GetEquipment(EquipmentSlot.RFinger).Should().BeNull();
+        hero.Inventory.Should().ContainSingle().Which.Should().BeSameAs(replacement);
+    }
+
+    [Fact]
+    public async Task CursedRoll_AnUpgradeForTheWeakerFingerStaysInTheWinnersPack()
+    {
+        var hero = TeamCornerRig.Hero();
+        var left = new Equipment { Name = "Strong Ring", Slot = EquipmentSlot.LFinger, ArmorClass = 40 };
+        var right = new Equipment { Name = "Bound Ring", Slot = EquipmentSlot.LFinger, ArmorClass = 5, IsCursed = true };
+        hero.EquippedItems[EquipmentSlot.LFinger] = EquipmentDatabase.RegisterDynamic(left);
+        hero.EquippedItems[EquipmentSlot.RFinger] = EquipmentDatabase.RegisterDynamic(right);
+        var ring = Perfection(ObjType.Fingers, 3, 2);
+        ring.Armor = 15;
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "E" }), output);
+        await (Task)Call(Engine(term, hero), "PromptLootWinner", ring, new Monster { Name = "Kobold" }, hero, term)!;
+        Flat(Read(term, output)).Should().Contain(Loc.Get("inventory.cannot_remove_cursed"));
+        hero.GetEquipment(EquipmentSlot.LFinger).Should().BeSameAs(left);
+        hero.GetEquipment(EquipmentSlot.RFinger).Should().BeSameAs(right);
+        hero.Inventory.Should().ContainSingle().Which.Should().BeSameAs(ring);
+    }
+
+    [Fact]
+    public void CursedHands_AWeaponCannotBeMovedAsideAndAShieldCannotDisplaceABoundBow()
+    {
+        var hero = TeamCornerRig.Hero();
+        var weapon = Equipment.CreateWeapon(0, "Bound Blade", WeaponHandedness.OneHanded, WeaponType.Sword, 12, 50);
+        var replacement = Equipment.CreateWeapon(0, "Sword", WeaponHandedness.OneHanded, WeaponType.Sword, 25, 50);
+        var shield = new Equipment { Name = "Buckler", Handedness = WeaponHandedness.OffHandOnly, Slot = EquipmentSlot.OffHand, ShieldBonus = 2 };
+        weapon.IsCursed = true;
+        hero.EquippedItems[EquipmentSlot.MainHand] = EquipmentDatabase.RegisterDynamic(weapon);
+        EquipmentDatabase.RegisterDynamic(replacement);
+        EquipmentDatabase.RegisterDynamic(shield);
+        hero.EquipItem(replacement, out var reason).Should().BeFalse();
+        reason.Should().Be(Loc.Get("inventory.cannot_remove_cursed"));
+        hero.GetEquipment(EquipmentSlot.MainHand).Should().BeSameAs(weapon);
+        hero.GetEquipment(EquipmentSlot.OffHand).Should().BeNull();
+        var bow = Equipment.CreateWeapon(0, "Bound Bow", WeaponHandedness.TwoHanded, WeaponType.Bow, 12, 50);
+        bow.IsCursed = true;
+        hero.EquippedItems[EquipmentSlot.MainHand] = EquipmentDatabase.RegisterDynamic(bow);
+        hero.EquipItem(shield, out reason).Should().BeFalse();
+        reason.Should().Be(Loc.Get("inventory.cannot_remove_cursed"));
+        hero.GetEquipment(EquipmentSlot.MainHand).Should().BeSameAs(bow);
+        hero.GetEquipment(EquipmentSlot.OffHand).Should().BeNull();
+        hero.Inventory.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void CursedPickup_AWeakBoundOffHandIsNotAnUpgradeDestination()
+    {
+        var ally = TeamCornerRig.Hero("Scout");
+        DualWield(ally, 45, 7);
+        ally.Class = CharacterClass.Assassin;
+        var off = ally.GetEquipment(EquipmentSlot.OffHand)!;
+        var combat = Engine(new TerminalEmulator(Stream.Null, Stream.Null), TeamCornerRig.Hero(), ally);
+        var dagger = new Item { Name = "Dagger", Type = ObjType.Weapon, Attack = 31 };
+        var upgrade = ((Character, int, EquipmentSlot))Call(combat, "TryTeammatePickupItem", dagger)!;
+        upgrade.Item3.Should().Be(EquipmentSlot.OffHand);
+        off.IsCursed = true;
+        Call(combat, "TryTeammatePickupItem", dagger).Should().BeNull();
+        ally.GetEquipment(EquipmentSlot.OffHand).Should().BeSameAs(off);
+    }
+
+    [Fact]
     public async Task RollWinner_ComparesAndReplacesTheWeakerRingWithArmorIntact()
     {
         var hero = TeamCornerRig.Hero();

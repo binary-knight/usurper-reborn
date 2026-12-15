@@ -12031,6 +12031,7 @@ public partial class CombatEngine
                 actualSlot = GetBestRingSlotForComparison(teammate);
             }
 
+            if (teammate.IsCursedDestination(actualSlot)) continue;
             var currentEquip = teammate.GetEquipment(actualSlot);
 
             // v0.60.0 beta: defense in depth. If the slot has an item of the
