@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using UsurperRemake;
+using UsurperRemake.Server;
 using UsurperRemake.Systems;
 using UsurperRemake.UI;
 using Xunit;
@@ -12,8 +13,19 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public class OldGodReceipts1318Tests
+public class OldGodReceipts1318Tests : IDisposable
 {
+    private readonly SessionContext? saved = SessionContext.Current;
+
+    public OldGodReceipts1318Tests()
+    {
+        // The Creator's Eye on an unrelated save would change the base crit chance.
+        SessionContext.Current = new SessionContext { Username = "test-god-receipt" };
+        SessionContext.Current.InitializeSystems();
+    }
+
+    public void Dispose() => SessionContext.Current = saved;
+
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
     private static string Text(MemoryStream output) => UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray()));
 
