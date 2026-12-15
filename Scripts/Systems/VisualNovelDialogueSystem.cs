@@ -358,7 +358,7 @@ namespace UsurperRemake.Systems
             if (player != null)
                 greeting = UsurperRemake.Systems.DialogueEnhancer.Enhance(greeting, npc, player);
 
-            _pendingNPCNarration = greeting;
+            _pendingNPCNarration = NPCDialogueGenerator.FormatSpeech(greeting, GameConfig.ScreenReaderMode);
 
             if (GameConfig.ElectronMode)
             {
@@ -370,7 +370,7 @@ namespace UsurperRemake.Systems
             terminal!.SetColor("yellow");
             terminal.WriteLine(Loc.Get("base.npc_says", npc.Name2));
             terminal.SetColor("white");
-            terminal.WriteLine($"  \"{greeting}\"");
+            UIHelper.WriteWrapped(terminal, _pendingNPCNarration, "  ");
             terminal.WriteLine("");
 
             await Pacing.Wait(500);
@@ -1188,6 +1188,12 @@ namespace UsurperRemake.Systems
             StoreConversationMemory(npc.Name2, option.Type);
         }
 
+        private void WriteReply(string line, string? narratedReply = null)
+        {
+            _pendingNPCNarration = NPCDialogueGenerator.FormatSpeech(line, GameConfig.ScreenReaderMode, narratedReply);
+            UIHelper.WriteWrapped(terminal!, _pendingNPCNarration, "  ");
+        }
+
         private async Task HandleChatOption(NPC npc, int relationLevel, string? topicId = null)
         {
             var profile = npc.Brain?.Personality;
@@ -1217,13 +1223,13 @@ namespace UsurperRemake.Systems
 
             await Pacing.Wait(500);
 
-            // Phase 1.5 dialogue enhancer: layer contextual flavor on the NPC's
-            // topic reply. Language-gated inside Enhance().
+            // Adult children have their own narration and localized quotation marks.
+            string? narratedReply = topicId?.StartsWith("family_child_", StringComparison.Ordinal) == true ? response : null;
             if (player != null)
                 response = UsurperRemake.Systems.DialogueEnhancer.Enhance(response, npc, player);
 
             terminal.SetColor("white");
-            terminal.WriteLine($"  \"{response}\"");
+            WriteReply(response, narratedReply);
 
             // Emotional reaction based on sociability and topic relevance
             await Pacing.Wait(300);
@@ -1408,7 +1414,7 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"  {Loc.Get("dialogue.narr_opens_up", npc.Name2)}");
                 terminal.SetColor("white");
-                terminal.WriteLine($"  \"{personalLine}\"");
+                WriteReply(personalLine);
 
                 // Relationship boost for showing interest
                 RelationshipSystem.UpdateRelationship(player!, npc, 1);
@@ -1421,14 +1427,14 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"  {Loc.Get("dialogue.narr_shares_little", npc.Name2)}");
                 terminal.SetColor("white");
-                terminal.WriteLine($"  \"{personalLine}\"");
+                WriteReply(personalLine);
             }
             else
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"  {Loc.Get("dialogue.narr_guarded", npc.Name2)}");
                 terminal.SetColor("white");
-                terminal.WriteLine($"  \"{Loc.Get("dialogue.vn.personal.guarded_reply")}\"");
+                WriteReply(Loc.Get("dialogue.vn.personal.guarded_reply"));
             }
 
             terminal.WriteLine("");
@@ -2837,7 +2843,8 @@ namespace UsurperRemake.Systems
 
             // FWB keeps the *winks* action prefix.
             string prefix = romanceType == RomanceRelationType.FWB ? Loc.Get("dialogue.vn.winks_prefix") : "";
-            terminal.WriteLine($"  {npc.Name2}: {prefix}\"{spoken}\"");
+            string farewell = NPCDialogueGenerator.FormatSpeech(prefix + spoken, GameConfig.ScreenReaderMode);
+            UIHelper.WriteWrapped(terminal, $"{npc.Name2}: {farewell}", "  ");
             terminal.WriteLine("");
 
             await Pacing.Wait(1500);
