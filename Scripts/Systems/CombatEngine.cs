@@ -552,7 +552,7 @@ public partial class CombatEngine
             c.PoisonCoatingCombats--;
             if (c.PoisonCoatingCombats <= 0) c.ActivePoisonType = PoisonType.None;
         }
-        if (c.WellRestedCombats > 0) c.WellRestedCombats--;
+        ConsumeMealAndRest(c);
         if (c.WorkshopBuffCombats > 0) c.WorkshopBuffCombats--;
         if (c.LoversBlissCombats > 0) c.LoversBlissCombats--;
         if (c.DivineBlessingCombats > 0) c.DivineBlessingCombats--;
@@ -593,15 +593,6 @@ public partial class CombatEngine
                 c.SongBuffValue2 = 0f;
             }
         }
-        if (c.FoodBuffCombats > 0)
-        {
-            c.FoodBuffCombats--;
-            if (c.FoodBuffCombats <= 0)
-            {
-                c.FoodBuffType = 0;
-                c.FoodBuffValue = 0f;
-            }
-        }
         if (c.SettlementBuffCombats > 0)
         {
             // TrapResist buff counts down per trap encounter, not per combat
@@ -616,6 +607,22 @@ public partial class CombatEngine
             }
         }
         c.TickTimedStatBuffsAfterCombat();   // 1.2.0: stat buffs that last a number of fights
+    }
+
+    // A leader may apply these counters to a follower without running a
+    // stat rebuild or reading another session's progression or save data.
+    private static void ConsumeMealAndRest(Character c)
+    {
+        if (c.WellRestedCombats > 0) c.WellRestedCombats--;
+        if (c.FoodBuffCombats > 0)
+        {
+            c.FoodBuffCombats--;
+            if (c.FoodBuffCombats <= 0)
+            {
+                c.FoodBuffType = 0;
+                c.FoodBuffValue = 0f;
+            }
+        }
     }
 
     /// <summary>
@@ -1321,6 +1328,11 @@ public partial class CombatEngine
             CombatLog = new List<string>()
         };
         _combatOwner = player;
+        // Capture participants before an individual retreat or disconnect
+        // can remove a follower from this fight or clear their terminal.
+        var participatingFollowers = currentTeammates.Where(t => t != null && t.IsGroupedPlayer
+            && t.IsAlive && !t.IsNPC && !t.IsCompanion && !t.IsEcho && !ReferenceEquals(t, player))
+            .Distinct().ToArray();
         _lastChosenTarget = null;   // 1.3.9: Enter at the target prompt repeats a target chosen in this fight only
         BeginFightEvents(result);   // 1.2.6: the combat event stream for this fight
         // v1.1.1: per-combat buffs are consumed in the finally below so that every exit
@@ -1332,6 +1344,8 @@ public partial class CombatEngine
         // Iron Rations food buff: max HP up by its share for this fight (1.2.1: kept by RecalculateStats
         // while the fight is open; the finally closes it on every exit)
         player.BeginIronRationsFight();
+        foreach (var follower in participatingFollowers)
+            follower.BeginIronRationsFight();
 
         // Log all monster stats at combat start for diagnosis
         foreach (var m in monsters)
@@ -2427,6 +2441,8 @@ public partial class CombatEngine
 
         // Reverse Iron Rations temporary MaxHP boost after multi-monster combat
         player.EndIronRationsFight();
+        foreach (var follower in participatingFollowers)
+            follower.EndIronRationsFight();
 
         // Clean up temporary combat buffs (matches single-monster/PvP cleanup)
         player.IsRaging = false;
@@ -2575,6 +2591,11 @@ public partial class CombatEngine
             ConsumeCombatBuffs(player);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
+            foreach (var follower in participatingFollowers)
+            {
+                follower.EndIronRationsFight();
+                ConsumeMealAndRest(follower);
+            }
             ResolveDownedAtFightEnd(result);   // 1.3.3: no-op after the normal end; a fight left by a throw leaves no ally Downed
             EndFightEvents(player);   // 1.2.6: no-op after the normal end; closes a fight left by a throw
             _eventTally = null;
