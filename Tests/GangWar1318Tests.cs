@@ -38,13 +38,13 @@ public class GangWar1318Tests
         => Enumerable.Range(1, count).Select(i => Npc($"{team} {i}", team, level + i, hp, str)).ToList();
 
     /// <summary>The player's bout: the player wins at once.</summary>
-    private static Task<(CombatOutcome, int)> PlayerWins(NPC enemy)
+    private static Task<(CombatOutcome, int)> PlayerWins(Character enemy)
     {
         enemy.HP = 0;
         return Task.FromResult((CombatOutcome.Victory, 3));
     }
 
-    private static Action<NPC, Character, bool> Record(List<(NPC, Character, bool)> deaths) => (n, k, p) => deaths.Add((n, k, p));
+    private static Action<Character, Character, bool> Record(List<(Character, Character, bool)> deaths) => (n, k, p) => deaths.Add((n, k, p));
 
     // ---------- pairing ----------
 
@@ -143,7 +143,7 @@ public class GangWar1318Tests
     {
         var hero = Hero();
         var enemies = Gang("Foes", 3);
-        var result = await GangWar.Fight(hero, new List<NPC>(), enemies, new Random(12), PlayerWins, (_, _, _) => { },
+        var result = await GangWar.Fight(hero, new List<Character>(), enemies, new Random(12), PlayerWins, (_, _, _) => { },
             onRoundEnd: r =>
             {
                 // the respawn timer runs out while the first round's results wait for a key
@@ -194,7 +194,7 @@ public class GangWar1318Tests
         var hero = Hero();
         var mates = Gang("Hero Gang", 3, level: 40, hp: 5000, str: 400);
         var enemies = Gang("Foes", 5);
-        var deaths = new List<(NPC, Character, bool)>();
+        var deaths = new List<(Character, Character, bool)>();
         var result = await GangWar.Fight(hero, mates, enemies, new Random(5),
             _ => { hero.HP = 0; return Task.FromResult((CombatOutcome.PlayerDied, 4)); }, Record(deaths));
         result.Ending.Should().Be(GangWar.Ending.Halted);
@@ -211,7 +211,7 @@ public class GangWar1318Tests
     {
         var hero = Hero();
         var enemies = Gang("Foes", 2);
-        var result = await GangWar.Fight(hero, new List<NPC>(), enemies, new Random(6),
+        var result = await GangWar.Fight(hero, new List<Character>(), enemies, new Random(6),
             _ => Task.FromResult((CombatOutcome.PlayerEscaped, 2)), (_, _, _) => { });
         result.Ending.Should().Be(GangWar.Ending.Halted);
         result.Defeated.Should().BeEmpty();
@@ -224,7 +224,7 @@ public class GangWar1318Tests
         var hero = Hero();
         var mates = Gang("Hero Gang", 2, level: 1, hp: 10, str: 0);
         var enemies = Gang("Foes", 5, level: 30, hp: 3000, str: 300);
-        var deaths = new List<(NPC Fallen, Character Killer, bool ByPlayer)>();
+        var deaths = new List<(Character Fallen, Character Killer, bool ByPlayer)>();
         var result = await GangWar.Fight(hero, mates, enemies, new Random(7), PlayerWins, (n, k, p) => deaths.Add((n, k, p)));
         result.Fallen.Should().BeEquivalentTo(mates, "both mates fall in round 1");
         result.Ending.Should().Be(GangWar.Ending.Victory, "the player still stands, so the war goes on");
@@ -258,11 +258,11 @@ public class GangWar1318Tests
         var hero = Hero();
         var mates = Gang("Hero Gang", 2, level: 50, hp: 9000, str: 900);
         var enemies = Gang("Foes", 3);
-        var deaths = new List<(NPC Fallen, Character Killer, bool ByPlayer)>();
+        var deaths = new List<(Character Fallen, Character Killer, bool ByPlayer)>();
         await GangWar.Fight(hero, mates, enemies, new Random(9), PlayerWins, (n, k, p) => deaths.Add((n, k, p)));
         deaths.Select(d => d.Fallen).Should().BeEquivalentTo(enemies).And.OnlyHaveUniqueItems();
-        deaths.Single(d => d.Fallen == enemies[0]).Should().Be((enemies[0], (Character)hero, true));
-        deaths.Single(d => d.Fallen == enemies[1]).Should().Be((enemies[1], (Character)mates[0], false));
+        deaths.Single(d => d.Fallen == enemies[0]).Should().Be(((Character)enemies[0], (Character)hero, true));
+        deaths.Single(d => d.Fallen == enemies[1]).Should().Be(((Character)enemies[1], (Character)mates[0], false));
     }
 
     // ---------- the deaths, for real ----------
@@ -348,7 +348,7 @@ public class GangWar1318Tests
         int start = src.IndexOf("private async Task StartGangWar()");
         string body = src.Substring(start, src.IndexOf("private async Task<bool> AskGangWarSpeed()") - start);
         body.Should().Contain("await AskGangWarSpeed()").And.Contain("GangWar.Fight(").And.Contain("GangWar.Sides(")
-            .And.Contain("allowSurrender: false").And.Contain("onDeath: GangWar.MarkDead")
+            .And.Contain("allowSurrender: false").And.Contain("onDeath: GangWar.OnDeath")
             .And.Contain("new CombatEngine(terminal) { PvpDeathNewsPlace = GangWar.Place }", "the player's kills are in the news at Anchor Road");
         body.Should().NotContain("breath_recover", "no healing between fights");
         body.IndexOf("await AskGangWarSpeed()").Should().BeGreaterThan(body.IndexOf("ghost_takeover"), "the unopposed takeover asks nothing");
@@ -390,5 +390,61 @@ public class GangWar1318Tests
             news.Should().Contain(s => s.Contains(Loc.Get("news.death", other.Name, hero.DisplayName, "Inn")), "any other duel is unchanged");
         }
         finally { NewsSystem.Instance.ClearCatchUpBuffer(); }
+    }
+
+    // ---------- absent players as fighters ----------
+
+    /// <summary>An absent player's loaded copy, as PlayerCharacterLoader gives it: a Character, not an NPC.</summary>
+    private static Character Absent(string name, string team, int level = 5, long hp = 40, long str = 1) => new()
+    {
+        Name1 = name, Name2 = name, Team = team, Level = level, HP = hp, MaxHP = hp, Strength = str, WeapPow = 1,
+        IsLoadedPlayer = true,
+    };
+
+    /// <summary>
+    /// A player's copy that loses an engine bout, on either side, is a loser like any NPC: the war goes on, and it is
+    /// in the result's Defeated or Fallen. The old (NPC)loser cast threw here.
+    /// </summary>
+    [Fact]
+    public async Task APlayerLoser_DoesNotBreakTheWar_OnEitherSide()
+    {
+        var hero = Hero();
+        var strongMate = Npc("Strong Mate", "Hero Gang", level: 50, hp: 9000, str: 900);
+        var weakMate = Absent("Weak Absent Mate", "Hero Gang");
+        var strongFoe = Npc("Strong Foe", "Foes", level: 50, hp: 9000, str: 900);
+        var weakFoe = Absent("Weak Absent Foe", "Foes");
+        var enemies = new List<Character> { Npc("Lead Foe", "Foes"), weakFoe, strongFoe };
+        var mates = new List<Character> { strongMate, weakMate };
+        var deaths = new List<(Character Fallen, Character Killer, bool ByPlayer)>();
+        var result = await GangWar.Fight(hero, mates, enemies, new Random(21), PlayerWins, (n, k, p) => deaths.Add((n, k, p)));
+        result.Defeated.Should().Contain(weakFoe, "the strong mate kills the absent foe in round 1");
+        result.Fallen.Should().Contain(weakMate, "the strong foe kills the absent mate in round 1");
+        result.Rounds.Count.Should().BeGreaterThan(1, "the war went on after a player's copy fell");
+        deaths.Should().Contain(d => ReferenceEquals(d.Fallen, weakFoe)).And.Contain(d => ReferenceEquals(d.Fallen, weakMate));
+    }
+
+    /// <summary>
+    /// GangWar.OnDeath sends a fallen NPC to MarkDead (with no world simulator: HP 0 and IsDead) and leaves an absent
+    /// player's copy alone: its death is written after the war, through the offline loss paths.
+    /// </summary>
+    [Fact]
+    public void NpcDeaths_StillGoThroughMarkDead_APlayersCopyIsNotMarked()
+    {
+        var instanceField = typeof(WorldSimulator).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!;
+        var instanceBefore = instanceField.GetValue(null);
+        instanceField.SetValue(null, null);
+        try
+        {
+            var foe = Npc("Dispatch Foe", "Foes");
+            foe.HP = 0;
+            GangWar.OnDeath(foe, Hero(), byPlayer: false);
+            foe.IsDead.Should().BeTrue("an NPC's death is real");
+
+            var copy = Absent("Dispatch Absent", "Foes");
+            copy.HP = 0;
+            GangWar.OnDeath(copy, Hero(), byPlayer: true);
+            copy.HP.Should().Be(0);
+        }
+        finally { instanceField.SetValue(null, instanceBefore); }
     }
 }

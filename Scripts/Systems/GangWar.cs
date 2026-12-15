@@ -27,11 +27,12 @@ public static class GangWar
     /// <summary>One strike of an engine bout, for the detailed view.</summary>
     public sealed record Strike(Character Striker, Character Target, long Damage);
 
-    /// <summary>One bout of a round: who met whom, who lost, and in how many rounds (the player's) or exchanges.</summary>
+    /// <summary>One bout of a round: who met whom, who lost, and in how many rounds (the player's) or exchanges. A
+    /// fighter is an NPC or an absent player's loaded copy.</summary>
     public sealed class Bout
     {
         public Character Mine { get; init; } = null!;
-        public NPC Theirs { get; init; } = null!;
+        public Character Theirs { get; init; } = null!;
         public bool IsPlayers { get; init; }
         public int Rounds { get; set; }
         public Character? Loser { get; set; }
@@ -54,9 +55,9 @@ public static class GangWar
         public Ending Ending { get; set; }
         public List<Round> Rounds { get; } = new();
         /// <summary>The enemies who died, in the order they fell.</summary>
-        public List<NPC> Defeated { get; } = new();
+        public List<Character> Defeated { get; } = new();
         /// <summary>The player's teammates who died, in the order they fell.</summary>
-        public List<NPC> Fallen { get; } = new();
+        public List<Character> Fallen { get; } = new();
     }
 
     /// <summary>
@@ -97,6 +98,16 @@ public static class GangWar
     }
 
     /// <summary>
+    /// A death in the war: an NPC is marked dead for real (MarkDead); an absent player's loaded copy is not, as its
+    /// death is written after the war from the result, through the offline loss paths.
+    /// </summary>
+    public static void OnDeath(Character fallen, Character killer, bool byPlayer)
+    {
+        if (fallen is NPC npc)
+            MarkDead(npc, killer, byPlayer);
+    }
+
+    /// <summary>
     /// The two sides from the roster (NPCs only, never another player's character): up to the cap less one (the
     /// player is the first of the side) living NPC teammates, the strongest first, and up to the cap of the rival
     /// team's living members, the weakest first.
@@ -123,9 +134,9 @@ public static class GangWar
     /// teammate in turn the next living enemy not yet taken. Everyone left over waits. The player's bout is first.
     /// fallen holds the NPCs this war has killed: they stay out though the world sim brings them back meanwhile.
     /// </summary>
-    public static Round Pair(int number, Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies, ISet<NPC>? fallen = null)
+    public static Round Pair(int number, Character player, IReadOnlyList<Character> mates, IReadOnlyList<Character> enemies, ISet<Character>? fallen = null)
     {
-        bool Stands(NPC n) => n.HP > 0 && (fallen == null || !fallen.Contains(n));
+        bool Stands(Character n) => n.HP > 0 && (fallen == null || !fallen.Contains(n));
         var round = new Round { Number = number };
         var free = enemies.Where(Stands).ToList();
         if (player.HP > 0 && free.Count > 0)
@@ -181,25 +192,25 @@ public static class GangWar
     }
 
     /// <summary>
-    /// Fights the war. The NPC fighters (both sides, not the player) start at full HP. playerBout fights the player's
-    /// bout live and gives its outcome and rounds; onDeath marks a fallen NPC (the NPC, its killer, true when the
-    /// player killed it); onPaired and onRoundEnd show a round before and after its bouts; onStrike shows each strike
+    /// Fights the war. The other fighters (both sides, not the player; NPCs and absent players' copies) start at full
+    /// HP. playerBout fights the player's bout live and gives its outcome and rounds; onDeath is told of each fallen
+    /// fighter (the fallen, its killer, true when the player killed it; OnDeath marks an NPC); onPaired and onRoundEnd show a round before and after its bouts; onStrike shows each strike
     /// of the engine bouts (the detailed view). A non-Victory outcome of the player's bout, or a Victory that left
     /// the enemy standing, halts the attack.
     /// </summary>
-    public static async Task<Result> Fight(Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies, Random rng,
-        Func<NPC, Task<(CombatOutcome Outcome, int Rounds)>> playerBout,
-        Action<NPC, Character, bool> onDeath,
+    public static async Task<Result> Fight(Character player, IReadOnlyList<Character> mates, IReadOnlyList<Character> enemies, Random rng,
+        Func<Character, Task<(CombatOutcome Outcome, int Rounds)>> playerBout,
+        Action<Character, Character, bool> onDeath,
         Func<Round, Task>? onPaired = null,
         Func<Round, Task>? onRoundEnd = null,
         Action<Strike>? onStrike = null)
     {
-        foreach (var npc in mates.Concat(enemies)) npc.HP = npc.MaxHP;
+        foreach (var fighter in mates.Concat(enemies)) fighter.HP = fighter.MaxHP;
 
         var result = new Result();
         // the fallen of this war, kept here: a fallen NPC the world sim brings back while a round's results wait for
         // a key is neither paired nor killed (nor paid for) again
-        var fallen = new HashSet<NPC>(ReferenceEqualityComparer.Instance);
+        var fallen = new HashSet<Character>(ReferenceEqualityComparer.Instance);
         for (int number = 1; ; number++)
         {
             if (enemies.All(e => fallen.Contains(e) || e.HP <= 0)) { result.Ending = Ending.Victory; return result; }
@@ -239,7 +250,7 @@ public static class GangWar
                 bout.Loser = loser;
                 bout.Rounds = exchanges;
                 bout.ByCap = byCap;
-                var dead = (NPC)loser;
+                var dead = loser;
                 var killer = ReferenceEquals(loser, bout.Mine) ? (Character)bout.Theirs : bout.Mine;
                 fallen.Add(dead);
                 (ReferenceEquals(loser, bout.Mine) ? result.Fallen : result.Defeated).Add(dead);

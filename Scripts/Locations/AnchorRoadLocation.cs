@@ -710,7 +710,7 @@ public class AnchorRoadLocation : BaseLocation
                     var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
                     return (result.Outcome, result.CurrentRound);
                 },
-                onDeath: GangWar.MarkDead,
+                onDeath: GangWar.OnDeath,
                 onPaired: ShowGangWarPairings,
                 onRoundEnd: ShowGangWarRoundResults,
                 onStrike: fast ? null : ShowGangWarStrike);
