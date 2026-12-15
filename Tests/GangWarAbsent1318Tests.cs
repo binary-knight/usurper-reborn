@@ -16,8 +16,9 @@ namespace UsurperReborn.Tests;
 /// 1.3.18: absent players as engine fighters in the gang war (GangWarAbsent). Who sits out (online, the leader and
 /// the leader's alts, home sleepers and the Safe House, the shielded, players already in another war, a failed read),
 /// the leader's own absent teammates fighting, no gold taken by the engine, the writes after the war for a fallen
-/// absent player (death mark, mail, news, PvP log row) and none for a survivor, and a login during the war leaving a
-/// mail only. A fake store for the rules, a scratch SQLite backend for the writes.
+/// absent player (death mark, mail, news, PvP log row) and none for a survivor, a login during the war leaving a mail
+/// only, the target list of teams with an NPC, and a war with nobody to fight refused. A fake store for the rules, a
+/// scratch SQLite backend for the writes.
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class GangWarAbsent1318Tests : IDisposable
@@ -205,6 +206,8 @@ public class GangWarAbsent1318Tests : IDisposable
         finally { g.Release(); }
         Enumerable.Range(0, 3).Should().OnlyContain(i => !GangWarAbsent.InWar($"capped{i}"));
 
+        string body = StartGangWarBody();
+        body.Should().MatchRegex(@"finally\s*\{\s*absent\.Release\(\);", "the war lets its players go in a finally");
     }
 
     [Fact]
@@ -360,5 +363,57 @@ public class GangWarAbsent1318Tests : IDisposable
         using var cmd = c.CreateCommand();
         cmd.CommandText = sql;
         return Convert.ToInt64(cmd.ExecuteScalar());
+    }
+
+    // ---------- the target list and the empty side ----------
+
+    [Fact]
+    public void TeamsWithoutAnNpc_AreNotListedAsTargets()
+    {
+        var roster = new List<Character>
+        {
+            Npc("Listed One", "Npc Team"),
+            Npc("Mixed One", "Mixed Team"),
+            new Character { Name1 = "Absent", Name2 = "Absent", Team = "Players Only", Level = 50, HP = 100, MaxHP = 100, IsLoadedPlayer = true },
+            new Character { Name1 = "Absent Two", Name2 = "Absent Two", Team = "Mixed Team", Level = 50, HP = 100, MaxHP = 100, IsLoadedPlayer = true },
+            Npc("Mine", MyTeam),
+        };
+        var targets = GangWar.Targets(roster, MyTeam);
+        targets.Select(t => t.TeamName).Should().BeEquivalentTo(new[] { "Npc Team", "Mixed Team" });
+        targets.Single(t => t.TeamName == "Mixed Team").MemberCount.Should().Be(1, "the NPC members only");
+    }
+
+    [Fact]
+    public async Task AWarWithNobodyToFight_IsRefused_NoVictoryPlunderOrTurf()
+    {
+        GangWar.Open(livingNpcs: 0, playerMembers: 2, playerFighters: 0, controlsTurf: true).Should().Be(GangWar.Opening.Refused,
+            "every member left is a player who sits out");
+        GangWar.Open(0, 2, 0, false).Should().Be(GangWar.Opening.Refused);
+        GangWar.Open(0, 0, 0, false).Should().Be(GangWar.Opening.Refused);
+        GangWar.Open(0, 0, 0, true).Should().Be(GangWar.Opening.Ghost, "a ghost team is still taken unopposed");
+        GangWar.Open(0, 2, 1, true).Should().Be(GangWar.Opening.Fight);
+        GangWar.Open(3, 0, 0, false).Should().Be(GangWar.Opening.Fight);
+
+        // fought with nobody, the war would be a Victory at once: the refusal is what keeps it from paying
+        var empty = await GangWar.Fight(LeaderChar(), new List<Character>(), new List<Character>(), new Random(1),
+            _ => Task.FromResult((CombatOutcome.Victory, 1)), (_, _, _) => { });
+        empty.Ending.Should().Be(GangWar.Ending.Victory);
+
+        string body = StartGangWarBody();
+        int refused = body.IndexOf("opening == GangWar.Opening.Refused");
+        refused.Should().BeGreaterThan(0);
+        int back = body.IndexOf("return;", refused);
+        back.Should().BeLessThan(body.IndexOf("currentPlayer.TFights--"), "a refused war spends no team fight");
+        back.Should().BeLessThan(body.IndexOf("GangWar.Fight("));
+        back.Should().BeLessThan(body.IndexOf("anchor_road.ghost_takeover"));
+    }
+
+    private static string StartGangWarBody()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "usurper-reloaded.csproj"))) dir = dir.Parent;
+        string src = File.ReadAllText(Path.Combine(dir!.FullName, "Scripts", "Locations", "AnchorRoadLocation.cs"));
+        int start = src.IndexOf("private async Task StartGangWar()");
+        return src.Substring(start, src.IndexOf("private async Task<bool> AskGangWarSpeed()") - start);
     }
 }

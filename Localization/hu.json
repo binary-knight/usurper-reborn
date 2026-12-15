@@ -5292,6 +5292,7 @@
   "anchor_road.no_team_fights": "Mára nem maradt több csapatharcod!",
   "anchor_road.no_rival_teams": "Nem található kihívható rivális csapat!",
   "anchor_road.ghost_takeover": "A termek üresek. A(z) {0} csapatnak nincs több élő tagja -- ellenállás nélkül elfoglalod a területüket.",
+  "anchor_road.war_refused": "A(z) {0} csapat egyetlen tagjával sem lehet most megküzdeni. Nincs kivel háborúzni.",
   "anchor_road.mail_war_fell_defending": "Amíg távol voltál, {0} a(z) {1} csapatot vezette a csapatod ellen az Anchor Roadon. Harcoltál a bandaháborúban, és {2} megölt.",
   "anchor_road.mail_war_fell_attacking": "Amíg távol voltál, csapattársad, {0} a csapatodat vezette a(z) {1} csapat ellen az Anchor Roadon. Harcoltál a bandaháborúban, és {2} megölt.",
   "anchor_road.mail_war_spared": "Amíg távol voltál, a(z) {0} és a(z) {1} csapat bandaháborút vívott az Anchor Roadon, és téged is harcba hívtak. Visszatértél, mielőtt véget ért, így semmibe sem került neked.",

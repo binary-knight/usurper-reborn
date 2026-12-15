@@ -5510,6 +5510,7 @@
   "anchor_road.no_team_fights": "你今天已经没有队伍战斗次数了！",
   "anchor_road.no_rival_teams": "没有找到可以挑战的对手队伍！",
   "anchor_road.ghost_takeover": "大厅里空无一人。{0}已经没有活着的成员了 -- 你无人应战便收下了他们的地盘。",
+  "anchor_road.war_refused": "{0}眼下没有一个人可以应战。这场战争打不起来。",
   "anchor_road.mail_war_fell_defending": "你不在的时候，{0}率领{1}在锚点大道进攻你的队伍。你在帮派战争中参战，被{2}杀死了。",
   "anchor_road.mail_war_fell_attacking": "你不在的时候，你的队友{0}率领你的队伍在锚点大道进攻{1}。你在帮派战争中参战，被{2}杀死了。",
   "anchor_road.mail_war_spared": "你不在的时候，{0}和{1}在锚点大道打了一场帮派战争，你也被卷入其中。你在战争结束前回来了，没有任何损失。",

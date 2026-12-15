@@ -5527,6 +5527,7 @@
   "anchor_road.no_team_fights": "You have no team fights left today!",
   "anchor_road.no_rival_teams": "No rival teams found to challenge!",
   "anchor_road.ghost_takeover": "The halls are empty. The {0} have no living members left -- you claim their turf unopposed.",
+  "anchor_road.war_refused": "None of the {0} can be fought right now. There is no war to be had.",
   "anchor_road.mail_war_fell_defending": "While you were away, {0} led {1} against your team at Anchor Road. You fought in the gang war and were slain by {2}.",
   "anchor_road.mail_war_fell_attacking": "While you were away, your teammate {0} led your team against {1} at Anchor Road. You fought in the gang war and were slain by {2}.",
   "anchor_road.mail_war_spared": "While you were away, {0} and {1} fought a gang war at Anchor Road, and you were called into it. You came back before it ended, and it cost you nothing.",

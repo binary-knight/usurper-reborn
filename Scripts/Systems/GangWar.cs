@@ -107,6 +107,48 @@ public static class GangWar
             MarkDead(npc, killer, byPlayer);
     }
 
+    /// <summary>A team the player may challenge: its name, its living NPC members, their power, and whether it holds the town.</summary>
+    public sealed record Target(string TeamName, int MemberCount, int TotalPower, bool ControlsTurf);
+
+    /// <summary>
+    /// The teams the player may challenge, the strongest first: every other team with a living NPC member, and (v0.57.9,
+    /// as GANGWARS.PAS's EasyTownTakeover) a team that holds the town with no living NPC at all, as a "ghost" with 0
+    /// members, so the turf is still reachable. 1.3.18: only teams with an NPC member are targets; a team of players
+    /// alone cannot be seen holding the town (turf is read from NPCs) and is not listed, whatever else is passed.
+    /// </summary>
+    public static List<Target> Targets(IEnumerable<Character> roster, string myTeam)
+    {
+        bool IsNpc(Character c) => c is NPC;
+        bool Down(Character c) => c is NPC n && n.IsDead;
+        var others = roster.Where(c => IsNpc(c) && !string.IsNullOrEmpty(c.Team) && c.Team != myTeam).ToList();
+        var teams = others
+            .Where(c => c.IsAlive && !Down(c))
+            .GroupBy(c => c.Team)
+            .Select(g => new Target(g.Key, g.Count(), g.Sum(m => m.Level + (int)m.Strength + (int)m.Defence), g.Any(m => m.CTurf)))
+            .ToList();
+        var ghosts = others
+            .Where(c => c.CTurf)
+            .GroupBy(c => c.Team)
+            .Where(g => !teams.Any(t => t.TeamName == g.Key))
+            .Select(g => new Target(g.Key, 0, 0, true));
+        return teams.Concat(ghosts).OrderByDescending(t => t.TotalPower).ToList();
+    }
+
+    /// <summary>How a chosen war opens: fought, a ghost team taken unopposed, or refused with nobody to fight.</summary>
+    public enum Opening { Fight, Ghost, Refused }
+
+    /// <summary>
+    /// 1.3.18: the war is fought when a living enemy NPC or an absent enemy player who may fight stands. With neither,
+    /// a team that holds the town and has no player member either is a ghost, taken unopposed as before; any other
+    /// is refused (no Victory, no plunder, no turf), as when every member left is a player who sits out.
+    /// </summary>
+    public static Opening Open(int livingNpcs, int playerMembers, int playerFighters, bool controlsTurf)
+    {
+        if (livingNpcs > 0 || playerFighters > 0) return Opening.Fight;
+        if (playerMembers == 0 && controlsTurf) return Opening.Ghost;
+        return Opening.Refused;
+    }
+
     /// <summary>
     /// The two sides from the roster (NPCs only, never another player's character): up to the cap less one (the
     /// player is the first of the side) living NPC teammates, the strongest first, and up to the cap of the rival

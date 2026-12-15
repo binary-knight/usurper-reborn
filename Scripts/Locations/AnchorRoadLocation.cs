@@ -551,39 +551,9 @@ public class AnchorRoadLocation : BaseLocation
             return;
         }
 
-        // Get all active teams
+        // Get all active teams: 1.3.18, those with an NPC member only (GangWar.Targets), with the ghost controllers
         var allNPCs = NPCSpawnSystem.Instance.ActiveNPCs;
-        var teams = allNPCs
-            .Where(n => !string.IsNullOrEmpty(n.Team) && n.IsAlive && !n.IsDead && n.Team != currentPlayer.Team)
-            .GroupBy(n => n.Team)
-            .Select(g => new
-            {
-                TeamName = g.Key,
-                MemberCount = g.Count(),
-                TotalPower = g.Sum(m => m.Level + (int)m.Strength + (int)m.Defence),
-                ControlsTurf = g.Any(m => m.CTurf)
-            })
-            .ToList();
-
-        // v0.57.9 (Coosh report: "I can't challenge the team watchers even though they own
-        // the town turf"): teams that hold CTurf but have zero alive members (all dead /
-        // permadead) got filtered out above, making the turf unreachable via Gang War.
-        // Pascal's GANGWARS.PAS had EasyTownTakeover for this; the C# inline port missed it.
-        // Surface them here as "ghost" controllers with 0 members — the fight loop below
-        // short-circuits to an unopposed takeover when selected.
-        var ghostControllers = allNPCs
-            .Where(n => !string.IsNullOrEmpty(n.Team) && n.CTurf && n.Team != currentPlayer.Team)
-            .GroupBy(n => n.Team)
-            .Where(g => !teams.Any(t => t.TeamName == g.Key))
-            .Select(g => new
-            {
-                TeamName = g.Key,
-                MemberCount = 0,
-                TotalPower = 0,
-                ControlsTurf = true
-            });
-        teams.AddRange(ghostControllers);
-        teams = teams.OrderByDescending(t => t.TotalPower).ToList();
+        var teams = GangWar.Targets(allNPCs, currentPlayer.Team);
 
         if (teams.Count == 0)
         {
@@ -637,150 +607,183 @@ public class AnchorRoadLocation : BaseLocation
         if (int.TryParse(input, out int choice) && choice >= 1 && choice <= teams.Count)
         {
             var targetTeam = teams[choice - 1];
-            currentPlayer.TFights--;
 
-            terminal.WriteLine("");
-            terminal.SetColor("bright_red");
-            terminal.WriteLine(Loc.Get("anchor_road.team_challenges", targetTeam.TeamName));
-            terminal.WriteLine(Loc.Get("anchor_road.war_to_the_death"));
-            terminal.WriteLine("");
-            await Pacing.Wait(1500);
-
-            // Get player's NPC team members (1.3.18: the fighters are picked by GangWar.Sides).
-            // `allPlayerTeamMembers` (all, including dead) is used when setting the
-            // CTurf flag on turf transfer — v0.57.10 (Coosh report): dead teammates
-            // who respawn later need to read as controllers too, otherwise the
-            // "who controls the town" query flips back to an NPC team on the first
-            // respawn tick.
-            var allPlayerTeamMembers = allNPCs
-                .Where(n => n.Team == currentPlayer.Team)
-                .ToList();
-
-            // Get enemy team members sorted by level (weakest first)
-            var enemyTeamMembers = allNPCs
-                .Where(n => n.Team == targetTeam.TeamName && n.IsAlive && !n.IsDead)
-                .OrderBy(n => n.Level)
-                .ToList();
-
-            // v0.57.9: "ghost controller" short-circuit — team holds turf but has zero alive
-            // members, so there's nobody to fight. Unopposed takeover, turf transfers clean.
-            if (enemyTeamMembers.Count == 0 && targetTeam.ControlsTurf)
+            // 1.3.18: the absent players of both teams, every read before round 1 (GangWarAbsent). They are held in
+            // this war until the finally below lets them go.
+            var store = DoorMode.IsOnlineMode && SaveSystem.Instance?.Backend is SqlSaveBackend sqlBackend ? new GangWarAbsent.SqlStore(sqlBackend) : null;
+            string leaderKey = (UsurperRemake.Server.SessionContext.Current?.CharacterKey ?? currentPlayer.Name2 ?? currentPlayer.Name1 ?? "").ToLowerInvariant();
+            var absent = store == null ? GangWarAbsent.Gathered.None() : await GangWarAbsent.Gather(store, leaderKey, currentPlayer.Team, targetTeam.TeamName);
+            try
             {
-                terminal.SetColor("bright_yellow");
-                WriteSectionHeader(Loc.Get("anchor_road.gang_war_victory"), "bright_green");
-                terminal.SetColor("white");
-                terminal.WriteLine(Loc.Get("anchor_road.ghost_takeover", targetTeam.TeamName));
-                terminal.WriteLine("");
+                // The living NPCs of the target team, the weakest first
+                var enemyTeamMembers = allNPCs
+                    .Where(n => n.Team == targetTeam.TeamName && n.IsAlive && !n.IsDead)
+                    .OrderBy(n => n.Level)
+                    .ToList();
 
-                // Strip turf from any remaining flagged NPCs on the ghost team (even dead ones)
-                foreach (var npc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
-                    npc.CTurf = false;
-                currentPlayer.CTurf = true;
-                foreach (var ally in allPlayerTeamMembers)
-                    ally.CTurf = true;
-
-                terminal.SetColor("bright_yellow");
-                terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
-                NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_unopposed", currentPlayer.Team, targetTeam.TeamName));
-
-                // v0.57.10 (Coosh report): persist the turf transfer to world_state
-                // immediately. Without this, a relog before the next auto-save tick
-                // reloads the stale `Watchers` NPC snapshot with its old CTurf=true
-                // flag and the "who controls town" query returns the old owner.
-                await PersistTurfTransfer();
-
-                terminal.WriteLine("");
-                terminal.SetColor("darkgray");
-                await terminal.PressAnyKey();
-                return;
-            }
-
-            // 1.3.18: the battle rounds of GANGWARS.PAS (GangWar). Asked once the fight is sure: are the bouts of the
-            // NPCs shown in full or only as the round's results.
-            bool fast = await AskGangWarSpeed();
-
-            // The player's side and the enemy's, up to the cap each (GangWar.Sides)
-            var (mates, enemies) = GangWar.Sides(allNPCs, currentPlayer.Team, targetTeam.TeamName);
-
-            var war = await GangWar.Fight(currentPlayer, mates, enemies, random,
-                playerBout: async enemy =>
+                // 1.3.18: who fights besides: no living enemy NPC and no absent player who may fight is no war at all
+                // (GangWar.Open); a ghost team (turf, no living member of any kind) is taken unopposed, as before.
+                var opening = GangWar.Open(enemyTeamMembers.Count, absent.EnemyPlayerMembers, absent.Enemies.Count, targetTeam.ControlsTurf);
+                if (opening == GangWar.Opening.Refused)
                 {
-                    // 1.3.18: the kill's death line names Anchor Road, as the teammates' kills do (GangWar.MarkDead)
-                    var combatEngine = new CombatEngine(terminal) { PvpDeathNewsPlace = GangWar.Place };
-                    var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
-                    return (result.Outcome, result.CurrentRound);
-                },
-                onDeath: GangWar.OnDeath,
-                onPaired: ShowGangWarPairings,
-                onRoundEnd: ShowGangWarRoundResults,
-                onStrike: fast ? null : ShowGangWarStrike);
+                    terminal.SetColor("yellow");
+                    terminal.WriteLine(Loc.Get("anchor_road.war_refused", targetTeam.TeamName));
+                    terminal.WriteLine("");
+                    terminal.SetColor("darkgray");
+                    await terminal.PressAnyKey();
+                    return;
+                }
+                currentPlayer.TFights--;
 
-            int enemiesDefeated = war.Defeated.Count;
-            long totalGoldReward = war.Defeated.Sum(e => (long)e.Level * 50);
-            long totalXPReward = war.Defeated.Sum(e => (long)e.Level * 25);
+                terminal.WriteLine("");
+                terminal.SetColor("bright_red");
+                terminal.WriteLine(Loc.Get("anchor_road.team_challenges", targetTeam.TeamName));
+                terminal.WriteLine(Loc.Get("anchor_road.war_to_the_death"));
+                terminal.WriteLine("");
+                await Pacing.Wait(1500);
 
-            terminal.WriteLine("");
+                // Get player's NPC team members (1.3.18: the fighters are picked by GangWar.Sides).
+                // `allPlayerTeamMembers` (all, including dead) is used when setting the
+                // CTurf flag on turf transfer (v0.57.10, Coosh report): dead teammates
+                // who respawn later need to read as controllers too, otherwise the
+                // "who controls the town" query flips back to an NPC team on the first
+                // respawn tick.
+                var allPlayerTeamMembers = allNPCs
+                    .Where(n => n.Team == currentPlayer.Team)
+                    .ToList();
 
-            if (war.Ending == GangWar.Ending.Victory)
-            {
-                terminal.SetColor("bright_green");
-                WriteSectionHeader(Loc.Get("anchor_road.gang_war_victory"), "bright_green");
-                terminal.WriteLine(Loc.Get("ui.defeated_all_members", enemiesDefeated, targetTeam.TeamName));
-                long wonXP = TeamHQBonus.ApplyXP(currentPlayer, totalXPReward); // v1.1.11: Team HQ Training
-                terminal.WriteLine(Loc.Get("ui.gold_plundered", $"{totalGoldReward:N0}"));
-                terminal.WriteLine($"{Loc.Get("ui.experience")}: {wonXP:N0}");
-
-                currentPlayer.Gold += totalGoldReward;
-                currentPlayer.Experience += wonXP;
-
-                // Handle turf transfer
-                if (targetTeam.ControlsTurf)
+                // v0.57.9: "ghost controller" short-circuit: the team holds turf but has no living member (1.3.18: NPC
+                // or player), so there's nobody to fight. Unopposed takeover, turf transfers clean.
+                if (opening == GangWar.Opening.Ghost)
                 {
                     terminal.SetColor("bright_yellow");
+                    WriteSectionHeader(Loc.Get("anchor_road.gang_war_victory"), "bright_green");
+                    terminal.SetColor("white");
+                    terminal.WriteLine(Loc.Get("anchor_road.ghost_takeover", targetTeam.TeamName));
                     terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
 
-                    // v0.57.10: strip CTurf from EVERY NPC on the losing team, not
-                    // just the alive ones who participated in the fight: dead /
-                    // permadead members on the losing team would otherwise keep
-                    // CTurf=true and reappear as controllers the moment they
-                    // respawn. Matches the ghost-takeover strip above.
-                    foreach (var enemyNpc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
-                        enemyNpc.CTurf = false;
+                    // Strip turf from any remaining flagged NPCs on the ghost team (even dead ones)
+                    foreach (var npc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
+                        npc.CTurf = false;
                     currentPlayer.CTurf = true;
                     foreach (var ally in allPlayerTeamMembers)
                         ally.CTurf = true;
-                }
 
-                NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_won", currentPlayer.Team, targetTeam.TeamName));
+                    terminal.SetColor("bright_yellow");
+                    terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
+                    NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_unopposed", currentPlayer.Team, targetTeam.TeamName));
 
-                // v0.57.10 (Coosh report): sync the transfer to world_state before
-                // the player can log out. Without this, `OnlineStateManager.LoadSharedNPCs`
-                // on the next login reloads the stale NPC snapshot and the old
-                // controller (often the Watchers default team) reclaims the CTurf
-                // flag silently.
-                if (targetTeam.ControlsTurf)
+                    // v0.57.10 (Coosh report): persist the turf transfer to world_state
+                    // immediately. Without this, a relog before the next auto-save tick
+                    // reloads the stale `Watchers` NPC snapshot with its old CTurf=true
+                    // flag and the "who controls town" query returns the old owner.
                     await PersistTurfTransfer();
-            }
-            else
-            {
-                terminal.SetColor("red");
-                WriteSectionHeader(Loc.Get("anchor_road.gang_war_defeat"), "red");
-                terminal.WriteLine(Loc.Get("anchor_road.attack_halted"));
-                terminal.WriteLine(Loc.Get("anchor_road.defeated_after", enemiesDefeated, enemiesDefeated != 1 ? "s" : ""));
 
-                if (enemiesDefeated > 0)
-                {
-                    // Give partial rewards for enemies defeated before losing
-                    long partialGold = totalGoldReward / 2;
-                    long partialXP = TeamHQBonus.ApplyXP(currentPlayer, totalXPReward / 2); // v1.1.11: after the cut
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("anchor_road.partial_rewards", $"{partialGold:N0}", $"{partialXP:N0}"));
-                    currentPlayer.Gold += partialGold;
-                    currentPlayer.Experience += partialXP;
+                    terminal.WriteLine("");
+                    terminal.SetColor("darkgray");
+                    await terminal.PressAnyKey();
+                    return;
                 }
 
-                NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_repelled", targetTeam.TeamName, currentPlayer.Team));
+                // 1.3.18: the battle rounds of GANGWARS.PAS (GangWar). Asked once the fight is sure: are the bouts of the
+                // NPCs shown in full or only as the round's results.
+                bool fast = await AskGangWarSpeed();
+
+                // The player's side and the enemy's, up to the cap each (GangWar.Sides), with the absent players of
+                // both teams (GangWarAbsent); those the cap leaves out are let go at once
+                var (npcMates, npcEnemies) = GangWar.Sides(allNPCs, currentPlayer.Team, targetTeam.TeamName);
+                var mates = GangWarAbsent.Side(npcMates, absent.Mates, GameConfig.MaxTeamMembers - 1, strongestFirst: true);
+                var enemies = GangWarAbsent.Side(npcEnemies, absent.Enemies, GameConfig.MaxTeamMembers, strongestFirst: false);
+                absent.Keep(mates, enemies);
+
+                var war = await GangWar.Fight(currentPlayer, mates, enemies, random,
+                    playerBout: async enemy =>
+                    {
+                        // 1.3.18: the kill's death line names Anchor Road, as the teammates' kills do (GangWar.MarkDead)
+                        var combatEngine = new CombatEngine(terminal) { PvpDeathNewsPlace = GangWar.Place };
+                        var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
+                        return (result.Outcome, result.CurrentRound);
+                    },
+                    onDeath: GangWar.OnDeath,
+                    onPaired: ShowGangWarPairings,
+                    onRoundEnd: ShowGangWarRoundResults,
+                    onStrike: fast ? null : ShowGangWarStrike);
+
+                // The absent players' losses, written only now the war is over (each checked for a login again)
+                if (store != null)
+                    await GangWarAbsent.WriteBack(store, absent, war, currentPlayer, leaderKey, currentPlayer.Team, targetTeam.TeamName);
+
+                int enemiesDefeated = war.Defeated.Count;
+                long totalGoldReward = war.Defeated.Sum(e => (long)e.Level * 50);
+                long totalXPReward = war.Defeated.Sum(e => (long)e.Level * 25);
+
+                terminal.WriteLine("");
+
+                if (war.Ending == GangWar.Ending.Victory)
+                {
+                    terminal.SetColor("bright_green");
+                    WriteSectionHeader(Loc.Get("anchor_road.gang_war_victory"), "bright_green");
+                    terminal.WriteLine(Loc.Get("ui.defeated_all_members", enemiesDefeated, targetTeam.TeamName));
+                    long wonXP = TeamHQBonus.ApplyXP(currentPlayer, totalXPReward); // v1.1.11: Team HQ Training
+                    terminal.WriteLine(Loc.Get("ui.gold_plundered", $"{totalGoldReward:N0}"));
+                    terminal.WriteLine($"{Loc.Get("ui.experience")}: {wonXP:N0}");
+
+                    currentPlayer.Gold += totalGoldReward;
+                    currentPlayer.Experience += wonXP;
+
+                    // Handle turf transfer
+                    if (targetTeam.ControlsTurf)
+                    {
+                        terminal.SetColor("bright_yellow");
+                        terminal.WriteLine("");
+                        terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
+
+                        // v0.57.10: strip CTurf from EVERY NPC on the losing team, not
+                        // just the alive ones who participated in the fight: dead /
+                        // permadead members on the losing team would otherwise keep
+                        // CTurf=true and reappear as controllers the moment they
+                        // respawn. Matches the ghost-takeover strip above.
+                        foreach (var enemyNpc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
+                            enemyNpc.CTurf = false;
+                        currentPlayer.CTurf = true;
+                        foreach (var ally in allPlayerTeamMembers)
+                            ally.CTurf = true;
+                    }
+
+                    NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_won", currentPlayer.Team, targetTeam.TeamName));
+
+                    // v0.57.10 (Coosh report): sync the transfer to world_state before
+                    // the player can log out. Without this, `OnlineStateManager.LoadSharedNPCs`
+                    // on the next login reloads the stale NPC snapshot and the old
+                    // controller (often the Watchers default team) reclaims the CTurf
+                    // flag silently.
+                    if (targetTeam.ControlsTurf)
+                        await PersistTurfTransfer();
+                }
+                else
+                {
+                    terminal.SetColor("red");
+                    WriteSectionHeader(Loc.Get("anchor_road.gang_war_defeat"), "red");
+                    terminal.WriteLine(Loc.Get("anchor_road.attack_halted"));
+                    terminal.WriteLine(Loc.Get("anchor_road.defeated_after", enemiesDefeated, enemiesDefeated != 1 ? "s" : ""));
+
+                    if (enemiesDefeated > 0)
+                    {
+                        // Give partial rewards for enemies defeated before losing
+                        long partialGold = totalGoldReward / 2;
+                        long partialXP = TeamHQBonus.ApplyXP(currentPlayer, totalXPReward / 2); // v1.1.11: after the cut
+                        terminal.SetColor("yellow");
+                        terminal.WriteLine(Loc.Get("anchor_road.partial_rewards", $"{partialGold:N0}", $"{partialXP:N0}"));
+                        currentPlayer.Gold += partialGold;
+                        currentPlayer.Experience += partialXP;
+                    }
+
+                    NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_repelled", targetTeam.TeamName, currentPlayer.Team));
+                }
+            }
+            finally
+            {
+                absent.Release();
             }
         }
 
