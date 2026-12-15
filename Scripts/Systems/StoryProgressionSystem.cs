@@ -52,8 +52,11 @@ namespace UsurperRemake.Systems
         // Story event log
         public List<StoryEvent> EventLog { get; private set; } = new();
 
-        // String-based story flags for dialogue system
-        private HashSet<string> StringStoryFlags { get; set; } = new();
+        // A party member can hear a shared record while their own session saves.
+        // Keep this lock local to each character, including reads and enumeration.
+        private HashSet<string> StringStoryFlags { get; } = new();
+        internal const string MaelkethBattleRecord = "maelketh_read_record";
+        internal const string MaelkethCrystalRecord = "maelketh_crystal_record";
 
         public StoryProgressionSystem()
         {
@@ -292,15 +295,10 @@ namespace UsurperRemake.Systems
         /// </summary>
         public void SetStoryFlag(string flag, bool value)
         {
-            if (value)
+            lock (StringStoryFlags)
             {
-                StringStoryFlags.Add(flag);
-                // GD.Print($"[Story] Set string flag: {flag}");
-            }
-            else
-            {
-                StringStoryFlags.Remove(flag);
-                // GD.Print($"[Story] Cleared string flag: {flag}");
+                if (value) StringStoryFlags.Add(flag);
+                else StringStoryFlags.Remove(flag);
             }
         }
 
@@ -309,7 +307,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public bool HasStoryFlag(string flag)
         {
-            return StringStoryFlags.Contains(flag);
+            lock (StringStoryFlags) return StringStoryFlags.Contains(flag);
         }
 
         /// <summary>
@@ -317,10 +315,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public Dictionary<string, bool> ExportStringFlags()
         {
-            var result = new Dictionary<string, bool>();
-            foreach (var flag in StringStoryFlags)
-                result[flag] = true;
-            return result;
+            lock (StringStoryFlags) return StringStoryFlags.ToDictionary(flag => flag, _ => true);
         }
 
         /// <summary>
@@ -330,10 +325,7 @@ namespace UsurperRemake.Systems
         {
             if (flags == null) return;
             foreach (var kvp in flags)
-            {
-                if (kvp.Value) StringStoryFlags.Add(kvp.Key);
-                else StringStoryFlags.Remove(kvp.Key);
-            }
+                SetStoryFlag(kvp.Key, kvp.Value);
         }
 
         /// <summary>
@@ -563,7 +555,7 @@ namespace UsurperRemake.Systems
             MajorChoices.Clear();
             CollectedArtifacts.Clear();
             CollectedSeals.Clear(); // Clear seals for new character
-            StringStoryFlags.Clear();
+            lock (StringStoryFlags) StringStoryFlags.Clear();
             CompletedEndings.Clear();
             CycleCarryoverItems.Clear();
             EventLog.Clear();
@@ -589,7 +581,7 @@ namespace UsurperRemake.Systems
             MajorChoices.Clear();
             CollectedArtifacts.Clear();
             CollectedSeals.Clear();
-            StringStoryFlags.Clear();
+            lock (StringStoryFlags) StringStoryFlags.Clear();
 
             InitializeOldGods(); // Reset god states
             InitializeKeyNPCs(); // Reset relationships

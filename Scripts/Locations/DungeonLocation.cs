@@ -6672,9 +6672,8 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// The feature outcome's split over the party, after the leader took all of it: gold to grouped
-    /// players, experience to grouped players by the group rules and 0.75 of it to each living NPC
-    /// teammate and companion, then the broadcast. 1.3.5: split out of InteractWithFeature.
+    /// Show the shared event before the receipts. Gold goes to grouped players,
+    /// experience follows the group rules and living companions and NPCs get 75% XP.
     /// </summary>
     private void SplitFeatureOutcome(Character player, RoomFeature feature, FeatureOutcome outcome)
     {
@@ -6694,7 +6693,14 @@ public class DungeonLocation : BaseLocation
         // at 0.75x (gives them progression). 1.3.5: a living companion takes the
         // same 0.75x, paid to its own Companion record with its level up check.
         var party = PresentTeammates();   // 1.3.8 H: a waiting ally takes no share
-        if (party.Count > 0 && (outcome.GoldGained > 0 || outcome.ExperienceGained > 0))
+        if (party.Count == 0) return;
+
+        string examiner = player.Name2 ?? "";
+        BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature,
+            outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained, outcome.LoreLines),
+            outcome.IsBattleRecord ? recipient => outcome.RememberRecord(recipient.Story, feature) : null);
+
+        if (outcome.GoldGained > 0 || outcome.ExperienceGained > 0)
         {
             var groupedPlayers = party.Where(t => t != null && t.IsAlive && t.IsGroupedPlayer).ToList();
             int totalGoldRecipients = 1 + groupedPlayers.Count;
@@ -6753,16 +6759,6 @@ public class DungeonLocation : BaseLocation
 
             if (outcome.ExperienceGained > 0)
                 CompanionSystem.Instance.SyncCompanionLevelToWrappers(party);
-
-            // Broadcast interaction narrative with outcome details
-            string examiner = player?.Name2 ?? "";
-            BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature, outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained));
-        }
-        else if (party.Count > 0)
-        {
-            // No rewards, but still broadcast what happened
-            string examiner = player?.Name2 ?? "";
-            BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature, outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained));
         }
     }
 
@@ -6770,11 +6766,19 @@ public class DungeonLocation : BaseLocation
     /// 1.2.4: what the group sees when the leader examines a feature, in the follower's language.
     /// </summary>
     internal static string FeatureExamineBroadcast(string lang, string examiner, RoomFeature feature,
-        bool lore, long damage, bool insight)
+        bool lore, long damage, bool insight, IReadOnlyList<string>? loreLines = null)
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"\u001b[96m  {Loc.GetIn(lang, "dungeon.examine_bc_examines", examiner, ResolveFeatureNameIn(feature, lang))}\u001b[0m");
-        if (lore)
+        if (loreLines is { Count: > 0 })
+        {
+            if (feature.ThemeKey == "dg.feat.cav.1")
+                sb.AppendLine($"\u001b[36m  {Loc.GetIn(lang, "dungeon.examine_crystal_writing")}\u001b[0m");
+            foreach (string line in loreLines)
+                foreach (string row in UIHelper.MessageRows("  " + FeatureInteractionSystem.ResolveLoreLineIn(lang, line)))
+                    sb.AppendLine($"\u001b[35m{row}\u001b[0m");
+        }
+        else if (lore)
             sb.AppendLine($"\u001b[35m  {Loc.GetIn(lang, "dungeon.examine_bc_lore")}\u001b[0m");
         if (damage > 0)
             sb.AppendLine($"\u001b[31m  {Loc.GetIn(lang, "dungeon.examine_bc_damage", examiner, damage)}\u001b[0m");
@@ -18854,14 +18858,14 @@ public class DungeonLocation : BaseLocation
     /// 1.2.3: BroadcastDungeonEvent rendered per follower. `buildMessage` receives each
     /// follower's language code, so every group member reads the event in their own language.
     /// </summary>
-    private void BroadcastDungeonEvent(Func<string, string> buildMessage)
+    private void BroadcastDungeonEvent(Func<string, string> buildMessage, Action<SessionContext>? onDelivery = null)
     {
         var ctx = SessionContext.Current;
         if (ctx == null) return;
         var group = GroupSystem.Instance?.GetGroupFor(ctx.Username);
         if (group == null || !group.IsLeader(ctx.Username)) return;
         GroupSystem.Instance!.BroadcastToAllGroupSessionsLocalized(group, FollowerMessage(buildMessage),
-            excludeUsername: ctx.Username, inDungeonOnly: true);
+            excludeUsername: ctx.Username, inDungeonOnly: true, onDelivery: onDelivery);
     }
 
     /// <summary>1.2.3: a follower's broadcast, built in their language and wrapped to 79 columns.</summary>

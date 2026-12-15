@@ -20021,6 +20021,8 @@
   "dungeon.gear.rusty_sword": "Espada oxidada",
   "dungeon.examine_bc_examines": "{0} examina {1}...",
   "dungeon.examine_bc_lore": "¡Saber antiguo descubierto!",
+  "dungeon.examine_crystal_writing": "Las letras atraviesan el cristal. Puedes leerlas desde aquí.",
+  "feature.battle_record_pool": "Recuerdas las palabras del cristal. En el agua ves las caras de quienes estaban detrás de él.",
   "dungeon.examine_bc_damage": "¡Era peligroso! {0} recibió {1} de daño.",
   "dungeon.examine_bc_insight": "Un momento de revelación espiritual...",
   "dungeon.react_maelketh_other_2": "\"Enfrentaron al dios de la guerra y se fueron. En sus propios terminos.\"",

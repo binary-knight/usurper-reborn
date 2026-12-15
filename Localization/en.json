@@ -20260,6 +20260,8 @@
   "dungeon.gear.rusty_sword": "Rusty Sword",
   "dungeon.examine_bc_examines": "{0} examines {1}...",
   "dungeon.examine_bc_lore": "Ancient lore discovered!",
+  "dungeon.examine_crystal_writing": "The letters run right through the crystal. You can read them from here.",
+  "feature.battle_record_pool": "You remember the words in the crystal. In the water, you can see the faces behind him.",
   "dungeon.examine_bc_damage": "It was dangerous! {0} took {1} damage.",
   "dungeon.examine_bc_insight": "A moment of spiritual insight...",
   "dungeon.react_maelketh_other_2": "\"They faced the god of war and walked away. On their own terms.\"",

@@ -20033,6 +20033,8 @@
   "dungeon.gear.rusty_sword": "Rozsdás kard",
   "dungeon.examine_bc_examines": "{0} megvizsgálja: {1}...",
   "dungeon.examine_bc_lore": "Ősi tudás került elő!",
+  "dungeon.examine_crystal_writing": "A betűk áthatolnak a kristályon. Innen is el tudod olvasni őket.",
+  "feature.battle_record_pool": "Eszedbe jutnak a kristályba írt szavak. A vízben látod a mögötte állók arcát.",
   "dungeon.examine_bc_damage": "Veszélyes volt! {0} {1} sebzést szenvedett.",
   "dungeon.examine_bc_insight": "A spirituális belátás pillanata...",
   "dungeon.react_maelketh_other_2": "\"Szembenéztek a hadistennel, s a maguk útján távoztak.\"",

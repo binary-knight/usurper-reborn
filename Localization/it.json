@@ -20010,6 +20010,8 @@
   "dungeon.gear.rusty_sword": "Spada arrugginita",
   "dungeon.examine_bc_examines": "{0} esamina {1}...",
   "dungeon.examine_bc_lore": "Antica conoscenza scoperta!",
+  "dungeon.examine_crystal_writing": "Le lettere attraversano il cristallo. Riesci a leggerle anche da qui.",
+  "feature.battle_record_pool": "Ricordi le parole nel cristallo. Nell’acqua vedi i volti di chi gli stava alle spalle.",
   "dungeon.examine_bc_damage": "Era pericoloso! {0} ha subito {1} danni.",
   "dungeon.examine_bc_insight": "Un momento di illuminazione spirituale...",
   "dungeon.react_maelketh_other_2": "\"Hanno affrontato il dio della guerra e se ne sono andati. Alle loro condizioni.\"",

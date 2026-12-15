@@ -20147,6 +20147,8 @@
   "dungeon.gear.rusty_sword": "锈蚀长剑",
   "dungeon.examine_bc_examines": "{0}查看{1}...",
   "dungeon.examine_bc_lore": "发现了远古传说！",
+  "dungeon.examine_crystal_writing": "字迹透过整块水晶。你从这一面也能读清。",
+  "feature.battle_record_pool": "你记起了水晶中的字句。水面映出了他身后那些人的脸。",
   "dungeon.examine_bc_damage": "那东西很危险！{0}受到 {1} 点伤害。",
   "dungeon.examine_bc_insight": "一瞬灵性上的顿悟...",
   "dungeon.react_maelketh_other_2": "「他们直面战神，然后走开了。按他们自己的方式。」",

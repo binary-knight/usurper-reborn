@@ -20010,6 +20010,8 @@
   "dungeon.gear.rusty_sword": "Épée rouillée",
   "dungeon.examine_bc_examines": "{0} examine {1}...",
   "dungeon.examine_bc_lore": "Savoir ancien découvert !",
+  "dungeon.examine_crystal_writing": "Les lettres traversent le cristal de part en part. Tu peux les lire d’ici.",
+  "feature.battle_record_pool": "Tu te souviens des mots dans le cristal. Dans l’eau, tu vois les visages derrière lui.",
   "dungeon.examine_bc_damage": "C'était dangereux ! {0} a subi {1} dégâts.",
   "dungeon.examine_bc_insight": "Un moment d'illumination spirituelle...",
   "dungeon.react_maelketh_other_2": "\"Ils ont affronté le dieu de la guerre et s’en sont sortis. À leurs propres conditions.\"",

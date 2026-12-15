@@ -146,10 +146,23 @@ public class FeatureInteractionSystem
         terminal.WriteLine("");
         terminal.SetColor("white");
 
+        // Retain the selected public lines. Followers should read this account
+        // in their own language, without another roll or the reader's visions.
+        outcome.LoreLines = lore.Text;
+        outcome.IsBattleRecord = lore.IsBattleRecord;
         foreach (var line in lore.Text)
         {
-            terminal.WriteLine($"  {ResolveLoreLine(line)}");
+            UIHelper.WriteRow(terminal, $"  {ResolveLoreLine(line)}");
             await Pacing.Wait(400);
+        }
+
+        if (lore.IsBattleRecord)
+        {
+            var story = StoryProgressionSystem.Instance;
+            if (feature.ThemeKey == "dg.feat.cav.2" &&
+                story?.HasStoryFlag(StoryProgressionSystem.MaelkethCrystalRecord) == true)
+                UIHelper.WriteRow(terminal, Loc.Get("feature.battle_record_pool"), "cyan");
+            outcome.RememberRecord(story, feature);
         }
 
         terminal.WriteLine("");
@@ -206,11 +219,14 @@ public class FeatureInteractionSystem
     // feature.lore.<sha256(line)[:12]>. en.json carries the English under those hashed
     // keys; translations override per language; a missing key falls back to the English
     // line. The same hash is computed by the generator that seeds en.json, so they match.
-    private static string ResolveLoreLine(string line)
+    private static string ResolveLoreLine(string line) => ResolveLoreLineIn(GameConfig.Language, line);
+
+    internal static string ResolveLoreLineIn(string lang, string line)
     {
         if (string.IsNullOrEmpty(line)) return line;
         string key = "feature.lore." + LoreLineKey(line);
-        return Loc.Has(key) ? Loc.Get(key) : line;
+        string localized = Loc.GetIn(lang, key);
+        return localized == key ? line : localized;
     }
 
     private static string LoreLineKey(string line)
@@ -256,6 +272,7 @@ public class FeatureInteractionSystem
             },
             new()
             {
+                IsBattleRecord = true,
                 Text = new[]
                 {
                     "Ancient battle records, written in dried blood:",
@@ -1617,6 +1634,17 @@ public class FeatureOutcome
     public long ExperienceGained { get; set; }
     public long DamageTaken { get; set; }
     public bool LoreDiscovered { get; set; }
+    internal IReadOnlyList<string> LoreLines { get; set; } = Array.Empty<string>();
+    internal bool IsBattleRecord { get; set; }
+
+    internal void RememberRecord(StoryProgressionSystem? story, RoomFeature feature)
+    {
+        if (!IsBattleRecord || story == null) return;
+        story.SetStoryFlag(StoryProgressionSystem.MaelkethBattleRecord, true);
+        if (feature.ThemeKey == "dg.feat.cav.1")
+            story.SetStoryFlag(StoryProgressionSystem.MaelkethCrystalRecord, true);
+    }
+
     public bool MemoryTriggered { get; set; }
     public bool OceanInsightGained { get; set; }
     public bool ChoiceMade { get; set; }
@@ -1624,6 +1652,7 @@ public class FeatureOutcome
 
 public class LoreFragment
 {
+    internal bool IsBattleRecord { get; init; }
     public string[] Text { get; set; } = Array.Empty<string>();
     public bool GrantsExperience { get; set; }
     public bool AffectsAlignment { get; set; }

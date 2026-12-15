@@ -126,6 +126,8 @@ A room has no features 50% of the time, one feature 37% of the time and two feat
 
 A roll of 0 to 99 is checked against the result kinds in this order, each taking the next share: lore 15 + floor / 10, skill check 20, moral choice 10 + floor / 20, class bonus 15, risk and reward 20, memory 5 + floor / 15, insight 5 + floor / 25, and anything left is a plain result. Reading adds 30 to lore and 15 to insight, examining adds 10 to lore and 10 to memory, and opening or breaking adds 20 to risk and 10 to skill check. Because the shares are taken in order, a large lore share leaves little room for the kinds after it.
 
+When the leader reads lore on a plain feature, followers in the dungeon read the same passage in their own language before the rewards. Hearing the story leaves your own features available and grants no extra reward.
+
 ### Feature skill check
 
 A skill check rolls a twenty-sided die plus the stat / 10 (at most +40) against 8 + floor / 4. Floor 20 needs 13, and a stat of 400 or more passes every check. Opening and breaking test Strength, searching and reading Intelligence, taking and entering Dexterity, and using and examining Wisdom.
