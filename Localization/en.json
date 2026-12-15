@@ -13016,6 +13016,8 @@
   "magic_shop.curse_no_gold": "You lack the gold for this service.",
   "magic_shop.curse_short_by": "  Total cost (with tax): {0} gold. You carry: {1}. Short by: {2}.",
   "magic_shop.curse_remains": "The curse remains. Return when you have the means.",
+  "magic_shop.curse_preview": "  {0} ({1} now, {2} after purification)",
+  "magic_shop.shield_bonus": "Shield Bonus",
   "magic_shop.curse_confirm": "Remove curse from {0} for {1} gold? (Y/N): ",
   "magic_shop.curse_confirm_team": "Remove curse from {0}'s {1} for {2} gold? (Y/N) ",
   "magic_shop.curse_scene_1": "{0} draws a circle of salt around the item...",

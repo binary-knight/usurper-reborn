@@ -12964,6 +12964,8 @@
   "magic_shop.curse_no_gold": "你的金币不够支付这项服务。",
   "magic_shop.curse_short_by": "  总价（含税）：{0} 枚金币。你携带：{1}。还差：{2}。",
   "magic_shop.curse_remains": "诅咒仍在。等你有了本钱再来。",
+  "magic_shop.curse_preview": "  {0}（当前 {1}，净化后 {2}）",
+  "magic_shop.shield_bonus": "盾牌加成",
   "magic_shop.curse_confirm": "花费 {1} 枚金币解除{0}上的诅咒？(Y/N)： ",
   "magic_shop.curse_confirm_team": "花费 {2} 枚金币解除{0}的{1}上的诅咒？(Y/N) ",
   "magic_shop.curse_scene_1": "{0}在物品周围用盐画出一个圆圈...",

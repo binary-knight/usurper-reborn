@@ -12787,6 +12787,8 @@
   "magic_shop.curse_no_gold": "Nincs elég aranyad ehhez a szolgáltatáshoz.",
   "magic_shop.curse_short_by": "  Teljes költség (adóval): {0} arany. Nálad: {1}. Hiány: {2}.",
   "magic_shop.curse_remains": "Az átok marad. Térj vissza, ha meglesz rá a fedezeted.",
+  "magic_shop.curse_preview": "  {0} (most {1}, tisztítás után {2})",
+  "magic_shop.shield_bonus": "Pajzsbónusz",
   "magic_shop.curse_confirm": "Levegyem az átkot erről: {0}, {1} aranyért? (Y = Igen/N = Nem): ",
   "magic_shop.curse_confirm_team": "Levegyem az átkot {0} tárgyáról: {1}, {2} aranyért? (Y = Igen/N = Nem) ",
   "magic_shop.curse_scene_1": "{0} sókört rajzol a tárgy köré...",
