@@ -144,11 +144,15 @@ public class FallenLeader1318Tests : IDisposable
         ally.AI = CharacterAI.Computer;
         ally.Strength = ally.BaseStrength = 600;
         ally.Dexterity = ally.BaseDexterity = 600;
+        // If the NPC gets a turn, poison ticks even when its attack would miss.
+        ally.ApplyStatus(StatusEffect.Poisoned, 3);
+        long initial = ally.HP;
         follower.HP = 1;
         follower.ApplyStatus(StatusEffect.Poisoned, 3);
         var enemy = Enemy();
         var result = await Fight(enemy, true, true, ally);
         Assert.True(ally.IsAlive);
+        Assert.Equal(initial, ally.HP);
         Assert.False(follower.IsAlive);
         Assert.True(enemy.IsAlive);
         Assert.Empty(result.DefeatedMonsters);
