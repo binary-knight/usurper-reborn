@@ -720,11 +720,7 @@ public class HomeLocation : BaseLocation
         CompanionSystem.Instance?.RefillAllPartyPotions(currentPlayer);
 
         // v0.65.3: resting at Home also heals the party to full (see Inn parity).
-        int partyHealedHome = CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer) ?? 0;
-        if (partyHealedHome > 0)
-        {
-            terminal.WriteLine(Loc.Get("companion.party_rested"), "green");
-        }
+        CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer, terminal);
 
         if (currentPlayer.MurderWeight >= 3f)
         {

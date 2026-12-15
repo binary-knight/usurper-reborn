@@ -2443,7 +2443,7 @@ namespace UsurperRemake.Systems
         /// party members that were healed so the caller can confirm it to the player. Mirrors
         /// RefillAllPartyPotions' party enumeration.
         /// </summary>
-        public int RestoreAllPartyHP(global::Character player)
+        public int RestoreAllPartyHP(global::Character player, TerminalEmulator? terminal = null)
         {
             int healed = 0;
 
@@ -2451,10 +2451,14 @@ namespace UsurperRemake.Systems
             foreach (var companion in GetActiveCompanions())
             {
                 if (companion == null || companion.IsDead) continue;
-                companionCurrentHP[companion.Id] = GetCompanionMaxHP(companion);
-                healed++;
+                int maximum = GetCompanionMaxHP(companion);
+                // A missing entry means full HP, just as in GetCompanionHP.
+                if (companionCurrentHP.TryGetValue(companion.Id, out int before) && before < maximum)
+                    healed++;
+                companionCurrentHP[companion.Id] = maximum;
             }
 
+            int companionsHealed = healed;
             if (player == null) return healed;
 
             var npcSystem = global::UsurperRemake.Systems.NPCSpawnSystem.Instance;
@@ -2472,12 +2476,15 @@ namespace UsurperRemake.Systems
                 bool inPartyList = !string.IsNullOrEmpty(npc.ID) && partyNpcIds.Contains(npc.ID);
                 if (!onPlayerTeam && !inPartyList) continue;
 
+                if (npc.HP < npc.MaxHP || (npc.MaxMana > 0 && npc.Mana < npc.MaxMana))
+                    healed++;
                 npc.HP = npc.MaxHP;
                 global::UsurperRemake.Systems.WorldSnapshotCounters.NpcRevived(npc);   // O2: a roster NPC healed back to life here, so its next death counts
                 if (npc.MaxMana > 0) npc.Mana = npc.MaxMana;
-                healed++;
             }
 
+            if (healed > 0 && terminal != null)
+                UIHelper.WriteRow(terminal, Loc.Get("companion.party_rested", companionsHealed, healed - companionsHealed), "green");
             return healed;
         }
 

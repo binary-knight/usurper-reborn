@@ -28896,7 +28896,7 @@
   "companion.backtrack.generic.1": "No queda nada por aquí. Quizá deberíamos dar la vuelta.",
   "companion.backtrack.generic.2": "Esta zona ya está despejada.",
   "companion.generic_name": "Compañero",
-  "companion.party_rested": "  Tus compañeros descansan y recuperan fuerzas.",
+  "companion.party_rested": "  Recuperación completa. Acompañantes: {0}. Compañeros PNJ: {1}.",
   "cbeat.prompt": "¿Qué respondes? ",
   "cbeat.town_notice": "[COMPAÑERO] Algo pesa sobre {0}. Viaja a su lado en la mazmorra.",
   "cbeat.fight_approaches": "¡{0} te cierra el paso!",

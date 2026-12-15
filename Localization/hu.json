@@ -29191,7 +29191,7 @@
   "companion.backtrack.generic.1": "Erre nem maradt semmi. Talán forduljunk vissza.",
   "companion.backtrack.generic.2": "Ezt a területet már kitakarítottuk.",
   "companion.generic_name": "Társ",
-  "companion.party_rested": "  Társaid megpihennek és visszanyerik erejüket.",
+  "companion.party_rested": "  Teljes felépülés | Történetbeli társak: {0}  NJK csapattagok: {1}",
   "cbeat.prompt": "Mit felelsz? ",
   "cbeat.town_notice": "[TÁRS] Valami nyomasztja: {0}. Tarts vele a kazamatákban.",
   "cbeat.fight_approaches": "{0} állja el az utat!",

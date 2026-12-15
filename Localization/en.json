@@ -29382,7 +29382,7 @@
   "companion.backtrack.generic.1": "Nothing left this way. Maybe we should turn around.",
   "companion.backtrack.generic.2": "This area's been cleaned out already.",
   "companion.generic_name": "Companion",
-  "companion.party_rested": "  Your companions rest and recover their strength.",
+  "companion.party_rested": "  Fully recovered | Story companions: {0}  NPC teammates: {1}",
   "cbeat.prompt": "How do you answer? ",
   "cbeat.town_notice": "[COMPANION] Something is weighing on {0}. Travel with them in the dungeon.",
   "cbeat.fight_approaches": "{0} bars the way!",

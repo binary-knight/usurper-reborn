@@ -28885,7 +28885,7 @@
   "companion.backtrack.generic.1": "Plus rien par ici. Peut-être devrions-nous faire demi-tour.",
   "companion.backtrack.generic.2": "Cette zone a déjà été vidée.",
   "companion.generic_name": "Compagnon",
-  "companion.party_rested": "  Tes compagnons se reposent et reprennent des forces.",
+  "companion.party_rested": "  Rétablis : compagnons de récit ({0}), coéquipiers PNJ ({1}).",
   "cbeat.prompt": "Que réponds-tu ? ",
   "cbeat.town_notice": "[COMPAGNON] Quelque chose pèse sur {0}. Pars à ses côtés dans le donjon.",
   "cbeat.fight_approaches": "{0} barre le passage !",

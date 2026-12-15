@@ -946,10 +946,15 @@ public class FeatureInteractionSystem
 
         if (option.HealthChange != 0)
         {
-            player.HP += option.HealthChange;
-            player.HP = Math.Clamp(player.HP, 1, player.MaxHP);
-            terminal.SetColor(option.HealthChange > 0 ? "green" : "red");
-            terminal.WriteLine(option.HealthChange > 0 ? Loc.Get("feature.reward_hp_plus", option.HealthChange) : Loc.Get("feature.reward_hp_minus", option.HealthChange));
+            long before = player.HP;
+            player.HP = Math.Clamp(before + option.HealthChange, 1, player.MaxHP);
+            long applied = player.HP - before;
+            if (applied > 0)
+                terminal.WriteLine(Loc.Get("feature.reward_hp_plus", applied), "green");
+            else if (applied < 0)
+                terminal.WriteLine(Loc.Get("feature.reward_hp_minus", applied), "red");
+            else if (option.HealthChange > 0)
+                terminal.WriteLine(Loc.Get("settlement.already_full_hp"), "gray");
         }
 
         outcome.Success = true;

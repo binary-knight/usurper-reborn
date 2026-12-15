@@ -2520,12 +2520,7 @@ public class InnLocation : BaseLocation
 
         // v0.65.3: a night's sleep also heals the party to full (player report: companions/team NPCs
         // never recovered HP in town, forcing dungeon trips just to hand them potions).
-        int partyHealed = CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer) ?? 0;
-        if (partyHealed > 0)
-        {
-            terminal.SetColor("green");
-            terminal.WriteLine(Loc.Get("companion.party_rested"));
-        }
+        CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer, terminal);
 
         if (currentPlayer.MurderWeight >= 3f)
         {

@@ -28885,7 +28885,7 @@
   "companion.backtrack.generic.1": "Non è rimasto nulla da questa parte. Forse dovremmo tornare indietro.",
   "companion.backtrack.generic.2": "Questa zona è già stata ripulita.",
   "companion.generic_name": "Compagno",
-  "companion.party_rested": "  I tuoi compagni riposano e recuperano le forze.",
+  "companion.party_rested": "  Recupero completo. Compagni della storia: {0}. Alleati PNG: {1}.",
   "cbeat.prompt": "Cosa rispondi? ",
   "cbeat.town_notice": "[COMPAGNO] Qualcosa pesa sul cuore di {0}. Portalo con te nel dungeon.",
   "cbeat.fight_approaches": "{0} ti sbarra la strada!",
