@@ -13522,7 +13522,6 @@ public class DungeonLocation : BaseLocation
         }
 
         int potionsAvailable = (int)player.Healing;
-        int potionsToUse = Math.Min(totalPotionsNeeded, potionsAvailable);
 
         terminal.WriteLine("");
         terminal.SetColor("bright_cyan");
@@ -13544,7 +13543,7 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("darkgray");
         terminal.Write("] ");
         terminal.SetColor("white");
-        terminal.WriteLine(Loc.Get("dungeon.yes_heal_party", potionsToUse));
+        terminal.WriteLine(Loc.Get("dungeon.yes_heal_party", potionsAvailable));
         terminal.SetColor("darkgray");
         terminal.Write("[");
         terminal.SetColor("bright_yellow");
@@ -15925,6 +15924,8 @@ public class DungeonLocation : BaseLocation
                     ApplySettlementPurchase(player, item.id);
                     terminal.SetColor("green");
                     terminal.WriteLine(Loc.Get("dungeon.settlement_purchased", item.name));
+                    if (item.id == "antidote")
+                        terminal.WriteLine(Loc.Get("healer.current_antidotes", player.Antidotes, player.MaxAntidotes));
                     terminal.SetColor("gray");
                     terminal.WriteLine(Loc.Get("church.blood_gold_cost", item.cost));
                     await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
