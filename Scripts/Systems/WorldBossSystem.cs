@@ -71,12 +71,25 @@ namespace UsurperRemake.Systems
         // v1.1.4: cooldowns and re-entry live on the player's world_boss_damage row, never in memory.
 
         /// <summary>
-        /// The key every world boss row uses: the login name (Name1), lowercased, the same key the
-        /// session table, the mail, and the inheritance queue use. The display name changes with a
-        /// marriage and differs for alts; it is stored beside the row for showing, never for finding.
+        /// Boss rows and delivery use the character's save key, including the alt suffix.
+        /// Older characters without Name1 keep their Name2 fallback.
         /// </summary>
         internal static string RowKey(Character player) =>
             (string.IsNullOrEmpty(player.Name1) ? player.Name2 : player.Name1).ToLowerInvariant();
+
+        // Sessions are indexed by account. During character selection the chosen key can
+        // change before the new character loads, so check both before sending a private notice.
+        private static PlayerSession? OnlineFighter(MudServer server, string key)
+        {
+            string account = SqlSaveBackend.GetAccountUsername(key).ToLowerInvariant();
+            if (!server.ActiveSessions.TryGetValue(account, out var session) || !session.IsInGame)
+                return null;
+            var context = session.Context;
+            return context?.Engine?.CurrentPlayer is Character player
+                && string.Equals(context.CharacterKey, key, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(RowKey(player), key, StringComparison.OrdinalIgnoreCase)
+                ? session : null;
+        }
 
         /// <summary>The save that must follow a delivery; tests replace it to observe the call.</summary>
         internal Func<Character, Task<bool>> SaveHook = p => SaveSystem.Instance.AutoSave(p, force: true);
@@ -448,8 +461,9 @@ namespace UsurperRemake.Systems
             if (server == null) return;
             foreach (var (key, _) in backend.GetWorldBossEngagedNames(bossId, GameConfig.WorldBossEngagedMinutes))
             {
-                if (key == exceptKey) continue;
-                if (!server.ActiveSessions.TryGetValue(key, out var session) || session == null) continue;
+                if (string.Equals(key, exceptKey, StringComparison.OrdinalIgnoreCase)) continue;
+                var session = OnlineFighter(server, key);
+                if (session == null) continue;
                 string lang = session.Context?.Language ?? "en";
                 session.EnqueueMessage($"  {line(lang)}");
             }
@@ -573,11 +587,12 @@ namespace UsurperRemake.Systems
         /// <summary>Tell online players rewards are waiting; their own session delivers them.</summary>
         private void NotifyOnlineRewards(SqlSaveBackend backend, WorldBossInfo boss, string kind, IEnumerable<string> playerKeys)
         {
-            if (MudServer.Instance == null) return;
+            var server = MudServer.Instance;
+            if (server == null) return;
             foreach (var key in playerKeys)
             {
-                if (MudServer.Instance.ActiveSessions.TryGetValue(key.ToLowerInvariant(), out var session)
-                    && ShouldNotifyReward(backend, boss, kind, key))
+                var session = OnlineFighter(server, key);
+                if (session != null && ShouldNotifyReward(backend, boss, kind, key))
                     session.EnqueueMessage($"\n  *** {Loc.GetIn(session.Context?.Language ?? "en", "world_boss.rewards_waiting")} ***");
             }
         }
@@ -1239,7 +1254,7 @@ namespace UsurperRemake.Systems
                             // should read it in their own language, not the killer's).
                             MudServer.Instance?.BroadcastLocalized(lang =>
                                 $"\n  *** {Loc.GetIn(lang, "world_boss.defeat_broadcast", bossDef.Name, player.DisplayName)} ***",
-                                playerKey);
+                                SqlSaveBackend.GetAccountUsername(playerKey));
 
                             // News — also only the killer posts this
                             if (OnlineStateManager.IsActive)

@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using UsurperRemake;
 using UsurperRemake.Data;
+using UsurperRemake.Server;
 using UsurperRemake.Systems;
 using Xunit;
 
@@ -223,6 +224,89 @@ public class WorldBoss1318Tests : IDisposable
         Assert.Contains(Loc.Get("world_boss.window_closed", _def.Name), text);
         Assert.DoesNotContain(Loc.Get("world_boss.realm_celebrates"), text);
         Assert.Empty(await Db.GetWorldBossDamageLeaderboard(replacement.Id));
+    }
+
+    // In-memory session directory only. No listener or network connection.
+    private sealed class Sessions : IDisposable
+    {
+        private readonly MudServer? previous = MudServer.Instance;
+        private readonly MudServer directory = new(0, ":memory:");
+
+        public PlayerSession Login(string account, string key, Character? current)
+        {
+            var session = new PlayerSession(account, "Web", null!, Stream.Null, null!, directory, default) { IsInGame = true };
+            var context = new SessionContext
+            {
+                Username = account, CharacterKey = key, Language = "hu", Engine = new GameEngine { CurrentPlayer = current }
+            };
+            typeof(PlayerSession).GetProperty("Context")!.SetValue(session, context);
+            directory.ActiveSessions[account.ToLowerInvariant()] = session;
+            return session;
+        }
+
+        public void Dispose() =>
+            typeof(MudServer).GetField("_instance", BindingFlags.Static | BindingFlags.NonPublic)!.SetValue(null, previous);
+    }
+
+    [Theory]
+    [InlineData("Hero", "hero", "hero", true)]
+    [InlineData("Hero__alt", "hero__alt", "hero__alt", true)]
+    [InlineData("Hero", "hero", "hero__alt", false)]
+    [InlineData("Hero__alt", "hero__alt", "hero", false)]
+    [InlineData("Hero", null, "hero", false)]
+    [InlineData("Hero", "hero__alt", "hero", false)]
+    [InlineData("Hero__alt", "hero", "hero", false)]
+    [InlineData("Hero", "", "hero", true)]
+    [InlineData("Hero", "hero", "hero", false, false)]
+    public async Task Notices_ReachOnlyTheLoadedFighter(string selected, string? loaded, string row, bool expected, bool inGame = true)
+    {
+        using var sessions = new Sessions();
+        var hero = Hero();
+        hero.Name1 = loaded ?? "";
+        var session = sessions.Login("Hero", selected, loaded == null ? null : hero);
+        session.IsInGame = inGame;
+        var boss = await Spawn();
+        await Db.RecordWorldBossDamage(boss.Id, row, boss.MaxHP / 3, 35, "Hero");
+        await Db.RecordWorldBossDamage(boss.Id, "offline", boss.MaxHP / 3, 35, "Hero");
+        await _system.PayWithdrawal(Db, boss);
+        if (expected)
+            Assert.Contains(Loc.GetIn("hu", "world_boss.rewards_waiting"), Assert.Single(session.IncomingMessages));
+        else Assert.Empty(session.IncomingMessages);
+        Assert.Single(Db.GetUndeliveredWorldBossRewards(row));
+        Assert.Single(Db.GetUndeliveredWorldBossRewards("offline"));
+        session.IncomingMessages.Clear();
+
+        WorldBossSystem.TellFighters(Db, boss.Id, row, _ => "excluded");
+        Assert.Empty(session.IncomingMessages);
+        WorldBossSystem.TellFighters(Db, boss.Id, null, lang => lang);
+        if (expected) Assert.Equal("  hu", Assert.Single(session.IncomingMessages));
+        else Assert.Empty(session.IncomingMessages);
+    }
+
+    [Theory]
+    [InlineData("hero")]
+    [InlineData("hero__alt")]
+    public async Task Kill_BroadcastExcludesTheKillersAccountAndNotifiesTheOtherScorer(string key)
+    {
+        using var sessions = new Sessions();
+        var hero = Hero();
+        hero.Name1 = key;
+        var killer = sessions.Login("hero", key, hero);
+        var ally = sessions.Login("ally", "ally__alt", new Character { Name1 = "ally__alt", Name2 = "Hero" });
+        var boss = await Spawn();
+        await Db.RecordWorldBossDamage(boss.Id, "ally__alt", boss.MaxHP - 5355, 35);
+        await Db.RecordWorldBossDamage(boss.Id, key, 5354, 35);
+        try
+        {
+            await Fight(hero, boss, new MemoryStream("A\n\n"u8.ToArray()));
+            Assert.Empty(killer.IncomingMessages);
+            Assert.Collection(ally.IncomingMessages,
+                line => Assert.Contains(Loc.GetIn("hu", "world_boss.defeat_broadcast", _def.Name, hero.DisplayName), line),
+                line => Assert.Contains(Loc.GetIn("hu", "world_boss.rewards_waiting"), line));
+            Assert.Empty(Db.GetUndeliveredWorldBossRewards(key));
+            Assert.Single(Db.GetUndeliveredWorldBossRewards("ally__alt"));
+        }
+        finally { WorldEventSystem.Instance.ClearAllEvents(); }
     }
 
     [Fact]
