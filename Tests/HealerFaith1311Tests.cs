@@ -158,19 +158,19 @@ public sealed class HealerFaith1311Tests : IDisposable
                 quotes.Add(Loc.Get("healer.full_restore_cost", $"{charge:N0}", "Jadu"));
                 break;
             case "potions":
-                method = "BuyPotions"; lines = new[] { "3" };
+                method = "BuyPotions"; lines = new[] { "3", "Y" };
                 long potion = Pay(GameConfig.GetHealingPotionCost(Level), share);
                 charge = Taxed(3 * potion);
                 quotes.Add(Loc.Get("healer.potions_price", Taxed(potion), "Jadu"));
                 break;
             case "mana":
-                method = "BuyManaPotions"; lines = new[] { "3" };
+                method = "BuyManaPotions"; lines = new[] { "3", "Y" };
                 long mana = Pay(GameConfig.GetManaPotionCost(Level), share);
                 charge = Taxed(3 * mana);
                 quotes.Add(Loc.Get("healer.mana_price", Taxed(mana), 30 + Level * 5, "Jadu"));
                 break;
             case "antidotes":
-                method = "BuyAntidotes"; lines = new[] { "2" };
+                method = "BuyAntidotes"; lines = new[] { "2", "Y" };
                 long antidote = Pay(75, share);
                 charge = Taxed(2 * antidote);
                 quotes.Add(Loc.Get("healer.antidote_price", Taxed(antidote)));

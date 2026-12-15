@@ -456,10 +456,17 @@ public class CityControlSystem
         if (king == null)
             return (0, 0, basePrice);
 
+        var (kingPct, cityPct) = HealingRates(king.KingTaxPercent, king.CityTaxPercent);
+        long kingTax = kingPct > 0 ? Math.Max(1, (basePrice * kingPct) / 100) : 0;
+        long cityTax = cityPct > 0 ? Math.Max(1, (basePrice * cityPct) / 100) : 0;
+
+        return (kingTax, cityTax, basePrice + kingTax + cityTax);
+    }
+
+    private static (int king, int city) HealingRates(int kingPct, int cityPct)
+    {
         // Cap combined healing tax at 15% to prevent death spiral
         const int MaxHealingTaxPercent = 15;
-        int kingPct = king.KingTaxPercent;
-        int cityPct = king.CityTaxPercent;
         if (kingPct + cityPct > MaxHealingTaxPercent)
         {
             // Proportionally reduce both rates to fit within the cap
@@ -467,25 +474,24 @@ public class CityControlSystem
             kingPct = (int)(kingPct * ratio);
             cityPct = MaxHealingTaxPercent - kingPct;
         }
-
-        long kingTax = kingPct > 0 ? Math.Max(1, (basePrice * kingPct) / 100) : 0;
-        long cityTax = cityPct > 0 ? Math.Max(1, (basePrice * cityPct) / 100) : 0;
-
-        return (kingTax, cityTax, basePrice + kingTax + cityTax);
+        return (kingPct, cityPct);
     }
 
     /// <summary>
     /// Display a tax breakdown to the player showing item cost, king's tax, city tax, and total.
     /// Only shows breakdown when taxes are active (at least one > 0%).
     /// </summary>
-    public void DisplayTaxBreakdown(TerminalEmulator terminal, string itemName, long basePrice)
+    public void DisplayTaxBreakdown(TerminalEmulator terminal, string itemName, long basePrice, bool healing = false)
     {
         var king = CastleLocation.GetCurrentKing();
         if (king == null) return;
 
+        var (kingPct, cityPct) = healing
+            ? HealingRates(king.KingTaxPercent, king.CityTaxPercent)
+            : (king.KingTaxPercent, king.CityTaxPercent);
         // Minimum 1 gold tax when rate is active, so even cheap items show tax
-        long kingTax = king.KingTaxPercent > 0 ? Math.Max(1, (basePrice * king.KingTaxPercent) / 100) : 0;
-        long cityTax = king.CityTaxPercent > 0 ? Math.Max(1, (basePrice * king.CityTaxPercent) / 100) : 0;
+        long kingTax = kingPct > 0 ? Math.Max(1, (basePrice * kingPct) / 100) : 0;
+        long cityTax = cityPct > 0 ? Math.Max(1, (basePrice * cityPct) / 100) : 0;
 
         // No breakdown needed if no taxes
         if (kingTax <= 0 && cityTax <= 0) return;
@@ -495,13 +501,13 @@ public class CityControlSystem
         terminal.WriteLine("");
         terminal.WriteLine($"  {itemName}: {basePrice:N0} {Loc.Get("ui.gold").ToLower()}", "white");
         if (kingTax > 0)
-            terminal.WriteLine($"  {Loc.Get("city.kings_tax", king.KingTaxPercent)}: {kingTax:N0} {Loc.Get("ui.gold").ToLower()}", "yellow");
+            terminal.WriteLine($"  {Loc.Get("city.kings_tax", kingPct)}: {kingTax:N0} {Loc.Get("ui.gold").ToLower()}", "yellow");
         if (cityTax > 0)
         {
             var controllingTeam = GetControllingTeam();
             string cityLabel = !string.IsNullOrEmpty(controllingTeam)
-                ? Loc.Get("city.city_tax_to", king.CityTaxPercent, controllingTeam)
-                : Loc.Get("city.city_tax", king.CityTaxPercent);
+                ? Loc.Get("city.city_tax_to", cityPct, controllingTeam)
+                : Loc.Get("city.city_tax", cityPct);
             terminal.WriteLine($"  {cityLabel}: {cityTax:N0} {Loc.Get("ui.gold").ToLower()}", "cyan");
         }
         if (!GameConfig.ScreenReaderMode)
