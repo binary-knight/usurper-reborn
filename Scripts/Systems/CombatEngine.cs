@@ -27,6 +27,9 @@ public partial class CombatEngine
     // so int.MinValue is the only safe out-of-band sentinel here.
     private const int TargetCancelled = int.MinValue;
 
+    // A street fight interrupts a trip after the player already has the destination's location ID.
+    internal bool IsStreetEncounter { get; init; }
+
     private TerminalEmulator terminal;
     private Random random = Random.Shared;
 
@@ -24042,6 +24045,19 @@ public partial class CombatEngine
     internal static List<string> ShareRows(string shareLine) =>
         UIHelper.WordWrap(Loc.Get("combat.share_label", shareLine), UIHelper.WrapWidth - 2).Select(r => "  " + r).ToList();
 
+    private string DeathStoryFell(Character player, string killerName)
+    {
+        if (IsStreetEncounter)
+            return Loc.Get("combat.death_story_street", killerName);
+
+        var location = (GameLocation)player.Location;
+        if (location == GameLocation.Dungeons)
+            return Loc.Get("combat.death_story_fell", Math.Max(1, player.LastDungeonFloor), killerName);
+        if (location == GameLocation.NoWhere || !Enum.IsDefined(location))
+            return Loc.Get("combat.death_story_unknown_place", killerName);
+        return Loc.Get("combat.death_story_place", BaseLocation.GetLocationName(location), killerName);
+    }
+
     private async Task ShowDeathSummary(CombatResult result)
     {
         var player = result.Player;
@@ -24068,7 +24084,7 @@ public partial class CombatEngine
         terminal.SetColor("bright_red");
         terminal.WriteLine($"  {Loc.Get("combat.death_story_who", playerName, player.Level, className)}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {Loc.Get("combat.death_story_fell", result.Monster?.Level ?? deepestFloor, killerName)}");
+        UIHelper.WriteWrapped(terminal, DeathStoryFell(player, killerName), "  ");
         terminal.WriteLine("");
         terminal.SetColor("cyan");
         terminal.WriteLine($"  {Loc.Get("combat.death_story_explored", deepestFloor, totalKills.ToString("N0"))}");
@@ -24999,6 +25015,10 @@ public partial class CombatEngine
             await ApplyDeathPenalties(result);
             result.ShouldReturnToTemple = true; // Player resurrects at temple after death
         }
+
+        // SaveSystem snapshots Location here, before the encounter hands control back to LocationManager.
+        if (result.ShouldReturnToTemple && (IsStreetEncounter || result.Player.Location == (int)GameLocation.Wilderness))
+            result.Player.Location = (int)GameLocation.Temple;
 
         // Prevent save cheesing — persist death outcomes immediately (both online and offline)
         if (GameEngine.Instance != null)

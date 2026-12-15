@@ -75,6 +75,11 @@ public partial class TempleLocation : BaseLocation
         if (term != null)
             terminal = term;
 
+        // This loop bypasses BaseLocation.EnterLocation, including its presence update.
+        player.CurrentLocation = Name;
+        if (OnlineStateManager.IsActive)
+            OnlineStateManager.Instance!.UpdateLocation(Name);
+
         // Run the temple's custom processing loop
         var destination = await ProcessLocation(player);
 

@@ -710,28 +710,16 @@ public abstract class BaseLocation
         if (ShouldCheckForEncounters())
         {
             // Priority: consequence encounters (grudges, jealous spouses, throne challengers)
-            var consequenceResult = await StreetEncounterSystem.Instance
+            var encounterResult = await StreetEncounterSystem.Instance
                 .CheckForConsequenceEncounter(currentPlayer, LocationId, terminal);
-
-            if (consequenceResult.EncounterOccurred)
-            {
-                entryEncounterShown = true;
-                if (!currentPlayer.IsAlive)
-                    return;
-            }
-            else
-            {
-                // Normal random encounter (only if no consequence encounter fired)
-                var encounterResult = await StreetEncounterSystem.Instance.CheckForEncounter(
+            if (!encounterResult.EncounterOccurred)
+                encounterResult = await StreetEncounterSystem.Instance.CheckForEncounter(
                     currentPlayer, LocationId, terminal);
 
-                if (encounterResult.EncounterOccurred)
-                {
-                    entryEncounterShown = true;
-                    if (!currentPlayer.IsAlive)
-                        return;
-                }
-            }
+            encounterResult.ReturnToTempleIfNeeded();
+            entryEncounterShown = encounterResult.EncounterOccurred;
+            if (entryEncounterShown && !currentPlayer.IsAlive)
+                return;
         }
 
         // v1.2.5: the Mysterious Stranger's opening scene, once per character, at an entry with no other
@@ -6313,6 +6301,7 @@ public abstract class BaseLocation
             terminal.SetColor("red");
             terminal.WriteLine("\n  " + Loc.Get("base.duel_defeat", npc.Name2));
             currentPlayer.PDefeats++;
+            result.ReturnToTempleIfNeeded();
         }
 
         await Pacing.Wait(2000);
@@ -6542,6 +6531,7 @@ public abstract class BaseLocation
             terminal.SetColor("gray");
             terminal.WriteLine(Loc.Get("base.attack_remember"));
             currentPlayer.PDefeats++;
+            result.ReturnToTempleIfNeeded();
             // v0.60.0 beta: failed murder attempts trigger no extra consequences.
             // Player report: the old code printed "Guards rush to the scene! You
             // are arrested for attempted murder!" and set DaysInPrison=1, but

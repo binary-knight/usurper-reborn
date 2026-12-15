@@ -447,7 +447,9 @@ public class CombatLocB122Tests
             GameConfig.ScreenReaderMode = screenReader;
             var hero = Hero();
             hero.Class = CharacterClass.Magician;
-            var monster = new Monster { Name = "Kobold King", Level = 12, HP = 0, MaxHP = 900, IsBoss = true };
+            hero.Location = (int)GameLocation.Dungeons;
+            hero.LastDungeonFloor = 12;
+            var monster = new Monster { Name = "Kobold King", Level = 16, HP = 0, MaxHP = 900, IsBoss = true };
             var ally = new Character { Name1 = "ally", Name2 = "Lyra", Level = 10, HP = 50, MaxHP = 100 };
             var result = new CombatResult { Player = hero, Monster = monster, CurrentRound = 7, TotalDamageDealt = 12345 };
             result.Teammates = new List<Character> { ally };

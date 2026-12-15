@@ -1465,6 +1465,7 @@ public partial class MainStreetLocation : BaseLocation
                     terminal.SetColor("red");
                     terminal.WriteLine($"\n  {Loc.Get("main_street.attack_defeat", target.Name)}");
                     currentPlayer.PDefeats++;
+                    encounterResult.ReturnToTempleIfNeeded();
                 }
             }
             else
