@@ -60,7 +60,7 @@ At the Level Master, H (help a team member) gives an active companion, an NPC on
 
 ## Gold in a party
 
-Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share.
+Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon sees the amount including that bonus.
 
 ## Ally stances
 

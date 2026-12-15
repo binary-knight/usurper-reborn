@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "¡JEFE DERROTADO!",
   "combat.defeated_count": "¡Derrotaste {0} monstruo(s)!",
   "combat.xp_label": "Experiencia ganada: {0}",
+  "combat.gold_before_split": "Oro del grupo antes del reparto: {0}",
   "combat.gold_label": "Oro ganado: {0}",
   "combat.world_event_xp": "(Bonificación de evento: +{0} XP, ya incluida arriba)",
   "combat.world_event_gold": "(Bonificación de evento: +{0} oro, ya incluida arriba)",

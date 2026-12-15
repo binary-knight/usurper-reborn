@@ -23703,10 +23703,6 @@ public partial class CombatEngine
         result.Player.Gold += adjustedGold;
         result.ExperienceGained = playerXPmm;
         result.GoldGained = adjustedGold;
-        DebugLogger.Instance.LogInfo("GOLD", $"COMBAT VICTORY (multi): {result.Player.DisplayName} +{adjustedGold:N0}g from {result.DefeatedMonsters.Count} monsters (gold now {result.Player.Gold:N0})");
-
-        // Track peak gold
-        result.Player.Statistics.RecordGoldChange(result.Player.Gold);
 
         // Grant god XP share from believer kill (based on player's actual XP)
         GrantGodKillXP(result.Player, playerXPmm, lang => MonsterDescIn(lang, result.DefeatedMonsters));
@@ -23724,8 +23720,12 @@ public partial class CombatEngine
         // Pass adjustedGold (post-multiplier) so leader gold reduction matches what they actually received
         await DistributeGroupRewards(result, totalExp, adjustedGold);
 
+        // Record the balance only once the group has taken its shares.
+        DebugLogger.Instance.LogInfo("GOLD", $"COMBAT VICTORY (multi): {result.Player.DisplayName} +{result.GoldGained:N0}g from {result.DefeatedMonsters.Count} monsters (gold now {result.Player.Gold:N0})");
+        result.Player.Statistics.RecordGoldChange(result.Player.Gold);
+
         // Track gold collection for quests
-        QuestSystem.OnGoldCollected(result.Player, adjustedGold);
+        QuestSystem.OnGoldCollected(result.Player, result.GoldGained);
 
         // Display rewards
         terminal.SetColor("yellow");
@@ -23768,7 +23768,11 @@ public partial class CombatEngine
             result.Teammates != null && result.Teammates.Count > 0 && xpSharesMM[0] < 100);
 
         if (!callerPaysAll)
-            terminal.WriteLine(Loc.Get("combat.gold_label", $"{adjustedGold:N0}"));
+        {
+            if (adjustedGold != result.GoldGained)
+                terminal.WriteLine(Loc.Get("combat.gold_before_split", $"{adjustedGold:N0}"));
+            terminal.WriteLine(Loc.Get("combat.gold_label", $"{result.GoldGained:N0}"));
+        }
         PrintPartyFightSummary(result); // v1.1.3 (council ruling 5)
 
         // Show bonus from world events if any
@@ -23803,7 +23807,7 @@ public partial class CombatEngine
             var bossMonster = result.DefeatedMonsters.First(m => m.IsBoss);
             var originalMonster = result.Monster;
             result.Monster = bossMonster;
-            await ShowBossKillSummary(result, playerXPmm, adjustedGold);
+            await ShowBossKillSummary(result, playerXPmm, result.GoldGained);
             result.Monster = originalMonster;
         }
 
@@ -34326,6 +34330,7 @@ public partial class CombatEngine
                 QuestSystem.OnMonsterKilled(groupedPlayer, monster.Name, monster.IsBoss, monster.TierName, monster.IsMiniBoss);
             }
             groupedPlayer.Statistics.RecordGoldChange(groupedPlayer.Gold);
+            QuestSystem.OnGoldCollected(groupedPlayer, playerGold);
 
             // Show rewards to the grouped player via EnqueueMessage
             var gpSession = GroupSystem.GetSession(groupedPlayer.GroupPlayerUsername ?? "");
@@ -34335,7 +34340,7 @@ public partial class CombatEngine
                 string gpLang = gpSession.Context?.Language ?? "en";
                 bool leveled = groupedPlayer.Level > levelBefore;
                 string rewardMsg = GroupRewardMessage(gpLang, gpSession.ScreenReaderMode, groupedPlayer.DisplayName,
-                    playerExp, goldPerPlayer, groupXPMult, groupedPlayer.Level, leveled);
+                    playerExp, playerGold, groupXPMult, groupedPlayer.Level, leveled);
 
                 // Level-up notification
                 if (leveled)

@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "BOSS DEFEATED!",
   "combat.defeated_count": "Defeated {0} monster(s)!",
   "combat.xp_label": "Experience gained: {0}",
+  "combat.gold_before_split": "Group gold before split: {0}",
   "combat.gold_label": "Gold gained: {0}",
   "combat.world_event_xp": "(World event bonus: +{0} XP, included above)",
   "combat.world_event_gold": "(World event bonus: +{0} gold, included above)",

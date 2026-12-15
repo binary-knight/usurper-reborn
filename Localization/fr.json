@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "BOSS VAINCU!",
   "combat.defeated_count": "{0} monstre(s) vaincus!",
   "combat.xp_label": "Expérience gagnée : {0}",
+  "combat.gold_before_split": "Or du groupe avant partage : {0}",
   "combat.gold_label": "Or gagné : {0}",
   "combat.world_event_xp": "(Bonus d’événement mondial : +{0} XP, déjà inclus ci-dessus)",
   "combat.world_event_gold": "(Bonus d’événement mondial : +{0} or, déjà inclus ci-dessus)",

@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "首领已被击败！",
   "combat.defeated_count": "击败了{0}只怪物！",
   "combat.xp_label": "获得经验：{0}",
+  "combat.gold_before_split": "队伍分配前的金币总额：{0}",
   "combat.gold_label": "获得金币：{0}",
   "combat.world_event_xp": "（世界事件加成：+{0} 经验，已计入上方）",
   "combat.world_event_gold": "（世界事件加成：+{0} 金币，已计入上方）",

@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "FŐNÖK LEGYŐZVE!",
   "combat.defeated_count": "{0} szörnyet győztél le!",
   "combat.xp_label": "Szerzett tapasztalat: {0}",
+  "combat.gold_before_split": "A csapat aranya elosztás előtt: {0}",
   "combat.gold_label": "Szerzett arany: {0}",
   "combat.world_event_xp": "(Világesemény bónusz: +{0} TP, már benne van a fentiben)",
   "combat.world_event_gold": "(Világesemény bónusz: +{0} arany, már benne van a fentiben)",

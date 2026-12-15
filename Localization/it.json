@@ -1071,6 +1071,7 @@
   "combat.boss_defeated": "BOSS SCONFITTO!",
   "combat.defeated_count": "Sconfitti {0} mostro/i!",
   "combat.xp_label": "Esperienza guadagnata: {0}",
+  "combat.gold_before_split": "Oro del gruppo prima della divisione: {0}",
   "combat.gold_label": "Oro guadagnato: {0}",
   "combat.world_event_xp": "(Bonus evento mondiale: +{0} PE, già incluso sopra)",
   "combat.world_event_gold": "(Bonus evento mondiale: +{0} oro, già incluso sopra)",
