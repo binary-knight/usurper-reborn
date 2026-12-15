@@ -246,7 +246,7 @@ public static class GangWarAbsent
     /// <summary>
     /// After the war, for each absent player who fell: online again (session or heartbeat) means a mail and no other
     /// write; else the PvP log row, the sleeper's death mark, a mail and a death line in the news (the leader's own
-    /// kill has its line from the PvP fight). The killer is the row's attacker and winner. A write that fails is
+    /// kill has its line from the PvP fight). The war's leader is the row's attacker and winner. A write that fails is
     /// logged and the rest go on; an absent survivor gets nothing.
     /// </summary>
     public static async Task WriteBack(IStore store, Gathered gathered, GangWar.Result war, Character leader, string leaderKey,
@@ -257,8 +257,6 @@ public static class GangWarAbsent
             var fallen = gathered.Of(bout.Loser!);
             if (fallen == null) continue;
             var killer = ReferenceEquals(bout.Loser, bout.Mine) ? bout.Theirs : bout.Mine;
-            string killerKey = ReferenceEquals(killer, leader) ? leaderKey
-                : gathered.Of(killer)?.Username ?? (killer.DisplayName ?? "").ToLowerInvariant();
             string killerName = killer.DisplayName;
             string leaderName = leader.DisplayName;
 
@@ -273,8 +271,10 @@ public static class GangWarAbsent
                 continue;
             }
 
-            await Try($"PvP log row for {fallen.Username}", () => store.LogPvP(killerKey, fallen.Username, killer.Level,
-                fallen.Fighter.Level, killerKey, Math.Max(0, killer.HP), bout.Rounds));
+            // the row names the war's leader as attacker and winner whoever struck the blow (his Arena attack and
+            // win, by the owner's choice); it shields the fallen as any PvP loss does
+            await Try($"PvP log row for {fallen.Username}", () => store.LogPvP(leaderKey, fallen.Username, leader.Level,
+                fallen.Fighter.Level, leaderKey, Math.Max(0, leader.HP), bout.Rounds));
             await Try($"death mark for {fallen.Username}", () => store.MarkSleeperDead(fallen.Username));
             string key = fallen.LeadersSide ? "anchor_road.mail_war_fell_attacking" : "anchor_road.mail_war_fell_defending";
             string otherTeam = fallen.LeadersSide ? targetTeam : leadersTeam;

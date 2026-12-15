@@ -74,7 +74,7 @@ public class GangWarAbsent1318Tests : IDisposable
             return Task.FromResult(Saves.TryGetValue(key, out var s) ? s : null);
         }
         public Task LogPvP(string attacker, string defender, int attackerLevel, int defenderLevel, string winner, long attackerHp, int rounds)
-        { Writes.Add($"log:{defender}:{winner}"); return Task.CompletedTask; }
+        { Writes.Add($"log:{attacker}:{defender}:{winner}"); return Task.CompletedTask; }
         public Task MarkSleeperDead(string key) { Writes.Add($"dead:{key}"); return Task.CompletedTask; }
         public Task Mail(string from, string key, Func<string, string> textIn) { Writes.Add($"mail:{key}:{textIn("en")}"); return Task.CompletedTask; }
         public void DeathNews(string fallen, string killer) => Writes.Add($"news:{fallen}:{killer}");
@@ -329,7 +329,7 @@ public class GangWarAbsent1318Tests : IDisposable
 
         (await db.GetSleepingPlayerInfo("fallen"))!.IsDead.Should().BeTrue("the sleeper's death mark");
         Scalar("SELECT COUNT(*) FROM messages WHERE to_player = 'Fallen' AND message_type = 'gang_war'").Should().Be(1);
-        Scalar("SELECT COUNT(*) FROM pvp_log WHERE defender = 'fallen' AND winner = 'killer mate'").Should().Be(1);
+        Scalar($"SELECT COUNT(*) FROM pvp_log WHERE defender = 'fallen' AND attacker = '{Leader}' AND winner = '{Leader}'").Should().Be(1);
         news.Should().Contain(s => s.Contains(Loc.Get("news.death", "Fallen", "Killer Mate", GangWar.Place)));
         Scalar("SELECT CAST(json_extract(player_data,'$.player.hp') AS INTEGER) FROM players WHERE username='fallen'").Should().Be(321);
         Scalar("SELECT CAST(json_extract(player_data,'$.player.gold') AS INTEGER) FROM players WHERE username='fallen'").Should().Be(777);
@@ -460,6 +460,27 @@ public class GangWarAbsent1318Tests : IDisposable
         {
             g.ReadFailed.Should().BeTrue();
             g.Enemies.Should().BeEmpty();
+        }
+        finally { g.Release(); }
+    }
+
+    /// <summary>Every row names the war's leader as attacker and winner, whoever struck the blow, on either side.</summary>
+    [Fact]
+    public async Task TheLogRow_NamesTheLeader_AsAttackerAndWinner()
+    {
+        var store = new FakeStore();
+        store.Member(TheirTeam, "npc_victim");
+        store.Member(MyTeam, "fallen_mate");
+        var g = await GangWarAbsent.Gather(store, Leader, MyTeam, TheirTeam);
+        try
+        {
+            var victim = g.Enemies.Single().Fighter;
+            var mateCopy = g.Mates.Single().Fighter;
+            var npcMate = Npc("Row Mate", MyTeam);
+            var npcFoe = Npc("Row Foe", TheirTeam);
+            await GangWarAbsent.WriteBack(store, g, War((npcMate, victim, victim), (mateCopy, npcFoe, mateCopy)), LeaderChar(), Leader, MyTeam, TheirTeam);
+            store.Writes.Where(w => w.StartsWith("log:")).Should().BeEquivalentTo(
+                $"log:{Leader}:npc_victim:{Leader}", $"log:{Leader}:fallen_mate:{Leader}");
         }
         finally { g.Release(); }
     }
