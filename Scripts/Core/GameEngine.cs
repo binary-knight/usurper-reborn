@@ -4547,8 +4547,7 @@ public partial class GameEngine
                     var section = new ElectronBridge.NewsFeedSection { Title = Loc.Get("engine.arena_attacks"), Icon = "sword" };
                     foreach (var attack in pvpAttacks)
                     {
-                        bool defenderWon = attack.WinnerUsername.Equals(username, StringComparison.OrdinalIgnoreCase)
-                            || attack.WinnerUsername.Equals(attack.DefenderName, StringComparison.OrdinalIgnoreCase);
+                        bool defenderWon = !attack.AttackerWon;
                         section.Items.Add(new ElectronBridge.NewsFeedItem
                         {
                             Text = defenderWon
@@ -4628,8 +4627,7 @@ public partial class GameEngine
                 terminal.WriteLine(Loc.Get("engine.arena_attacks"));
                 foreach (var attack in pvpAttacks)
                 {
-                    bool defenderWon = attack.WinnerUsername.Equals(username, StringComparison.OrdinalIgnoreCase)
-                        || attack.WinnerUsername.Equals(attack.DefenderName, StringComparison.OrdinalIgnoreCase);
+                    bool defenderWon = !attack.AttackerWon;
 
                     if (defenderWon)
                     {

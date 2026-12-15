@@ -7981,6 +7981,8 @@ public abstract class BaseLocation
         terminal.Write(Loc.Get("base.stat_player_defeats"));
         terminal.SetColor("red");
         terminal.WriteLine($"{currentPlayer.PDefeats}");
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            UIHelper.WriteRow(terminal, Loc.Get("arena.record_hint"), "gray");
 
         // Calculate win rate
         long totalMonsterBattles = currentPlayer.MKills + currentPlayer.MDefeats;

@@ -279,6 +279,8 @@ namespace UsurperRemake.Systems
         public string AttackerName { get; set; } = "";
         public string DefenderName { get; set; } = "";
         public string WinnerUsername { get; set; } = "";
+        // Resolved using the two save keys. Display names can change or coincide.
+        internal bool AttackerWon { get; set; }
         public long GoldStolen { get; set; }
         public int AttackerLevel { get; set; }
         public int DefenderLevel { get; set; }

@@ -6002,6 +6002,32 @@ namespace UsurperRemake.Systems
             return entries;
         }
 
+        // Same log as the Arena leaderboard, including defenses by the offline copy.
+        // Count separately from the character's combat stats and the ten latest fights.
+        internal async Task<(long Wins, long Losses, long Defenses)?> GetArenaRecord(string username)
+        {
+            if (string.IsNullOrWhiteSpace(username)) return null;
+            try
+            {
+                using var connection = OpenConnection();
+                using var cmd = connection.CreateCommand();
+                cmd.CommandText = @"
+                    SELECT COUNT(CASE WHEN winner = @who THEN 1 END),
+                           COUNT(CASE WHEN winner <> @who THEN 1 END),
+                           COUNT(CASE WHEN defender = @who THEN 1 END)
+                    FROM pvp_log
+                    WHERE attacker = @who OR defender = @who;";
+                cmd.Parameters.AddWithValue("@who", username.ToLower());
+                using var reader = await Task.Run(() => cmd.ExecuteReader());
+                if (reader.Read()) return (reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2));
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Instance.LogError("SQL", $"Failed to load arena record: {ex.Message}");
+            }
+            return null;
+        }
+
         /// <summary>
         /// Get recent PvP fights for the arena history display.
         /// </summary>
@@ -6022,9 +6048,10 @@ namespace UsurperRemake.Systems
                         pvp.gold_stolen,
                         pvp.attacker_level,
                         pvp.defender_level,
-                        pvp.created_at
+                        pvp.created_at,
+                        pvp.winner = pvp.attacker COLLATE NOCASE
                     FROM pvp_log pvp
-                    ORDER BY pvp.created_at DESC
+                    ORDER BY pvp.created_at DESC, pvp.id DESC
                     LIMIT @limit;
                 ";
                 cmd.Parameters.AddWithValue("@limit", limit);
@@ -6037,6 +6064,7 @@ namespace UsurperRemake.Systems
                         AttackerName = reader.IsDBNull(0) ? Loc.Get("combat.unknown_name") : reader.GetString(0),
                         DefenderName = reader.IsDBNull(1) ? Loc.Get("combat.unknown_name") : reader.GetString(1),
                         WinnerUsername = reader.GetString(2),
+                        AttackerWon = reader.GetBoolean(7),
                         GoldStolen = reader.GetInt64(3),
                         AttackerLevel = reader.GetInt32(4),
                         DefenderLevel = reader.GetInt32(5),
@@ -6385,7 +6413,8 @@ namespace UsurperRemake.Systems
                         pvp.gold_stolen,
                         pvp.attacker_level,
                         pvp.defender_level,
-                        pvp.created_at
+                        pvp.created_at,
+                        pvp.winner = pvp.attacker COLLATE NOCASE
                     FROM pvp_log pvp
                     WHERE LOWER(pvp.defender) = LOWER(@username)
                       AND pvp.created_at > @since
@@ -6402,6 +6431,7 @@ namespace UsurperRemake.Systems
                         AttackerName = reader.IsDBNull(0) ? Loc.Get("combat.unknown_name") : reader.GetString(0),
                         DefenderName = reader.IsDBNull(1) ? Loc.Get("combat.unknown_name") : reader.GetString(1),
                         WinnerUsername = reader.GetString(2),
+                        AttackerWon = reader.GetBoolean(7),
                         GoldStolen = reader.GetInt64(3),
                         AttackerLevel = reader.GetInt32(4),
                         DefenderLevel = reader.GetInt32(5),
