@@ -17366,6 +17366,7 @@
   "worldsim.news_team_disbanded_solo": "¡El equipo '{0}' se ha disuelto y {1} sigue en solitario!",
   "worldsim.news_member_abandoned": "¡{0} abandonó '{1}'!",
   "worldsim.news_team_disbanded": "¡El equipo '{0}' se ha disuelto!",
+  "worldsim.news_team_over_cap": "{0} miembros dejaron {1}: el equipo superaba su límite de {2}.",
   "worldsim.news_team_war": "¡Guerra de equipos! '{0}' se enfrenta a '{1}' en {2}!",
   "worldsim.news_team_victorious": "¡'{0}' salió victorioso frente a '{1}'!",
   "worldsim.news_town_control": "¡'{0}' se ha hecho con el control del pueblo!",

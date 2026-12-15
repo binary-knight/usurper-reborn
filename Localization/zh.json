@@ -17490,6 +17490,7 @@
   "worldsim.news_team_disbanded_solo": "队伍「{0}」散了，{1}独自上路！",
   "worldsim.news_member_abandoned": "{0}抛弃了「{1}」！",
   "worldsim.news_team_disbanded": "队伍「{0}」已经解散！",
+  "worldsim.news_team_over_cap": "{0} 名成员离开了{1}：该队伍超过了 {2} 人的上限。",
   "worldsim.news_team_war": "队伍战争！「{0}」与「{1}」在{2}交上了手！",
   "worldsim.news_team_victorious": "「{0}」战胜了「{1}」！",
   "worldsim.news_town_control": "「{0}」夺取了城镇的控制权！",

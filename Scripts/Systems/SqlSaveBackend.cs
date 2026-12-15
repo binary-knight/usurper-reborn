@@ -7317,7 +7317,13 @@ namespace UsurperRemake.Systems
     /// joining a team on its own (TeamCornerLocation.TryNpcJoin), which runs on the world sim's thread.
     /// On a failed read, MaxTeamMembers, so the NPC does not join.
     /// </summary>
-    public int CountPlayerTeamMembers(string teamName)
+    public int CountPlayerTeamMembers(string teamName) => TryCountPlayerTeamMembers(teamName) ?? GameConfig.MaxTeamMembers;
+
+    /// <summary>
+    /// 1.3.18: CountPlayerTeamMembers that says when the read failed (null), for the world sim's trim of a team over
+    /// the cap (WorldSimulator.TrimOverCapTeams), which must not read a failure as a full team.
+    /// </summary>
+    public int? TryCountPlayerTeamMembers(string teamName)
     {
         try
         {
@@ -7334,7 +7340,7 @@ namespace UsurperRemake.Systems
         catch (Exception ex)
         {
             DebugLogger.Instance.LogError("SQL", $"Failed to count the player members of '{teamName}': {ex.Message}");
-            return GameConfig.MaxTeamMembers;
+            return null;
         }
     }
 

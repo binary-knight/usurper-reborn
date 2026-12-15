@@ -17603,6 +17603,7 @@
   "worldsim.news_team_disbanded_solo": "The team '{0}' has disbanded as {1} went solo!",
   "worldsim.news_member_abandoned": "{0} abandoned '{1}'!",
   "worldsim.news_team_disbanded": "The team '{0}' has been disbanded!",
+  "worldsim.news_team_over_cap": "{0} members left {1}: the team was over its limit of {2}.",
   "worldsim.news_team_war": "Team War! '{0}' clashes with '{1}' at {2}!",
   "worldsim.news_team_victorious": "'{0}' emerged victorious against '{1}'!",
   "worldsim.news_town_control": "'{0}' has taken control of the town!",

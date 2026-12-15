@@ -17374,6 +17374,7 @@
   "worldsim.news_team_disbanded_solo": "A(z) '{0}' csapat feloszlott, {1} egyedül folytatja!",
   "worldsim.news_member_abandoned": "{0} otthagyta a(z) '{1}' csapatot!",
   "worldsim.news_team_disbanded": "A(z) '{0}' csapat feloszlott!",
+  "worldsim.news_team_over_cap": "{0} tag kilépett a(z) {1} csapatból: a csapat túllépte a(z) {2} fős határt.",
   "worldsim.news_team_war": "Csapatháború! '{0}' összecsap '{1}' csapatával itt: {2}!",
   "worldsim.news_team_victorious": "'{0}' győzedelmeskedett '{1}' felett!",
   "worldsim.news_town_control": "'{0}' átvette a város irányítását!",
