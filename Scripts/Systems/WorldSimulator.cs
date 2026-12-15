@@ -977,7 +977,7 @@ public class WorldSimulator
     /// (CombatEngine.HandleNpcTeammateDeath); every world simulator site leaves it false, and there the ward
     /// refuses a permanent death for an NPC on a player's team (RollPermadeathUnderWard).</param>
     /// <returns>True if the death was permanent</returns>
-    public bool MarkNPCDead(NPC npc, float basePermadeathChance, string killerName, string location, bool atPlayersSide = false)
+    public bool MarkNPCDead(NPC npc, float basePermadeathChance, string killerName, string location, bool atPlayersSide = false, bool writeDeathNews = true)
     {
         if (npc == null) return false;
 
@@ -1089,7 +1089,8 @@ public class WorldSimulator
         else
         {
             QueueNPCForRespawn(npc.Id ?? npc.Name);
-            NewsSystem.Instance.WriteDeathNews(npc.Name, killerName, location);
+            // 1.3.18: a caller that has written the death line already (a gang war kill the PvP fight reported) passes false
+            if (writeDeathNews) NewsSystem.Instance.WriteDeathNews(npc.Name, killerName, location);
         }
 
         // v0.64.1 audit fix: the spouse-death notification fires ONLY inside

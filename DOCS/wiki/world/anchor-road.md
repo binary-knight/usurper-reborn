@@ -2,7 +2,7 @@
 title: Anchor Road challenges
 path: /wiki/en/world/anchor-road/
 checked: 1.3.17
-sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -87,6 +87,14 @@ A contract pays your level x {{balance:MercContractBaseGoldTier1}} x the contrac
 {{table:merc-contracts}}
 
 A completed contract adds 15 standing (tier 1) or 20 (tier 2) with its faction, at most {{balance:MaxDailyMercStandingGain}} a day per faction. A Faith contract also moves you 3 toward Chivalry and a Shadows contract 3 toward Darkness. The count of completed contracts carries over into [New Game Plus](/wiki/en/characters/new-game-plus/).
+
+## Gang war battle rounds
+
+A gang war uses one of your team fights. Your side is you and up to 9 living NPC members of your team, the strongest first; theirs is up to 10 of their living members, the weakest first. A rival team that holds the town with no living member gives it up without a fight. First choose F (or Enter) for fast or D for detailed: fast shows only each round's results, detailed shows every blow of the bouts you do not fight yourself.
+
+The war is fought in battle rounds. Each round you face the first living enemy and each living teammate takes the next living enemy; anyone left over waits for the next round. Your own bout is a normal fight. The other bouts are fought to the death by the game: a blow does the more of the striker's level x 3 and its Strength + weapon power - the target's Defence, plus a little; after 60 exchanges the fighter with the smaller share of its HP left falls. Each round ends with its results (who fell, in how many rounds) and the HP the survivors have left. The NPCs start at full HP, nobody heals between rounds, and a fallen NPC dies as in any team war (it can die for good, at 2 percent before the level reduction).
+
+If you die or flee, the attack is halted at once and lost, even with teammates standing. If your teammates all fall but you stand, the war goes on. You win when every enemy is dead. Each enemy your side kills pays its level x 50 gold and its level x 25 experience, all to you, on top of what your own fights pay; a lost war pays half. A win over the team that holds the town gives your team the town.
 
 ## Town control
 

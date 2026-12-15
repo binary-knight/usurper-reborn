@@ -91,11 +91,15 @@ public class Ward128Tests
                 src.Should().NotContain("RollPermadeath", name);
                 Regex.IsMatch(src, @"IsPermaDead = true;").Should().BeFalse(name);
             }
-            if (name != "WorldSimulator.cs" && name != "CombatEngine.cs") src.Should().NotContain("MarkNPCDead(", name);
+            if (name != "WorldSimulator.cs" && name != "CombatEngine.cs" && name != "GangWar.cs") src.Should().NotContain("MarkNPCDead(", name);
         }
         string fight = Code("Systems", "CombatEngine.cs");
         Regex.Matches(fight, @"\bMarkNPCDead\(").Count.Should().Be(1);
         Body(fight, "private async Task HandleNpcTeammateDeath(").Should().Contain("killerName, deathLocation, atPlayersSide: true)");
+        // 1.3.18: the gang war the player leads is the player's own fight too (GangWar.MarkDead), its one call at the side
+        string war = Code("Systems", "GangWar.cs");
+        Regex.Matches(war, @"\bMarkNPCDead\(").Count.Should().Be(1);
+        Body(war, "public static void MarkDead(").Should().Contain("atPlayersSide: true");
     }
 
     // ---------- row 2: a party-only member gets nothing in the world or from old age ----------

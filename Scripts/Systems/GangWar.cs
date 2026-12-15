@@ -1,0 +1,239 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace UsurperRemake.Systems;
+
+/// <summary>
+/// 1.3.18: a gang war fought in battle rounds, as GANGWARS.PAS fought it. The player's side (the player and the
+/// living NPC teammates) meets the enemy team's living members. Each round the player faces the first living enemy,
+/// each living teammate takes the next living enemy not yet taken, and the unpaired wait for the next round. The
+/// player's bout is fought live (the caller's callback, CombatEngine.PlayerVsPlayer); every other bout is fought here
+/// to the death (FightToDeath). Nobody heals between rounds. The player's death or flight halts the attack at once:
+/// the rest of that round is not fought. The war is won when every enemy is dead. No terminal here: the caller shows
+/// the rounds through the callbacks and marks the deaths.
+/// </summary>
+public static class GangWar
+{
+    /// <summary>The exchanges an engine bout may last; then the fighter with the lower share of HP left loses.</summary>
+    public const int ExchangeCap = 60;
+
+    public enum Ending { Victory, Halted }
+
+    /// <summary>One strike of an engine bout, for the detailed view.</summary>
+    public sealed record Strike(Character Striker, Character Target, long Damage);
+
+    /// <summary>One bout of a round: who met whom, who lost, and in how many rounds (the player's) or exchanges.</summary>
+    public sealed class Bout
+    {
+        public Character Mine { get; init; } = null!;
+        public NPC Theirs { get; init; } = null!;
+        public bool IsPlayers { get; init; }
+        public int Rounds { get; set; }
+        public Character? Loser { get; set; }
+        public bool ByCap { get; set; }
+        public CombatOutcome? PlayerOutcome { get; set; }
+    }
+
+    /// <summary>One battle round: its number, the bouts paired (the player's first) and the fighters left waiting.</summary>
+    public sealed class Round
+    {
+        public int Number { get; init; }
+        public List<Bout> Bouts { get; } = new();
+        public List<Character> Waiting { get; } = new();
+    }
+
+    public sealed class Result
+    {
+        public Ending Ending { get; set; }
+        public List<Round> Rounds { get; } = new();
+        /// <summary>The enemies who died, in the order they fell.</summary>
+        public List<NPC> Defeated { get; } = new();
+        /// <summary>The player's teammates who died, in the order they fell.</summary>
+        public List<NPC> Fallen { get; } = new();
+    }
+
+    /// <summary>
+    /// A gang war death is real: WorldSimulator.MarkNPCDead at the team war permadeath chance, with the killer's name
+    /// and Anchor Road. As for a fall in the player's own fight (CombatEngine), the NPC's team and its engaged flag
+    /// are set aside for the call, so the player-team and conversation guards (kept for background violence) do
+    /// not turn the death into a heal; atPlayersSide, as the player leads the war. A kill in the player's own bout
+    /// writes no second death line (the PvP fight wrote one). A spouse of the player who dies for good is grieved,
+    /// as CombatEngine grieves a fall at the player's side. With no world simulator the NPC is only marked dead.
+    /// </summary>
+    public static void MarkDead(NPC fallen, Character killer, bool byPlayer)
+    {
+        var sim = WorldSimulator.Instance;
+        if (sim == null)
+        {
+            fallen.HP = 0;
+            fallen.IsDead = true;
+            return;
+        }
+        bool spouse = RomanceTracker.Instance?.IsPlayerMarriedTo(fallen.ID) == true;
+        string team = fallen.Team;
+        bool engaged = fallen.IsInConversation;
+        fallen.Team = "";
+        fallen.IsInConversation = false;
+        bool permanent;
+        try
+        {
+            permanent = sim.MarkNPCDead(fallen, GameConfig.PermadeathChanceTeamWar, killer.DisplayName, "Anchor Road",
+                atPlayersSide: true, writeDeathNews: !byPlayer);
+        }
+        finally
+        {
+            fallen.Team = team;
+            fallen.IsInConversation = engaged;
+        }
+        if (permanent && spouse)
+            GriefSystem.BeginSpouseGrief(GameEngine.Instance?.CurrentPlayer, fallen.ID, fallen.Name2 ?? fallen.Name, DeathType.Combat);
+    }
+
+    /// <summary>
+    /// The two sides from the roster (NPCs only, never another player's character): up to the cap less one (the
+    /// player is the first of the side) living NPC teammates, the strongest first, and up to the cap of the rival
+    /// team's living members, the weakest first.
+    /// </summary>
+    public static (List<NPC> Mates, List<NPC> Enemies) Sides(IEnumerable<NPC> roster, string myTeam, string theirTeam)
+    {
+        var all = roster.Where(n => !string.IsNullOrEmpty(n.Team) && n.IsAlive && !n.IsDead).ToList();
+        var mates = all.Where(n => n.Team == myTeam).OrderByDescending(n => n.Level).Take(GameConfig.MaxTeamMembers - 1).ToList();
+        var enemies = all.Where(n => n.Team == theirTeam).OrderBy(n => n.Level).Take(GameConfig.MaxTeamMembers).ToList();
+        return (mates, enemies);
+    }
+
+    /// <summary>The (F)ast or (D)etailed answer: Enter or F is fast (true), D is detailed (false), anything else null.</summary>
+    public static bool? ParseFast(string? input)
+    {
+        string s = (input ?? "").Trim();
+        if (s.Length == 0 || s.Equals("F", StringComparison.OrdinalIgnoreCase)) return true;
+        if (s.Equals("D", StringComparison.OrdinalIgnoreCase)) return false;
+        return null;
+    }
+
+    /// <summary>
+    /// The pairings of a round, of the living only: the player meets the first living enemy, then each living
+    /// teammate in turn the next living enemy not yet taken. Everyone left over waits. The player's bout is first.
+    /// </summary>
+    public static Round Pair(int number, Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies)
+    {
+        var round = new Round { Number = number };
+        var free = enemies.Where(e => e.HP > 0).ToList();
+        if (player.HP > 0 && free.Count > 0)
+        {
+            round.Bouts.Add(new Bout { Mine = player, Theirs = free[0], IsPlayers = true });
+            free.RemoveAt(0);
+        }
+        foreach (var mate in mates.Where(m => m.HP > 0))
+        {
+            if (free.Count == 0) { round.Waiting.Add(mate); continue; }
+            round.Bouts.Add(new Bout { Mine = mate, Theirs = free[0] });
+            free.RemoveAt(0);
+        }
+        round.Waiting.AddRange(free);
+        return round;
+    }
+
+    /// <summary>
+    /// An engine bout to the death, on the world sim's NPC fight formula (WorldSimulator.ExecuteAttack): a strike
+    /// does the more of the striker's level x 3 and Strength + weapon power - the target's Defence, plus 1 to a third
+    /// of the weapon power; the first fighter strikes first and the two take turns. After ExchangeCap exchanges the
+    /// fighter with the lower share of HP left loses (a tie by the draw) and is set to 0 HP, so a bout always ends
+    /// with exactly one loser. Returns the loser, the exchanges fought and whether the cap decided it.
+    /// </summary>
+    public static (Character Loser, int Exchanges, bool ByCap) FightToDeath(Character first, Character second, Random rng, Action<Strike>? onStrike = null)
+    {
+        int exchanges = 0;
+        while (first.HP > 0 && second.HP > 0 && exchanges < ExchangeCap)
+        {
+            exchanges++;
+            Hit(first, second, rng, onStrike);
+            if (second.HP <= 0) break;
+            Hit(second, first, rng, onStrike);
+        }
+        if (second.HP <= 0) return (second, exchanges, false);
+        if (first.HP <= 0) return (first, exchanges, false);
+
+        double shareFirst = first.MaxHP > 0 ? (double)first.HP / first.MaxHP : 0;
+        double shareSecond = second.MaxHP > 0 ? (double)second.HP / second.MaxHP : 0;
+        var loser = shareFirst < shareSecond ? first
+            : shareSecond < shareFirst ? second
+            : rng.Next(2) == 0 ? first : second;
+        loser.HP = 0;
+        return (loser, exchanges, true);
+    }
+
+    private static void Hit(Character striker, Character target, Random rng, Action<Strike>? onStrike)
+    {
+        long damage = Math.Max((long)striker.Level * 3, striker.Strength + striker.WeapPow - target.Defence);
+        damage += rng.Next(1, (int)Math.Min(int.MaxValue, Math.Max(2, striker.WeapPow / 3)));
+        target.HP = Math.Max(0, target.HP - damage);
+        onStrike?.Invoke(new Strike(striker, target, damage));
+    }
+
+    /// <summary>
+    /// Fights the war. The NPC fighters (both sides, not the player) start at full HP. playerBout fights the player's
+    /// bout live and gives its outcome and rounds; onDeath marks a fallen NPC (the NPC, its killer, true when the
+    /// player killed it); onPaired and onRoundEnd show a round before and after its bouts; onStrike shows each strike
+    /// of the engine bouts (the detailed view). A non-Victory outcome of the player's bout, or a Victory that left
+    /// the enemy standing, halts the attack.
+    /// </summary>
+    public static async Task<Result> Fight(Character player, IReadOnlyList<NPC> mates, IReadOnlyList<NPC> enemies, Random rng,
+        Func<NPC, Task<(CombatOutcome Outcome, int Rounds)>> playerBout,
+        Action<NPC, Character, bool> onDeath,
+        Func<Round, Task>? onPaired = null,
+        Func<Round, Task>? onRoundEnd = null,
+        Action<Strike>? onStrike = null)
+    {
+        foreach (var npc in mates.Concat(enemies)) npc.HP = npc.MaxHP;
+
+        var result = new Result();
+        for (int number = 1; ; number++)
+        {
+            if (enemies.All(e => e.HP <= 0)) { result.Ending = Ending.Victory; return result; }
+            var round = Pair(number, player, mates, enemies);
+            // the player stands in every round fought; with no player's bout the attack has no leader
+            if (!round.Bouts.Any(b => b.IsPlayers)) { result.Ending = Ending.Halted; return result; }
+            result.Rounds.Add(round);
+            if (onPaired != null) await onPaired(round);
+
+            bool halted = false;
+            foreach (var bout in round.Bouts)
+            {
+                if (bout.IsPlayers)
+                {
+                    var (outcome, rounds) = await playerBout(bout.Theirs);
+                    bout.PlayerOutcome = outcome;
+                    bout.Rounds = rounds;
+                    if (outcome == CombatOutcome.Victory && bout.Theirs.HP <= 0)
+                    {
+                        bout.Loser = bout.Theirs;
+                        result.Defeated.Add(bout.Theirs);
+                        onDeath(bout.Theirs, player, true);
+                    }
+                    else
+                    {
+                        if (player.HP <= 0) bout.Loser = player;
+                        halted = true;
+                        break;
+                    }
+                    continue;
+                }
+
+                var (loser, exchanges, byCap) = FightToDeath(bout.Mine, bout.Theirs, rng, onStrike);
+                bout.Loser = loser;
+                bout.Rounds = exchanges;
+                bout.ByCap = byCap;
+                var fallen = (NPC)loser;
+                var killer = ReferenceEquals(loser, bout.Mine) ? (Character)bout.Theirs : bout.Mine;
+                (ReferenceEquals(loser, bout.Mine) ? result.Fallen : result.Defeated).Add(fallen);
+                onDeath(fallen, killer, false);
+            }
+
+            if (onRoundEnd != null) await onRoundEnd(round);
+            if (halted) { result.Ending = Ending.Halted; return result; }
+        }
+    }
+}

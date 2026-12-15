@@ -520,7 +520,9 @@ public class AnchorRoadLocation : BaseLocation
     }
 
     /// <summary>
-    /// Gang war - sequential 1v1 fights against rival team members using real combat
+    /// Gang war. 1.3.18: the player's gang meets the rival team in battle rounds (GangWar, after GANGWARS.PAS); the
+    /// player's own bout each round is real combat, the others are fought by the engine. Before, the player fought
+    /// every rival alone, weakest first, and the teammates never fought.
     /// </summary>
     private async Task StartGangWar()
     {
@@ -640,20 +642,16 @@ public class AnchorRoadLocation : BaseLocation
             terminal.WriteLine("");
             terminal.SetColor("bright_red");
             terminal.WriteLine(Loc.Get("anchor_road.team_challenges", targetTeam.TeamName));
-            terminal.WriteLine(Loc.Get("anchor_road.defeat_one_by_one"));
+            terminal.WriteLine(Loc.Get("anchor_road.war_to_the_death"));
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            // Get player's NPC team members.
-            // `playerTeamFighters` (alive only) is used for combat participation.
+            // Get player's NPC team members (1.3.18: the fighters are picked by GangWar.Sides).
             // `allPlayerTeamMembers` (all, including dead) is used when setting the
             // CTurf flag on turf transfer — v0.57.10 (Coosh report): dead teammates
             // who respawn later need to read as controllers too, otherwise the
             // "who controls the town" query flips back to an NPC team on the first
             // respawn tick.
-            var playerTeamFighters = allNPCs
-                .Where(n => n.Team == currentPlayer.Team && n.IsAlive)
-                .ToList();
             var allPlayerTeamMembers = allNPCs
                 .Where(n => n.Team == currentPlayer.Team)
                 .ToList();
@@ -697,54 +695,32 @@ public class AnchorRoadLocation : BaseLocation
                 return;
             }
 
-            bool playerWon = true;
-            int enemiesDefeated = 0;
-            long totalGoldReward = 0;
-            long totalXPReward = 0;
+            // 1.3.18: the battle rounds of GANGWARS.PAS (GangWar). Asked once the fight is sure: are the bouts of the
+            // NPCs shown in full or only as the round's results.
+            bool fast = await AskGangWarSpeed();
 
-            for (int f = 0; f < enemyTeamMembers.Count; f++)
-            {
-                var enemy = enemyTeamMembers[f];
+            // The player's side and the enemy's, up to the cap each (GangWar.Sides)
+            var (mates, enemies) = GangWar.Sides(allNPCs, currentPlayer.Team, targetTeam.TeamName);
 
-                WriteSectionHeader(Loc.Get("anchor_road.fight_header", f + 1, enemyTeamMembers.Count), "bright_magenta");
-                terminal.SetColor("white");
-                terminal.WriteLine(Loc.Get("anchor_road.face_opponent", enemy.DisplayName, enemy.Level, GameConfig.GetLocalizedClassName(enemy.Class)));
-                terminal.WriteLine("");
-                await Pacing.Wait(1000);
-
-                var combatEngine = new CombatEngine(terminal);
-                var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
-
-                if (result.Outcome == CombatOutcome.Victory)
+            var war = await GangWar.Fight(currentPlayer, mates, enemies, random,
+                playerBout: async enemy =>
                 {
-                    enemiesDefeated++;
-                    totalGoldReward += enemy.Level * 50;
-                    totalXPReward += enemy.Level * 25;
+                    var combatEngine = new CombatEngine(terminal);
+                    var result = await combatEngine.PlayerVsPlayer(currentPlayer, enemy, allowSurrender: false); // v0.64.1: gang war chain treats non-Victory as forfeit
+                    return (result.Outcome, result.CurrentRound);
+                },
+                onDeath: GangWar.MarkDead,
+                onPaired: ShowGangWarPairings,
+                onRoundEnd: ShowGangWarRoundResults,
+                onStrike: fast ? null : ShowGangWarStrike);
 
-                    if (f < enemyTeamMembers.Count - 1)
-                    {
-                        // Heal between fights
-                        long healAmount = currentPlayer.MaxHP / 7;
-                        currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + healAmount);
-
-                        terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("anchor_road.breath_recover", healAmount));
-                        terminal.WriteLine($"{Loc.Get("combat.bar_hp")}: {currentPlayer.HP}/{currentPlayer.MaxHP}");
-                        terminal.WriteLine("");
-                        await Pacing.Wait(1000);
-                    }
-                }
-                else
-                {
-                    // Player lost or fled — gang war over
-                    playerWon = false;
-                    break;
-                }
-            }
+            int enemiesDefeated = war.Defeated.Count;
+            long totalGoldReward = war.Defeated.Sum(e => (long)e.Level * 50);
+            long totalXPReward = war.Defeated.Sum(e => (long)e.Level * 25);
 
             terminal.WriteLine("");
 
-            if (playerWon)
+            if (war.Ending == GangWar.Ending.Victory)
             {
                 terminal.SetColor("bright_green");
                 WriteSectionHeader(Loc.Get("anchor_road.gang_war_victory"), "bright_green");
@@ -764,7 +740,7 @@ public class AnchorRoadLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
 
                     // v0.57.10: strip CTurf from EVERY NPC on the losing team, not
-                    // just the alive ones who participated in the fight — dead /
+                    // just the alive ones who participated in the fight: dead /
                     // permadead members on the losing team would otherwise keep
                     // CTurf=true and reappear as controllers the moment they
                     // respawn. Matches the ghost-takeover strip above.
@@ -789,6 +765,7 @@ public class AnchorRoadLocation : BaseLocation
             {
                 terminal.SetColor("red");
                 WriteSectionHeader(Loc.Get("anchor_road.gang_war_defeat"), "red");
+                terminal.WriteLine(Loc.Get("anchor_road.attack_halted"));
                 terminal.WriteLine(Loc.Get("anchor_road.defeated_after", enemiesDefeated, enemiesDefeated != 1 ? "s" : ""));
 
                 if (enemiesDefeated > 0)
@@ -806,6 +783,86 @@ public class AnchorRoadLocation : BaseLocation
             }
         }
 
+        terminal.WriteLine("");
+        terminal.SetColor("darkgray");
+        await terminal.PressAnyKey();
+    }
+
+    /// <summary>1.3.18: "(F)ast or (D)etailed non-player battles?", Enter or F fast. Asked again on any other answer, a few times.</summary>
+    private async Task<bool> AskGangWarSpeed()
+    {
+        for (int tries = 0; tries < 5; tries++)
+        {
+            terminal.SetColor("cyan");
+            terminal.Write(Loc.Get("anchor_road.speed_prompt"));
+            terminal.SetColor("white");
+            bool? fast = GangWar.ParseFast(await terminal.ReadLineAsync());
+            if (fast.HasValue) return fast.Value;
+        }
+        return true;
+    }
+
+    /// <summary>1.3.18: a gang war round's number and pairings, and who waits.</summary>
+    private async Task ShowGangWarPairings(GangWar.Round round)
+    {
+        terminal.WriteLine("");
+        WriteSectionHeader(Loc.Get("anchor_road.round_header", round.Number), "bright_magenta");
+        foreach (var bout in round.Bouts)
+        {
+            if (bout.IsPlayers)
+            {
+                terminal.SetColor("white");
+                terminal.WriteLine(Loc.Get("anchor_road.face_opponent", bout.Theirs.DisplayName, bout.Theirs.Level, GameConfig.GetLocalizedClassName(bout.Theirs.Class)));
+            }
+            else
+            {
+                terminal.SetColor("cyan");
+                terminal.WriteLine(Loc.Get("anchor_road.mate_meets", bout.Mine.DisplayName, bout.Theirs.DisplayName));
+            }
+        }
+        terminal.SetColor("darkgray");
+        foreach (var waiting in round.Waiting)
+            terminal.WriteLine(Loc.Get("anchor_road.waits", waiting.DisplayName));
+        terminal.WriteLine("");
+        await Pacing.Wait(1000);
+    }
+
+    /// <summary>1.3.18: one strike of an engine bout, for the detailed view.</summary>
+    private void ShowGangWarStrike(GangWar.Strike strike)
+    {
+        terminal.SetColor("gray");
+        terminal.WriteLine(Loc.Get("anchor_road.strike", strike.Striker.DisplayName, strike.Target.DisplayName, strike.Damage, strike.Target.HP));
+    }
+
+    /// <summary>1.3.18: a round's results, as the Pascal gave them: "A versus B: B dead (n rounds)", then the HP the
+    /// survivors have left.</summary>
+    private async Task ShowGangWarRoundResults(GangWar.Round round)
+    {
+        terminal.WriteLine("");
+        WriteSectionHeader(Loc.Get("anchor_road.round_results", round.Number), "bright_cyan");
+        var fought = round.Bouts.Where(b => !b.IsPlayers || b.PlayerOutcome.HasValue).ToList();
+        foreach (var bout in fought)
+        {
+            terminal.SetColor("white");
+            if (bout.Loser == null)
+                terminal.WriteLine(Loc.Get("anchor_road.bout_unfinished", bout.Mine.DisplayName, bout.Theirs.DisplayName));
+            else if (bout.Rounds == 1)
+                terminal.WriteLine(Loc.Get("anchor_road.bout_dead_one", bout.Mine.DisplayName, bout.Theirs.DisplayName, bout.Loser.DisplayName));
+            else
+                terminal.WriteLine(Loc.Get("anchor_road.bout_dead", bout.Mine.DisplayName, bout.Theirs.DisplayName, bout.Loser.DisplayName, bout.Rounds));
+            if (bout.ByCap && bout.Loser != null)
+            {
+                terminal.SetColor("gray");
+                terminal.WriteLine(Loc.Get("anchor_road.bout_spent", bout.Loser.DisplayName));
+            }
+        }
+        terminal.SetColor("green");
+        foreach (var bout in fought)
+        {
+            foreach (var survivor in new[] { bout.Mine, (Character)bout.Theirs })
+                if (survivor.HP > 0)
+                    terminal.WriteLine(Loc.Get("anchor_road.hp_left", survivor.DisplayName, survivor.HP, survivor.MaxHP));
+        }
         terminal.WriteLine("");
         terminal.SetColor("darkgray");
         await terminal.PressAnyKey();
