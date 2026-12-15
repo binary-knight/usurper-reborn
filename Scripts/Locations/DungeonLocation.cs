@@ -9927,7 +9927,6 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine("");
 
         terminal.WriteLine(Loc.Get("dungeon.ghost_appears"), "cyan");
-        terminal.WriteLine(Loc.Get("dungeon.ghost_greeting"), "yellow");
         terminal.WriteLine(Loc.Get("dungeon.ghost_dice"), "gray");
         terminal.WriteLine("");
 
@@ -9935,9 +9934,9 @@ public class DungeonLocation : BaseLocation
         long minBet = 100;
         long maxBet = currentPlayer.Gold / 2;
 
-        if (currentPlayer.Gold < minBet)
+        if (maxBet < minBet)
         {
-            terminal.WriteLine(Loc.Get("dungeon.ghost_no_gold"), "yellow");
+            terminal.WriteLine(Loc.Get("dungeon.ghost_no_gold", minBet * 2), "yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_fades_disappointed"), "gray");
             await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
             return;
@@ -9946,9 +9945,11 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.ghost_place_bet", minBet, maxBet), "yellow");
         var betStr = await terminal.GetInput(Loc.Get("dungeon.ghost_bet_prompt"));
 
-        if (!long.TryParse(betStr, out long bet) || bet < minBet || bet > maxBet)
+        bool parsed = long.TryParse(betStr, out long bet);
+        if (!parsed || bet < minBet || bet > maxBet)
         {
-            terminal.WriteLine(Loc.Get("dungeon.ghost_coward"), "yellow");
+            if (!parsed || bet != 0)
+                terminal.WriteLine(Loc.Get("dungeon.ghost_invalid_bet"), "yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_fades"), "gray");
             await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
             return;
@@ -9985,7 +9986,6 @@ public class DungeonLocation : BaseLocation
         {
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("dungeon.ghost_tie"));
-            terminal.WriteLine(Loc.Get("dungeon.ghost_tie_msg"), "yellow");
         }
 
         terminal.WriteLine(Loc.Get("dungeon.ghost_fades_shadows"), "gray");
@@ -15124,7 +15124,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.rival_mine"), "yellow");
                 terminal.WriteLine("");
 
-                var rivalChoice = await terminal.GetInput(Loc.Get("dungeon.rival_fight_prompt"));
+                long bribe = currentDungeonLevel * 200L;
+                var rivalChoice = await terminal.GetInput(Loc.Get("dungeon.rival_fight_prompt", bribe));
                 if (rivalChoice.ToUpper() == "F")
                 {
                     int rivalLevel = Math.Max(1, currentDungeonLevel);
@@ -15156,7 +15157,6 @@ public class DungeonLocation : BaseLocation
                 }
                 else if (rivalChoice.ToUpper() == "N")
                 {
-                    long bribe = currentDungeonLevel * 200;
                     if (player.Gold >= bribe)
                     {
                         player.Gold -= bribe;
