@@ -10909,95 +10909,7 @@ public partial class CombatEngine
                     }
                     break;
                 }
-                // Convert Item to Equipment and equip properly
-                Equipment equipment;
-                if (lootItem.Type == global::ObjType.Weapon)
-                {
-                    // Look up in equipment database to get correct handedness and weapon type
-                    // Falls back to name-based inference for dungeon loot with prefixes/suffixes
-                    var knownEquip = EquipmentDatabase.GetByName(lootItem.Name);
-                    var lootWeaponType = knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(lootItem.Name);
-                    var lootHandedness = knownEquip?.Handedness ?? ShopItemGenerator.InferHandedness(lootWeaponType);
-
-                    equipment = Equipment.CreateWeapon(
-                        id: 10000 + random.Next(10000),
-                        name: lootItem.Name,
-                        handedness: lootHandedness,
-                        weaponType: lootWeaponType,
-                        power: lootItem.Attack,
-                        value: lootItem.Value,
-                        rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                    );
-                }
-                else
-                {
-                    // Determine the correct slot based on item type
-                    EquipmentSlot itemSlot = lootItem.Type switch
-                    {
-                        global::ObjType.Shield => EquipmentSlot.OffHand,
-                        global::ObjType.Body => EquipmentSlot.Body,
-                        global::ObjType.Head => EquipmentSlot.Head,
-                        global::ObjType.Arms => EquipmentSlot.Arms,
-                        global::ObjType.Hands => EquipmentSlot.Hands,
-                        global::ObjType.Legs => EquipmentSlot.Legs,
-                        global::ObjType.Feet => EquipmentSlot.Feet,
-                        global::ObjType.Waist => EquipmentSlot.Waist,
-                        global::ObjType.Neck => EquipmentSlot.Neck,
-                        global::ObjType.Face => EquipmentSlot.Face,
-                        global::ObjType.Fingers => EquipmentSlot.LFinger,
-                        global::ObjType.Abody => EquipmentSlot.Cloak,
-                        _ => EquipmentSlot.Body
-                    };
-
-                    // Use CreateAccessory for rings and necklaces, CreateArmor for everything else
-                    if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-                    {
-                        equipment = Equipment.CreateAccessory(
-                            id: 10000 + random.Next(10000),
-                            name: lootItem.Name,
-                            slot: itemSlot,
-                            value: lootItem.Value,
-                            rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                        );
-                    }
-                    else
-                    {
-                        equipment = Equipment.CreateArmor(
-                            id: 10000 + random.Next(10000),
-                            name: lootItem.Name,
-                            slot: itemSlot,
-                            armorType: ArmorType.Chain,
-                            ac: lootItem.Armor,
-                            value: lootItem.Value,
-                            rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                        );
-                    }
-                }
-
-                // Transfer the already-capped MinLevel from the loot Item
-                // (Equipment.Create* methods hardcode MinLevel by rarity, but LootGenerator
-                // already capped it to the player's level — honor that cap)
-                equipment.MinLevel = lootItem.MinLevel;
-
-                // Enforce power-based MinLevel floor BEFORE display — ensures the player
-                // sees the real level requirement, not a stale value that gets overridden later.
-                equipment.EnforceMinLevelFromPower();
-
-                // Apply bonus stats to equipment
-                if (lootItem.Strength != 0) equipment = equipment.WithStrength(lootItem.Strength);
-                if (lootItem.Dexterity != 0) equipment = equipment.WithDexterity(lootItem.Dexterity);
-                if (lootItem.Wisdom != 0) equipment = equipment.WithWisdom(lootItem.Wisdom);
-                if (lootItem.Defence != 0) equipment = equipment.WithDefence(lootItem.Defence);
-                if (lootItem.Charisma != 0) equipment = equipment.WithCharisma(lootItem.Charisma);
-                if (lootItem.Agility != 0) equipment.AgilityBonus += lootItem.Agility;
-                if (lootItem.Stamina != 0) equipment.StaminaBonus += lootItem.Stamina;
-                if (lootItem.IsCursed) equipment.IsCursed = true;
-
-                // Transfer loot enchantment effects to Equipment properties (shared switch -- issue #112).
-                Character.ApplyItemLootEffectsToEquipment(lootItem, equipment);
-
-                // Register the equipment in the database so it can be looked up later
-                EquipmentDatabase.RegisterDynamic(equipment);
+                var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
 
                 // Track whether this equip is targeting a companion so slot-cancellation fallbacks
                 // route the item to the REAL player's inventory, not the companion's (v0.57.1 fix
@@ -11043,7 +10955,7 @@ public partial class CombatEngine
                 // Track companion inventory before equip so displaced items can be moved to the real player
                 int inventoryBefore = isCompanionEquip ? player.Inventory.Count : 0;
 
-                // Try to equip the item
+                EquipmentDatabase.RegisterDynamic(equipment);
                 if (player.EquipItem(equipment, targetSlot, out string equipMsg))
                 {
                     // Move any displaced items from companion's inventory to the actual player's inventory.
@@ -11091,7 +11003,7 @@ public partial class CombatEngine
                         if (isCompanionEquip)
                             terminal.WriteLine(Loc.Get("combat.loot_equipped_on_companion", ItemNames.Display(lootItem), player.DisplayName));
                         else
-                            terminal.WriteLine(equipMsg);
+                            UIHelper.WriteRow(terminal, equipMsg);
                     }
 
                     // v0.57.13: sync wrapper changes back to the underlying Companion. Without this,
@@ -11207,7 +11119,7 @@ public partial class CombatEngine
                             {
                                 EquipmentDatabase.RegisterDynamic(teammateEquip);
                                 int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, out _))
+                                if (teammate.EquipItem(teammateEquip, slot, out _))
                                 {
                                     teammate.RecalculateStats();
                                     // Move displaced items from companion inventory to player inventory.
@@ -11288,6 +11200,53 @@ public partial class CombatEngine
                     terminal.WriteLine(Loc.Get("combat.loot_left_behind"));
                 }
                 break;
+        }
+    }
+
+    private static void ShowOfferStats(TerminalEmulator term, Item lootItem, LocalizedLines? broadcast = null)
+    {
+        var offered = ConvertLootItemToEquipment(lootItem);
+        void Power(string key, int value)
+        {
+            term.WriteLine(Loc.Get(key, value));
+            broadcast?.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, key, value)}\u001b[0m");
+        }
+
+        term.SetColor("white");
+        if (lootItem.Type is global::ObjType.Fingers or global::ObjType.Neck)
+        {
+            string typeKey = lootItem.Type == global::ObjType.Fingers ? "combat.loot_type_ring" : "combat.loot_type_necklace";
+            term.WriteLine(Loc.Get("combat.loot_type", Loc.Get(typeKey)));
+            broadcast?.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_type", Loc.GetIn(lang, typeKey))}\u001b[0m");
+        }
+        if (lootItem.Type == global::ObjType.Shield)
+        {
+            Power("combat.loot_shield_bonus", offered.ShieldBonus);
+            Power("combat.loot_block_chance", offered.BlockChance);
+        }
+        if (offered.WeaponPower != 0 || lootItem.Type == global::ObjType.Weapon)
+            Power("combat.loot_attack_power", offered.WeaponPower);
+        if (offered.ArmorClass != 0 || offered.Slot.IsArmorSlot())
+            Power("combat.loot_armor_power", offered.ArmorClass);
+
+        var bonuses = EquipmentComparison.BonusesIn(GameConfig.Language, offered);
+        if (bonuses.Count > 0)
+        {
+            UIHelper.WriteRow(term, Loc.Get("combat.loot_bonuses", string.Join(", ", bonuses)), "cyan");
+            broadcast?.Add(lang =>
+            {
+                string row = Loc.GetIn(lang, "combat.loot_bonuses", string.Join(", ", EquipmentComparison.BonusesIn(lang, offered)));
+                return $"\u001b[36m{string.Join("\r\n", UIHelper.MessageRows(row))}\u001b[0m";
+            });
+        }
+
+        string Tag() => GameConfig.GetWeaponClassTag(lootItem.Name, offered.WeaponType,
+            offered.Handedness, offered.ShieldBonus, offered.BlockChance);
+        string tag = Tag();
+        if (tag.Length > 0)
+        {
+            term.WriteLine(Loc.Get("equip.weapon_class_line", tag), "gray");
+            broadcast?.Add(lang => $"\u001b[37m{Loc.GetIn(lang, "equip.weapon_class_line", InLanguage(lang, Tag))}\u001b[0m");
         }
     }
 
@@ -11381,63 +11340,7 @@ public partial class CombatEngine
 
             lootBroadcastSb.Add(lang => $"\u001b[37m  {ItemNames.DisplayIn(lang, lootItem)}\u001b[0m");
 
-            if (lootItem.Type == global::ObjType.Weapon)
-            {
-                terminal.WriteLine(Loc.Get("combat.loot_attack_power", lootItem.Attack));
-                lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_attack_power", lootItem.Attack)}\u001b[0m");
-            }
-            else if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-            {
-                // Accessories don't have armor — show item type instead
-                string itemTypeName = lootItem.Type == global::ObjType.Fingers ? Loc.Get("combat.loot_type_ring") : Loc.Get("combat.loot_type_necklace");
-                terminal.WriteLine(Loc.Get("combat.loot_type", itemTypeName));
-                string typeKey = lootItem.Type == global::ObjType.Fingers ? "combat.loot_type_ring" : "combat.loot_type_necklace";
-                lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_type", Loc.GetIn(lang, typeKey))}\u001b[0m");
-            }
-            else if (lootItem.Type == global::ObjType.Shield)
-            {
-                // Shields have two unique stats: ShieldBonus and BlockChance
-                string itemTypeName = Loc.Get("combat.loot_type_shield");
-                terminal.WriteLine(Loc.Get("combat.loot_shield_bonus", lootItem.ShieldBonus));
-                lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_shield_bonus", lootItem.ShieldBonus)}\u001b[0m");
-                terminal.WriteLine(Loc.Get("combat.loot_block_chance", lootItem.BlockChance));
-                lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_block_chance", lootItem.BlockChance)}\u001b[0m");
-            }
-            else
-            {
-                terminal.WriteLine(Loc.Get("combat.loot_armor_power", lootItem.Armor));
-                lootBroadcastSb.Add(lang => $"\u001b[37m  {Loc.GetIn(lang, "combat.loot_armor_power", lootItem.Armor)}\u001b[0m");
-            }
-
-            var offered = LootBonusEquipment(lootItem);
-            var bonuses = LootBonusesIn(GameConfig.Language, offered);
-            if (bonuses.Count > 0)
-            {
-                terminal.SetColor("cyan");
-                UIHelper.WriteRow(terminal, Loc.Get("combat.loot_bonuses", string.Join(", ", bonuses)));
-                lootBroadcastSb.Add(lang =>
-                {
-                    string row = Loc.GetIn(lang, "combat.loot_bonuses", string.Join(", ", LootBonusesIn(lang, offered)));
-                    return $"\u001b[36m{string.Join("\r\n", UIHelper.MessageRows(row))}\u001b[0m";
-                });
-            }
-
-            // v0.65.1: weapon-class tag (One-Handed / Two-Handed / Shield / Buckler...)
-            // so the player can tell a weapon's handedness, and spot a shield, WITHOUT
-            // equipping it. Robust shield detection catches a buckler mis-typed as a 1H
-            // weapon. InferWeaponType only runs for actual weapons (it defaults to Sword).
-            var lootClassTag = GameConfig.GetWeaponClassTag(
-                lootItem.Name,
-                lootItem.Type == global::ObjType.Weapon ? ShopItemGenerator.InferWeaponType(lootItem.Name) : WeaponType.None,
-                WeaponHandedness.None,
-                lootItem.ShieldBonus,
-                lootItem.BlockChance);
-            if (!string.IsNullOrEmpty(lootClassTag))
-            {
-                terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("equip.weapon_class_line", lootClassTag));
-            }
-
+            ShowOfferStats(terminal, lootItem, lootBroadcastSb);
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("combat.loot_value", $"{lootItem.Value:N0}"));
 
@@ -11539,7 +11442,11 @@ public partial class CombatEngine
             // Reuse the detailed group description, including bonuses and shield stats.
             followerTerm.WriteRawAnsi(lootBroadcastSb.Render(followerLang).ReplaceLineEndings("\r\n"));
             if (lootItem.IsIdentified)
+            {
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_value", $"{lootItem.Value:N0}"), "yellow");
+                using (Loc.RenderLanguage(followerLang))
+                    ShowEquipmentComparison(followerTerm, lootItem, player);
+            }
 
             bool followerCanUse = true;
             string? followerCantUseReason = null;
@@ -11613,7 +11520,7 @@ public partial class CombatEngine
                     {
                         player.RecalculateStats();
                         followerTerm.SetColor("green");
-                        followerTerm.WriteLine(equipMsg);
+                        UIHelper.WriteRow(followerTerm, equipMsg);
                         terminal.SetColor("bright_green");
                         ReportChoice("combat.loot_teammate_equips");
                     }
@@ -11669,7 +11576,7 @@ public partial class CombatEngine
                             {
                                 EquipmentDatabase.RegisterDynamic(teammateEquip);
                                 int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, out _))
+                                if (teammate.EquipItem(teammateEquip, slot, out _))
                                 {
                                     teammate.RecalculateStats();
                                     // Move displaced items from companion inventory to player inventory
@@ -11816,6 +11723,15 @@ public partial class CombatEngine
         winnerTerm.SetColor("white");
         winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_won_roll", MonsterNames.DisplayIn(winnerLang, monster)));
         winnerTerm.WriteLine("");
+        if (lootItem.IsIdentified)
+        {
+            using (Loc.RenderLanguage(winnerLang))
+            {
+                UIHelper.WriteRow(winnerTerm, $"  {ItemNames.Display(lootItem)}");
+                ShowOfferStats(winnerTerm, lootItem);
+                ShowEquipmentComparison(winnerTerm, lootItem, winner);
+            }
+        }
         void ShowWinnerChoices()
         {
             if (lootItem.IsIdentified)
@@ -11870,81 +11786,7 @@ public partial class CombatEngine
                     break;
                 }
 
-                // Convert Item to Equipment and equip
-                Equipment equipment;
-                if (lootItem.Type == global::ObjType.Weapon)
-                {
-                    var knownEquip = EquipmentDatabase.GetByName(lootItem.Name);
-                    var lootWeaponType = knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(lootItem.Name);
-                    var lootHandedness = knownEquip?.Handedness ?? ShopItemGenerator.InferHandedness(lootWeaponType);
-
-                    equipment = Equipment.CreateWeapon(
-                        id: 10000 + random.Next(10000),
-                        name: lootItem.Name,
-                        handedness: lootHandedness,
-                        weaponType: lootWeaponType,
-                        power: lootItem.Attack,
-                        value: lootItem.Value,
-                        rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                    );
-                }
-                else
-                {
-                    EquipmentSlot itemSlot = lootItem.Type switch
-                    {
-                        global::ObjType.Shield => EquipmentSlot.OffHand,
-                        global::ObjType.Body => EquipmentSlot.Body,
-                        global::ObjType.Head => EquipmentSlot.Head,
-                        global::ObjType.Arms => EquipmentSlot.Arms,
-                        global::ObjType.Hands => EquipmentSlot.Hands,
-                        global::ObjType.Legs => EquipmentSlot.Legs,
-                        global::ObjType.Feet => EquipmentSlot.Feet,
-                        global::ObjType.Waist => EquipmentSlot.Waist,
-                        global::ObjType.Neck => EquipmentSlot.Neck,
-                        global::ObjType.Face => EquipmentSlot.Face,
-                        global::ObjType.Fingers => EquipmentSlot.LFinger,
-                        global::ObjType.Abody => EquipmentSlot.Cloak,
-                        _ => EquipmentSlot.Body
-                    };
-
-                    if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-                    {
-                        equipment = Equipment.CreateAccessory(
-                            id: 10000 + random.Next(10000),
-                            name: lootItem.Name,
-                            slot: itemSlot,
-                            value: lootItem.Value,
-                            rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                        );
-                    }
-                    else
-                    {
-                        equipment = Equipment.CreateArmor(
-                            id: 10000 + random.Next(10000),
-                            name: lootItem.Name,
-                            slot: itemSlot,
-                            armorType: ArmorType.Chain,
-                            ac: lootItem.Armor,
-                            value: lootItem.Value,
-                            rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                        );
-                    }
-                }
-
-                equipment.MinLevel = lootItem.MinLevel;
-                if (lootItem.Strength != 0) equipment = equipment.WithStrength(lootItem.Strength);
-                if (lootItem.Dexterity != 0) equipment = equipment.WithDexterity(lootItem.Dexterity);
-                if (lootItem.Wisdom != 0) equipment = equipment.WithWisdom(lootItem.Wisdom);
-                if (lootItem.Defence != 0) equipment = equipment.WithDefence(lootItem.Defence);
-                if (lootItem.Charisma != 0) equipment = equipment.WithCharisma(lootItem.Charisma);
-                if (lootItem.Agility != 0) equipment.AgilityBonus += lootItem.Agility;
-                if (lootItem.Stamina != 0) equipment.StaminaBonus += lootItem.Stamina;
-                if (lootItem.IsCursed) equipment.IsCursed = true;
-
-                // Shared LootEffects switch (issue #112: this copy had dropped BossSlayer/TitanResolve).
-                Character.ApplyItemLootEffectsToEquipment(lootItem, equipment);
-
-                equipment.EnforceMinLevelFromPower();
+                var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
                 EquipmentDatabase.RegisterDynamic(equipment);
 
                 if (EquipIn(winnerLang, winner, equipment, out string equipMsg))
@@ -11957,7 +11799,7 @@ public partial class CombatEngine
                     else
                     {
                         winnerTerm.SetColor("green");
-                        winnerTerm.WriteLine(equipMsg);
+                        UIHelper.WriteRow(winnerTerm, equipMsg);
                     }
                 }
                 else
@@ -12010,23 +11852,6 @@ public partial class CombatEngine
     }
 
     /// <summary>
-    /// Convert LootGenerator rarity to Equipment rarity
-    /// </summary>
-    private EquipmentRarity ConvertRarityToEquipmentRarity(LootGenerator.ItemRarity rarity)
-    {
-        return rarity switch
-        {
-            LootGenerator.ItemRarity.Common => EquipmentRarity.Common,
-            LootGenerator.ItemRarity.Uncommon => EquipmentRarity.Uncommon,
-            LootGenerator.ItemRarity.Rare => EquipmentRarity.Rare,
-            LootGenerator.ItemRarity.Epic => EquipmentRarity.Epic,
-            LootGenerator.ItemRarity.Legendary => EquipmentRarity.Legendary,
-            LootGenerator.ItemRarity.Artifact => EquipmentRarity.Artifact,
-            _ => EquipmentRarity.Common
-        };
-    }
-
-    /// <summary>
     /// Check if any alive teammate would benefit from a dropped loot item.
     /// Returns the best candidate and the upgrade percentage, or null if no upgrade found.
     /// </summary>
@@ -12034,63 +11859,19 @@ public partial class CombatEngine
     {
         if (currentTeammates == null || currentTeammates.Count == 0) return null;
 
-        // Determine the *default* target slot for this item type. For rings the
-        // best slot is per-teammate (depends on which finger has the weaker ring),
-        // so we recompute it inside the per-teammate loop below instead of locking
-        // it here.
-        EquipmentSlot targetSlot = lootItem.Type switch
-        {
-            global::ObjType.Weapon => EquipmentSlot.MainHand,
-            global::ObjType.Shield => EquipmentSlot.OffHand,
-            global::ObjType.Body => EquipmentSlot.Body,
-            global::ObjType.Head => EquipmentSlot.Head,
-            global::ObjType.Arms => EquipmentSlot.Arms,
-            global::ObjType.Hands => EquipmentSlot.Hands,
-            global::ObjType.Legs => EquipmentSlot.Legs,
-            global::ObjType.Feet => EquipmentSlot.Feet,
-            global::ObjType.Waist => EquipmentSlot.Waist,
-            global::ObjType.Neck => EquipmentSlot.Neck,
-            global::ObjType.Face => EquipmentSlot.Face,
-            global::ObjType.Fingers => EquipmentSlot.LFinger, // recomputed per teammate below
-            global::ObjType.Abody => EquipmentSlot.Cloak,
-            _ => EquipmentSlot.Body
-        };
-
+        var candidateEquip = ConvertLootItemToEquipment(lootItem);
+        var targetSlot = candidateEquip.Slot;
         bool isWeapon = lootItem.Type == global::ObjType.Weapon;
+        bool twoHanded = candidateEquip.Handedness == WeaponHandedness.TwoHanded;
         bool isRing = lootItem.Type == global::ObjType.Fingers;
-        bool isAccessory = lootItem.Type == global::ObjType.Neck || lootItem.Type == global::ObjType.Fingers;
-        int itemPower;
-        if (isWeapon)
-        {
-            // Weight: WeaponPower * 3 + stat bonuses to match Equipment scoring
-            itemPower = lootItem.Attack * 3
-                + lootItem.Strength + lootItem.Dexterity + lootItem.Wisdom
-                + lootItem.Charisma + lootItem.Agility + lootItem.Defence;
-        }
-        else if (isAccessory)
-        {
-            // Sum direct Item stats + LootEffects stat bonuses (CON, INT, AllStats are stored there)
-            itemPower = lootItem.Strength + lootItem.Dexterity + lootItem.Wisdom
-                      + lootItem.Charisma + lootItem.Agility + lootItem.HP + lootItem.Mana
-                      + lootItem.Armor + lootItem.Attack + lootItem.Defence;
-            if (lootItem.LootEffects != null)
-            {
-                foreach (var (effectType, value) in lootItem.LootEffects)
-                {
-                    var effect = (LootGenerator.SpecialEffect)effectType;
-                    if (effect == LootGenerator.SpecialEffect.Constitution ||
-                        effect == LootGenerator.SpecialEffect.Intelligence ||
-                        effect == LootGenerator.SpecialEffect.AllStats)
-                    {
-                        itemPower += value;
-                    }
-                }
-            }
-        }
-        else
-        {
-            itemPower = lootItem.Armor;
-        }
+        bool isAccessory = lootItem.Type == global::ObjType.Neck || isRing;
+
+        static int WeaponScore(Equipment item) =>
+            item.WeaponPower * 3 + item.StrengthBonus + item.DexterityBonus + item.IntelligenceBonus +
+            item.WisdomBonus + item.ConstitutionBonus + item.CharismaBonus + item.AgilityBonus + item.DefenceBonus;
+
+        int itemPower = isWeapon ? WeaponScore(candidateEquip)
+            : isAccessory ? RingStatScore(candidateEquip) : candidateEquip.ArmorClass;
 
         Character? bestCandidate = null;
         int bestUpgradePercent = 0;
@@ -12122,9 +11903,7 @@ public partial class CombatEngine
             // this check, a "Fine Short Bow" would slip through and Aldric would get prompted to
             // auto-equip a weapon he physically cannot use — and the actual EquipItem below would
             // silently fail, leaving a contradictory "gears up"/"left behind" message.
-            // Build the hypothetical Equipment and ask CanEquip for the authoritative answer.
-            var candidateEquip = ConvertLootItemToEquipment(lootItem);
-            if (candidateEquip == null || !candidateEquip.CanEquip(teammate, out _)) continue;
+            if (!candidateEquip.CanEquip(teammate, out _)) continue;
 
             // Check level requirement
             if (lootItem.MinLevel > 0 && teammate.Level < lootItem.MinLevel) continue;
@@ -12133,7 +11912,7 @@ public partial class CombatEngine
             // (e.g., Assassin needs Dagger, Ranger needs Bow — don't give them a Sword)
             if (isWeapon)
             {
-                var inferredType = ShopItemGenerator.InferWeaponType(lootItem.Name);
+                var inferredType = candidateEquip.WeaponType;
                 var abilities = ClassAbilitySystem.GetClassAbilities(teammate.Class);
                 if (abilities != null)
                 {
@@ -12204,7 +11983,7 @@ public partial class CombatEngine
 
             // For weapons, also check off-hand if teammate is dual-wielding
             var actualSlot = targetSlot;
-            if (isWeapon && teammate.IsDualWielding)
+            if (isWeapon && !twoHanded && teammate.IsDualWielding)
             {
                 var mainEquip = teammate.GetEquipment(EquipmentSlot.MainHand);
                 var offEquip = teammate.GetEquipment(EquipmentSlot.OffHand);
@@ -12226,12 +12005,8 @@ public partial class CombatEngine
                 if (!offhandSmellsLikeShield)
                 {
                     // Use weighted scoring (WP*3 + stats) to pick the weaker slot
-                    int mainScore = mainEquip != null ? (mainEquip.WeaponPower * 3 + mainEquip.StrengthBonus + mainEquip.DexterityBonus
-                        + mainEquip.IntelligenceBonus + mainEquip.WisdomBonus + mainEquip.ConstitutionBonus
-                        + mainEquip.CharismaBonus + mainEquip.AgilityBonus + mainEquip.DefenceBonus) : 0;
-                    int offScore = offEquip != null ? (offEquip.WeaponPower * 3 + offEquip.StrengthBonus + offEquip.DexterityBonus
-                        + offEquip.IntelligenceBonus + offEquip.WisdomBonus + offEquip.ConstitutionBonus
-                        + offEquip.CharismaBonus + offEquip.AgilityBonus + offEquip.DefenceBonus) : 0;
+                    int mainScore = mainEquip != null ? WeaponScore(mainEquip) : 0;
+                    int offScore = offEquip != null ? WeaponScore(offEquip) : 0;
                     // Pick the weaker slot to compare against
                     if (offScore < mainScore)
                         actualSlot = EquipmentSlot.OffHand;
@@ -12265,7 +12040,8 @@ public partial class CombatEngine
                         $"Auto-pickup: {teammate.DisplayName} {actualSlot} contains '{currentEquip.Name}' (type {currentEquip.Slot}, handedness {currentEquip.Handedness}) -- mismatched slot. Skipping cross-type comparison.");
                     continue;
                 }
-                if (!slotIsHand && currentEquip.Slot != actualSlot)
+                bool ringFits = isRing && currentEquip.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger;
+                if (!slotIsHand && !ringFits && currentEquip.Slot != actualSlot)
                 {
                     DebugLogger.Instance.LogWarning("COMPANION_EQUIP",
                         $"Auto-pickup: {teammate.DisplayName} {actualSlot} contains '{currentEquip.Name}' (natural slot {currentEquip.Slot}) -- mismatched. Skipping.");
@@ -12273,17 +12049,8 @@ public partial class CombatEngine
                 }
             }
 
-            int currentPower = 0;
-            if (currentEquip != null)
-            {
-                currentPower = isWeapon ? (currentEquip.WeaponPower * 3
-                        + currentEquip.StrengthBonus + currentEquip.DexterityBonus + currentEquip.IntelligenceBonus
-                        + currentEquip.WisdomBonus + currentEquip.ConstitutionBonus + currentEquip.CharismaBonus
-                        + currentEquip.AgilityBonus + currentEquip.DefenceBonus)
-                    : isAccessory ? (currentEquip.StrengthBonus + currentEquip.DexterityBonus + currentEquip.IntelligenceBonus + currentEquip.WisdomBonus
-                                   + currentEquip.ConstitutionBonus + currentEquip.CharismaBonus + currentEquip.AgilityBonus + currentEquip.ArmorClass + currentEquip.WeaponPower)
-                    : currentEquip.ArmorClass;
-            }
+            int currentPower = currentEquip == null ? 0 : isWeapon ? WeaponScore(currentEquip)
+                : isAccessory ? RingStatScore(currentEquip) : currentEquip.ArmorClass;
 
             // v0.57.6: Lumina's Aldric-downgrade report — "Aldric auto-equipped
             // Fine Tempered Blade WP:123 over Soldier's Sword of Thunder WP:407
@@ -12313,6 +12080,14 @@ public partial class CombatEngine
                 slotIsPhantom = true;
             }
             if (slotIsPhantom) continue;
+
+            if (twoHanded && teammate.EquippedItems.TryGetValue(EquipmentSlot.OffHand, out int offId) && offId > 0)
+            {
+                var off = teammate.GetEquipment(EquipmentSlot.OffHand);
+                if (off == null || off.IsCursed) continue;
+                if (!ReferenceEquals(off, currentEquip)) currentPower += WeaponScore(off);
+                slotIsEmpty = false;
+            }
 
             if (slotIsEmpty && itemPower == 0)
             {
@@ -12369,6 +12144,10 @@ public partial class CombatEngine
         if (item.CharismaBonus != 0) stats.Add($"{Loc.Get("ui.stat_cha")}:{item.CharismaBonus:+#;-#}");
         if (item.CriticalChanceBonus > 0) stats.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
         if (item.LifeSteal > 0) stats.Add($"{Loc.Get("ui.stat_leech")}:{item.LifeSteal}%");
+        if (item.MaxHPBonus != 0) stats.Add($"{Loc.Get("ui.stat_hp")}:{item.MaxHPBonus:+#;-#}");
+        if (item.MaxManaBonus != 0) stats.Add($"{Loc.Get("ui.stat_mp")}:{item.MaxManaBonus:+#;-#}");
+        if (item.StaminaBonus != 0) stats.Add($"{Loc.Get("ui.stat_sta")}:{item.StaminaBonus:+#;-#}");
+        if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
         if (item.ManaSteal > 0) stats.Add($"{Loc.Get("ui.stat_siphon")}:{item.ManaSteal}%");
         if (item.MagicResistance > 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance}%");
         // v0.62.1 stat-order consistency.
@@ -12405,7 +12184,7 @@ public partial class CombatEngine
             if (!string.IsNullOrEmpty(cs))
             {
                 terminal.SetColor("darkgray");
-                terminal.Write(" " + cs);
+                UIHelper.WriteTail(terminal, 4, ("darkgray", " " + cs));
             }
         }
         else
@@ -12419,16 +12198,13 @@ public partial class CombatEngine
         terminal.Write($"  {Loc.Get("combat.loot_ally_new_label")}: ");
         terminal.SetColor("white");
         terminal.Write(ItemNames.Display(lootItem));
-        if (candidateEquip != null)
-        {
-            string ns = BuildEquipmentStatSummary(candidateEquip);
-            if (!string.IsNullOrEmpty(ns))
-            {
-                terminal.SetColor("darkgray");
-                terminal.Write(" " + ns);
-            }
-        }
+        string ns = BuildEquipmentStatSummary(candidateEquip);
+        if (!string.IsNullOrEmpty(ns))
+            UIHelper.WriteTail(terminal, 4, ("darkgray", " " + ns));
         terminal.WriteLine("");
+
+        if (EquipmentComparison.ReplacesOffHand(teammate, candidateEquip))
+            EquipmentComparison.Write(terminal, teammate, slot, currentEquip, candidateEquip);
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
@@ -12482,11 +12258,11 @@ public partial class CombatEngine
             {
                 otherTerm.SetColor(rarityColor);
                 otherTerm.WriteLine($"  {ItemNames.DisplayIn(otherLang, lootItem)}");
-                otherTerm.SetColor("white");
-                if (lootItem.Type == global::ObjType.Weapon)
-                    otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_attack_power", lootItem.Attack));
-                else
-                    otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_armor_power", lootItem.Armor));
+                using (Loc.RenderLanguage(otherLang))
+                {
+                    ShowOfferStats(otherTerm, lootItem);
+                    ShowEquipmentComparison(otherTerm, lootItem, otherPlayer);
+                }
                 otherTerm.SetColor("yellow");
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_value", $"{lootItem.Value:N0}"));
             }
@@ -12564,7 +12340,7 @@ public partial class CombatEngine
                     {
                         otherPlayer.RecalculateStats();
                         otherTerm.SetColor("green");
-                        otherTerm.WriteLine(equipMsg);
+                        UIHelper.WriteRow(otherTerm, equipMsg);
                         terminal.SetColor("bright_green");
                         terminal.WriteLine(Loc.Get("combat.other_equips", otherName, ItemNames.Display(lootItem)));
                         return true;
@@ -12602,158 +12378,21 @@ public partial class CombatEngine
         return false; // No one took it
     }
 
-    /// <summary>
-    /// Calculate how much of an upgrade this item would be for a character.
-    /// Returns a positive value for upgrades, 0 or negative for downgrades/sidegrades.
-    /// Handles weapons (attack power), armor (armor class), and accessories (stat totals).
-    /// </summary>
-    private int CalculateItemUpgradeValue(Item lootItem, Character character)
+    // A detached projection. Register only when equipping, never during comparison.
+    // The direct and roll-winner routes use the inventory weight rules. Party
+    // pickup retains its existing additional inferred weight check.
+    internal static Equipment ConvertLootItemToEquipment(Item lootItem, bool inferArmorWeight = true)
     {
-        EquipmentSlot targetSlot = lootItem.Type switch
+        var equipment = InventorySystem.PreviewEquipment(lootItem);
+        if (equipment.Slot == EquipmentSlot.None) equipment.Slot = EquipmentSlot.Body;
+        if (lootItem.Type == global::ObjType.Shield)
+            equipment.WeaponType = WeaponType.Shield;
+        else if (equipment.Slot.IsArmorSlot())
         {
-            global::ObjType.Weapon => EquipmentSlot.MainHand,
-            global::ObjType.Shield => EquipmentSlot.OffHand,
-            global::ObjType.Body => EquipmentSlot.Body,
-            global::ObjType.Head => EquipmentSlot.Head,
-            global::ObjType.Arms => EquipmentSlot.Arms,
-            global::ObjType.Hands => EquipmentSlot.Hands,
-            global::ObjType.Legs => EquipmentSlot.Legs,
-            global::ObjType.Feet => EquipmentSlot.Feet,
-            global::ObjType.Waist => EquipmentSlot.Waist,
-            global::ObjType.Neck => EquipmentSlot.Neck,
-            global::ObjType.Face => EquipmentSlot.Face,
-            global::ObjType.Fingers => GetBestRingSlotForComparison(character),
-            global::ObjType.Abody => EquipmentSlot.Cloak,
-            _ => EquipmentSlot.Body
-        };
-
-        var currentEquip = character.GetEquipment(targetSlot);
-
-        if (lootItem.Type == global::ObjType.Weapon)
-        {
-            int currentPower = currentEquip?.WeaponPower ?? 0;
-            return lootItem.Attack - currentPower;
+            equipment.ArmorType = ArmorType.Chain;
+            if (inferArmorWeight)
+                equipment.WeightClass = ShopItemGenerator.InferArmorWeightClass(lootItem.Name);
         }
-        else if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-        {
-            // Accessories: compare total stat value
-            int currentStatTotal = 0;
-            if (currentEquip != null)
-            {
-                currentStatTotal = currentEquip.StrengthBonus + currentEquip.DexterityBonus +
-                    currentEquip.WisdomBonus + currentEquip.MaxHPBonus + currentEquip.MaxManaBonus +
-                    currentEquip.DefenceBonus + currentEquip.AgilityBonus + currentEquip.ConstitutionBonus +
-                    currentEquip.IntelligenceBonus + currentEquip.CharismaBonus;
-            }
-            int newConTotal = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Item2) ?? 0;
-            int newIntTotal = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Item2) ?? 0;
-            int newStatTotal = lootItem.Strength + lootItem.Dexterity + lootItem.Wisdom +
-                lootItem.Defence + newConTotal + newIntTotal;
-            return newStatTotal - currentStatTotal;
-        }
-        else
-        {
-            int currentAC = currentEquip?.ArmorClass ?? 0;
-            return lootItem.Armor - currentAC;
-        }
-    }
-
-    /// <summary>
-    /// Convert a loot Item into an Equipment object (same logic as the Equip path).
-    /// </summary>
-    private Equipment? ConvertLootItemToEquipment(Item lootItem)
-    {
-        Equipment equipment;
-        if (lootItem.Type == global::ObjType.Weapon)
-        {
-            // Try exact match first (shop items), then infer from name keywords (dungeon loot
-            // has prefixes/suffixes like "Blazing Longbow of the Phoenix")
-            var knownEquip = EquipmentDatabase.GetByName(lootItem.Name);
-            var lootWeaponType = knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(lootItem.Name);
-            var lootHandedness = knownEquip?.Handedness ?? ShopItemGenerator.InferHandedness(lootWeaponType);
-
-            equipment = Equipment.CreateWeapon(
-                id: 10000 + random.Next(10000),
-                name: lootItem.Name,
-                handedness: lootHandedness,
-                weaponType: lootWeaponType,
-                power: lootItem.Attack,
-                value: lootItem.Value,
-                rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-            );
-        }
-        else
-        {
-            EquipmentSlot itemSlot = lootItem.Type switch
-            {
-                global::ObjType.Shield => EquipmentSlot.OffHand,
-                global::ObjType.Body => EquipmentSlot.Body,
-                global::ObjType.Head => EquipmentSlot.Head,
-                global::ObjType.Arms => EquipmentSlot.Arms,
-                global::ObjType.Hands => EquipmentSlot.Hands,
-                global::ObjType.Legs => EquipmentSlot.Legs,
-                global::ObjType.Feet => EquipmentSlot.Feet,
-                global::ObjType.Waist => EquipmentSlot.Waist,
-                global::ObjType.Neck => EquipmentSlot.Neck,
-                global::ObjType.Face => EquipmentSlot.Face,
-                global::ObjType.Fingers => EquipmentSlot.LFinger,
-                global::ObjType.Abody => EquipmentSlot.Cloak,
-                _ => EquipmentSlot.Body
-            };
-
-            if (lootItem.Type == global::ObjType.Shield)
-            {
-                equipment = Equipment.CreateShield(
-                    id: 10000 + random.Next(10000),
-                    name: lootItem.Name,
-                    shieldBonus: lootItem.ShieldBonus,
-                    blockChance: lootItem.BlockChance,
-                    value: lootItem.Value,
-                    rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                );
-            }
-            else if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-            {
-                equipment = Equipment.CreateAccessory(
-                    id: 10000 + random.Next(10000),
-                    name: lootItem.Name,
-                    slot: itemSlot,
-                    value: lootItem.Value,
-                    rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                );
-            }
-            else
-            {
-                var inferredWeight = ShopItemGenerator.InferArmorWeightClass(lootItem.Name);
-                equipment = Equipment.CreateArmor(
-                    id: 10000 + random.Next(10000),
-                    name: lootItem.Name,
-                    slot: itemSlot,
-                    armorType: ArmorType.Chain,
-                    ac: lootItem.Armor,
-                    value: lootItem.Value,
-                    rarity: ConvertRarityToEquipmentRarity(LootGenerator.GetItemRarity(lootItem))
-                );
-                equipment.WeightClass = inferredWeight;
-            }
-        }
-
-        equipment.MinLevel = lootItem.MinLevel;
-
-        // Apply bonus stats
-        if (lootItem.Strength != 0) equipment = equipment.WithStrength(lootItem.Strength);
-        if (lootItem.Dexterity != 0) equipment = equipment.WithDexterity(lootItem.Dexterity);
-        if (lootItem.Wisdom != 0) equipment = equipment.WithWisdom(lootItem.Wisdom);
-        if (lootItem.Defence != 0) equipment = equipment.WithDefence(lootItem.Defence);
-        if (lootItem.Charisma != 0) equipment = equipment.WithCharisma(lootItem.Charisma);
-        if (lootItem.Agility != 0) equipment.AgilityBonus += lootItem.Agility;
-        if (lootItem.Stamina != 0) equipment.StaminaBonus += lootItem.Stamina;
-        if (lootItem.IsCursed) equipment.IsCursed = true;
-
-        // Transfer enchantment effects via the shared switch (issue #112: this copy had dropped the
-        // BossSlayer / TitanResolve world-boss flags -- routing through the helper restores them).
-        Character.ApplyItemLootEffectsToEquipment(lootItem, equipment);
-
         equipment.EnforceMinLevelFromPower();
         return equipment;
     }
@@ -12885,31 +12524,6 @@ public partial class CombatEngine
         }
     }
 
-    // Read effects through the equip conversion, including its rules for repeated effects.
-    // This is a preview only. It never registers or equips an item.
-    private static Equipment LootBonusEquipment(Item item) =>
-        Character.BuildEquipmentFromItem(item, EquipmentSlot.None, WeaponHandedness.None, WeaponType.None);
-
-    private static List<string> LootBonusesIn(string lang, Equipment item)
-    {
-        var list = new List<string>();
-        if (item.StrengthBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_str")} {item.StrengthBonus:+#;-#;0}");
-        if (item.DexterityBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_dex")} {item.DexterityBonus:+#;-#;0}");
-        if (item.AgilityBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_agi")} {item.AgilityBonus:+#;-#;0}");
-        if (item.WisdomBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_wis")} {item.WisdomBonus:+#;-#;0}");
-        if (item.CharismaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_cha")} {item.CharismaBonus:+#;-#;0}");
-        if (item.DefenceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_def")} {item.DefenceBonus:+#;-#;0}");
-        if (item.ConstitutionBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_con")} {item.ConstitutionBonus:+#;-#;0}");
-        if (item.IntelligenceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_int")} {item.IntelligenceBonus:+#;-#;0}");
-        if (item.MaxHPBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_hp")} {item.MaxHPBonus:+#;-#;0}");
-        if (item.MaxManaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mana")} {item.MaxManaBonus:+#;-#;0}");
-        if (item.StaminaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_sta")} {item.StaminaBonus:+#;-#;0}");
-        if (item.CriticalChanceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.crit_chance")} {item.CriticalChanceBonus}%");
-        if (item.LifeSteal != 0) list.Add($"{Loc.GetIn(lang, "ui.life_steal")} {item.LifeSteal}%");
-        list.Sort(StringComparer.Ordinal);
-        return list;
-    }
-
     /// <summary>
     /// Show comparison between dropped item and currently equipped item
     /// </summary>
@@ -12920,26 +12534,8 @@ public partial class CombatEngine
         terminal.SetColor("gray");
         if (!GameConfig.ScreenReaderMode)
             terminal.WriteLine("  ─────────────────────────────────────");
-        // Determine which slot this item would go in. For rings we pick the
-        // slot the comparison should target — empty slot first, otherwise the
-        // weaker ring — instead of hardcoding LFinger.
-        EquipmentSlot targetSlot = lootItem.Type switch
-        {
-            global::ObjType.Weapon => EquipmentSlot.MainHand,
-            global::ObjType.Shield => EquipmentSlot.OffHand,
-            global::ObjType.Body => EquipmentSlot.Body,
-            global::ObjType.Head => EquipmentSlot.Head,
-            global::ObjType.Arms => EquipmentSlot.Arms,
-            global::ObjType.Hands => EquipmentSlot.Hands,
-            global::ObjType.Legs => EquipmentSlot.Legs,
-            global::ObjType.Feet => EquipmentSlot.Feet,
-            global::ObjType.Waist => EquipmentSlot.Waist,
-            global::ObjType.Neck => EquipmentSlot.Neck,
-            global::ObjType.Face => EquipmentSlot.Face,
-            global::ObjType.Fingers => GetBestRingSlotForComparison(character),
-            global::ObjType.Abody => EquipmentSlot.Cloak,
-            _ => EquipmentSlot.Body
-        };
+        var offered = ConvertLootItemToEquipment(lootItem);
+        var targetSlot = lootItem.Type == global::ObjType.Fingers ? GetBestRingSlotForComparison(character) : offered.Slot;
 
         // Show slot name in comparison header — distinguish Left/Right Ring so the
         // player sees which slot the comparison is showing.
@@ -12951,7 +12547,7 @@ public partial class CombatEngine
         // Weapon requirement warning — warn if equipping this would break ability/spell requirements
         if (lootItem.Type == global::ObjType.Weapon)
         {
-            var inferredType = ShopItemGenerator.InferWeaponType(lootItem.Name);
+            var inferredType = offered.WeaponType;
 
             // Check spell requirements (Magician/Sage need Staff)
             var spellReq = SpellSystem.GetSpellWeaponRequirement(character.Class);
@@ -12992,7 +12588,7 @@ public partial class CombatEngine
         // Get currently equipped item
         var currentEquip = character.GetEquipment(targetSlot);
 
-        if (currentEquip == null)
+        if (currentEquip == null && !EquipmentComparison.ReplacesOffHand(character, offered))
         {
             // Warn if equipping a shield/off-hand item would conflict with two-handed weapon
             if (targetSlot == EquipmentSlot.OffHand && character.IsTwoHanding)
@@ -13009,172 +12605,21 @@ public partial class CombatEngine
         }
         else
         {
-            terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("combat.currently_equipped", ItemNames.Display(currentEquip)));
-
-            // v0.65.1: show the equipped item's class too, so the player sees the
-            // handedness tradeoff (e.g. a dropped 2H sword vs your current 1H + shield).
-            var curClassTag = GameConfig.GetWeaponClassTag(currentEquip.Name, currentEquip.WeaponType, currentEquip.Handedness, currentEquip.ShieldBonus, currentEquip.BlockChance);
-            if (!string.IsNullOrEmpty(curClassTag))
+            if (currentEquip != null)
             {
-                terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("equip.weapon_class_line", curClassTag));
-            }
+                terminal.SetColor("cyan");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.currently_equipped", ItemNames.Display(currentEquip)));
 
-            // Compare primary stat (Attack for weapons, Armor for armor, stat value for accessories)
-            if (lootItem.Type == global::ObjType.Weapon)
-            {
-                // 1.3.10 (play test B15): a two-hander is compared against the main hand plus the off-hand weapon, and
-                // the off-hand it takes off is named (InventorySystem.WeaponComparison); handedness as the Equip path finds it
-                var knownEquip = EquipmentDatabase.GetByName(lootItem.Name);
-                var lootHandedness = knownEquip?.Handedness ?? ShopItemGenerator.InferHandedness(knownEquip?.WeaponType ?? ShopItemGenerator.InferWeaponType(lootItem.Name));
-                var (currentPower, offHandRemoved) = InventorySystem.WeaponComparison(character, currentEquip, lootHandedness == WeaponHandedness.TwoHanded);
-                int newPower = lootItem.Attack;
-                int diff = newPower - currentPower;
-
-                terminal.SetColor("white");
-                terminal.Write(Loc.Get("combat.compare_attack", currentPower, newPower));
-                if (diff > 0)
+                // v0.65.1: show the equipped item's class too, so the player sees the
+                // handedness tradeoff (e.g. a dropped 2H sword vs your current 1H + shield).
+                var curClassTag = GameConfig.GetWeaponClassTag(currentEquip.Name, currentEquip.WeaponType, currentEquip.Handedness, currentEquip.ShieldBonus, currentEquip.BlockChance);
+                if (!string.IsNullOrEmpty(curClassTag))
                 {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.upgrade", diff));
-                }
-                else if (diff < 0)
-                {
-                    terminal.SetColor("red");
-                    terminal.WriteLine(Loc.Get("combat.downgrade", diff));
-                }
-                else
-                {
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.same"));
-                }
-                if (offHandRemoved != null)
-                {
-                    terminal.SetColor("yellow");
-                    UIHelper.WriteRow(terminal, Loc.Get("inventory.offhand_comes_off", ItemNames.Display(offHandRemoved), offHandRemoved.WeaponPower));
+                    terminal.SetColor("gray");
+                    terminal.WriteLine(Loc.Get("equip.weapon_class_line", curClassTag));
                 }
             }
-            else if (lootItem.Type == global::ObjType.Fingers || lootItem.Type == global::ObjType.Neck)
-            {
-                // Accessories: compare total stat value instead of armor
-                int currentStatTotal = currentEquip.StrengthBonus + currentEquip.DexterityBonus +
-                    currentEquip.AgilityBonus + currentEquip.ConstitutionBonus +
-                    currentEquip.IntelligenceBonus + currentEquip.WisdomBonus + currentEquip.CharismaBonus +
-                    currentEquip.DefenceBonus + currentEquip.MaxHPBonus + currentEquip.MaxManaBonus +
-                    currentEquip.StaminaBonus;
-                int newConTotal2 = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Item2) ?? 0;
-                int newIntTotal2 = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Item2) ?? 0;
-                int newStatTotal = lootItem.Strength + lootItem.Dexterity + lootItem.Agility +
-                    lootItem.Wisdom + lootItem.Charisma + lootItem.Defence +
-                    newConTotal2 + newIntTotal2 +
-                    lootItem.HP + lootItem.Mana + lootItem.Stamina;
-                int diff = newStatTotal - currentStatTotal;
-
-                terminal.SetColor("white");
-                terminal.Write(Loc.Get("combat.compare_stat_total", currentStatTotal, newStatTotal));
-                if (diff > 0)
-                {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.upgrade", diff));
-                }
-                else if (diff < 0)
-                {
-                    terminal.SetColor("red");
-                    terminal.WriteLine(Loc.Get("combat.downgrade", diff));
-                }
-                else
-                {
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.same"));
-                }
-            }
-            else if (lootItem.Type == global::ObjType.Shield)
-            {
-                if (currentEquip.WeaponPower > 0)
-                {
-                    // Shield replacing an off-hand weapon (dual-wield) — show the trade-off
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.offhand_replaced_by_shield", currentEquip.WeaponPower, lootItem.ShieldBonus));
-                }
-                else
-                {
-                    // Compare with current shield
-                    // Shield: compare total stat value as well as shield stats (block chance and shield bonus)
-                    int currentStatTotal = currentEquip.StrengthBonus + currentEquip.DexterityBonus +
-                        currentEquip.AgilityBonus + currentEquip.ConstitutionBonus +
-                        currentEquip.IntelligenceBonus + currentEquip.WisdomBonus + currentEquip.CharismaBonus +
-                        currentEquip.DefenceBonus + currentEquip.MaxHPBonus + currentEquip.MaxManaBonus +
-                        currentEquip.StaminaBonus + currentEquip.ShieldBonus + currentEquip.BlockChance;
-                    int newConTotal2 = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Constitution).Sum(e => e.Item2) ?? 0;
-                    int newIntTotal2 = lootItem.LootEffects?.Where(e => e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence).Sum(e => e.Item2) ?? 0;
-                    int newStatTotal = lootItem.Strength + lootItem.Dexterity + lootItem.Agility +
-                        lootItem.Wisdom + lootItem.Charisma + lootItem.Defence +
-                        newConTotal2 + newIntTotal2 +
-                        lootItem.HP + lootItem.Mana + lootItem.Stamina + lootItem.ShieldBonus + lootItem.BlockChance;
-                    int diff = newStatTotal - currentStatTotal;
-                    
-                    terminal.SetColor("white");
-                    terminal.Write(Loc.Get("combat.compare_stat_total", currentStatTotal, newStatTotal));
-                    if (diff > 0)
-                    {
-                        terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("combat.upgrade", diff));
-                    }
-                    else if (diff < 0)
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.downgrade", diff));
-                    }
-                    else
-                    {
-                        terminal.SetColor("yellow");
-                        terminal.WriteLine(Loc.Get("combat.same"));
-                    }
-                }
-            }
-            else
-            {
-                int currentAC = currentEquip.ArmorClass;
-                int newAC = lootItem.Armor;
-                int diff = newAC - currentAC;
-
-                terminal.SetColor("white");
-                terminal.Write(Loc.Get("combat.compare_armor", currentAC, newAC));
-                if (diff > 0)
-                {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.upgrade", diff));
-                }
-                else if (diff < 0)
-                {
-                    terminal.SetColor("red");
-                    terminal.WriteLine(Loc.Get("combat.downgrade", diff));
-                }
-                else
-                {
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.same"));
-                }
-            }
-
-            // Compare bonus stats if either item has them
-            var currentBonuses = LootBonusesIn(GameConfig.Language, currentEquip);
-            var newBonuses = LootBonusesIn(GameConfig.Language, LootBonusEquipment(lootItem));
-
-            if (currentBonuses.Count > 0 || newBonuses.Count > 0)
-            {
-                terminal.SetColor("gray");
-                if (currentBonuses.Count > 0)
-                    UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.current_bonuses", string.Join(", ", currentBonuses))}");
-                else
-                    terminal.WriteLine($"  {Loc.Get("combat.current_bonuses_none")}");
-
-                if (newBonuses.Count > 0)
-                    UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.new_bonuses", string.Join(", ", newBonuses))}");
-                else
-                    terminal.WriteLine($"  {Loc.Get("combat.new_bonuses_none")}");
-            }
+            EquipmentComparison.Write(terminal, character, targetSlot, currentEquip, offered);
         }
 
         terminal.SetColor("gray");
@@ -34597,14 +34042,10 @@ public partial class CombatEngine
     /// </summary>
     internal static bool EquipIn(string lang, Character who, Equipment item, out string message)
     {
-        var prev = GameConfig.Language;
-        if (prev == lang) return who.EquipItem(item, out message);
-        try
-        {
-            GameConfig.Language = lang;
-            return who.EquipItem(item, out message);
-        }
-        finally { GameConfig.Language = prev; }
+        EquipmentSlot? ring = item.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger
+            ? GetBestRingSlotForComparison(who) : null;
+        using (Loc.RenderLanguage(lang))
+            return who.EquipItem(item, ring, out message);
     }
 
     /// <summary>

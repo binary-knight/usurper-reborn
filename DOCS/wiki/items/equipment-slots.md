@@ -2,7 +2,7 @@
 title: Equipment slots
 path: /wiki/en/items/equipment-slots/
 checked: 1.3.17
-sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs
+sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -67,7 +67,11 @@ There are two weapon slots, Main Hand and Off Hand. Each weapon is one-handed, t
 
 ## Rings
 
-A ring fits either finger. The game fills an empty finger first.
+A ring fits either finger. When you equip one from your backpack, choose the finger to compare and replace. A dropped ring is compared with an empty finger first, or the weaker ring if both fingers are occupied. Armor power appears separately from the stat total.
+
+## Reading bonuses
+
+All Stats includes Constitution and Intelligence. Titan's Resolve raises maximum HP by 5% once, even if you wear several pieces with that effect. The comparison shows how much maximum HP you gain or lose from Titan's Resolve alone at your current stats. For example, adding the first piece at 487 maximum HP gives 24 more. Adding a second piece gives no further increase.
 
 ## Restrictions
 

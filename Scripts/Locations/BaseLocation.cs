@@ -10512,7 +10512,7 @@ public abstract class BaseLocation
         return string.Join(" ", parts);
     }
 
-    private static string GetItemTypeName(ObjType type)
+    internal static string GetItemTypeName(ObjType type)
     {
         // v1.2.5: the type names are keys, shown in the player's language
         string id = type switch

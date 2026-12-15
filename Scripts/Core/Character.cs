@@ -2235,6 +2235,21 @@ public class Character
     internal int EquippedTitanResolveCount() =>
         EquippedItems.Values.Count(id => id > 0 && EquipmentDatabase.GetById(id)?.HasTitanResolve == true);
 
+    // The change from Titan's Resolve alone, at current stats. Use the recorded inputs
+    // for both directions since reversing a rounded 5 percent by division loses HP.
+    internal long? TitanResolveChange(int removed, bool added)
+    {
+        int before = EquippedTitanResolveCount();
+        int after = before - removed + (added ? 1 : 0);
+        if ((before > 0) == (after > 0)) return 0;
+        if (!_boonRecorded) return null;
+        long WithTitanCount(int count) => Math.Max(1,
+            AfterBoonSegmentMaxHP(_boonOutMaxHP, _boonTailBonusMaxHP, _boonTailFountain, count));
+        long current = WithTitanCount(before);
+        if (current + _ironRationsApplied != MaxHP) return null;
+        return WithTitanCount(after) - current;
+    }
+
     /// <summary>1.3.10 (P11): the Fountain of Vitality gives 10 percent more max HP, at every level.</summary>
     public const double VitalityFountainMaxHPMultiplier = 1.10;
 
