@@ -1151,6 +1151,7 @@ public class FeatureInteractionSystem
                         long actualAllyHeal = ally.HP - allyHpBefore;
                         if (actualAllyHeal > 0)
                         {
+                            if (ally.IsCompanion) CompanionSystem.Instance.SyncCompanionHP(ally);
                             terminal.WriteLine(Loc.Get("feature.divine_heal_ally", ally.DisplayName, actualAllyHeal));
                             healedCount++;
                         }

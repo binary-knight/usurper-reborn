@@ -296,4 +296,62 @@ public partial class CA140Carries
         Assert.Equal(1, system.LevelUpCompanion(member.Id, 1));
         Assert.Equal(Loc.GetIn("en", "companion.history_level_training"), member.History.Last().Description);
     }
+
+    [Theory]
+    [InlineData(CharacterClass.Cleric)]
+    [InlineData(CharacterClass.Paladin)]
+    public async Task Recovery1318_DivinePresencePersistsAndLeavesDownedAllyAlone(CharacterClass role)
+    {
+        FreshProcess();
+        var system = CompanionSystem.Instance;
+        var member = RecoveryMember();
+        var second = RecoveryMember(CompanionId.Aldric);
+        var ally = Rebuilt();
+        var downed = Rebuilt(second.Id);
+        ally.HP = 20;
+        ally.Mana = 0;
+        downed.HP = 0;
+        downed.Lifecycle = AllyLifecycle.Downed;
+        system.SyncCompanionState(ally);
+        system.SyncCompanionHP(downed);
+        var leader = RecoveryLeader();
+        leader.Class = role;
+        var party = new List<Character> { ally, downed };
+        await (Task)typeof(FeatureInteractionSystem).GetMethod("ApplyClassSpecificBonus", INP)!
+            .Invoke(FeatureInteractionSystem.Instance, new object[] { leader, 25, RecoveryTerminal(), new FeatureOutcome(), party })!;
+        Assert.Equal(20 + ally.MaxHP / 4, ally.HP);
+        Assert.Equal(ally.HP, system.GetCompanionHP(member.Id));
+        Assert.Equal(ally.HP, Rebuilt().HP);
+        Assert.Equal(0, Rebuilt().Mana);
+        Assert.True(downed.IsDowned);
+        Assert.Equal(0, downed.HP);
+        Assert.Equal(0, system.GetCompanionHP(second.Id));
+    }
+
+    [Theory]
+    [InlineData("1", 0)]
+    [InlineData("0", 1)]
+    public async Task Recovery1318_LeaderManaPotionOnlySpendsGiverStock(string choice, int remaining)
+    {
+        FreshProcess();
+        var member = RecoveryMember();
+        var ally = Rebuilt();
+        var leader = RecoveryLeader();
+        leader.ManaPotions = 1;
+        var room = RecoveryRoom(leader, ally);
+        var term = new TerminalEmulator(new LineStream(new[] { "1", choice }), new MemoryStream());
+        typeof(BaseLocation).GetField("terminal", INP)!.SetValue(room, term);
+        var prior = Pacing.Disabled;
+        try
+        {
+            Pacing.Disabled = true;
+            await (Task)typeof(DungeonLocation).GetMethod("GiveManaPotsToTeammate", INP)!
+                .Invoke(room, new object[] { leader, room.teammates })!;
+            Assert.Equal(remaining, leader.ManaPotions);
+            Assert.Equal(remaining == 0, ally.Mana > 415);
+            Assert.Equal(ally.Mana, Rebuilt().Mana);
+            Assert.Equal(4, member.ManaPotions);
+        }
+        finally { Pacing.Disabled = prior; }
+    }
 }
