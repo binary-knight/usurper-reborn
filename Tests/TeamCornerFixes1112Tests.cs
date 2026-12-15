@@ -746,18 +746,14 @@ public class TeamCornerFixes1112Tests : IDisposable
     [Fact]
     public async Task Recruit_ATeamWhoseDeadFillIt_IsFull()
     {
-        var npcs = new[]
-        {
-            TeamCornerRig.Npc("tc_full_1", "Full One", "Full Crew"),
-            TeamCornerRig.Npc("tc_full_2", "Full Two", "Full Crew"),
-            TeamCornerRig.Npc("tc_full_3", "Full Three", "Full Crew"),
-            TeamCornerRig.Npc("tc_full_4", "Full Four", "Full Crew", dead: true),
-        };
+        // 1.3.18: the player and the cap less one NPCs, the last of them dead (was five in all)
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 1)
+            .Select(i => TeamCornerRig.Npc($"tc_full_{i}", $"Full {i}", "Full Crew", dead: i == GameConfig.MaxTeamMembers - 1)).ToArray();
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         try
         {
             string shown = await new TeamCornerRig(TeamCornerRig.Hero(team: "Full Crew"), new[] { "" }).Run("RecruitNPCToTeam");
-            shown.Should().Contain(Loc.Get("team.team_full", 5), "the dead member holds a slot");
+            shown.Should().Contain(Loc.Get("team.team_full", GameConfig.MaxTeamMembers), "the dead member holds a slot");
         }
         finally { NPCSpawnSystem.Instance.ActiveNPCs.RemoveAll(n => n.ID.StartsWith("tc_full_")); }
     }
@@ -765,13 +761,13 @@ public class TeamCornerFixes1112Tests : IDisposable
     [Fact]
     public async Task Join_AFullTeam_IsRefused()
     {
-        var npcs = Enumerable.Range(1, 5).Select(i => TeamCornerRig.Npc($"tc_jfull_{i}", $"Packed {i}", "Packed House", dead: i == 5)).ToList();
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers).Select(i => TeamCornerRig.Npc($"tc_jfull_{i}", $"Packed {i}", "Packed House", dead: i == GameConfig.MaxTeamMembers)).ToList();
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         try
         {
             var hero = TeamCornerRig.Hero();
             string shown = await new TeamCornerRig(hero, new[] { "packed house", "pw", "" }).Run("JoinTeam");
-            shown.Should().Contain(Loc.Get("team.join_team_full", "Packed House", 5));
+            shown.Should().Contain(Loc.Get("team.join_team_full", "Packed House", GameConfig.MaxTeamMembers));
             hero.Team.Should().BeEmpty();
         }
         finally { NPCSpawnSystem.Instance.ActiveNPCs.RemoveAll(n => n.ID.StartsWith("tc_jfull_")); }
@@ -786,14 +782,14 @@ public class TeamCornerFixes1112Tests : IDisposable
             await db.CreatePlayerTeam("Smithy", "pw", "bsmith");
             TeamCornerRig.Exec(path, "INSERT INTO players (username, display_name, player_data) VALUES ('bsmith', 'Bob Smith', " +
                 "'{\"player\":{\"name2\":\"Bob Smith\",\"team\":\"Smithy\",\"level\":12,\"class\":0}}');");
-            var npcs = Enumerable.Range(1, 4).Select(i => TeamCornerRig.Npc($"tc_jname_{i}", $"Smithy {i}", "Smithy")).ToList();
+            var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 1).Select(i => TeamCornerRig.Npc($"tc_jname_{i}", $"Smithy {i}", "Smithy")).ToList();
             NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
             try
             {
                 var hero = new Character { Name1 = "bob", Name2 = "Bob", FamilySurname = "Smith", Class = CharacterClass.Warrior, Level = 20, HP = 300, MaxHP = 300, Gold = 10000 };
                 hero.DisplayName.Should().Be("Bob Smith");
                 string shown = await new TeamCornerRig(hero, new[] { "smithy", "pw", "" }).Run("JoinTeam");
-                shown.Should().Contain(Loc.Get("team.join_team_full", "Smithy", 5));
+                shown.Should().Contain(Loc.Get("team.join_team_full", "Smithy", GameConfig.MaxTeamMembers));
                 hero.Team.Should().BeEmpty();
             }
             finally { NPCSpawnSystem.Instance.ActiveNPCs.RemoveAll(n => n.ID.StartsWith("tc_jname_")); }
@@ -803,16 +799,16 @@ public class TeamCornerFixes1112Tests : IDisposable
     [Fact]
     public async Task Join_ATeamThatFillsDuringThePassword_IsRefused()
     {
-        var npcs = Enumerable.Range(1, 4).Select(i => TeamCornerRig.Npc($"tc_jlate_{i}", $"Late {i}", "Late House")).ToList();
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 1).Select(i => TeamCornerRig.Npc($"tc_jlate_{i}", $"Late {i}", "Late House")).ToList();
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         try
         {
             var hero = TeamCornerRig.Hero();
-            // line 1 is the password; a fifth member joins while it is asked
+            // line 1 is the password; a last member joins while it is asked
             var rig = new TeamCornerRig(hero, new[] { "late house", "pw", "" },
-                i => { if (i == 1) NPCSpawnSystem.Instance.ActiveNPCs.Add(TeamCornerRig.Npc("tc_jlate_5", "Late 5", "Late House")); });
+                i => { if (i == 1) NPCSpawnSystem.Instance.ActiveNPCs.Add(TeamCornerRig.Npc("tc_jlate_last", "Late Last", "Late House")); });
             string shown = await rig.Run("JoinTeam");
-            shown.Should().Contain(Loc.Get("team.join_team_full", "Late House", 5));
+            shown.Should().Contain(Loc.Get("team.join_team_full", "Late House", GameConfig.MaxTeamMembers));
             shown.Should().NotContain(Loc.Get("team.joined_team", "Late House"));
             hero.Team.Should().BeEmpty();
         }
@@ -822,7 +818,7 @@ public class TeamCornerFixes1112Tests : IDisposable
     [Fact]
     public async Task Join_APlayerTeamThatFillsDuringThePassword_IsRefused()
     {
-        var npcs = Enumerable.Range(1, 4).Select(i => TeamCornerRig.Npc($"tc_jlp_{i}", $"Lodge {i}", "Late Lodge")).ToList();
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 1).Select(i => TeamCornerRig.Npc($"tc_jlp_{i}", $"Lodge {i}", "Late Lodge")).ToList();
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         try
         {
@@ -834,7 +830,7 @@ public class TeamCornerFixes1112Tests : IDisposable
                 var rig = new TeamCornerRig(hero, new[] { "late lodge", "secret", "" },
                     i => { if (i == 1) TeamCornerRig.PlayerRow(path, "tomas", "Late Lodge"); });
                 string shown = await rig.Run("JoinTeam");
-                shown.Should().Contain(Loc.Get("team.join_team_full", "Late Lodge", 5));
+                shown.Should().Contain(Loc.Get("team.join_team_full", "Late Lodge", GameConfig.MaxTeamMembers));
                 hero.Team.Should().BeEmpty();
             });
         }
@@ -874,7 +870,7 @@ public class TeamCornerFixes1112Tests : IDisposable
     [Fact]
     public async Task Resurrect_ATeamWithFiveLiving_CannotReviveASixth()
     {
-        var npcs = Enumerable.Range(1, 4).Select(i => TeamCornerRig.Npc($"tc_rfull_{i}", $"Living {i}", "Crowded")).ToList();
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 1).Select(i => TeamCornerRig.Npc($"tc_rfull_{i}", $"Living {i}", "Crowded")).ToList();
         var dead = TeamCornerRig.Npc("tc_rfull_dead", "Fallen One", "Crowded", level: 1, dead: true);
         npcs.Add(dead);
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
@@ -882,7 +878,7 @@ public class TeamCornerFixes1112Tests : IDisposable
         {
             var hero = TeamCornerRig.Hero(team: "Crowded", gold: 10000);
             string shown = await new TeamCornerRig(hero, new[] { "fallen", "y", "" }).Run("ResurrectTeammate");
-            shown.Should().Contain(Loc.Get("team.team_full", 5));
+            shown.Should().Contain(Loc.Get("team.team_full", GameConfig.MaxTeamMembers));
             dead.IsAlive.Should().BeFalse();
             hero.Gold.Should().Be(10000);
         }

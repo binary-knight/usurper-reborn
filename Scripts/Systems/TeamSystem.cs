@@ -18,7 +18,7 @@ public partial class TeamSystem
     private RelationshipSystem relationshipSystem;
     
     // Pascal constants from INIT.PAS
-    private const int MaxTeamMembers = GameConfig.MaxTeamMembers; // global_maxteammembers = 5
+    private const int MaxTeamMembers = GameConfig.MaxTeamMembers; // global_maxteammembers (1.3.18: 10)
     private const string TeamRecordFile = GameConfig.DataDir + "TEAMREC.DAT";
     private const string TeamRecordText = GameConfig.DataDir + "TEAMREC.TXT";
     

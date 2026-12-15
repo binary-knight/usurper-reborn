@@ -1775,7 +1775,7 @@ VersionName = "Reckoning"
 ```
 MaxLevel = 100               (was 200, reduced in v0.53.7)
 TurnsPerDay = 325
-MaxTeamMembers = 5
+MaxTeamMembers = 10
 MaxDungeonLevel = 100
 DailyDungeonFights = 10
 DailyPlayerFights = 3

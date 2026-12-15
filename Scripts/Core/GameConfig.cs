@@ -39,7 +39,7 @@ public static partial class GameConfig
 
     // From Pascal global_maxXX constants
     public const int MaxPlayers = 400;           // global_maxplayers
-    public const int MaxTeamMembers = 5;         // global_maxteammembers
+    public const int MaxTeamMembers = 10;        // global_maxteammembers was 5; 1.3.18: 10 for every team, player and NPC
     public const int MaxAllows = 15;             // global_maxallows
     public const int MaxNod = 5;                 // global_maxnod
     public const int MaxMon = 17;                // global_maxmon (active monsters)

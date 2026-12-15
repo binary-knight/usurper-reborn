@@ -38,7 +38,7 @@ The ranks are Leader, Officer and Member. The Leader and Officers can take gold 
 
 ## Team size
 
-A team holds at most 5 members, you included. Players on the team count, and so does a dead NPC member until you remove it, unless it can never come back.
+A team holds at most 10 members, you included. Players on the team count, and so does a dead NPC member until you remove it, unless it can never come back.
 
 ## Creating a team
 

@@ -38,7 +38,7 @@ public class WorldSimulator
     private List<NPC> npcs => UsurperRemake.Systems.NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>();
 
     private const float SIMULATION_INTERVAL = 30.0f; // seconds between simulation steps (reduced for faster respawns)
-    private const int MAX_TEAM_SIZE = 5; // Maximum members per team (from Pascal)
+    private const int MAX_TEAM_SIZE = GameConfig.MaxTeamMembers; // Maximum members per team (1.3.18: the one cap)
     private const int NPC_RESPAWN_TICKS = 20; // Respawn dead NPCs after 20 simulation ticks (~10 min)
 
     // Track dead NPCs for respawn

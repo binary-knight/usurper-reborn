@@ -16,7 +16,7 @@ public class TeamCornerLocation : BaseLocation
 {
     // Pascal constants from TCORNER.PAS
     private const int LocalMaxY = 200; // max number of teams the routines will handle
-    private const int MaxTeamSize = 5; // Maximum members per team
+    private const int MaxTeamSize = GameConfig.MaxTeamMembers; // Maximum members per team (1.3.18: the one cap)
 
     public TeamCornerLocation() : base(
         GameLocation.TeamCorner,
@@ -1495,7 +1495,7 @@ public class TeamCornerLocation : BaseLocation
                     backend.TryPassTeamLeadership(oldTeam, myKey, myKey, requireOldLeaderGone: true, out _);
 
                 var remainingPlayers = await backend.GetPlayerTeamMembers(oldTeam);
-                // v1.1.12: a dead NPC member respawns on the team, so it still counts (the 5-slot rule too)
+                // v1.1.12: a dead NPC member respawns on the team, so it still counts (the slot rule too)
                 var remainingNPCs = NPCSpawnSystem.Instance.ActiveNPCs
                     .Count(n => n.Team == oldTeam && !n.IsPermaDead && !n.IsAgedDeath);   // as CountTeamSlots
 
