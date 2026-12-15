@@ -6551,8 +6551,8 @@ public class DungeonLocation : BaseLocation
     /// <summary>1.2.4: the feature's name in `lang` (a discovery's key), else its generated name.</summary>
     private static string ResolveFeatureNameIn(RoomFeature f, string lang)
     {
-        if (string.IsNullOrEmpty(f.DiscoveryId)) return f.Name;
-        string key = $"discovery.{f.DiscoveryId}.name";
+        if (string.IsNullOrEmpty(f.FeatureKey)) return f.Name;
+        string key = string.IsNullOrEmpty(f.DiscoveryId) ? f.ThemeKey + ".n" : $"discovery.{f.DiscoveryId}.name";
         string v = Loc.GetIn(lang, key);
         return (string.IsNullOrEmpty(v) || v == key) ? f.Name : v;
     }
@@ -6907,7 +6907,16 @@ public class DungeonLocation : BaseLocation
                 {
                     room.IsExplored = roomState.IsExplored;
 
-                    // Monster clear status respawns after 24h (unless permanent).
+                    // A floor change, language switch or reconnect is not a fresh visit.
+                    // Clear spent entries only on the existing floor reset. One-time
+                    // discoveries still have their separate character record.
+                    if (shouldRespawn)
+                        roomState.ExaminedFeatures = null;
+                    else if (roomState.ExaminedFeatures is { Count: > 0 } examined)
+                        foreach (var feature in room.Features)
+                            feature.IsInteracted = examined.Contains(feature.FeatureKey);
+
+                    // Monster clear status resets on respawn (unless permanent).
                     // v0.57.10 (Lumina report — "25/25 explored, 24/25 cleared,
                     // no known destinations"): only respawn rooms that actually
                     // had monsters. Rooms with HasMonsters=false (settlements,
@@ -7103,6 +7112,11 @@ public class DungeonLocation : BaseLocation
         floorState.RoomStates.Clear();
         foreach (var room in currentFloor.Rooms)
         {
+            List<string>? examined = null;
+            foreach (var feature in room.Features)
+                if (feature.IsInteracted && feature.FeatureKey is { Length: > 0 } key)
+                    (examined ??= new()).Add(key);
+
             floorState.RoomStates[room.Id] = new DungeonRoomState
             {
                 RoomId = room.Id,
@@ -7116,7 +7130,8 @@ public class DungeonLocation : BaseLocation
                 LoreCollected = room.LoreCollected,
                 InsightGranted = room.InsightGranted,
                 MemoryTriggered = room.MemoryTriggered,
-                SecretBossDefeated = room.SecretBossDefeated
+                SecretBossDefeated = room.SecretBossDefeated,
+                ExaminedFeatures = examined
             };
         }
         return floorState;

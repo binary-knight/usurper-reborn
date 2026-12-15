@@ -6649,7 +6649,8 @@ public partial class GameEngine
                     LoreCollected = roomData.LoreCollected,
                     InsightGranted = roomData.InsightGranted,
                     MemoryTriggered = roomData.MemoryTriggered,
-                    SecretBossDefeated = roomData.SecretBossDefeated
+                    SecretBossDefeated = roomData.SecretBossDefeated,
+                    ExaminedFeatures = roomData.ExaminedFeatures?.ToList()
                 };
             }
 

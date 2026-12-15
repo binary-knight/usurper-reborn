@@ -1971,6 +1971,9 @@ namespace UsurperRemake.Systems
         public bool InsightGranted { get; set; }
         public bool MemoryTriggered { get; set; }
         public bool SecretBossDefeated { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? ExaminedFeatures { get; set; }
     }
 
     /// <summary>

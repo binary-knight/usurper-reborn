@@ -116,7 +116,7 @@ Desecration gives floor x 200 gold plus 0 to 499 more (4,000 to 4,499 on floor 2
 
 ## Examining room features
 
-Many rooms contain objects you can interact with, such as a reliquary, a grate, a crystal or an altar. Choose **Examine features** to list them. Each shows the way you interact with it: examine, open, search, read, take, use, break or enter. Features fit the floor's theme, so the Catacombs hold different objects from the Frozen Depths. A used feature disappears from the list. Some scripted discoveries happen only once per character, and those do not return on later visits.
+Many rooms contain objects you can interact with, such as a reliquary, a grate, a crystal or an altar. Choose **Examine features** to list them. Each shows the way you interact with it: examine, open, search, read, take, use, break or enter. Features fit the floor's theme, so the Catacombs hold different objects from the Frozen Depths. A used feature disappears from the list. It stays off the list through floor changes, trips to town, language changes and reconnects. Repeatable features return when the floor respawns. Permanently cleared floors never respawn. Some scripted discoveries happen only once per character, and those do not return on later visits.
 
 ### How many features a room has
 

@@ -1244,7 +1244,8 @@ namespace UsurperRemake.Systems
                         LoreCollected = roomState.LoreCollected,
                         InsightGranted = roomState.InsightGranted,
                         MemoryTriggered = roomState.MemoryTriggered,
-                        SecretBossDefeated = roomState.SecretBossDefeated
+                        SecretBossDefeated = roomState.SecretBossDefeated,
+                        ExaminedFeatures = roomState.ExaminedFeatures?.ToList()
                     });
                 }
 
