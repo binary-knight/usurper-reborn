@@ -1,8 +1,9 @@
 ---
 title: 武器与限制
 path: /wiki/zh/items/weapons/
-checked: 1.3.14
+checked: 1.3.17
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs
+history: 1.3.17 | none
 history: 1.3.14 | none
 history: 1.3.10 | none
 history: 1.3.7 | 战利品武器在被穿戴过后仍保留其效果行。
@@ -16,6 +17,8 @@ history: 1.2.5 | 武器名称以你的语言显示，装备行会以 [1H] 或 [2
 ## 武器槽位
 
 角色有两个武器槽位：主手和副手。副手可持第二把单手武器或一面盾牌。双手武器会占据两个槽位，因此双手武器与盾牌不能随意搭配。全部槽位与持握规则见[装备槽位](/wiki/zh/items/equipment-slots/)。
+
+弓需要双手持握，包括从战利品中获得的短弓。为同伴装备弓时也适用这条规则。
 
 {{table:items slot=MainHand}}
 
