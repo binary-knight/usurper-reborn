@@ -48,7 +48,7 @@ On the 5 floors before each Old God floor, ordinary monsters gain HP and damage 
 
 ## Floor layout
 
-A floor has 15 + floor / 8 rooms, at least 15 and at most 25: floors 1 to 7 have 15 rooms, floor 40 has 20 and floors 80 to 100 have 25. Each floor's layout is the same every time you visit it and the same for every player. The floor has a danger rating of 1 + floor / 10 (at most 10) and each room a danger value of 1 to 3; neither number changes a fight.
+Each floor's layout is the same every time you visit it and the same for every player. A floor has 15 + floor / 8 rooms, at least 15 and at most 25: floors 1 to 7 have 15 rooms, floor 40 has 20 and floors 80 to 100 have 25. The floor has a danger rating of 1 + floor / 10 (at most 10) and each room a danger value of 1 to 3; neither number changes a fight.
 
 ### Dungeon floors table
 

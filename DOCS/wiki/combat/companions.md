@@ -32,8 +32,6 @@ There are five story companions. Each has a role that decides how it grows and i
 
 {{table:companions}}
 
-When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately.
-
 You can have {{balance:MaxActiveCompanions}} companions active at once. A companion recruited while {{balance:MaxActiveCompanions}} are active waits at the Inn; swap them there with P (manage party), then S.
 
 ## Recruiting a companion
@@ -78,11 +76,13 @@ A companion can train a skill up to Superb; an NPC ally stops at Expert. At the 
 
 ## Companion gear in a fight
 
+When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately.
+
 A companion fights with its own gear. Thorns on it return their summed percent of the damage a monster's normal attack did to the companion, at least 1, as yours do, and a monster the thorns kill counts as killed. Its own HP and mana regeneration gear restores a share each round (see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat)), and Titan's Resolve raises its maximum HP as it does yours.
 
 ## Companion loyalty
 
-Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 base loyalty, 200 gold for 8, 500 gold for 15. The menu shows how much loyalty the gift will add after difficulty and the 100 limit. You can still give a gift at 100. There is no daily limit on gifts.
+Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 loyalty, 200 gold for 8, 500 gold for 15. These are the base amounts. The menu shows the actual gain for your difficulty, up to 100 loyalty. You can still give a gift at 100. There is no daily limit on gifts.
 
 Difficulty scales loyalty gains only: Easy gives 1.5 times, Hard 0.75 times and Nightmare half, never less than 1. Losses are not scaled.
 
