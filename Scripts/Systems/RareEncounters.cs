@@ -1742,7 +1742,14 @@ namespace UsurperRemake.Systems
 
                 case "3":
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("encounter.library.history_study"));
+                    if (terminal.Column > 0) terminal.WriteLine("");
+                    UIHelper.WriteRow(terminal, Loc.Get("encounter.library.history_study"));
+                    // Each shelf keeps the same passage on a return visit.
+                    string page = (level % 3) switch { 0 => "surgeon", 1 => "bell", _ => "gate" };
+                    for (int line = 1; line <= 3; line++)
+                        UIHelper.WriteRow(terminal, Loc.Get($"encounter.library.{page}.{line}"), "white");
+                    terminal.WriteLine("");
+                    terminal.SetColor("yellow");
                     player.Experience += level * 400;
                     player.GrantPermanentStat(StatKind.Wisdom, 2);
                     terminal.WriteLine(Loc.Get("encounter.library.history_reward", level * 400));
