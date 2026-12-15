@@ -18,7 +18,11 @@ public sealed class QuestReaders1318Tests
         for (int i = 0; i < 90; i++)
             QuestSystem.AddQuestToDatabase(new Quest { Occupier = "Other" });
 
-        var joining = new List<QuestData> { new() { Id = "new", Occupier = "Visitor", Title = "Visitor contract" } };
+        // Even when no exception is thrown, a save must never see a visitor
+        // with an empty list or only some of the contracts being restored.
+        var joining = Enumerable.Range(1, 8).Select(i => new QuestData
+            { Id = "visit-" + i, Occupier = "Visitor", Title = "Visitor contract" }).ToList();
+        QuestSystem.MergePlayerQuests("Visitor", joining);
         using var start = new Barrier(2);
         Task Together(Action action) => Task.Factory.StartNew(() =>
         {
@@ -29,10 +33,11 @@ public sealed class QuestReaders1318Tests
         {
             QuestSystem.OnLastMonsterRoomWon(hero, 23);
             Assert.Same(task, Assert.Single(QuestSystem.GetPlayerQuests(hero.Name2)));
+            Assert.Equal(joining.Count, QuestSystem.GetPlayerQuests("Visitor").Count);
             Assert.Contains(task, QuestSystem.GetAllQuests());
             Assert.Contains(task, QuestSystem.GetAllQuests(includeCompleted: true));
         }));
         Assert.Equal(1, goal.CurrentProgress);
-        Assert.Equal("new", Assert.Single(QuestSystem.GetPlayerQuests("Visitor")).Id);
+        Assert.Equal(joining.Select(q => q.Id), QuestSystem.GetPlayerQuests("Visitor").Select(q => q.Id));
     }
 }
