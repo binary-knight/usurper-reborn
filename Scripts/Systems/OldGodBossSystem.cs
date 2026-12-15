@@ -342,8 +342,10 @@ namespace UsurperRemake.Systems
                 // v0.57.2 — mark the god as encountered the moment the player enters the room.
                 // Covers cases where the player flees/disconnects before resolution (UpdateGodState
                 // would otherwise not fire, leaving the Progress screen showing "????" forever).
+                bool returning = false;
                 if (StoryProgressionSystem.Instance.OldGodStates.TryGetValue(type, out var encounterState))
                 {
+                    returning = encounterState.HasBeenEncountered;
                     encounterState.HasBeenEncountered = true;
                 }
 
@@ -368,7 +370,8 @@ namespace UsurperRemake.Systems
 
                 // Run dialogue
                 var dialogueResult = await DialogueSystem.Instance.StartDialogue(
-                    player, $"{type.ToString().ToLower()}_encounter", terminal);
+                    player, $"{type.ToString().ToLower()}_encounter", terminal,
+                    openingText: returning && type == OldGodType.Maelketh ? Loc.Get("old_god.maelketh_return") : null);
 
                 // Check if dialogue led to non-combat resolution
                 var story = StoryProgressionSystem.Instance;
@@ -558,7 +561,7 @@ namespace UsurperRemake.Systems
 
         private void ApplyMaelkethModifiers(StoryProgressionSystem story, TerminalEmulator terminal)
         {
-            // Option 1: "I am here to destroy you" - Aggressive approach = Rage boost
+            // A challenge or a rejected offer of peace leads to the same rage boost.
             if (story.HasStoryFlag("maelketh_combat_start") && !story.HasStoryFlag("maelketh_teaching"))
             {
                 activeCombatModifiers.ApproachType = "aggressive";
@@ -577,7 +580,6 @@ namespace UsurperRemake.Systems
                 activeCombatModifiers.BossDamageMultiplier = 0.85; // Boss does 15% less damage
                 terminal.WriteLine($"  {Loc.Get("old_god.mod_maelketh_teachings")}", "cyan");
             }
-            // Option 2: Peace path (fails but shows character) - No modifier, normal fight
         }
 
         /// <summary>

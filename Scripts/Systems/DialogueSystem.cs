@@ -35,6 +35,7 @@ namespace UsurperRemake.Systems
         private TerminalEmulator? terminal;
         private Character? currentPlayer;
         private DialogueNode? currentNode;
+        private string? openingText;
         private readonly Dictionary<string, DialogueTree> dialogueTrees;
 
         // Track dialogue history for this session
@@ -63,10 +64,12 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Start a dialogue tree with the player
         /// </summary>
-        public async Task<DialogueResult> StartDialogue(Character player, string treeId, TerminalEmulator term)
+        public async Task<DialogueResult> StartDialogue(Character player, string treeId, TerminalEmulator term,
+            string? openingText = null)
         {
             terminal = term;
             currentPlayer = player;
+            this.openingText = openingText;
 
             if (!dialogueTrees.TryGetValue(treeId, out var tree))
             {
@@ -841,8 +844,13 @@ namespace UsurperRemake.Systems
         internal static string ChoiceKey(string treeId, string nodeId, string choiceId) => $"dialogue.{treeId}.{nodeId}.{choiceId}";
 
         /// <summary>The node's text in the reader's language, one entry per row as written.</summary>
-        internal static string[] NodeLines(DialogueNode node) =>
-            Loc.Get(NodeTextKey(node.TreeId, node.Id)).Replace("\r\n", "\n").Split('\n');
+        private string[] NodeLines(DialogueNode node)
+        {
+            // Only this run's greeting changes. The shared root and its choices stay intact.
+            string text = openingText != null && node == dialogueTrees[node.TreeId].RootNode
+                ? openingText : Loc.Get(NodeTextKey(node.TreeId, node.Id));
+            return text.Replace("\r\n", "\n").Split('\n');
+        }
 
         /// <summary>The choice's text in the reader's language.</summary>
         internal static string ChoiceText(DialogueChoice choice) => Loc.Get(choice.TextKey);

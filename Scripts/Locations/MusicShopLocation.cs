@@ -1106,7 +1106,13 @@ public class MusicShopLocation : BaseLocation
         terminal.SetColor("cyan");
         terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_ready2")}");
         await Pacing.Wait(300);
-        terminal.WriteLine(Loc.Get("music_shop.recruit_ready3"));
+        var godName = StoryProgressionSystem.Instance.OldGodStates
+            .Where(entry => entry.Value.HasBeenEncountered)
+            .Select(entry => UsurperRemake.Data.OldGodsData.GetGodBossData(entry.Key).LocName())
+            .FirstOrDefault();
+        terminal.WriteLine(godName == null
+            ? Loc.Get("music_shop.recruit_ready3")
+            : Loc.Get("music_shop.recruit_met_god", godName));
         await Pacing.Wait(500);
         terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_ready4")}");
         await Pacing.Wait(300);

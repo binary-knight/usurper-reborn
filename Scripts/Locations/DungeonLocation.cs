@@ -6163,7 +6163,9 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_2"), "bright_red");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_3"), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.god_intro_maelketh_4"), "red");
+                terminal.WriteLine(godState?.HasBeenEncountered == true
+                    ? Loc.Get("dungeon.god_return_maelketh")
+                    : Loc.Get("dungeon.god_intro_maelketh_4"), "red");
                 break;
 
             case OldGodType.Veloura:
