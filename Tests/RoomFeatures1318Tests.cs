@@ -125,6 +125,26 @@ public sealed class RoomFeatures1318Tests : IDisposable
         Menu(back).Should().NotContain(once);
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    [InlineData("zh")]
+    public void Followers_OnlySeeWhatTheLeaderCanStillExamine(string lang)
+    {
+        var room = Cavern(Visit());
+        var once = new RoomFeature("Unique", "", FeatureInteraction.Examine) { DiscoveryId = "void_unwritten_name" };
+        room.Features.Add(once);
+        string Hint() => (string)Call("BuildRoomAnsi", room, "leader", lang);
+        string discovery = Loc.GetIn(lang, "discovery.void_unwritten_name.name");
+        string notice = Loc.GetIn(lang, "dungeon.you_notice");
+        Hint().Should().Contain(notice).And.Contain(discovery);
+        hero.DiscoveredFeatureIds.Add(once.DiscoveryId);
+        Hint().Should().NotContain(discovery).And.Contain(Loc.GetIn(lang, Cluster + ".n"));
+        once.IsInteracted.Should().BeFalse();
+        foreach (var feature in Menu(room)) feature.IsInteracted = true;
+        Hint().Should().NotContain(notice);
+    }
+
     [Fact]
     public void OldSave_AbsentAndUnknownKeysLeaveBothEntriesAvailable()
     {

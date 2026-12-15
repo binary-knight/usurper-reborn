@@ -19128,9 +19128,9 @@ public class DungeonLocation : BaseLocation
         if (room.HasStairsDown)
             sb.AppendLine($"\u001b[94m  {Loc.GetIn(lang, "dungeon.room_stairs_down")}\u001b[0m");
 
-        // Unexamined features
-        var unexamined = room.Features?.Where(f => !f.IsInteracted).ToList();
-        if (unexamined != null && unexamined.Count > 0)
+        // Followers see what the leader can examine, including after a respawn.
+        var unexamined = ExaminableFeatures(room);
+        if (unexamined.Count > 0)
         {
             sb.AppendLine($"\u001b[96m  {Loc.GetIn(lang, "dungeon.you_notice")}\u001b[0m");
             foreach (var f in unexamined)
