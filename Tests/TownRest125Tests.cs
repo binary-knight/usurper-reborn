@@ -549,7 +549,7 @@ public class TownRest125Tests : IDisposable
         }
         if (lang == "en")
         {
-            L("en", "anchor_road.news_gang_war_unopposed", "Reds", "Blues").Should().Be("Gang War! Reds took the town unopposed -- Blues had no living members left.");
+            L("en", "anchor_road.news_gang_war_unopposed", "Reds", "Blues").Should().Be("Gang War! Reds took the town unopposed. Every member of Blues is dead or in prison.");
             L("en", "temple.news_desecrated", "Ann", "Mortis").Should().Be("Ann desecrated the altar of Mortis! The gods are furious!");
         }
     }
