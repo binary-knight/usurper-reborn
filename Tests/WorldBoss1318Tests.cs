@@ -126,12 +126,21 @@ public class WorldBoss1318Tests : IDisposable
     [Theory]
     [InlineData("C", 255)]
     [InlineData("C", 256)]
+    [InlineData("C", 255, 8)]
+    [InlineData("C", 256, 8)]
     [InlineData("L", 255)]
     [InlineData("L", 256)]
-    public async Task Casts_ReportOnlyHealthRestored(string action, int hp)
+    public async Task Casts_ReportOnlyHealthRestored(string action, int hp, int spell = 1)
     {
         var hero = Hero();
         hero.HP = hp;
+        // Cure Light already omits the raw roll. Cure Critical still supplies one.
+        if (spell > 1)
+        {
+            hero.Spell.Clear();
+            for (int i = 1; i <= spell; i++)
+                hero.Spell.Add(new() { i == spell, false });
+        }
         using var output = new MemoryStream();
         var terminal = new TerminalEmulator(new MemoryStream("1\n"u8.ToArray()), output);
         await (Task<long>)Invoke("ProcessPlayerAction", action, hero, terminal, _def, new WorldBossRuntimeData(), new Random(17), new WorldBossCombatState())!;
