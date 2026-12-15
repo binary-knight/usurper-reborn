@@ -14762,6 +14762,7 @@
   "inn.no_abilities_yet": "Még nem érhető el harci képesség.",
   "dungeon.teammate_arrested": "{0}-t letartóztatták, amíg távol voltál, és nem csatlakozhat újra a csapathoz.",
   "dungeon.teammate_dead": "{0} halott, és még nem csatlakozhat újra a csapathoz.",
+  "dungeon.teammate_left_team": "{0} már nincs a csapatodban, és nem csatlakozik újra.",
   "inn.skills_abilities_header": "KÉPESSÉGEK",
   "inn.skills_spells_header": "VARÁZSLATOK",
   "inn.all_abilities_enabled": "Minden képesség és varázslat engedélyezve!",

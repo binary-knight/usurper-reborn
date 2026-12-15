@@ -140,7 +140,7 @@ history: 1.3.2 | 处于友情或更亲近关系的 NPC 进入地牢的费用降�
 
 ### NPC 盟友
 
-在你战斗中被怪物结果的 NPC 盟友、配偶或恋人会永久死亡，几率为 {{percent:PermadeathChanceDungeonTeam}}% 乘以 1 减去每级 {{balance:PermadeathLevelReduction}}，且不低于 1%：20 级时为 1.4%。当活着的 NPC 少于 {{balance:PermadeathPopulationFloor}} 名，或其同族活着的数量为 {{balance:PermadeathRaceFloor}} 名或更少时，任何 NPC 的死亡都不会是永久的，剧情 NPC 不受此限。不会永久死亡的盟友会在短时间后复活；若进入地牢时已保存的队伍成员处于死亡状态，会有一行提示告知你，待其复活后会在之后某次进入时重新加入；队伍角可以花费每级 1,000 金币复活你队伍中倒下的成员。若它在你回合开始时处于倒下、该场战斗中尚未被救起、你持有可用的治疗药剂且没有选择救援，那么它被结果时对你的看法会恶化。你的配偶、恋人或朋友的永久死亡会引发悲痛：见[精神](/wiki/zh/characters/mental/)。誓约印记见[群组](/wiki/zh/combat/groups/#誓约印记)。
+在你战斗中被怪物结果的 NPC 盟友、配偶或恋人会永久死亡，几率为 {{percent:PermadeathChanceDungeonTeam}}% 乘以 1 减去每级 {{balance:PermadeathLevelReduction}}，且不低于 1%：20 级时为 1.4%。当活着的 NPC 少于 {{balance:PermadeathPopulationFloor}} 名，或其同族活着的数量为 {{balance:PermadeathRaceFloor}} 名或更少时，任何 NPC 的死亡都不会是永久的，剧情 NPC 不受此限。不会永久死亡的盟友会在短时间后复活；若进入地牢时已保存的队伍成员处于死亡状态，会有一行提示告知你，待其复活后会在之后某次进入时重新加入；已保存的队伍成员若此后已离开你的队伍（被解雇，或因队伍超出上限而离开），除非是你的配偶或恋人，否则不会重新加入，并会有一行提示告知你；队伍角可以花费每级 1,000 金币复活你队伍中倒下的成员。若它在你回合开始时处于倒下、该场战斗中尚未被救起、你持有可用的治疗药剂且没有选择救援，那么它被结果时对你的看法会恶化。你的配偶、恋人或朋友的永久死亡会引发悲痛：见[精神](/wiki/zh/characters/mental/)。誓约印记见[群组](/wiki/zh/combat/groups/#誓约印记)。
 
 ### 王室佣兵
 

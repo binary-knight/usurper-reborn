@@ -1312,6 +1312,15 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
+    /// 1.3.18: a saved NPC rejoins the party only while on the player's team, or as the player's spouse or lover
+    /// (the party takes those two from off the team as well). Before, the saved ids came back with no team check,
+    /// so a member the player had sacked, or the world sim had trimmed from a team over the cap, came back.
+    /// </summary>
+    internal static bool MayRejoinSavedParty(NPC npc, Character? player) =>
+        (player != null && !string.IsNullOrEmpty(player.Team) && npc.Team == player.Team)
+        || WorldSimulator.IsPlayerSpouseOrLover(npc);
+
+    /// <summary>
     /// Restore NPC teammates (spouses, team members, lovers) from saved state.
     /// Respects party cap of 4 - companions are added first and take priority.
     /// </summary>
@@ -1329,6 +1338,9 @@ public class DungeonLocation : BaseLocation
         int skippedCount = 0;
         var arrestedNames = new List<string>();
         var deadNames = new List<string>();   // 1.3.2
+        var leftNames = new List<string>();   // 1.3.18
+        var leftIds = new List<string>();
+        var player = GetCurrentPlayer();
         const int maxPartySize = 4;
 
         foreach (var npcId in savedNPCIds)
@@ -1363,11 +1375,33 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
+                // 1.3.18: one who left the team since (sacked, or trimmed by the world sim) does not come back with
+                // the saved party, and leaves the saved list
+                if (!MayRejoinSavedParty(npc, player))
+                {
+                    leftNames.Add(npc.DisplayName);
+                    leftIds.Add(npcId);
+                    continue;
+                }
+
                 LevelMasterLocation.EnsureClassStatsForLevel(npc); // Retroactively fix legacy stat gaps
                 teammates.Add(npc);
                 npc.UpdateLocation("Dungeon");
                 restoredCount++;
             }
+        }
+
+        foreach (var id in leftIds) savedNPCIds.Remove(id);
+
+        // 1.3.18: one line for each saved ally who is no longer on the team
+        if (leftNames.Count > 0)
+        {
+            term.WriteLine("");
+            term.SetColor("yellow");
+            foreach (var name in leftNames)
+                term.WriteLine(Loc.Get("dungeon.teammate_left_team", name));
+            term.WriteLine("");
+            await Pacing.Wait(1500);
         }
 
         // v0.57.11: surface arrested teammates so the player isn't mystified

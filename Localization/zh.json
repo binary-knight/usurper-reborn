@@ -14878,6 +14878,7 @@
   "inn.no_abilities_yet": "还没有可用的战斗技能。",
   "dungeon.teammate_arrested": "{0}在你离开期间被捕，无法重新加入队伍。",
   "dungeon.teammate_dead": "{0}已死，暂时无法重新加入队伍。",
+  "dungeon.teammate_left_team": "{0}已不在你的队伍中，不会重新加入队伍。",
   "inn.all_abilities_enabled": "所有技能与法术已启用！",
   "inn.skills_abilities_header": "技能",
   "inn.skills_spells_header": "法术",
