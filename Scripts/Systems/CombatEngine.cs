@@ -1215,6 +1215,9 @@ public partial class CombatEngine
         currentPlayer = player;
         // v1.1.15: Mental before the fight, so the fight-end announcement covers every loss taken in it
         int mentalAtFightStart = player.Mental;
+        // A paid resurrection saves the leader at the Temple before fight-end
+        // strain and any follower collapse. Keep the floor of this fight.
+        int mentalFloor = MentalFightFloor(player);
 
         // v1.1.11: the Team HQ levels of this moment (a teammate may have upgraded, or the player changed team)
         if (DoorMode.IsOnlineMode)
@@ -2602,7 +2605,6 @@ public partial class CombatEngine
 
         // v1.1.15: Mental fight-end losses (strain, flee, near death, boss, Old God), one net change and
         // one announcement per player. Strain only in the dungeon, on the leader's floor.
-        int mentalFloor = MentalFightFloor(player);
         // 1.2.0 Temple gods piece 5: vanishing with Umbrath's Miracle is not fleeing (no Mental flee loss, no taboo)
         bool fledThisFight = globalEscape && !_miracleVanished;
         ApplyMentalFightEnd(result, mentalFloor, fledThisFight, BossContext != null, terminal, mentalAtFightStart);

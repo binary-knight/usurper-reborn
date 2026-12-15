@@ -77,10 +77,10 @@ public class FallenLeader1318Tests : IDisposable
         Gold = 0, IsActive = true
     };
 
-    private async Task<CombatResult> Fight(Monster enemy, bool poisoned, bool withFollower, Character? ally = null)
+    private async Task<CombatResult> Fight(Monster enemy, bool poisoned, bool withFollower, Character? ally = null, string resurrection = "1")
     {
         if (poisoned) { owner.Poison = 25; owner.PoisonTurns = 2; }
-        var keys = new[] { "", "1", "", "" }.Concat(Enumerable.Repeat("T", 20));
+        var keys = new[] { "", resurrection, "", "" }.Concat(Enumerable.Repeat("T", 20));
         var stream = new LineStream(poisoned ? keys : keys.Prepend("D"));
         var engine = new CombatEngine(new TerminalEmulator(stream, output))
         {
@@ -135,6 +135,25 @@ public class FallenLeader1318Tests : IDisposable
         Assert.Single(messages.Where(m => m.Contains(Loc.Get("combat.group_fell_prevails", owner.DisplayName))));
         string transcript = UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray()));
         Assert.Equal(poison ? 1 : 0, transcript.Split(Loc.Get("combat.succumb_wounds")).Length - 1);
+    }
+
+    [Theory]
+    [InlineData(25, 1, false)]
+    [InlineData(26, 1, true)]
+    [InlineData(50, 80, false)]
+    public async Task Strain_TheFightFloorSurvivesTheLeadersPaidReturn(int floor, int mental, bool lethal)
+    {
+        owner.Gold = 5000;
+        owner.LastDungeonFloor = floor;
+        follower.Mental = mental;
+        var result = await Fight(Enemy(), true, true, resurrection: "2");
+        Assert.True(result.ShouldReturnToTemple);
+        Assert.Equal((int)GameLocation.Temple, owner.Location);
+        Assert.Equal(floor * GameConfig.MentalFightStrainPerFloor * 100, owner.MentalStrainRemainder);
+        Assert.Equal(floor * GameConfig.MentalFightStrainPerFloor * 100, follower.MentalStrainRemainder);
+        Assert.Equal(lethal, !follower.IsAlive);
+        Assert.Equal(lethal, follower.PendingGroupDeath != null);
+        Assert.Equal(mental == 1 && !lethal, follower.PendingMentalRescue);
     }
 
     [Fact]
