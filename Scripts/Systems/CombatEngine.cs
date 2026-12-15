@@ -10615,6 +10615,18 @@ public partial class CombatEngine
         }
     }
 
+    // Keep the drop order fixed for the whole victory. Removing a follower
+    // while an offer is open shifts the next player's slot under the cursor.
+    internal Character NextLootRecipient(IReadOnlyList<Character> players)
+    {
+        int slot;
+        do
+        {
+            slot = _lootRoundRobinIndex++ % players.Count;
+        } while (slot != 0 && DetachedFollower(players[slot]));
+        return players[slot]; // The leader at slot zero is always available.
+    }
+
     /// <summary>
     /// Check for equipment drops after combat victory
     /// Uses the new LootGenerator for exciting, level-scaled drops
@@ -10631,12 +10643,6 @@ public partial class CombatEngine
         var groupedPlayers = currentTeammates?.Where(t => t.IsGroupedPlayer && t.IsAlive).ToList();
         if (groupedPlayers != null)
             allPlayers.AddRange(groupedPlayers);
-
-        Character NextRecipient()
-        {
-            allPlayers.RemoveAll(DetachedFollower);
-            return allPlayers[_lootRoundRobinIndex++ % allPlayers.Count];
-        }
 
         // Calculate drop chance based on number and level of defeated monsters
         // Base 15% per monster, higher level monsters have better drop rates
@@ -10665,7 +10671,7 @@ public partial class CombatEngine
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("combat.loot_champion_drop"));
                     // Round-robin: pick primary recipient
-                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
+                    await DisplayEquipmentDrop(loot, monster, NextLootRecipient(allPlayers));
                 }
                 continue; // Skip normal drop logic for mini-bosses
             }
@@ -10687,7 +10693,7 @@ public partial class CombatEngine
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("combat.loot_boss_drop"));
                     // Round-robin: pick primary recipient
-                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
+                    await DisplayEquipmentDrop(loot, monster, NextLootRecipient(allPlayers));
                 }
                 continue; // Skip normal drop logic for bosses
             }
@@ -10738,7 +10744,7 @@ public partial class CombatEngine
                     // drop screen and the equip screen disagree.
                     loot.EnforceMinLevelFromPower();
                     // Round-robin: pick primary recipient
-                    await DisplayEquipmentDrop(loot, monster, NextRecipient());
+                    await DisplayEquipmentDrop(loot, monster, NextLootRecipient(allPlayers));
                 }
             }
         }
