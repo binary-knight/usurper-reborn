@@ -113,6 +113,43 @@ public class Resurrection1318Tests
         text.Should().Contain(expected).And.Contain("They explored 5 floors").And.NotContain("fell on Floor 8");
     }
 
+    [Theory]
+    [InlineData(GameLocation.Dungeons, false, false)]
+    [InlineData(GameLocation.TheInn, false, false)]
+    [InlineData(GameLocation.MainStreet, false, false)]
+    [InlineData(GameLocation.TheInn, true, true)]
+    [InlineData(GameLocation.MainStreet, true, true)]
+    [InlineData(GameLocation.Wilderness, false, true)]
+    public async Task Arrival_SavesTheDestinationAndOnlyAnnouncesItHereWhenNeeded(GameLocation site, bool street, bool announce)
+    {
+        var (fight, text) = await Death(site, street, "2");
+        text.Should().Contain(Loc.GetIn("en", "death.resurrected_hp", "154"));
+        text.Contains(Loc.GetIn("en", "death.awaken_temple")).Should().Be(announce);
+        fight.Player.Location.Should().Be((int)GameLocation.Temple);
+        fight.Player.LastDungeonFloor.Should().Be(3);
+        fight.Player.TempleResurrectionsUsed.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Guardian_RevivalExitsTheFloorEvenThoughThePlayerHasPositiveHP()
+    {
+        var (fight, text) = await Death(GameLocation.Dungeons, false, "2");
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "" }), output);
+        var dungeon = new DungeonLocation();
+        typeof(BaseLocation).GetField("terminal", Instance)!.SetValue(dungeon, term);
+        typeof(BaseLocation).GetField("currentPlayer", Instance)!.SetValue(dungeon, fight.Player);
+        var exit = await Assert.ThrowsAsync<LocationExitException>(() => dungeon.FinishFloor5Guardian(fight.Player, term, fight));
+        exit.DestinationLocation.Should().Be(GameLocation.Temple);
+        term.StreamWriterInternal?.Flush();
+        Text(output).Should().Contain(Loc.Get("dungeon.awaken_temple"));
+        text.Should().NotContain(Loc.GetIn("en", "death.awaken_temple"));
+        fight.Player.HP.Should().Be(154);
+        fight.Player.HintsShown.Should().NotContain("floor5_guardian_defeated");
+        await dungeon.FinishFloor5Guardian(fight.Player, term, new CombatResult { Outcome = CombatOutcome.PlayerEscaped });
+        fight.Player.HintsShown.Should().NotContain("floor5_guardian_defeated");
+    }
+
     [Fact]
     public void EncounterCallers_PassTheFlagBeforeContinuingOrSaving()
     {

@@ -25044,10 +25044,12 @@ public partial class CombatEngine
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("death.resurrected"));
             terminal.WriteLine(Loc.Get("death.resurrected_hp", result.Player.HP.ToString()));
-            if (resurrectionResult.ShouldReturnToTemple)
-            {
+            // The dungeon, Inn and Main Street combat handlers announce arrival themselves.
+            // Street encounters can interrupt any of those locations before the menu opens.
+            bool announcedOnExit = !IsStreetEncounter && !result.MentalCollapseDeath
+                && (GameLocation)result.Player.Location is GameLocation.Dungeons or GameLocation.TheInn or GameLocation.MainStreet;
+            if (resurrectionResult.ShouldReturnToTemple && !announcedOnExit)
                 terminal.WriteLine(Loc.Get("death.awaken_temple"));
-            }
             terminal.WriteLine("");
             result.CombatLog.Add($"Player resurrected via {resurrectionResult.Method}");
         }
@@ -25059,7 +25061,7 @@ public partial class CombatEngine
         }
 
         // SaveSystem snapshots Location here, before the encounter hands control back to LocationManager.
-        if (result.ShouldReturnToTemple && (IsStreetEncounter || result.Player.Location == (int)GameLocation.Wilderness))
+        if (result.ShouldReturnToTemple)
             result.Player.Location = (int)GameLocation.Temple;
 
         // Prevent save cheesing — persist death outcomes immediately (both online and offline)

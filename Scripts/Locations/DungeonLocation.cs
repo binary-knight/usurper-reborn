@@ -752,6 +752,11 @@ public class DungeonLocation : BaseLocation
         var combatEngine = new CombatEngine(terminal);
         var combatResult = await combatEngine.PlayerVsMonsters(player, new List<Monster> { guardian }, teammates);
         DropFallenGroupedPlayers(); // v1.2 (design item B)
+        await FinishFloor5Guardian(player, term, combatResult);
+    }
+
+    internal async Task FinishFloor5Guardian(Character player, TerminalEmulator term, CombatResult combatResult)
+    {
 
         if (combatResult.Outcome == CombatOutcome.Victory)
         {
@@ -775,6 +780,7 @@ public class DungeonLocation : BaseLocation
             term.SetColor("yellow");
             term.WriteLine(Loc.Get("dungeon.awaken_temple"));
             await Pacing.Wait(2000);
+            await NavigateToLocation(GameLocation.Temple);
             return;
         }
         // If fled, they'll encounter the guardian again next time (no flag set)
