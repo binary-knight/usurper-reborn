@@ -58,6 +58,65 @@ public class DungeonParty1318Tests : IDisposable
     private static NPC Sage(int level = 20) => TeamCornerRig.Npc("dungeon_1318_sage", "Sage", Team, level);
 
     [Theory]
+    [InlineData("en", 4)]
+    [InlineData("en", 3)]
+    [InlineData("hu", 4)]
+    [InlineData("hu", 3)]
+    public async Task Rejoin_NamesWaitingAlliesAndExplainsOtherAbsencesEvenAtCapacity(string lang, int present)
+    {
+        var first = TeamCornerRig.Npc("return_first", "Celia", Team);
+        var waiting = TeamCornerRig.Npc("return_waiting", "Bartholomew Thistlewood", Team);
+        var dead = TeamCornerRig.Npc("return_dead", "Anwen", Team, dead: true);
+        var jailed = TeamCornerRig.Npc("return_jailed", "Cordelia Hawthorne", Team);
+        jailed.DaysInPrison = 2;
+        var crew = new[] { first, waiting, dead, jailed };
+        var saved = crew.Select(n => n.ID).Concat(new[] { waiting.ID, "return_missing" }).ToList();
+        var live = NPCSpawnSystem.Instance.ActiveNPCs;
+        string language = GameConfig.Language;
+        try
+        {
+            GameConfig.Language = lang;
+            live.AddRange(crew);
+            GameEngine.Instance.SetDungeonPartyNPCs(saved);
+            for (int i = 0; i < present; i++)
+                dungeon.teammates.Add(new Character { Name1 = $"Companion {i}", IsCompanion = true, HP = 20 });
+
+            using var output = new MemoryStream();
+            var term = new TerminalEmulator(new MemoryStream(), output);
+            typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, term);
+            var restore = typeof(DungeonLocation).GetMethod("RestoreNPCTeammates", Private)!;
+            await (Task)restore.Invoke(dungeon, new[] { term })!;
+            term.StreamWriterInternal!.Flush();
+            string text = Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "");
+            foreach (var row in text.Replace("\r", "").Split('\n'))
+                row.Length.Should().BeLessOrEqualTo(79, row);
+            text = Regex.Replace(text, @"\s+", " ");
+            text.Should().Contain(Loc.Get("dungeon.teammate_dead", dead.DisplayName))
+                .And.Contain(Loc.Get("dungeon.teammate_arrested", jailed.DisplayName))
+                .And.NotContain(Loc.Get("dungeon.allies_skipped", dead.DisplayName, 4))
+                .And.NotContain(Loc.Get("dungeon.allies_skipped", jailed.DisplayName, 4))
+                .And.NotContain("return_missing").And.NotContain("ally/allies");
+            text.Split(Loc.Get("dungeon.allies_skipped", waiting.DisplayName, 4)).Length.Should().Be(2);
+            text.Split(Loc.Get("dungeon.use_party_management")).Length.Should().Be(2);
+            if (present == 3)
+            {
+                text.Should().Contain(Loc.Get("dungeon.allies_rejoin", 1))
+                    .And.NotContain(Loc.Get("dungeon.allies_skipped", first.DisplayName, 4));
+                dungeon.teammates.Should().Contain(first);
+            }
+            else
+                text.Should().Contain(Loc.Get("dungeon.allies_skipped", first.DisplayName, 4));
+            dungeon.teammates.Should().HaveCount(4).And.NotContain(waiting);
+            GameEngine.Instance.DungeonPartyNPCIds.Should().Equal(saved);
+        }
+        finally
+        {
+            GameConfig.Language = language;
+            foreach (var npc in crew) live.Remove(npc);
+        }
+    }
+
+    [Theory]
     [InlineData(CombatOutcome.PlayerEscaped, false)]
     [InlineData(CombatOutcome.Victory, true)]
     public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)

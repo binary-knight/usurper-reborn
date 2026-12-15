@@ -30,6 +30,8 @@ A dungeon party holds you and at most 4 allies. When you enter the dungeon your 
 
 On a dungeon floor's overview, T opens party management. A adds an NPC ally: an NPC on your team who is alive and not in prison, your spouse, or one of your lovers, while the same holds for them. C and a number add a recruited companion who is not active. Both need fewer than 4 allies in the party. R removes an ally. Royal mercenaries join by themselves while you rule.
 
+If a saved NPC cannot return, the entry notice names the ally and tells you whether they are dead, in prison or waiting for room in the party.
+
 ## Dungeon entry fee
 
 An NPC ally more than 5 levels above you charges a fee each time you enter the dungeon: the levels above you minus 5 (at most 20), times 100, times 1 plus a tenth of its level rounded down. Example: you are level 10 and the NPC level 30, so 15 times 100 times 4 is 6,000 gold. Your spouse pays half that fee and a lover 25 percent less. Otherwise an NPC whose relation to you is Friendship or closer charges 15 percent less, and one at Anger or worse 25 percent more; a lover who is also a friend still pays 25 percent less. Story companions, beasts, player echoes and mercenaries charge nothing.

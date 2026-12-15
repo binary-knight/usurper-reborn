@@ -1348,20 +1348,13 @@ public class DungeonLocation : BaseLocation
             return;
 
         int restoredCount = 0;
-        int skippedCount = 0;
+        var waitingNames = new List<string>();
         var arrestedNames = new List<string>();
         var deadNames = new List<string>();   // 1.3.2
         const int maxPartySize = 4;
 
-        foreach (var npcId in savedNPCIds)
+        foreach (var npcId in savedNPCIds.Distinct())
         {
-            // Check party cap before adding
-            if (teammates.Count >= maxPartySize)
-            {
-                skippedCount++;
-                continue;
-            }
-
             var npc = npcSystem.ActiveNPCs?.FirstOrDefault(n => n.ID == npcId && n.IsAlive);
 
             // 1.3.2: a saved ally who is dead stays in the saved party (as before) and rejoins after coming back to
@@ -1385,6 +1378,13 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
+                // A full party explains only the absence of an otherwise available ally.
+                if (teammates.Count >= maxPartySize)
+                {
+                    waitingNames.Add(npc.DisplayName);
+                    continue;
+                }
+
                 LevelMasterLocation.EnsureClassStatsForLevel(npc); // Retroactively fix legacy stat gaps
                 teammates.Add(npc);
                 npc.UpdateLocation("Dungeon");
@@ -1399,7 +1399,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("yellow");
             foreach (var name in arrestedNames)
-                term.WriteLine(Loc.Get("dungeon.teammate_arrested", name));
+                UIHelper.WriteRow(term, Loc.Get("dungeon.teammate_arrested", name));
             term.WriteLine("");
             await Pacing.Wait(1500);
         }
@@ -1410,7 +1410,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("yellow");
             foreach (var name in deadNames)
-                term.WriteLine(Loc.Get("dungeon.teammate_dead", name));
+                UIHelper.WriteRow(term, Loc.Get("dungeon.teammate_dead", name));
             term.WriteLine("");
             await Pacing.Wait(1500);
         }
@@ -1426,10 +1426,11 @@ public class DungeonLocation : BaseLocation
         }
 
         // Notify if some allies couldn't join due to party cap
-        if (skippedCount > 0)
+        if (waitingNames.Count > 0)
         {
             term.SetColor("yellow");
-            term.WriteLine(Loc.Get("dungeon.allies_skipped", skippedCount, maxPartySize));
+            foreach (var name in waitingNames)
+                UIHelper.WriteRow(term, Loc.Get("dungeon.allies_skipped", name, maxPartySize));
             term.WriteLine(Loc.Get("dungeon.use_party_management"));
             term.WriteLine("");
             await Pacing.Wait(1500);
