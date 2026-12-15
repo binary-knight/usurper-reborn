@@ -15416,14 +15416,14 @@ public partial class CombatEngine
                     return (action, false);
 
                 case "I":
+                    // Check if player can use any potions
+                    bool hasHealPots = player.Healing > 0 && player.HP < player.MaxHP;
+                    bool hasManaPots = player.ManaPotions > 0 && player.Mana < player.MaxMana;
                     if (BossPotionWait(player) is string wait)
                     {
                         terminal.WriteLine(wait, "yellow");
                         continue;
                     }
-                    // Check if player can use any potions
-                    bool hasHealPots = player.Healing > 0 && player.HP < player.MaxHP;
-                    bool hasManaPots = player.ManaPotions > 0 && player.Mana < player.MaxMana;
                     if (!hasHealPots && !hasManaPots)
                     {
                         terminal.WriteLine(Loc.Get("ui.no_usable_potions"), "yellow");
