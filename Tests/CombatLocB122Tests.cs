@@ -511,7 +511,7 @@ public class CombatLocB122Tests
             .And.Contain("  ║  The dungeons hold many more challenges...       ║")
             .And.Contain("  Tester the Lv30 Magician defeated Kobold King")
             .And.Contain("  in 7 rounds, dealing 12,345 total damage.")
-            .And.Contain("  Share: Tester the Magician (Lv30) defeated Kobold King in 7 rounds with 1 allies! [12,345 dmg] #UsurperReborn")
+            .And.Contain("  Share: Tester the Magician (Lv30) defeated Kobold King! Rounds: 7. Allies: 1. Team damage: 12,345. #UsurperReborn")
             .And.Contain("  fell on Floor 12 to Kobold King.");
     }
 

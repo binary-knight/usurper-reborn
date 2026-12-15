@@ -49,6 +49,8 @@ When a fight starts as an ambush, each monster rolls its level x 3 plus a twenty
 
 ## Damage and defense
 
+After a boss fight the summary counts hits against all enemies in the encounter. It separates your damage from your allies’ damage. Both numbers include any damage beyond the last HP of a defeated enemy. The share line uses the same total.
+
 A physical attack on a monster first rolls to hit, then works out its damage; criticals have additional rules and bonuses. Defense, armor, blocks and dodges protect in different ways. A miss is not necessarily evidence that your weapon has too little power.
 
 When you dual wield, each swing uses the weapon in its own hand and the off-hand swing deals half damage. Abilities count the main-hand weapon in full and the off-hand weapon at half.

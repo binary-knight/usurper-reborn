@@ -23994,6 +23994,12 @@ public partial class CombatEngine
         // Count companion blocks/assists
         int teammateCount = result.Teammates?.Count(t => t != null && t.IsAlive) ?? 0;
 
+        // The event tally covers party basics, spells, abilities and reflected hits.
+        // Leave the older telemetry total alone, including on fights without a tally.
+        var tally = result.Tally;
+        long totalDamage = tally.Started ? tally.DmgByPlayer + tally.DmgByTeam : result.TotalDamageDealt;
+        string totalDamageText = totalDamage.ToString("N0");
+
         // Build the summary lines
         terminal.WriteLine("");
         if (!GameConfig.ScreenReaderMode)
@@ -24012,7 +24018,10 @@ public partial class CombatEngine
         terminal.SetColor("bright_green");
         UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.boss_summary_line", playerName, player.Level, className, MonsterNames.Display(monster))}");
         terminal.SetColor("cyan");
-        terminal.WriteLine($"  {Loc.Get(rounds == 1 ? "combat.boss_summary_rounds_one" : "combat.boss_summary_rounds_many", rounds, result.TotalDamageDealt.ToString("N0"))}");
+        terminal.WriteLine($"  {Loc.Get(rounds == 1 ? "combat.boss_summary_rounds_one" : "combat.boss_summary_rounds_many", rounds, totalDamageText)}");
+
+        if (tally.Started)
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.boss_damage_sources", tally.DmgByPlayer.ToString("N0"), tally.DmgByTeam.ToString("N0"))}");
 
         if (teammateCount > 0)
         {
@@ -24021,7 +24030,7 @@ public partial class CombatEngine
                 .Select(t => t.Name2 ?? t.Name1 ?? Loc.Get("combat.ally_fallback"))
                 .Take(4));
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("combat.boss_summary_allies", companions)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.boss_summary_allies", companions)}");
         }
 
         terminal.SetColor("yellow");
@@ -24037,8 +24046,8 @@ public partial class CombatEngine
         terminal.WriteLine("");
         terminal.SetColor("gray");
         string shareLine = teammateCount > 0
-            ? Loc.Get("combat.share_boss_allies", playerName, className, player.Level, MonsterNames.Display(monster), rounds, teammateCount, result.TotalDamageDealt.ToString("N0"))
-            : Loc.Get("combat.share_boss", playerName, className, player.Level, MonsterNames.Display(monster), rounds, result.TotalDamageDealt.ToString("N0"));
+            ? Loc.Get("combat.share_boss_allies", playerName, className, player.Level, MonsterNames.Display(monster), rounds, teammateCount, totalDamageText)
+            : Loc.Get("combat.share_boss", playerName, className, player.Level, MonsterNames.Display(monster), rounds, totalDamageText);
         terminal.WriteLine($"  {Loc.Get("combat.share_label", shareLine)}");
         terminal.WriteLine("");
 
