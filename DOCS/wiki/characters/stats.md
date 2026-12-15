@@ -110,6 +110,8 @@ Stamina, the stat, sets your combat stamina, the pool that pays for martial abil
 
 ## Character creation
 
+### How starting stats are rolled
+
 Creation rolls three six-sided dice for each of Strength, Stamina, Agility, Charisma, Dexterity, Wisdom, Intelligence and Constitution, and adds your class's starting value to each. Your race adds its bonus to Strength, Stamina, Defense and HP only.
 
 - A 3d6 roll averages 10.5. A 3 or an 18 each comes up once in 216 rolls; results near the middle are far more common.

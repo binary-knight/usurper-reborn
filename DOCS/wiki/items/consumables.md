@@ -45,7 +45,7 @@ In a fight, I drinks healing potions: as many as it takes to fill your HP, all i
 
 ### Potion cooldown in Old God fights
 
-In an Old God fight, after you drink a healing or mana potion, or use one to rescue a Downed ally, you cannot drink another for {{balance:bossPotionCooldownRounds}} round; trying spends your action, and Rescue is not offered until the cooldown ends. Ordinary fights and floor bosses have no potion cooldown, and herbs have none anywhere.
+In an Old God fight, wait {{balance:bossPotionCooldownRounds}} round after drinking a healing or mana potion or using one to rescue a Downed ally. The menu shows your own wait. If you press I during the cooldown, you can choose another action for the same turn. A follower still has the original time limit. Rescue returns when the wait ends. The cooldown ends with the fight. Ordinary fights and floor bosses have no potion cooldown. Herbs have none anywhere.
 
 ### Difficulty and potions
 

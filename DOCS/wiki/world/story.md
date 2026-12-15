@@ -45,7 +45,7 @@ The Awakening measures what your character comes to understand. It rises through
 
 ## Endings: how to get each ending
 
-Your choices with the Old Gods, your alignment, the seals and your Awakening decide which ending you reach. The requirements of each ending, the True Ending's among them, are in the spoiler below. After an ending you decide between [ascending as an immortal](/wiki/en/gods/player-gods/) and starting [New Game Plus](/wiki/en/characters/new-game-plus/).
+Your choices with the Old Gods, your alignment, the seals and your Awakening decide which ending you reach. The requirements of each ending, the True Ending's among them, are in the spoiler below. Most endings offer a choice between [ascending as an immortal](/wiki/en/gods/player-gods/) and starting [New Game Plus](/wiki/en/characters/new-game-plus/). The ending spoilers below explain the exception.
 
 :::spoiler Spoiler: seal floors and the Old Gods
 One seal is in the Temple. The others lie on dungeon floors 15, 30, 45, 60, 80 and 99.

@@ -30,7 +30,7 @@ An immortal is a player who finished the main story and chose to ascend instead 
 
 ## How to become an immortal
 
-Immortality is offered only once, at the end of the main story. After the final encounter, the ending and the credits, the game offers two choices in turn:
+Immortality is offered only once, at the end of the main story. For most endings, the credits lead to two choices in turn. The spoiler below describes the exception.
 
 1. **Ascend to godhood.** Answer Y to "Ascend to godhood?".
 2. **Begin the Eternal Cycle.** This is [New Game Plus](/wiki/en/characters/new-game-plus/): a new character on the next cycle.

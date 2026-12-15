@@ -50,7 +50,7 @@ Your experience from a fight is cut when the highest level living ally who is no
 
 ### Experience split
 
-By default, you split combat experience evenly with living allies below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
+By default, combat experience is split evenly between you and every living ally below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
 
 For a custom split, open T on the floor overview, then X. Slot 0 is yours. Percentages stay with slots 1 to 4 when allies change. For example, you give slot 1 to a hired ally at 25 percent and leave slot 2 at 0. If you recruit an active story companion and enter the dungeon again, the companion joins first and gets 25 percent. The hireling moves to slot 2 and gets 0. An ally told to wait skips the fight, so the allies behind it move up until it rejoins.
 
@@ -135,7 +135,7 @@ An ally under Death's Embrace that a monster's hit brings to 0 HP rises at once 
 
 ### Downed allies
 
-A story companion, an NPC ally, your spouse or lover, or a fighting beast at 0 HP in a fight is Downed: it stays in the party at 0 HP, takes no turn, and no monster attack, heal or spell reaches it. The allies box of the combat screen shows a Downed ally as DOWN in place of its HP. A royal mercenary, a player echo and a grouped player are never Downed; they fall as below.
+A story companion, an NPC ally, your spouse or lover, or a fighting beast at 0 HP in a fight is Downed: it stays in the party at 0 HP, takes no turn, and no monster attack, heal or spell reaches it. The allies box of the combat screen shows a Downed ally as DOWN in place of its HP. Royal mercenaries and player echoes skip the Downed state, as described below. Grouped players have their own [death and resurrection rules](/wiki/en/combat/death/).
 
 - **Rescue (U):** on your turn, while an ally is Downed and you hold a healing potion, U spends your turn and one from your belt to lift it with the heal it gives an ally (at least 20 percent of its maximum HP). Each ally can be rescued once per fight: if the same ally goes down again in that fight, U cannot lift it, and pressing U with only such allies Downed tells you so and spends nothing. With two or more you can still lift, you choose which. The Old God rule on drinks applies (see [consumables](/wiki/en/items/consumables/#potion-cooldown-in-old-god-fights)). Only the leader of the fight can rescue; a group follower cannot.
 - **The finish:** a Beast, Insectoid, Shadow or Undead monster, or any boss, spends its action to announce that it closes on the earliest Downed ally, and on its first action of a later round spends it again to finish that ally. Other monsters, champions and elites of other families never finish anyone. A taunt on the monster or a hold that costs it its turn loses the finish, and a rescue ends it; the monster may announce again later.

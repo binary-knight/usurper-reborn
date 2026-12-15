@@ -31,7 +31,7 @@ When your HP reaches 0 in a monster fight, the game first tries to save you, in 
 3. Divine Favor, for members of the Faith (see below). It ends the fight with you alive.
 4. Mortis's Miracle: see [Mortis and death protection](/wiki/en/gods/miracles/#mortis-and-death-protection). It ends the fight with you alive.
 
-If none of these saves you, you die. In an arrest fight or an exhibition fight (the Gauntlet, pit fights) you are left at 1 HP instead and nothing is spent.
+If none of these saves you, you die. An arrest or exhibition loss leaves you at 1 HP without using a resurrection. This includes pit fights and nonlethal waves of the [Gauntlet](/wiki/en/world/anchor-road/). Each Gauntlet wave has a {{balance:GauntletDeathChancePercent}} percent chance to be a fight to the death. Even a nonlethal loss costs experience and Fame.
 
 ## Last Stand: why you survived at 1 HP
 
