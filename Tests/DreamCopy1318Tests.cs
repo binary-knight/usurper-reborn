@@ -27,7 +27,8 @@ public class DreamCopy1318Tests
         foreach (var dream in DreamSystem.GetBuiltInDreams())
         {
             for (int i = 0; i < dream.Content.Length; i++)
-                Check($"dream.{dream.Id}.content.{i}", dream.Content[i]);
+                if (!string.IsNullOrWhiteSpace(dream.Content[i])) // Paragraph breaks have no keys.
+                    Check($"dream.{dream.Id}.content.{i}", dream.Content[i]);
             if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
                 Check($"dream.{dream.Id}.hint", dream.PhilosophicalHint);
         }

@@ -2447,26 +2447,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
             await terminal.PressAnyKey();
         }
         else
@@ -2552,26 +2533,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         // v1.1.15: a night's sleep eases the mind (no daily flag beyond the sleep itself).
@@ -3360,6 +3322,9 @@ public class InnLocation : BaseLocation
         if (sitWithMira)
             terminal.WriteLine($"  {(sr ? "S." : "[S]")} {Loc.Get("inn.tales_mira_sit")}", "cyan");
 
+        if (companion.Id == CompanionId.Vex)
+            terminal.WriteLine($"  {(sr ? "S." : "[S]")} {Loc.Get("inn.memory_vex_sit")}", "cyan");
+
         bool shareDream = sitWithMira && DreamSystem.Instance?.ExperiencedDreams.Contains("dream_with_mira") == true;
         if (shareDream)
             terminal.WriteLine($"  {(sr ? "D." : "[D]")} {Loc.Get("inn.tales_mira_dream")}", "cyan");
@@ -3430,11 +3395,18 @@ public class InnLocation : BaseLocation
 
         switch (choice.ToUpper())
         {
+            case "S" when companion.Id == CompanionId.Vex:
+                await VexAtTheWindow();
+                break;
             case "D" when shareDream:
+                terminal.WriteLine("");
+                UIHelper.WriteRow(terminal, Loc.Get("inn.tales_mira_bandage"), "cyan");
+                UIHelper.WriteRow(terminal, Loc.Get("inn.memory_mira_question"), "white");
+                await terminal.PressAnyKey();
+                break;
             case "S" when sitWithMira:
                 terminal.WriteLine("");
-                UIHelper.WriteRow(terminal, choice.Equals("D", StringComparison.OrdinalIgnoreCase)
-                    ? Loc.Get("inn.tales_mira_bandage") : MiraAtTheTable(companion), "cyan");
+                UIHelper.WriteRow(terminal, MiraAtTheTable(companion), "cyan");
                 await terminal.PressAnyKey();
                 break;
             case "Q":
@@ -3457,6 +3429,28 @@ public class InnLocation : BaseLocation
                 await ManageCompanionAbilities(companion);
                 break;
         }
+    }
+
+    private async Task VexAtTheWindow()
+    {
+        bool remembers = DreamSystem.Instance?.ExperiencedDreams.Contains("dream_with_vex") == true;
+        terminal.WriteLine("");
+        UIHelper.WriteRow(terminal, Loc.Get("inn.memory_vex_roof"), "cyan");
+        void Option(string key, string label) =>
+            UIHelper.WriteRow(terminal, $"  {(IsScreenReader ? key + "." : $"[{key}]")} {Loc.Get(label)}", "white");
+        Option("1", "inn.memory_vex_yes");
+        if (remembers) Option("2", "inn.memory_vex_edge");
+        Option("0", "inn.memory_vex_no");
+        string? reply = (await terminal.GetInput(Loc.Get("ui.choice")))?.Trim() switch
+        {
+            "1" => "inn.memory_vex_seat",
+            "2" when remembers => "inn.memory_vex_already",
+            "0" => "inn.memory_vex_ladder",
+            _ => null
+        };
+        if (reply == null) return;
+        UIHelper.WriteRow(terminal, Loc.Get(reply), "cyan");
+        await terminal.PressAnyKey();
     }
 
     private static string MiraAtTheTable(Companion mira)

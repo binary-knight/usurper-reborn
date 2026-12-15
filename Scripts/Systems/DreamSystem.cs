@@ -153,8 +153,7 @@ namespace UsurperRemake.Systems
                     "He looks exhausted. Like he's been fighting for centuries.",
                     "'I can't even remember why I started,' he says.",
                     "He looks up. His eyes are yours. 'You're coming. I know you are.'"
-                },
-                PhilosophicalHint = "He looked tired. Really tired."
+                }
             },
 
             new NarrativeDreamData
@@ -622,8 +621,7 @@ namespace UsurperRemake.Systems
                     "'Force of habit,' she says, not looking up.",
                     "She pauses. 'Can I ask you something? If you could save everyone -- every single person -- but it cost you everything you are... would you?'",
                     "She doesn't wait for an answer. She already knows what she'd choose."
-                },
-                PhilosophicalHint = "She already made her choice. Long before she asked you."
+                }
             },
 
             new NarrativeDreamData
@@ -638,8 +636,7 @@ namespace UsurperRemake.Systems
                     "He's not joking for once. Not performing. Just watching the sky change color.",
                     "'You know I'm dying, right?' he says. 'I mean, everyone is. I just know roughly when.'",
                     "He turns to you. 'Don't be sad about it. I got more than I deserved. Way more.'"
-                },
-                PhilosophicalHint = "Behind every joke, he was saying goodbye."
+                }
             },
 
             // ====== STORY MILESTONE DREAMS ======
@@ -683,11 +680,10 @@ namespace UsurperRemake.Systems
                 Content = new[] {
                     "A warm light reaches for you in the dream. Not sunlight. Something older.",
                     "It knows your name. All of your names. Every one you've ever had.",
-                    "'You chose well,' it says. Not praising. Just acknowledging.",
+                    "'You chose well,' it says.",
                     "For a moment you feel connected to something vast and kind. Then you wake up."
                 },
-                AwakeningGain = 1,
-                PhilosophicalHint = "The light remembered you. Even when you forgot yourself."
+                AwakeningGain = 1
             },
 
             new NarrativeDreamData
@@ -1024,6 +1020,19 @@ namespace UsurperRemake.Systems
             _lastDreamId = dream.Id;
             _restsSinceLastDream = 0;
 
+            // Change only this telling. The catalog is shared between players.
+            var story = StoryProgressionSystem.Instance;
+            if (dream.Id == "dream_maelketh_before" &&
+                (story?.OldGodStates.GetValueOrDefault(OldGodType.Maelketh)?.HasBeenEncountered == true ||
+                 story?.IsGodResolved(OldGodType.Maelketh) == true))
+                return dream.WithScene([.. dream.LocContentLines().SkipLast(1), Loc.Get("dream.memory_maelketh")]);
+            if (dream.Id == "dream_old_road" && story?.HasStoryFlag("mural_traced_wheel") == true)
+                return dream.WithScene([.. dream.LocContentLines().SkipLast(1), Loc.Get("dream.memory_wheel")], hideHint: true);
+            if (dream.Id == "dream_with_mira" && story?.HasStoryFlag("cav_fish_bite") == true)
+            {
+                var lines = dream.LocContentLines();
+                return dream.WithScene([.. lines.Take(1), Loc.Get("dream.memory_bite"), .. lines.Skip(1)]);
+            }
             return dream;
         }
 
@@ -1421,6 +1430,14 @@ namespace UsurperRemake.Systems
         public string LocTitle() => _resolvedTitle ?? LocScalarDream("title", Title);
         public string[] LocContentLines() => _resolvedContent ?? LocArrDream("content", Content);
         public string LocHintText() => _resolvedHint ?? (string.IsNullOrEmpty(PhilosophicalHint) ? PhilosophicalHint : LocScalarDream("hint", PhilosophicalHint));
+
+        internal NarrativeDreamData WithScene(string[] lines, bool hideHint = false)
+        {
+            var clone = (NarrativeDreamData)MemberwiseClone();
+            clone._resolvedContent = lines;
+            if (hideHint) clone.PhilosophicalHint = "";
+            return clone;
+        }
 
         /// <summary>
         /// Build a clone with the {VICTIM} token replaced inside the localized title/content/hint

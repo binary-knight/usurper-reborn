@@ -783,26 +783,7 @@ public class HomeLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         await terminal.WaitForKey();
@@ -924,26 +905,7 @@ public class HomeLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         // v1.1.15: a night's sleep at home eases the mind; the night then runs the daily reset.

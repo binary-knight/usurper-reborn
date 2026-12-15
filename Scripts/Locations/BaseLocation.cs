@@ -1147,6 +1147,27 @@ public abstract class BaseLocation
         }
     }
 
+    // Dungeon camps and both kinds of rest at home and at the Inn share the same telling.
+    protected async Task ShowRestDream(NarrativeDreamData dream)
+    {
+        UIHelper.WriteRow(terminal, $"=== {dream.LocTitle()} ===", "bright_magenta");
+        terminal.WriteLine("");
+        foreach (var line in dream.LocContentLines())
+        {
+            UIHelper.WriteRow(terminal, $"  {line}", "magenta");
+            await Pacing.Wait(1200);
+        }
+
+        string hint = dream.LocHintText();
+        if (!string.IsNullOrEmpty(hint))
+        {
+            terminal.WriteLine("");
+            UIHelper.WriteRow(terminal, $"  ({hint})", "dark_cyan");
+        }
+        terminal.WriteLine("");
+        DreamSystem.Instance.ExperienceDream(dream.Id);
+    }
+
     /// <summary>
     /// Display a contextual random Stranger (Noctura) encounter with response tracking
     /// </summary>
@@ -1169,7 +1190,7 @@ public abstract class BaseLocation
         foreach (var line in dialogueLines)
         {
             terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"  {line}");
+            UIHelper.WriteRow(terminal, $"  {line}");
             await Pacing.Wait(800);
         }
         terminal.WriteLine("");
@@ -1255,7 +1276,7 @@ public abstract class BaseLocation
             {
                 terminal.WriteLine("");
                 terminal.SetColor("magenta");
-                terminal.WriteLine($"  {selectedOption.response}");
+                UIHelper.WriteRow(terminal, $"  {selectedOption.response}");
                 terminal.WriteLine("");
             }
         }
@@ -1292,7 +1313,7 @@ public abstract class BaseLocation
         for (int i = 0; i < encounter.IntroNarration.Length; i++)
         {
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {SLoc($"intro.{i + 1}", encounter.IntroNarration[i])}");
+            UIHelper.WriteRow(terminal, $"  {SLoc($"intro.{i + 1}", encounter.IntroNarration[i])}");
             await Pacing.Wait(1200);
         }
         terminal.WriteLine("");
@@ -1323,7 +1344,7 @@ public abstract class BaseLocation
                 continue;
             }
             terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"  {SLoc($"dialogue.{i + 1}", line)}");
+            UIHelper.WriteRow(terminal, $"  {SLoc($"dialogue.{i + 1}", line)}");
             await Pacing.Wait(1000);
         }
         terminal.WriteLine("");
@@ -1366,7 +1387,7 @@ public abstract class BaseLocation
                 for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
                 {
                     terminal.SetColor("magenta");
-                    terminal.WriteLine($"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
+                    UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
                     await Pacing.Wait(1000);
                 }
                 terminal.WriteLine("");
@@ -1381,7 +1402,7 @@ public abstract class BaseLocation
             for (int i = 0; i < encounter.ClosingNarration.Length; i++)
             {
                 terminal.SetColor("gray");
-                terminal.WriteLine($"  {SLoc($"closing.{i + 1}", encounter.ClosingNarration[i])}");
+                UIHelper.WriteRow(terminal, $"  {SLoc($"closing.{i + 1}", encounter.ClosingNarration[i])}");
                 await Pacing.Wait(1200);
             }
             terminal.WriteLine("");
