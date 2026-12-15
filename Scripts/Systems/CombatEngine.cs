@@ -28640,9 +28640,10 @@ public partial class CombatEngine
         {
             // 1.2.0: Amara's boon on a heal the attacker casts (no monsters, so Solarius's never fires)
             abilityResult.Healing = (int)Math.Min(GodBoonSystem.CastHeal(attacker, abilityResult.Healing, null), int.MaxValue);
-            attacker.HP = Math.Min(attacker.MaxHP, attacker.HP + abilityResult.Healing);
-            terminal.SetColor("bright_green");
-            terminal.WriteLine(Loc.Get("combat.you_recover_hp", abilityResult.Healing));
+            long before = attacker.HP;
+            attacker.HP = Math.Min(attacker.MaxHP, before + abilityResult.Healing);
+            if (attacker.HP > before)
+                terminal.WriteLine(Loc.Get("combat.you_recover_hp", attacker.HP - before), "bright_green");
         }
 
         // Apply temp attack/defense bonuses to attacker
@@ -28796,8 +28797,10 @@ public partial class CombatEngine
                 {
                     // 1.2.0: the gods' cast-heal boons (none for an NPC)
                     abilityResult.Healing = (int)Math.Min(GodBoonSystem.CastHeal(computer, abilityResult.Healing, null), int.MaxValue);
-                    computer.HP = Math.Min(computer.MaxHP, computer.HP + abilityResult.Healing);
-                    terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", computer.DisplayName, abilityResult.Healing), "green");
+                    long before = computer.HP;
+                    computer.HP = Math.Min(computer.MaxHP, before + abilityResult.Healing);
+                    if (computer.HP > before)
+                        terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", computer.DisplayName, computer.HP - before), "green");
                 }
                 if (abilityResult.AttackBonus > 0)
                 {

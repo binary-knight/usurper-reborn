@@ -56,6 +56,8 @@ Each level gives 3 training points, plus a class bonus, plus 1 for every 40 poin
 
 Every ability and spell has its own proficiency, in nine tiers. The effect multiplier multiplies the damage and healing of that ability or spell. The roll modifier and the fumble chance belong to the [spell check](/wiki/en/characters/spells/#why-a-spell-fails).
 
+When you train a spell that always passes this check, the Level Master shows the current and next effect multipliers and explains that the cast is guaranteed once you meet its requirements. You still need enough mana, the required equipment and a ready spell.
+
 {{table:proficiency}}
 
 Your basic attack, your class abilities and your spells start at Average. Raising one skill from Average to Legendary costs 165 training points in all.
