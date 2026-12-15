@@ -234,6 +234,42 @@ public sealed class StoryTrackers1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("hu")]
+    [InlineData("it")]
+    [InlineData("zh")]
+    public async Task SealLanguage_ChangingLanguageKeepsTheSealsAndTranslatesTheirNamesAndLore(string language)
+    {
+        var seals = SevenSealsSystem.Instance;
+        var war = seals.GetSeal(SealType.FirstWar)!;
+        var story = StoryProgressionSystem.Instance;
+        story.CollectedSeals.Add(SealType.Creation);
+        Assert.Equal(Loc.GetIn("en", "seals.first_war.name"), war.Name);
+        GameConfig.Language = language;
+        Assert.Same(war, seals.GetSeal(SealType.FirstWar));
+        var progress = await Render(new MainStreetLocation(), "ShowStoryProgress");
+        var journal = await Render(new DungeonLocation(), "ShowStoryJournal");
+        var keys = new[] { "creation", "first_war", "corruption", "imprisonment", "prophecy", "regret", "truth" };
+        var all = seals.GetAllSeals().ToArray();
+        Assert.Equal(keys.Length, all.Length);
+        for (int i = 0; i < keys.Length; ++i)
+        {
+            string local(string field) => Loc.GetIn(language, $"seals.{keys[i]}.{field}");
+            Assert.Equal(local("name"), all[i].Name);
+            Assert.Contains(local("name"), progress);
+            Assert.Contains(local("name"), journal);
+            Assert.Equal(local("title"), all[i].Title);
+            Assert.Equal(local("location"), all[i].Location);
+            Assert.Equal(local("hint"), all[i].LocationHint);
+            Assert.Equal(local("lore.0"), all[i].LoreText[0]);
+        }
+        Assert.Equal(SealType.Creation, Assert.Single(story.CollectedSeals));
+        GameConfig.Language = "en";
+        Assert.Equal(Loc.GetIn("en", "seals.first_war.name"), war.Name);
+    }
+
+    [Theory]
     [InlineData("en")]
     [InlineData("hu")]
     public async Task ProgressAndJournalUseTheDiscoveredSealNames(string lang)
