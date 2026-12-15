@@ -92,7 +92,7 @@ NPCs in your party keep the gear you give them. The world does not re-gear or se
 
 ## Hiring NPCs
 
-At Team Corner, N hires an NPC who is not on a team onto your own team. You need a team first, and it holds at most 5 members counting you (see [teams](/wiki/en/online/teams/)). Hiring works in single-player and online.
+At Team Corner, N hires an NPC who is not on a team onto your own team. You need a team first, and it holds at most 10 members counting you (see [teams](/wiki/en/online/teams/)). Hiring works in single-player and online.
 
 ### Hire price
 
