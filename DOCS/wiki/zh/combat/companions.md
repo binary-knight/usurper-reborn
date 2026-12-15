@@ -1,8 +1,9 @@
 ---
 title: 同伴与野兽
 path: /wiki/zh/combat/companions/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Systems/CompanionSystem.cs, Scripts/Data/BeastData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/TempleLocation.cs, Scripts/Locations/PrisonLocation.cs, Scripts/Locations/MusicShopLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/MainStreetLocation.cs, Scripts/Locations/WildernessLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/Items.cs, Scripts/Core/Character.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/GameConfig.cs
+history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -101,7 +102,7 @@ history: 1.2.3 | 野兽种类名称已翻译为全部五种语言；野兽名称
 
 在任务之前，每名同伴都有两个剧情场景，按顺序出现在任意等于或低于某个下限的楼层：阿尔德里克 10 然后 30，莱瑞丝 15 然后 45，米拉 20 然后 32，梅洛迪亚 20 然后 38，维克斯 25 然后 45。每个新房间对每名出战同伴各有 12% 几率，每次地牢之行每名同伴最多一个场景，且旧神楼层没有。播放了剧情场景的房间不会播放任务场景。同伴的任务完成后，剧情场景停止。
 
-接受个人任务后，输入 `/journal` 即可查看任务目标。要回顾最近在剧情场景中做出的选择，请在旅店按 P，选中同伴，再按 H。旧存档中未记录具体选择的事件只显示场景标题。
+接受个人任务后，输入 `/journal` 即可查看任务目标。在旅店按 P，选中同伴，再按 H，即可查看最近的 10 条记录和当前忠诚度。每名同伴最多保存 100 条记录。旧存档中只记录了场景标题的事件仍只显示标题。旧存档没有保存的事件无法恢复。
 
 ## 当同伴死亡时
 

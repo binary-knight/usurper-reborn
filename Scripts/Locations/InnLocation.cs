@@ -247,7 +247,7 @@ public class InnLocation : BaseLocation
         if (await terminal.AskYesNoAsync(Loc.Get("ui.your_choice")))
         {
             bool success = await CompanionSystem.Instance.RecruitCompanion(CompanionId.Aldric, currentPlayer, terminal);
-            if (success)
+            if (success && aldric.IsActive)
             {
                 terminal.SetColor("bright_green");
                 terminal.WriteLine("");
@@ -2929,7 +2929,8 @@ public class InnLocation : BaseLocation
                     terminal.SetColor("bright_green");
                     terminal.WriteLine("");
                     terminal.WriteLine(Loc.Get("inn.companion_joined", companion.Name));
-                    terminal.WriteLine(Loc.Get("inn.companion_fight_by_side"));
+                    if (companion.IsActive)
+                        terminal.WriteLine(Loc.Get("inn.companion_fight_by_side"));
                     terminal.WriteLine("");
                     terminal.SetColor("yellow");
                     terminal.WriteLine(Loc.Get("inn.companion_die_warning"));
@@ -3537,7 +3538,10 @@ public class InnLocation : BaseLocation
             UIHelper.WriteWrapped(terminal, companion.LocQuestDescription);   // v1.2.5: fits 79 columns
             terminal.WriteLine("");
             terminal.SetColor("yellow");
-            terminal.WriteLine(Loc.Get("inn.seek_clues"));
+            if (!string.IsNullOrEmpty(companion.LocQuestHint))
+                UIHelper.WriteWrapped(terminal, Loc.Get("companion.quest_unlocked_location", companion.LocQuestHint));
+            else
+                terminal.WriteLine(Loc.Get("inn.seek_clues"));
         }
 
         await terminal.PressAnyKey();
@@ -5700,7 +5704,7 @@ public class InnLocation : BaseLocation
         if (hiredGuards.Count > 0)
         {
             terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("inn.rent_guards_position", hiredGuards.Count));
+            terminal.WriteLine(GuardPosition(hiredGuards.Count));
         }
         terminal.SetColor("gray");
         terminal.WriteLine(Loc.Get("inn.rent_deep_sleep"));
@@ -5708,6 +5712,10 @@ public class InnLocation : BaseLocation
 
         throw new LocationExitException(GameLocation.NoWhere);
     }
+
+    internal static string GuardPosition(int count) => count == 1
+        ? Loc.Get("inn.rent_guard_position")
+        : Loc.Get("inn.rent_guards_position", count);
 
     private static int GetGuardCost(int baseCost, float levelMultiplier, int guardsAlreadyHired)
     {

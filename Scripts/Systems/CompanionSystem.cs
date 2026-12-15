@@ -267,7 +267,7 @@ namespace UsurperRemake.Systems
 
                 PersonalQuestName = "One More Sunrise",
                 PersonalQuestDescription = "Help Vex accomplish everything on his 'before I die' list.",
-                PersonalQuestLocationHint = "Any dungeon floor (after 10+ days together)",
+                PersonalQuestLocationHint = "After the second story scene, 10 real days together, or floor 70+",
 
                 RomanceAvailable = false,
                 CanDiePermanently = true,
@@ -501,6 +501,7 @@ namespace UsurperRemake.Systems
             else
             {
                 terminal.WriteLine(Loc.Get("companion.waits_tavern", companion.Name), "cyan");
+                UIHelper.WriteRow(terminal, Loc.Get("companion.reserve_switch"), "yellow");
             }
 
             OnCompanionRecruited?.Invoke(id);

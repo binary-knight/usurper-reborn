@@ -1034,7 +1034,11 @@ public class MusicShopLocation : BaseLocation
         if (state == MelodiaState.Adventuring)
         {
             terminal.SetColor("gray");
-            terminal.WriteLine($"\n{Loc.Get("music_shop.already_traveling")}");
+            terminal.WriteLine("");
+            if (CompanionSystem.Instance.IsCompanionActive(CompanionId.Melodia))
+                terminal.WriteLine(Loc.Get("music_shop.already_traveling"));
+            else
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("companion.reserve_switch"));
             terminal.SetColor("cyan");
             terminal.WriteLine(Loc.Get("music_shop.cadence_handled"));
             await terminal.PressAnyKey();
@@ -1131,7 +1135,7 @@ public class MusicShopLocation : BaseLocation
         if (await terminal.AskYesNoAsync(Loc.Get("ui.your_choice")))
         {
             bool success = await CompanionSystem.Instance.RecruitCompanion(CompanionId.Melodia, currentPlayer, terminal);
-            if (success)
+            if (success && CompanionSystem.Instance.IsCompanionActive(CompanionId.Melodia))
             {
                 terminal.SetColor("bright_green");
                 terminal.WriteLine($"\n{Loc.Get("music_shop.recruit_success1")}");
@@ -1140,7 +1144,7 @@ public class MusicShopLocation : BaseLocation
                 terminal.SetColor("gray");
                 terminal.WriteLine(Loc.Get("music_shop.recruit_success3"));
             }
-            else
+            else if (!success)
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine($"\n{Loc.Get("music_shop.party_full")}");

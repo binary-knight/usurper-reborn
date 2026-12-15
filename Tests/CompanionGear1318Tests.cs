@@ -188,6 +188,9 @@ public class CompanionGear1318Tests : IDisposable
     [Theory]
     [InlineData(CompanionId.Aldric, CharacterClass.Warrior)]
     [InlineData(CompanionId.Lyris, CharacterClass.Ranger)]
+    [InlineData(CompanionId.Vex, CharacterClass.Assassin)]
+    [InlineData(CompanionId.Mira, CharacterClass.Cleric)]
+    [InlineData(CompanionId.Melodia, CharacterClass.Bard)]
     public async Task RecruitmentPreview_ShowsTheClassAbilitiesAtTheStartingLevel(CompanionId id, CharacterClass role)
     {
         var c = companions.GetCompanion(id)!;

@@ -16,7 +16,7 @@ using static UsurperReborn.Tests.PartySurvival133Harness;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public class Narrative1318Tests : IDisposable
+public partial class Narrative1318Tests : IDisposable
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private readonly string oldLanguage = GameConfig.Language;
@@ -90,7 +90,7 @@ public class Narrative1318Tests : IDisposable
             offer.Should().Contain(invite).And.NotContain(c.LocQuestDescription);
             c.PersonalQuestStarted.Should().BeTrue();
             string status = Flat(await Visit(_ => new InnLocation(), "HandlePersonalQuestInteraction", new[] { "" }, c));
-            status.Should().Contain(c.LocQuestDescription).And.NotContain(invite).And.NotContain($"\"{c.LocQuestDescription}\"");
+            status.Should().Contain(c.LocQuestHint).And.Contain(c.LocQuestDescription).And.NotContain(invite).And.NotContain($"\"{c.LocQuestDescription}\"");
             var journal = JournalSystem.BuildInProgressLines(player);
             Flat(string.Join(" ", journal.Select(row => row.Text))).Should().Contain(c.LocQuestDescription).And.NotContain(invite);
             foreach (var row in journal.Where(row => row.Color == "gray"))
