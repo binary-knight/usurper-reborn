@@ -49,6 +49,8 @@ Select a slot to see only the items that fit it. Use `<` or `>` to turn pages an
 - F, Face: masks. While following a dungeon leader, press `*` to see your mask and `U` to choose an item to remove.
 - C, Cloak: cloaks.
 
+Your follower inventory uses the numbers on the list you opened. If a drop moves an item, you still equip the one you chose. If it has left the pack, choose again. Make room before removing gear. A swap can use the space freed by the item you equip, but a two-handed weapon may send two items back to your pack.
+
 **Accessories**
 
 - N, Neck: an amulet or necklace.

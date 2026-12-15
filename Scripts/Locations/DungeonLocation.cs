@@ -19869,20 +19869,23 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("white");
             term.WriteLine($"  {Loc.Get("dungeon.follower_backpack")}");
-            if (player.Inventory.Count == 0)
+            // Keep the item that was shown at each number. A group drop can
+            // change this pack while the player is deciding.
+            var pack = player.Inventory.ToArray();
+            if (pack.Length == 0)
             {
                 term.SetColor("gray");
                 term.WriteLine($"  {Loc.Get("inventory.backpack_empty")}");
             }
             else
             {
-                for (int i = 0; i < player.Inventory.Count; i++)
+                for (int i = 0; i < pack.Length; i++)
                 {
                     term.SetColor("gray");
                     string number = $"    {i + 1}. ";
                     term.Write(number);
                     term.SetColor("cyan");
-                    term.WriteLine(FitRow(ItemNames.Display(player.Inventory[i]), number.Length));
+                    term.WriteLine(FitRow(ItemNames.Display(pack[i]), number.Length));
                 }
             }
 
@@ -19891,7 +19894,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  {Loc.Get("dungeon.follower_inv_totals", $"{player.Gold:N0}", player.Healing, player.ManaPotions)}");
 
             // Show equip/unequip options
-            bool hasBackpackItems = player.Inventory.Count > 0;
+            bool hasBackpackItems = pack.Length > 0;
             bool hasEquippedItems = equippedList.Count > 0;
 
             if (hasBackpackItems || hasEquippedItems)
@@ -19919,9 +19922,14 @@ public class DungeonLocation : BaseLocation
                 break;
 
             // Equip from backpack by number
-            if (int.TryParse(trimChoice, out int itemNum) && itemNum >= 1 && itemNum <= player.Inventory.Count)
+            if (int.TryParse(trimChoice, out int itemNum) && itemNum >= 1 && itemNum <= pack.Length)
             {
-                var item = player.Inventory[itemNum - 1];
+                var item = pack[itemNum - 1];
+                if (!player.Inventory.Contains(item))
+                {
+                    term.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                    continue;
+                }
                 if (!item.CanUse(player))
                 {
                     term.SetColor("red");
@@ -19930,32 +19938,22 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
-                // Look up as Equipment in the database
-                var knownEquip = EquipmentDatabase.GetByName(item.Name);
-                if (knownEquip != null)
+                // Two drops can have the same name and different powers. Build
+                // from this item, just like the regular backpack menu.
+                var gear = InventorySystem.PreviewEquipment(item);
+                if (gear.Slot == EquipmentSlot.None)
                 {
-                    // Use Character.EquipItem which handles slot detection, unequip old, etc.
-                    if (player.EquipItem(knownEquip, out string equipMsg))
-                    {
-                        player.Inventory.RemoveAt(itemNum - 1);
-                        term.SetColor("bright_green");
-                        UsurperRemake.UI.UIHelper.WriteRow(term, Loc.Get("dungeon.equipped_item_self", ItemNames.Display(knownEquip)));
-                        if (!string.IsNullOrEmpty(equipMsg))
-                        {
-                            term.SetColor("gray");
-                            UsurperRemake.UI.UIHelper.WriteRow(term, $"  {equipMsg}");
-                        }
-                    }
-                    else
-                    {
-                        term.SetColor("red");
-                        UsurperRemake.UI.UIHelper.WriteRow(term, $"  {Loc.Get("inventory.cannot_equip", equipMsg)}");
-                    }
+                    UIHelper.WriteRow(term, $"  {Loc.Get("dungeon.follower_cannot_be_equipped", ItemNames.Display(item))}", "red");
+                }
+                else if (InventorySystem.TryEquipFromPack(player, item, gear, null, out string equipMsg))
+                {
+                    UIHelper.WriteRow(term, Loc.Get("dungeon.equipped_item_self", ItemNames.Display(gear)), "bright_green");
+                    if (!string.IsNullOrEmpty(equipMsg))
+                        UIHelper.WriteRow(term, $"  {equipMsg}", "gray");
                 }
                 else
                 {
-                    term.SetColor("red");
-                    UsurperRemake.UI.UIHelper.WriteRow(term, $"  {Loc.Get("dungeon.follower_cannot_be_equipped", ItemNames.Display(item))}");
+                    UIHelper.WriteRow(term, $"  {Loc.Get("inventory.cannot_equip", equipMsg)}", "red");
                 }
                 await Pacing.Wait(1500);
                 continue;
@@ -19988,6 +19986,11 @@ public class DungeonLocation : BaseLocation
                     if (!ReferenceEquals(player.GetEquipment(uSlot), uEquip))
                     {
                         term.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                        continue;
+                    }
+                    if (player.IsInventoryFull)
+                    {
+                        UIHelper.WriteRow(term, Loc.Get("party_inv.player_inventory_full"), "red");
                         continue;
                     }
                     var unequipped = player.UnequipSlot(uSlot);

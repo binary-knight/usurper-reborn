@@ -13,6 +13,7 @@ namespace UsurperReborn.Tests;
 public class FollowerSlots1318Tests : IDisposable
 {
     private readonly string language = GameConfig.Language;
+    private readonly bool pacing = Pacing.Disabled;
     private readonly bool reader = GameConfig.ScreenReaderMode;
     private readonly Character follower = new()
     {
@@ -23,12 +24,14 @@ public class FollowerSlots1318Tests : IDisposable
     public FollowerSlots1318Tests()
     {
         GameConfig.Language = "en";
+        Pacing.Disabled = true;
         GameConfig.ScreenReaderMode = true;
     }
 
     public void Dispose()
     {
         GameConfig.Language = language;
+        Pacing.Disabled = pacing;
         GameConfig.ScreenReaderMode = reader;
     }
 
@@ -113,5 +116,101 @@ public class FollowerSlots1318Tests : IDisposable
         text.Should().Contain(Loc.Get("inventory.invalid_item"));
         follower.GetEquipment(EquipmentSlot.Face)!.Name.Should().Be("New Mask");
         follower.Inventory.Should().BeEmpty();
+    }
+
+    private void Fill(int space)
+    {
+        while (follower.Inventory.Count < GameConfig.MaxInventoryItems - space)
+            follower.Inventory.Add(new Item { Name = "Filler" });
+    }
+
+    [Fact]
+    public async Task FullPack_RejectsUnequipEvenWhenItFillsWhileChoosing()
+    {
+        int mask = Wear(EquipmentSlot.Face, "Follower Guard");
+        Fill(1);
+        var text = await Inventory(new[] { "U", "1", "" }, i =>
+        {
+            if (i == 1) follower.Inventory.Add(new Item { Name = "New Drop" });
+        });
+        text.Should().Contain(Loc.Get("party_inv.player_inventory_full"));
+        follower.EquippedItems[EquipmentSlot.Face].Should().Be(mask);
+        follower.Inventory.Should().HaveCount(GameConfig.MaxInventoryItems);
+        follower.Inventory.Last().Name.Should().Be("New Drop");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TwoHands_ThePackItemFreesOnePlaceForTheTwoDisplacedPieces(bool room)
+    {
+        var first = Wear(EquipmentSlot.MainHand, "Follower Blade");
+        var second = Wear(EquipmentSlot.OffHand, "Follower Shield");
+        var bow = new Item { Type = ObjType.Weapon, Name = "Follower Longbow", Family = "Bow", Attack = 19 };
+        follower.Inventory.Add(bow);
+        Fill(room ? 1 : 0);
+        var text = await Inventory(new[] { "1", "" });
+        follower.Inventory.Should().HaveCount(GameConfig.MaxInventoryItems);
+        if (room)
+        {
+            follower.GetEquipment(EquipmentSlot.MainHand)!.WeaponType.Should().Be(WeaponType.Bow);
+            follower.GetEquipment(EquipmentSlot.OffHand).Should().BeNull();
+            follower.Inventory.Should().NotContain(bow);
+            follower.Inventory.Should().ContainSingle(item => item.Name == "Follower Blade");
+            follower.Inventory.Should().ContainSingle(item => item.Name == "Follower Shield");
+        }
+        else
+        {
+            text.Should().Contain(Loc.Get("equip.swap_space", 2, 1));
+            follower.EquippedItems[EquipmentSlot.MainHand].Should().Be(first);
+            follower.EquippedItems[EquipmentSlot.OffHand].Should().Be(second);
+            follower.Inventory[0].Should().BeSameAs(bow);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ListedItem_TheNumberFollowsTheActualObjectOrAsksAgain(bool removed)
+    {
+        var chosen = new Item { Name = "Follower Veil", Type = ObjType.Face, Armor = 17 };
+        var different = new Item { Name = "Follower Veil", Type = ObjType.Face, Armor = 2 };
+        follower.Inventory.Add(chosen);
+        var text = await Inventory(new[] { "1", "" }, i =>
+        {
+            if (i != 0) return;
+            if (removed) follower.Inventory.Remove(chosen);
+            follower.Inventory.Insert(0, different);
+        });
+        follower.Inventory.Should().ContainSingle().Which.Should().BeSameAs(different);
+        if (removed)
+        {
+            follower.GetEquipment(EquipmentSlot.Face).Should().BeNull();
+            text.Should().Contain(Loc.Get("inventory.invalid_item"));
+        }
+        else follower.GetEquipment(EquipmentSlot.Face)!.ArmorClass.Should().Be(17);
+    }
+
+    [Fact]
+    public async Task SameName_MaskRoundTripRetainsRolledStatsAndAnUnrelatedTwin()
+    {
+        int mask = Wear(EquipmentSlot.Face, "Follower Twin Veil");
+        var twin = new Item { Name = "Follower Twin Veil", Type = ObjType.Face, Armor = 6, IsCursed = false };
+        follower.Inventory.Add(twin);
+        Fill(0);
+        await Inventory(new[] { "1", "" });
+        var now = follower.GetEquipment(EquipmentSlot.Face)!;
+        now.Id.Should().NotBe(mask);
+        now.ArmorClass.Should().Be(6);
+        follower.Inventory.Should().HaveCount(GameConfig.MaxInventoryItems);
+        var former = follower.Inventory.Last();
+        former.Armor.Should().Be(18);
+        former.Type.Should().Be(ObjType.Face);
+        InventorySystem.PreviewEquipment(former).MagicResistance.Should().Be(4);
+        await Inventory(new[] { GameConfig.MaxInventoryItems.ToString(), "" });
+        now = follower.GetEquipment(EquipmentSlot.Face)!;
+        now.ArmorClass.Should().Be(18);
+        now.MagicResistance.Should().Be(4);
+        follower.Inventory.Last().Armor.Should().Be(6);
     }
 }
