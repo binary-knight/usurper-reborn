@@ -296,3 +296,46 @@ public sealed class AppliedReceipts1318Tests : IDisposable
         Assert.True(UIHelper.VisibleLength(Movement(-1000, 1000, lang)) <= 79);
     }
 }
+
+public partial class CA140Carries
+{
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Receipts1318_GodAlignmentPreservesBothSeparateAwards(bool returning)
+    {
+        FreshProcess();
+        var before = Pacing.Disabled;
+        try
+        {
+            Pacing.Disabled = true;
+            var hero = RecoveryLeader();
+            hero.Chivalry = 970;
+            hero.Darkness = 100;
+            var output = new MemoryStream();
+            var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 40)), output);
+            var system = new OldGodBossSystem();
+            var result = returning
+                ? await system.CompleteSaveQuest(hero, OldGodType.Veloura, term)
+                : await (Task<BossEncounterResult>)typeof(OldGodBossSystem).GetMethod("HandleBossSaved", INP)!
+                    .Invoke(system, new object[] { hero, UsurperRemake.Data.OldGodsData.GetGodBossData(OldGodType.Manwe), term, false })!;
+            Assert.Equal(BossOutcome.Saved, result.Outcome);
+            Assert.Equal(980, hero.Chivalry);
+            Assert.Equal(50, hero.Darkness);
+            if (!returning)
+            {
+                // Manwe has no return-to-town sequence.
+                var room = RecoveryRoom(hero);
+                await (Task)typeof(DungeonLocation).GetMethod("HandleGodEncounterResult", INP)!
+                    .Invoke(room, new object[] { result, hero, term })!;
+                Assert.Equal(995, hero.Chivalry);
+                Assert.Equal(0, hero.Darkness);
+            }
+            term.StreamWriterInternal!.Flush();
+            string text = UIHelper.StripAnsi(Encoding.UTF8.GetString(output.ToArray()));
+            Assert.Contains(Loc.Get("quest.reward_alignment", "+10", "-50").Trim(), text);
+            if (!returning) Assert.Contains(Loc.Get("quest.reward_alignment", "+15", "-50").Trim(), text);
+        }
+        finally { Pacing.Disabled = before; }
+    }
+}

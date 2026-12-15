@@ -455,7 +455,7 @@ public class StreetEncounterSystem
     private async Task ProcessBrawlEncounter(Character player, EncounterResult result, TerminalEmulator terminal)
     {
         terminal.ClearScreen();
-        UIHelper.WriteBoxHeader(terminal, Loc.Get("street_encounter.brawl.title"), "bright_yellow");
+        UIHelper.WriteBoxHeader(terminal, Loc.Get("street_encounter.brawl.title"), "bright_yellow", 77);
         terminal.WriteLine("");
 
         string[] brawlReasonKeys = {

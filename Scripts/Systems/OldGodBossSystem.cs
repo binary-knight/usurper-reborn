@@ -246,11 +246,11 @@ namespace UsurperRemake.Systems
             // Award experience and Chivalry — v0.57.12: paired movement
             long xpReward = boss.Level * 1000;
             player.Experience += xpReward;
-            AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: true, "old_god.save");
 
             terminal.SetColor("bright_green");
             terminal.WriteLine(Loc.Get("old_god.save_xp_reward", xpReward));
             terminal.WriteLine(Loc.Get("old_god.save_chivalry"));
+            AlignmentSystem.Instance.ChangeAndReport(player, 100, true, "old_god.save", terminal, "bright_green");
             terminal.WriteLine("");
 
             // Grant Ocean Philosophy fragment
@@ -1387,8 +1387,7 @@ namespace UsurperRemake.Systems
             terminal.WriteLine(Loc.Get("old_god.saved_xp", $"{xpReward:N0}"), "cyan");
 
             // Award chivalry — v0.57.12: paired movement
-            AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: true, "old_god.saved");
-            terminal.WriteLine(Loc.Get("old_god.saved_chivalry"), "bright_green");
+            AlignmentSystem.Instance.ChangeAndReport(player, 100, true, "old_god.saved", terminal, "bright_green");
 
             // Saved gods give their artifact as a gift (instead of looting from their corpse).
             // 1.3.2: Manwe has none of his own (his ArtifactDropped is unset), so a saved Manwe gives nothing
