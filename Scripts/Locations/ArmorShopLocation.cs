@@ -1235,14 +1235,12 @@ public class ArmorShopLocation : BaseLocation
                 switch (choice.ToUpper().Trim())
                 {
                     case "Y":
-                        // Purchase the armor (total includes tax)
-                        currentPlayer.Gold -= abItemTotal;
-                        currentPlayer.Statistics.RecordPurchase(abItemTotal);
-                        AchievementSystem.CheckAchievements(currentPlayer); // v0.61.3: immediate achievement check
-                        totalSpent += abItemTotal;
-
                         if (currentPlayer.EquipItem(armor, out string equipMsg))
                         {
+                            currentPlayer.Gold -= abItemTotal;
+                            currentPlayer.Statistics.RecordPurchase(abItemTotal);
+                            AchievementSystem.CheckAchievements(currentPlayer);
+                            totalSpent += abItemTotal;
                             purchased++;
                             CityControlSystem.Instance.ProcessSaleTax(itemPrice); // v1.1.1: after the equip check; a failed equip refunded the price but kept the tax
                             SmugglersCache.Spend(currentPlayer);   // 1.3.10 (P6)
@@ -1254,9 +1252,6 @@ public class ArmorShopLocation : BaseLocation
                         }
                         else
                         {
-                            // Refund gold if equip failed (level/stat requirement)
-                            currentPlayer.Gold += abItemTotal;
-                            totalSpent -= abItemTotal;
                             terminal.SetColor("red");
                             UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("armor_shop.autobuy_cant_equip", equipMsg));
                         }

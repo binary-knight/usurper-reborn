@@ -594,55 +594,44 @@ public class MusicShopLocation : BaseLocation
         terminal.WriteLine(Loc.Get("music_shop.gold_yn"));
         if (!await terminal.AskYesNoAsync(Loc.Get("ui.your_choice"))) return;
 
+        // A bound main hand can prevent even a Bard from wearing the purchase.
+        bool canEquipInstrument = CanEquipInstrument(currentPlayer.Class);
+        string message = "";
+        bool equipped = canEquipInstrument && currentPlayer.EquipItem(item, null, out message);
+        if (!equipped)
+        {
+            if (currentPlayer.IsInventoryFull)
+            {
+                terminal.SetColor("red");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("party_inv.player_inventory_full"));
+                await terminal.PressAnyKey();
+                return;
+            }
+            currentPlayer.Inventory.Add(currentPlayer.ConvertEquipmentToLegacyItem(item));
+        }
+
         currentPlayer.Gold -= totalCost;
         currentPlayer.Statistics?.RecordPurchase(totalCost);
-        AchievementSystem.CheckAchievements(currentPlayer); // v0.61.3: immediate achievement check
-
-        // Process city tax
+        AchievementSystem.CheckAchievements(currentPlayer);
         CityControlSystem.Instance.ProcessSaleTax(item.Value);
 
-        bool canEquipInstrument = CanEquipInstrument(currentPlayer.Class);
-
-        if (canEquipInstrument)
+        if (equipped)
         {
-            // Bards and prestige classes can equip directly
-            if (currentPlayer.EquipItem(item, null, out string message))
+            terminal.SetColor("bright_green");
+            terminal.WriteLine($"\n{Loc.Get("shop.purchased_equipped", ItemNames.Display(item))}");
+            if (!string.IsNullOrEmpty(message))
             {
-                terminal.SetColor("bright_green");
-                terminal.WriteLine($"\n{Loc.Get("shop.purchased_equipped", ItemNames.Display(item))}");
-                if (!string.IsNullOrEmpty(message))
-                {
-                    terminal.SetColor("gray");
-                    UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
-                }
-                currentPlayer.RecalculateStats();
+                terminal.SetColor("gray");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
             }
-            else
-            {
-                terminal.SetColor("yellow");
-                UsurperRemake.UI.UIHelper.WriteRow(terminal, $"\n{Loc.Get("shop.purchased_inventory_alt", ItemNames.Display(item))}");
-            }
+            currentPlayer.RecalculateStats();
         }
         else
         {
-            // Non-Bards can buy but not equip -- goes to inventory
-            currentPlayer.Inventory.Add(new global::Item
-            {
-                Name = item.Name,
-                Type = ObjType.Weapon,
-                Value = item.Value,
-                Attack = item.WeaponPower,
-                Strength = item.StrengthBonus,
-                Dexterity = item.DexterityBonus,
-                HP = item.MaxHPBonus,
-                Mana = item.MaxManaBonus,
-                Defence = item.DefenceBonus,
-                MinLevel = item.MinLevel
-            });
             terminal.SetColor("yellow");
             UsurperRemake.UI.UIHelper.WriteRow(terminal, $"\n{Loc.Get("shop.purchased_inventory_alt", ItemNames.Display(item))}");
             terminal.SetColor("gray");
-            terminal.WriteLine(Loc.Get("music_shop.bard_only"));
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, canEquipInstrument ? message : Loc.Get("music_shop.bard_only"));
         }
 
         terminal.SetColor("cyan");
