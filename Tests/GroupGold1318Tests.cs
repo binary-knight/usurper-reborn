@@ -79,6 +79,10 @@ public class GroupGold1318Tests : IDisposable
         var session = new PlayerSession("sharefriend", "Web", null!, Stream.Null, null!, server, default);
         server.ActiveSessions[session.Username] = session;
         var hero = Hero("shareleader");
+        // Isolate the monster purse. A level 40 character would normally have these
+        // achievements already. Other test classes can leave the reward table loaded.
+        foreach (var achievement in AchievementSystem.GetAllAchievements())
+            hero.Achievements.Unlock(achievement.Id);
         var member = Hero("sharefriend", true);
         member.CachedBoonEffects = new ActiveBoonEffects { GoldPercent = .25f };
         var friend = Hero("shareally", true);
