@@ -41,6 +41,8 @@ Hiring a performance (P) is a service, not buying an instrument. A performance g
 
 At level 20 War March costs 400 gold, or 300 for a Bard.
 
+Joining a dungeon fight as a follower uses one fight of your song, including a fight you retreat from. A party member waiting outside keeps the bonus. Fortune's Tune adds gold to the pool when the leader has it. Otherwise, a follower with the song gets the bonus on their own share. The two bonuses do not stack.
+
 ## Lore songs and companions
 
 Lore songs (L) become available when you defeat, save or ally with an Old God. A meeting alone appears in Progress, but the song still needs an ending. Hearing a song for the first time contributes to Awakening. Companion-related shop options depend on story state. A companion who left you over resentment is away from the shop, and the shop then says that forgiveness in the Temple's Faith room can bring the companion back.

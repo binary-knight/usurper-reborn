@@ -71,7 +71,7 @@ public class GroupGold1318Tests : IDisposable
 
     private sealed record Receipt(CombatResult Fight, string LeaderPage, string FollowerPage, long Total);
 
-    private static async Task<Receipt> Win(string lang = "en", bool grouped = true, bool boss = false, bool callerPays = false)
+    private static async Task<Receipt> Win(string lang = "en", bool grouped = true, bool boss = false, bool callerPays = false, bool fortune = false, bool leaderFortune = false)
     {
         GameConfig.Language = lang;
         // An in-memory message queue only. No socket, listener or save backend.
@@ -85,6 +85,14 @@ public class GroupGold1318Tests : IDisposable
             hero.Achievements.Unlock(achievement.Id);
         var member = Hero("sharefriend", true);
         member.CachedBoonEffects = new ActiveBoonEffects { GoldPercent = .25f };
+        void Fortune(Character target)
+        {
+            target.SongBuffType = 3;
+            target.SongBuffCombats = 1;
+            target.SongBuffValue = GameConfig.SongFortuneBonus;
+        }
+        if (fortune) Fortune(member);
+        if (leaderFortune) Fortune(hero);
         var friend = Hero("shareally", true);
         var hire = new NPC { Name1 = "Helper", Name2 = "Helper", HP = 3000, MaxHP = 3000, Level = 40, Gold = 200 };
         var monster = new Monster { Name = "Ogre", Level = 40, HP = 0, MaxHP = 600, Experience = 500, Gold = 201,
@@ -146,6 +154,22 @@ public class GroupGold1318Tests : IDisposable
         var r = await Win(boss: true);
         r.LeaderPage.Should().Contain(Loc.Get("combat.boss_summary_earned",
             r.Fight.ExperienceGained.ToString("N0"), r.Fight.GoldGained.ToString("N0")));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Fortune_OnlyPaysTheSongOnceAndKeepsTheOtherShares(bool leader)
+    {
+        var r = await Win(fortune: true, leaderFortune: leader);
+        long pool = r.Total + (leader ? (long)(r.Total * GameConfig.SongFortuneBonus) : 0);
+        long share = pool / 4;
+        r.Fight.Player.Gold.Should().Be(200 + share);
+        r.Fight.Teammates.Last().Gold.Should().Be(200 + share);
+        long withSong = share + (leader ? 0 : (long)(share * GameConfig.SongFortuneBonus));
+        long personal = withSong + (long)(withSong * .25f);
+        r.Fight.Teammates[0].Gold.Should().Be(200 + personal);
+        r.FollowerPage.Should().Contain(Loc.Get("combat.gold_label", personal.ToString("N0")));
     }
 
     [Fact]

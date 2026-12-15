@@ -25,7 +25,8 @@ public class FollowerMeals1318Tests : IDisposable
             Race = CharacterRace.Human, Level = 14, BaseMaxHP = 500, HP = 500, MaxHP = 500,
             BaseStrength = 80, BaseDefence = 40, BaseDexterity = 30, BaseAgility = 25, BaseConstitution = 30,
             CombatSpeed = CombatSpeed.Instant, Gold = 80, Stamina = 100, WellRestedCombats = 1, WellRestedBonus = 0.15f,
-            FoodBuffType = 3, FoodBuffValue = 0.15f, FoodBuffCombats = 5
+            FoodBuffType = 3, FoodBuffValue = 0.15f, FoodBuffCombats = 5,
+            SongBuffType = 4, SongBuffValue = 0.10f, SongBuffValue2 = 0.10f, SongBuffCombats = 5
         };
         c.RecalculateStats();
         c.HP = c.MaxHP;
@@ -49,6 +50,7 @@ public class FollowerMeals1318Tests : IDisposable
     private static void CheckEnded(Character c, long before)
     {
         c.FoodBuffCombats.Should().Be(4);
+        c.SongBuffCombats.Should().Be(4);
         c.WellRestedCombats.Should().Be(0);
         c.IronRationsFightOpen.Should().BeFalse();
         c.MaxHP.Should().Be(before);
@@ -78,13 +80,32 @@ public class FollowerMeals1318Tests : IDisposable
         during.Should().Be(before + (long)(before * member.FoodBuffValue));
         CheckEnded(member, before);
         owner.FoodBuffCombats.Should().Be(4);
+        owner.SongBuffCombats.Should().Be(4);
         foreach (var skipped in new[] { waiting, fallen, standby })
         {
             skipped.WellRestedCombats.Should().Be(1);
             skipped.FoodBuffCombats.Should().Be(5);
+            skipped.SongBuffCombats.Should().Be(5);
             skipped.IronRationsFightOpen.Should().BeFalse();
         }
         fallen.HP.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Song_TheLastFightGetsTheBonusAndClearsBothValues()
+    {
+        var owner = Fed("Leader", false);
+        owner.SmokeBombs = 1;
+        var member = Fed("Follower");
+        member.SongBuffCombats = 1;
+        bool active = false;
+        var engine = Engine(_ => active = member.HasActiveSongBuff);
+        await engine.PlayerVsMonsters(owner, Encounter(), new List<Character> { member }, offerMonkEncounter: false);
+        active.Should().BeTrue();
+        member.SongBuffCombats.Should().Be(0);
+        member.SongBuffType.Should().Be(0);
+        member.SongBuffValue.Should().Be(0);
+        member.SongBuffValue2.Should().Be(0);
     }
 
     [Fact]

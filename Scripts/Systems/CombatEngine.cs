@@ -586,16 +586,7 @@ public partial class CombatEngine
                 c.DarkPactDamageBonus = 0f;
             }
         }
-        if (c.SongBuffCombats > 0)
-        {
-            c.SongBuffCombats--;
-            if (c.SongBuffCombats <= 0)
-            {
-                c.SongBuffType = 0;
-                c.SongBuffValue = 0f;
-                c.SongBuffValue2 = 0f;
-            }
-        }
+        ConsumeSong(c);
         if (c.SettlementBuffCombats > 0)
         {
             // TrapResist buff counts down per trap encounter, not per combat
@@ -610,6 +601,52 @@ public partial class CombatEngine
             }
         }
         c.TickTimedStatBuffsAfterCombat();   // 1.2.0: stat buffs that last a number of fights
+    }
+
+    private static void ConsumeSong(Character c)
+    {
+        if (c.SongBuffCombats > 0)
+        {
+            c.SongBuffCombats--;
+            if (c.SongBuffCombats <= 0)
+            {
+                c.SongBuffType = 0;
+                c.SongBuffValue = 0f;
+                c.SongBuffValue2 = 0f;
+            }
+        }
+    }
+
+    private static long ApplyRestedDefense(Character player, long playerDefense)
+    {
+        // Well-Rested defense bonus (Home Hearth buff)
+        if (player.WellRestedCombats > 0 && player.WellRestedBonus > 0f)
+        {
+            playerDefense += (long)(playerDefense * player.WellRestedBonus);
+        }
+
+        return playerDefense;
+    }
+
+    private static long ApplyMealAndSongDefense(Character player, long playerDefense)
+    {
+        // Inn food buff: Honey Bread (+10% defense) or Food Poisoning (-5% defense)
+        if (player.FoodBuffCombats > 0 && (player.FoodBuffType == 2 || player.FoodBuffType == 5))
+        {
+            playerDefense += (long)(playerDefense * player.FoodBuffValue);
+        }
+
+        // Song buff: Lullaby of Iron (+DEF%) or Battle Hymn (+DEF%)
+        if (player.SongBuffCombats > 0 && player.SongBuffType == 2)
+        {
+            playerDefense += (long)(playerDefense * player.SongBuffValue);
+        }
+        else if (player.SongBuffCombats > 0 && player.SongBuffType == 4)
+        {
+            playerDefense += (long)(playerDefense * player.SongBuffValue2);
+        }
+
+        return playerDefense;
     }
 
     // A leader may apply these counters to a follower without running a
@@ -2617,6 +2654,7 @@ public partial class CombatEngine
                 follower.PotionCooldownRounds = 0;
                 follower.EndIronRationsFight();
                 ConsumeMealAndRest(follower);
+                ConsumeSong(follower);
             }
             ResolveDownedAtFightEnd(result);   // 1.3.3: no-op after the normal end; a fight left by a throw leaves no ally Downed
             EndFightEvents(player);   // 1.2.6: no-op after the normal end; closes a fight left by a throw
@@ -5825,11 +5863,7 @@ public partial class CombatEngine
             playerDefense = (long)(playerDefense * GameConfig.KingCombatDefenseBonus);
         }
 
-        // Well-Rested defense bonus (Home Hearth buff)
-        if (player.WellRestedCombats > 0 && player.WellRestedBonus > 0f)
-        {
-            playerDefense += (long)(playerDefense * player.WellRestedBonus);
-        }
+        playerDefense = ApplyRestedDefense(player, playerDefense);
 
         // God Slayer defense bonus (post-Old God victory buff)
         if (player.HasGodSlayerBuff)
@@ -5851,21 +5885,7 @@ public partial class CombatEngine
             playerDefense += (long)(playerDefense * player.HerbBuffValue);
         }
 
-        // Inn food buff: Honey Bread (+10% defense) or Food Poisoning (-5% defense)
-        if (player.FoodBuffCombats > 0 && (player.FoodBuffType == 2 || player.FoodBuffType == 5))
-        {
-            playerDefense += (long)(playerDefense * player.FoodBuffValue);
-        }
-
-        // Song buff: Lullaby of Iron (+DEF%) or Battle Hymn (+DEF%)
-        if (player.SongBuffCombats > 0 && player.SongBuffType == 2)
-        {
-            playerDefense += (long)(playerDefense * player.SongBuffValue);
-        }
-        else if (player.SongBuffCombats > 0 && player.SongBuffType == 4)
-        {
-            playerDefense += (long)(playerDefense * player.SongBuffValue2);
-        }
+        playerDefense = ApplyMealAndSongDefense(player, playerDefense);
 
         // Lover's Bliss defense bonus (perfect intimacy match)
         if (player.LoversBlissCombats > 0 && player.LoversBlissBonus > 0f)
@@ -22871,6 +22891,11 @@ public partial class CombatEngine
         companionDefense += companion.TempDefenseBonus;
         // 1.3.2: a teammate takes no d20, so the side's Paladin aura is Defence here (AuraBonus)
         companionDefense += SideAuraBonus(result, null);
+        if (companion.IsGroupedPlayer)
+        {
+            companionDefense = ApplyRestedDefense(companion, companionDefense);
+            companionDefense = ApplyMealAndSongDefense(companion, companionDefense);
+        }
 
         // v0.57.14: companion incoming-damage floor scales with companion MaxHP for the same
         // reason it does for the player — high-tank companions can't tank indefinitely.
@@ -34332,6 +34357,11 @@ public partial class CombatEngine
             if (groupedPlayer.CachedBoonEffects?.XPPercent > 0)
                 playerExp += (long)(playerExp * groupedPlayer.CachedBoonEffects.XPPercent);
             long playerGold = goldPerPlayer;
+            // The leader's Fortune already increased every share. Otherwise a
+            // follower who paid for the song gets its bonus on their own share.
+            if (groupedPlayer.HasActiveSongBuff && groupedPlayer.SongBuffType == 3
+                && !(result.Player.HasActiveSongBuff && result.Player.SongBuffType == 3))
+                playerGold += (long)(playerGold * groupedPlayer.SongBuffValue);
             if (groupedPlayer.CachedBoonEffects?.GoldPercent > 0)
                 playerGold += (long)(playerGold * groupedPlayer.CachedBoonEffects.GoldPercent);
 
