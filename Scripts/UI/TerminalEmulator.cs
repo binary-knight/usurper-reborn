@@ -387,6 +387,24 @@ public partial class TerminalEmulator
         // No-op in console mode
     }
     
+    // Combat translations must match the bytes after markup and row wrapping.
+    private static void AppendCapturedLine(StringBuilder buffer, string text, string color)
+    {
+        buffer.Append($"\x1b[{GetAnsiColorCode(color)}m");
+        if (text.Contains("[") && text.Contains("[/]"))
+            RenderMarkupToStringBuilder(buffer, text);
+        else
+            buffer.Append(text);
+        buffer.AppendLine("\x1b[0m");
+    }
+
+    internal static string CaptureLines(IEnumerable<string> rows)
+    {
+        var buffer = new StringBuilder();
+        foreach (var row in rows) AppendCapturedLine(buffer, row, "white");
+        return buffer.ToString();
+    }
+
     public void WriteLine(string text, string color = "white")
     {
         Column = 0;
@@ -394,16 +412,7 @@ public partial class TerminalEmulator
         // Capture output for group combat broadcasting
         if (_captureBuffer != null)
         {
-            if (text.Contains("[") && text.Contains("[/]"))
-            {
-                _captureBuffer.Append($"\x1b[{GetAnsiColorCode(color)}m");
-                RenderMarkupToStringBuilder(_captureBuffer, text);
-                _captureBuffer.AppendLine("\x1b[0m");
-            }
-            else
-            {
-                _captureBuffer.AppendLine($"\x1b[{GetAnsiColorCode(color)}m{text}\x1b[0m");
-            }
+            AppendCapturedLine(_captureBuffer, text, color);
         }
 
         // BBS 80x25 pagination — pause before overflow (only in BBS door mode, not MUD stream)
@@ -825,7 +834,7 @@ public partial class TerminalEmulator
         { "darkcyan", "0;36" }, { "dark_cyan", "0;36" }
     };
 
-    private string GetAnsiColorCode(string color)
+    private static string GetAnsiColorCode(string color)
     {
         var resolved = ColorTheme.Resolve(color);
         var key = resolved?.ToLower() ?? "white";
@@ -2820,7 +2829,7 @@ public partial class TerminalEmulator
     }
 
     /// <summary>Render markup text to a StringBuilder (for spectator forwarding).</summary>
-    private void RenderMarkupToStringBuilder(StringBuilder sb, string text)
+    private static void RenderMarkupToStringBuilder(StringBuilder sb, string text)
     {
         int pos = 0;
         while (pos < text.Length)

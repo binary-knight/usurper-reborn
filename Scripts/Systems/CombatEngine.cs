@@ -6534,22 +6534,22 @@ public partial class CombatEngine
         {
             if (player.HasStatusImmunity)
             {
-                terminal.WriteLine(Loc.Get("combat.iron_will_resists", abilityResult.InflictStatus), "bright_white");
+                terminal.WriteLine(Loc.Get("combat.iron_will_resists", StatusName(abilityResult.InflictStatus)), "bright_white");
                 result.CombatLog.Add($"Player resists {abilityResult.InflictStatus} (status immunity)");
             }
             else if (player.Class == CharacterClass.Cyclebreaker && random.Next(100) < (int)(GameConfig.CyclebreakerDebuffResistChance * 100))
             {
-                terminal.WriteLine(Loc.Get("combat.probability_negates", abilityResult.InflictStatus), "bright_magenta");
+                terminal.WriteLine(Loc.Get("combat.probability_negates", StatusName(abilityResult.InflictStatus)), "bright_magenta");
                 result.CombatLog.Add($"Cyclebreaker resists {abilityResult.InflictStatus} (Probability Manipulation)");
             }
             else if (player.Class == CharacterClass.Paladin && random.Next(100) < (int)(GameConfig.PaladinDivineResolveStatusResist * 100))
             {
-                terminal.WriteLine(Loc.Get("combat.divine_resolve", abilityResult.InflictStatus), "bright_white");
+                terminal.WriteLine(Loc.Get("combat.divine_resolve", StatusName(abilityResult.InflictStatus)), "bright_white");
                 result.CombatLog.Add($"Paladin resists {abilityResult.InflictStatus} (Divine Resolve)");
             }
             else if (player.CalmWatersRounds > 0 && random.Next(100) < (int)(GameConfig.CalmWatersResistChance * 100))
             {
-                terminal.WriteLine(Loc.Get("combat.calm_waters_deflects", abilityResult.InflictStatus), "bright_cyan");
+                terminal.WriteLine(Loc.Get("combat.calm_waters_deflects", StatusName(abilityResult.InflictStatus)), "bright_cyan");
                 result.CombatLog.Add($"Player resists {abilityResult.InflictStatus} (Calm Waters shield)");
             }
             else if (random.Next(100) < abilityResult.StatusChance)
@@ -6560,7 +6560,7 @@ public partial class CombatEngine
                 if (!abilityResult.InflictStatus.PreventsAction()
                     || TryApplyPvPControl(player, abilityResult.InflictStatus, abilityResult.StatusDuration))
                 {
-                    terminal.WriteLine(Loc.Get("combat.afflicted_with", abilityResult.InflictStatus), "yellow");
+                    terminal.WriteLine(Loc.Get("combat.afflicted_with", StatusName(abilityResult.InflictStatus)), "yellow");
                     result.CombatLog.Add($"Player afflicted with {abilityResult.InflictStatus}");
                 }
             }
@@ -6569,7 +6569,7 @@ public partial class CombatEngine
                 // v0.60.10 (druidah): chance roll failed. The ability flavor line implies the
                 // status landed; without this branch the player only realizes it didn't when
                 // their next turn fires normally. Make the resist explicit.
-                terminal.WriteLine(Loc.Get("combat.shrug_off_status", abilityResult.InflictStatus.ToString().ToLower()), "gray");
+                terminal.WriteLine(Loc.Get("combat.shrug_off_status", StatusName(abilityResult.InflictStatus)), "gray");
             }
         }
 
@@ -20975,6 +20975,17 @@ public partial class CombatEngine
             CompanionSystem.Instance.SyncCompanionHP(ally);
     }
 
+    // A heal or Purify on the leader addresses the leader directly. For a
+    // spectator, record only the target argument, never a free-text pronoun.
+    internal static string TeammateSpellTargetName(Character target, Character? leader)
+    {
+        string name = target.DisplayName;
+        if (target != leader) return name;
+        string pronoun = Loc.GetIn(GameConfig.Language, "combat.you_lowercase");
+        Loc.RecordArgument(pronoun, _ => name);
+        return pronoun;
+    }
+
     /// <summary>
     /// 1.3.2: a Cleric party member who knows Purify, can pay for it and has not got it switched off
     /// casts it on one living party member who is poisoned or diseased. Called after the heal decision,
@@ -21001,7 +21012,7 @@ public partial class CombatEngine
         var spellResult = SpellSystem.CastSpell(teammate, purify.Level, null);
         terminal.WriteLine("");
         terminal.SetColor("bright_cyan");
-        string targetName = target == currentPlayer ? Loc.Get("combat.you_lowercase") : target.DisplayName;
+        string targetName = TeammateSpellTargetName(target, currentPlayer);
         UIHelper.WriteRow(terminal, Loc.Get("combat.teammate_casts_on", teammate.DisplayName, purify.DisplayName, targetName));
         if (spellResult.Success)
         {
@@ -21114,7 +21125,7 @@ public partial class CombatEngine
             else
             {
                 // Single-target heal
-                string targetName = target == currentPlayer ? Loc.Get("combat.you_lowercase") : target.DisplayName;
+                string targetName = TeammateSpellTargetName(target, currentPlayer);
                 UIHelper.WriteRow(terminal, Loc.Get("combat.teammate_casts_on", teammate.DisplayName, healSpell.DisplayName, targetName));
                 // 1.3.6 G6 (CP10): a heal whose effect cures (Purifying Surge, Cycle Rewind on the caster) cures the target
                 if (CuresTarget(spellResult)) PurifyAlly(target);
@@ -21146,7 +21157,7 @@ public partial class CombatEngine
         }
         else
         {
-            string targetName = target == currentPlayer ? Loc.Get("combat.you_lowercase") : target.DisplayName;
+            string targetName = TeammateSpellTargetName(target, currentPlayer);
             UIHelper.WriteRow(terminal, Loc.Get("combat.teammate_casts_on", teammate.DisplayName, healSpell.DisplayName, targetName));
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("combat.spell_fizzles"));
@@ -34558,14 +34569,14 @@ public partial class CombatEngine
         // The actor can be the target ("attacks you") or the owner ("your shield").
         // Use the same named forms in English as in every other reader's language.
         if (recording == null) return ConvertToThirdPerson(captured, name);
-        string englishThird = recording.Render(captured, "en", (key, args) => ThirdPersonLine("en", key, name, args));
+        string englishThird = recording.Render(captured, "en", (key, args) => ThirdPersonLine("en", key, name, args), AttackRows);
         string english = ConvertToThirdPerson(englishThird, name);
         if (lang == "en") return WrapCapture(english);
 
         // Another language: a line with a third person key reads in the reader's language; any other line
         // that is second person in English ("you", "your") falls back to the English third person line,
         // so a reader never sees "you" meaning another player.
-        string local = recording.Render(captured, lang, (key, args) => ThirdPersonLine(lang, key, name, args));
+        string local = recording.Render(captured, lang, (key, args) => ThirdPersonLine(lang, key, name, args), AttackRows);
         var localRows = local.Split('\n');
         var englishRows = englishThird.Split('\n');
         var fallbackRows = english.Split('\n');
@@ -34573,6 +34584,20 @@ public partial class CombatEngine
         for (int i = 0; i < localRows.Length; i++)
             if (SecondPersonInEnglish.IsMatch(UIHelper.StripAnsi(englishRows[i]))) localRows[i] = fallbackRows[i];
         return WrapCapture(string.Join("\n", localRows));
+
+        // CombatMessages.Rows writes one or more white rows containing colored spans.
+        // Match those complete rows, including a break inside a long monster name. The
+        // recipient's own breaks are applied after translation by WrapCapture.
+        static (string original, string replacement)? AttackRows(string key, string original, string replacement)
+        {
+            if (key.StartsWith("combat.msg.", StringComparison.Ordinal))
+                return (TerminalEmulator.CaptureLines(CombatMessages.Rows(original)),
+                    TerminalEmulator.CaptureLines(new[] { replacement }));
+            if (UIHelper.VisibleLength(original) > UIHelper.WrapWidth)
+                return (TerminalEmulator.CaptureLines(UIHelper.MessageRows(original)),
+                    TerminalEmulator.CaptureLines(new[] { replacement }));
+            return null;
+        }
 
         // A name can be considerably wider than a pronoun. Wrap after matching rows across languages.
         static string WrapCapture(string text) => string.Join("\r\n", UIHelper.MessageRows(text));
@@ -34601,6 +34626,23 @@ public partial class CombatEngine
         ["combat.you_take_damage_heals"] = "combat.companion_takes_damage_monster_heals",
         ["combat.you_take_damage_monster_heals"] = "combat.companion_takes_damage_monster_heals",
         ["combat.you_recover_hp"] = "combat.ally_recovers_hp",
+        ["combat.critical_miss"] = "combat.critical_miss_third",
+        ["combat.lifedrinker"] = "combat.tm_lifedrinker",
+        ["combat.afflicted_with"] = "combat.companion_afflicted",
+        ["combat.iron_will_resists"] = "combat.companion_iron_will_resists",
+        ["combat.probability_negates"] = "combat.companion_probability_negates",
+        ["combat.divine_resolve"] = "combat.companion_divine_resolve",
+        ["combat.calm_waters_deflects"] = "combat.companion_calm_waters_deflects",
+        ["combat.shrug_off_status"] = "combat.companion_shrugs_off_status",
+        ["combat.troll_regen"] = "combat.troll_regen_third",
+        ["combat.shrine_terravok_regen"] = "combat.shrine_terravok_regen_third",
+        ["combat.blessed_aura"] = "combat.blessed_aura_third",
+        ["combat.drug_drain"] = "combat.drug_drain_third",
+        ["combat.poison_courses"] = "combat.poison_courses_third",
+        ["combat.equip_hp_regen"] = "combat.equip_hp_regen_third",
+        ["combat.equip_mana_regen"] = "combat.equip_mana_regen_third",
+        ["combat.divine_protection_absorbs"] = "combat.divine_protection_absorbs_third",
+        ["base.poison_cleared"] = "combat.poison_cleared_third",
         ["combat.quick_heal_potion"] = "combat.pvp_ai_heals",
         ["combat.aid_give_heal_potion"] = "combat.teammate_gives_potion",
         // 1.2.8: "You are stunned and cannot act!" reads "Name is stunned and cannot act!" for another reader
@@ -34614,6 +34656,24 @@ public partial class CombatEngine
 
     private static string? ThirdPersonLine(string lang, string key, string name, object[] args)
     {
+        // Attack forms have the same tier and index for player and ally. Preserve the
+        // chosen form without another roll. Monster flavor carries no damage amount.
+        const string playerForm = "combat.msg.player.";
+        const string monsterForm = "combat.msg.monster.";
+        if (key.StartsWith(playerForm, StringComparison.Ordinal))
+        {
+            string allyForm = "combat.msg.ally." + key[playerForm.Length..];
+            return Loc.GetIn(lang, allyForm, new object[] { name }.Concat(args).ToArray());
+        }
+        if (key.StartsWith(monsterForm, StringComparison.Ordinal))
+        {
+            int end = key.IndexOf('.', monsterForm.Length);
+            if (end > monsterForm.Length)
+                return Loc.GetIn(lang, "combat.monster_vs." + key[monsterForm.Length..end], args[0], args[1], name);
+        }
+        // Each monster ability that addresses the leader has a matching named form.
+        if (key.StartsWith("mability.", StringComparison.Ordinal) && key.EndsWith(".you", StringComparison.Ordinal))
+            return Loc.GetIn(lang, key[..^4] + ".ally", args[0], name);
         // The existing monster lines take the attacker first and the defender second.
         if (key == "combat.monster_attacks")
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
