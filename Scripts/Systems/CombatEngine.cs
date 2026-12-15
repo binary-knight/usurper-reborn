@@ -2086,6 +2086,8 @@ public partial class CombatEngine
                 {
                     if ((!player.IsAlive && !anyGroupedAlive()) || !monster.IsAlive) break;
 
+                    if (atk > 0 && monster.StatusTickedThisRound && monster.HeldThisRound) break;
+
                     // Boss confused check (from dialogue modifiers)
                     if (BossContext != null && monster.IsBoss && BossContext.BossConfused && random.NextDouble() < 0.25)
                     {
@@ -5107,11 +5109,10 @@ public partial class CombatEngine
         bool firstActionThisRound = !monster.StatusTickedThisRound;
         if (!firstActionThisRound)
         {
-            // Already ticked this round — just check if still incapacitated
-            if (monster.StunRounds > 0 || monster.Stunned || monster.IsSleeping ||
-                monster.IsFeared || monster.IsStunned || monster.IsFrozen)
+            if (monster.HeldThisRound || monster.IsHeld || monster.IsFeared)
                 return;
         }
+        monster.HeldThisRound = false;
         monster.StatusTickedThisRound = true;
 
         // v1.1.10 - an Old God's power surge ends after its rounds and takes its Strength with it.
@@ -5242,6 +5243,7 @@ public partial class CombatEngine
 
         if (monster.StunRounds > 0)
         {
+            monster.HeldThisRound = true;
             monster.StunRounds--;
             if (monster.StunRounds <= 0) monster.StunImmunityRounds = GameConfig.StunImmunityRoundsAfterRecovery;
             terminal.WriteLine(Loc.Get("combat.stunned", MonsterNames.Display(monster)), "cyan");
@@ -5252,6 +5254,7 @@ public partial class CombatEngine
         // Check if monster is stunned from ability effects
         if (monster.Stunned)
         {
+            monster.HeldThisRound = true;
             monster.Stunned = false; // One-round stun
             monster.StunImmunityRounds = GameConfig.StunImmunityRoundsAfterRecovery;
             terminal.WriteLine(Loc.Get("combat.stunned", MonsterNames.Display(monster)), "cyan");
@@ -5304,6 +5307,7 @@ public partial class CombatEngine
         // Check if monster is sleeping (from Sleep spell or ability)
         if (monster.IsSleeping)
         {
+            monster.HeldThisRound = true;
             terminal.WriteLine(Loc.Get("combat.asleep", MonsterNames.Display(monster)), "cyan");
             monster.SleepDuration--;
             if (monster.SleepDuration <= 0)
@@ -5352,6 +5356,7 @@ public partial class CombatEngine
         // Check if monster is feared (from Fear spell or Intimidating Roar)
         if (monster.IsFeared)
         {
+            monster.HeldThisRound = true;
             terminal.WriteLine(Loc.Get("combat.feared", MonsterNames.Display(monster)), "yellow");
             // 1.3.6 (CP6): fear counts down once a round (a later action this round already returned above)
             if (firstActionThisRound)
@@ -5378,6 +5383,7 @@ public partial class CombatEngine
         // Check if monster is stunned (modern stun from spells, distinct from legacy Stunned)
         if (monster.IsStunned)
         {
+            monster.HeldThisRound = true;
             terminal.WriteLine(Loc.Get("combat.stunned", MonsterNames.Display(monster)), "bright_yellow");
             monster.StunDuration--;
             if (monster.StunDuration <= 0)
@@ -5411,6 +5417,7 @@ public partial class CombatEngine
         // Check if monster is frozen (from Frost Bomb)
         if (monster.IsFrozen)
         {
+            monster.HeldThisRound = true;
             terminal.WriteLine(Loc.Get("combat.frozen", MonsterNames.Display(monster)), "bright_cyan");
             monster.FrozenDuration--;
             if (monster.FrozenDuration <= 0)

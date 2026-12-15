@@ -1,7 +1,7 @@
 ---
 title: 病症、成瘾与治疗
 path: /wiki/zh/characters/afflictions/
-checked: 1.3.16
+checked: 1.3.17
 sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/StatusEffect.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/DungeonLocation.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -97,7 +97,7 @@ history: 1.2.5 | 图形客户端中治疗师的治疗项目名称，以及解除
 
 ### 首领能被眩晕吗
 
-首领或勇士有 {{percent:BossStunResistChance}}% 的几率抵抗眩晕、冰冻、沉睡或束缚，并且最多被定身 {{balance:MaxStunDurationBoss}} 回合。
+首领或勇士有 {{percent:BossStunResistChance}}% 的几率抵抗眩晕、冰冻、沉睡或束缚，并且最多被定身 {{balance:MaxStunDurationBoss}} 回合。如果一次控制让首领停手一回合，该回合的所有攻击都会被阻止。若在首领失去行动机会前，伤害已经解除了沉睡迷雾的效果，首领仍可正常行动。
 
 对首领、旧神或勇士施加的恐惧也算一种定身：来自恐惧术、裂魂、威吓咆哮与不谐低语的恐惧有 {{percent:BossStunResistChance}}% 的几率被抵抗，最多持续 {{balance:MaxStunDurationBoss}} 回合，计入同一份定身额度，并会引发同样的免疫；恐惧持续期间，其他定身无法生效。对其他怪物，恐惧会持续其完整回合数，且不计入定身额度。
 
