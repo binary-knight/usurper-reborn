@@ -1404,7 +1404,10 @@ public class HealerLocation : BaseLocation
         int restored = MentalSystem.RestoreFull(player);
 
         terminal.WriteLine("");
-        terminal.WriteLine(Loc.Get("healer.therapy_session", Manager), "gray");
+        if (StrangerEncounterSystem.Instance?.TakeMemoryChoice() == true && GriefSystem.Instance?.IsGrieving == true)
+            terminal.WriteLine(Loc.Get("healer.therapy_memory", Manager), "gray");
+        else
+            terminal.WriteLine(Loc.Get("healer.therapy_session", Manager), "gray");
         MentalUi.ReportGain(terminal, player, mentalBefore, restored);
         if (wasBroken)
             terminal.WriteLine(Loc.Get("mental.broken_cleared"), "bright_green");

@@ -32,6 +32,15 @@ namespace UsurperRemake.Systems
             }
         }
 
+        // A sound that can carry into the next rest in this session.
+        private bool heardWater;
+        internal bool TakeWaterMemory()
+        {
+            bool heard = heardWater;
+            heardWater = false;
+            return heard && IsGrieving;
+        }
+
         // Active grief states for story companions
         private Dictionary<CompanionId, GriefState> activeGrief = new();
 
@@ -779,6 +788,7 @@ namespace UsurperRemake.Systems
             };
             if (string.IsNullOrEmpty(stageKey)) return null;
             int idx = random.Next(5);
+            heardWater = stageKey == "denial" && idx == 2;
             if (grief.CurrentStage == GriefStage.Denial)
             {
                 if (idx == 3 && !grief.IsNpcGrief && grief.CompanionId == CompanionId.Aldric)
@@ -904,6 +914,7 @@ namespace UsurperRemake.Systems
 
         public void Deserialize(GriefSystemData data)
         {
+            heardWater = false;
             if (data == null) return;
 
             activeGrief.Clear();
@@ -936,6 +947,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public void Reset()
         {
+            heardWater = false;
             activeGrief.Clear();
             activeNpcGrief.Clear();
             memories.Clear();

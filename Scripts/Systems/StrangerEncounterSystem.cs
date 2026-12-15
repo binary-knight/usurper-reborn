@@ -27,6 +27,15 @@ namespace UsurperRemake.Systems
             }
         }
 
+        // Only the most recent conversation can echo in the next paid session.
+        private bool keptMemories;
+        internal bool TakeMemoryChoice()
+        {
+            bool kept = keptMemories;
+            keptMemories = false;
+            return kept;
+        }
+
         // Core encounter tracking
         public int EncountersHad { get; private set; } = 0;
         public HashSet<StrangerDisguise> EncounteredDisguises { get; private set; } = new();
@@ -932,6 +941,8 @@ namespace UsurperRemake.Systems
 
             // Track response
             ResponseHistory[EncountersHad] = responseType;
+            keptMemories = encounter.ContextualDialogueId == "ctx_mid_companion_grief"
+                && responseType == StrangerResponseType.Accepted && GriefSystem.Instance?.IsGrieving == true;
 
             // Update receptivity (clamped to -100..+100)
             Receptivity = Math.Clamp(Receptivity + receptivityChange, -100, 100);
@@ -1097,6 +1108,7 @@ namespace UsurperRemake.Systems
 
         public void Deserialize(StrangerEncounterData? data)
         {
+            keptMemories = false;
             if (data == null) return;
 
             EncountersHad = data.EncountersHad;
@@ -1132,6 +1144,7 @@ namespace UsurperRemake.Systems
 
         public void Reset()
         {
+            keptMemories = false;
             EncountersHad = 0;
             EncounteredDisguises = new HashSet<StrangerDisguise>();
             EncounterLog = new List<StrangerEncounter>();

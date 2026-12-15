@@ -49,6 +49,8 @@ A cure costs its base price times (1 + level to the power 0.6), before tax. At l
 
 ## Talk Therapy
 
+Therapy leaves your grief stage alone. If you told the Stranger you wanted to keep your memories, your next session with Jadu can reflect that choice.
+
 Therapy restores Mental and clears Broken. The bill depends on missing Mental, your level and the Healer's tax. A Broken character has a minimum bill even if ordinary recovery has already raised Mental.
 
 Check the quote and carried gold before confirming. Therapy can lift Mental above the addiction cap, but that surplus does not permanently remove the cap.

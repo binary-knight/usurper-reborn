@@ -101,6 +101,7 @@ namespace UsurperRemake.Systems
             {
                 await PlayDreamSequence(terminal, player);
             }
+            else GriefSystem.Instance?.TakeWaterMemory();
         }
 
         /// <summary>
@@ -108,6 +109,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         private async Task PlayDreamSequence(TerminalEmulator terminal, Character player)
         {
+            bool heardWater = GriefSystem.Instance?.TakeWaterMemory() == true;
             // Find dreams we haven't seen yet that match our level
             var availableDreams = DreamSequences
                 .Where(d => !ExperiencedDreams.Contains(d.Key))
@@ -148,6 +150,8 @@ namespace UsurperRemake.Systems
             terminal.WriteLine("");
             terminal.SetColor("gray");
             terminal.WriteLine($"  {Loc.Get("amnesia.dream_wake")}");
+            if (heardWater && dream.Key == DreamSequence.TheGarden)
+                terminal.WriteLine($"  {Loc.Get("grief.garden_drop")}");
             terminal.WriteLine("");
 
             await terminal.PressAnyKey(Loc.Get("ending.press_enter"));
