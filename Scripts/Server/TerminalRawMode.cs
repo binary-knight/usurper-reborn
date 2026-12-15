@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace UsurperRemake.Server;
 
@@ -31,6 +33,40 @@ internal static class TerminalRawMode
     [DllImport("libc", SetLastError = true)] private static extern int tcgetattr(int fd, byte[] termios);
     [DllImport("libc", SetLastError = true)] private static extern int tcsetattr(int fd, int optionalActions, byte[] termios);
     [DllImport("libc")] private static extern int isatty(int fd);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PollFd
+    {
+        public int Fd;
+        public short Events;
+        public short ReturnedEvents;
+    }
+
+    [DllImport("libc", SetLastError = true)]
+    private static extern int poll(ref PollFd fd, nuint count, int milliseconds);
+
+    // The raw Linux terminal has a single reader. A synchronous fd 0 cannot
+    // cancel a ReadAsync already waiting for a keystroke. Wait for readability
+    // in bounded intervals so a server logout can also end an idle session.
+    internal static int ReadInput(FileStream input, byte[] buffer, CancellationToken ct)
+    {
+        const short POLLIN = 1;
+        const int EINTR = 4;
+        var descriptor = new PollFd { Fd = input.SafeFileHandle.DangerousGetHandle().ToInt32(), Events = POLLIN };
+        while (true)
+        {
+            ct.ThrowIfCancellationRequested();
+            int ready = poll(ref descriptor, 1, 100);
+            if (ready < 0 && Marshal.GetLastPInvokeError() != EINTR)
+                throw new IOException("Unable to poll the relay terminal.");
+            // On hangup read any remaining bytes first, then report EOF.
+            if (ready > 0)
+            {
+                ct.ThrowIfCancellationRequested();
+                return input.Read(buffer, 0, buffer.Length);
+            }
+        }
+    }
 
     public static bool IsSupported => OperatingSystem.IsLinux();
 

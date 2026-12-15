@@ -381,7 +381,9 @@ public static class RelayClient
                         : OpenStdin();
                     while (!linkedCts.Token.IsCancellationRequested)
                     {
-                        int read = await stdin.ReadAsync(buffer, 0, buffer.Length, linkedCts.Token);
+                        int read = rawMode != null
+                            ? TerminalRawMode.ReadInput((FileStream)stdin, buffer, linkedCts.Token)
+                            : await stdin.ReadAsync(buffer, 0, buffer.Length, linkedCts.Token);
                         if (read == 0) { stdinEnded = true; break; } // stdin closed (SSH disconnected)
                         await stream.WriteAsync(buffer, 0, read, linkedCts.Token);
                     }
