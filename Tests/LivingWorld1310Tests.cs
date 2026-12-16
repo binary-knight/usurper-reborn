@@ -435,7 +435,7 @@ public class LivingWorld1310Tests : IDisposable
         var court = OnlineStateManager.CourtData(king, null);
         court.ActivePlots = new List<CourtIntrigueSaveData> { saved };
         var loaded = King.CreateNewKing(HeroName, CharacterAI.Human, CharacterSex.Male);
-        typeof(OnlineStateManager).GetMethod("ApplyCourtTo", S)!.Invoke(null, new object[] { loaded, court, true, false });
+        typeof(OnlineStateManager).GetMethod("ApplyCourtTo", S)!.Invoke(null, new object[] { loaded, court, false });
         loaded.ActivePlots.Should().ContainSingle(p => p.IsDiscovered && p.DaysDiscovered == 0 && p.Conspirators.Contains("Lord Old"));
         CastleLocation.SetKing(loaded);
 
@@ -455,7 +455,7 @@ public class LivingWorld1310Tests : IDisposable
         var json = System.Text.Json.JsonSerializer.Serialize(court);
         var back = System.Text.Json.JsonSerializer.Deserialize<RoyalCourtSaveData>(json)!;
         var loaded = King.CreateNewKing(HeroName, CharacterAI.Human, CharacterSex.Male);
-        typeof(OnlineStateManager).GetMethod("ApplyCourtTo", S)!.Invoke(null, new object[] { loaded, back, true, false });
+        typeof(OnlineStateManager).GetMethod("ApplyCourtTo", S)!.Invoke(null, new object[] { loaded, back, false });
         loaded.ActivePlots.Single().DaysDiscovered.Should().Be(4);
         // the single-player save writes and reads the field at its two sites too
         var save = Src("Systems", "SaveSystem.cs");
