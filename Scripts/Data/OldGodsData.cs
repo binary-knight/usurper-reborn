@@ -174,8 +174,8 @@ namespace UsurperRemake.Data
                 Name = "Veloura, The Withered Heart",
                 Title = "Goddess of Love and Passion",
                 Level = 44,           // Above floor 40 - requires preparation
-                HP = 120000,          // Goddess of Love — deceptively resilient
-                MaxHP = 120000,
+                HP = 100000,
+                MaxHP = 100000,
                 Strength = 400,       // Charm and heartbreak hit hard
                 Defence = 220,        // Reduced for meaningful player damage
                 Agility = 480,
@@ -279,8 +279,8 @@ namespace UsurperRemake.Data
                 Name = "Thorgrim, The Hollow Judge",
                 Title = "God of Law and Order",
                 Level = 60,           // Above floor 55 - requires preparation
-                HP = 250000,          // God of Law — immovable judge, endurance fight
-                MaxHP = 250000,
+                HP = 200000,
+                MaxHP = 200000,
                 Strength = 850,       // The weight of unjust law — heavy hits
                 Defence = 450,        // High defense but penetrable with good gear
                 Agility = 200,

@@ -60,12 +60,12 @@ public class DeepRamp133Tests
     public void MonsterStats_FromLevel26_FollowTheRamps_DefenceAndArmourUnchanged(int level, long hp, long str, long def, long punch, long wp, long ap)
         => MonsterGenerator.GetWikiStats(level, 1.0f).Should().Be((hp, str, def, punch, wp, ap));
 
-    // name, MaxHP, Strength, Defence, WeapPow, ArmPow, as built before 1.3.3's ramp
+    // name, MaxHP, Strength, Defence, WeapPow, ArmPow, with no artifacts or ordinary monster ramps
     private static readonly (string Name, long Hp, long Str, long Def, long Wp, long Ap)[] OldGodsBefore =
     {
         ("Maelketh, The Broken Blade", 49500, 298, 202, 298, 202),
-        ("Veloura, The Withered Heart", 270000, 450, 247, 450, 247),
-        ("Thorgrim, The Hollow Judge", 562500, 956, 506, 956, 506),
+        ("Veloura, The Withered Heart", 225000, 450, 247, 450, 247),
+        ("Thorgrim, The Hollow Judge", 450000, 956, 506, 956, 506),
         ("Noctura, The Shadow Weaver", 855000, 1125, 360, 1125, 360),
         ("Aurelion, The Fading Light", 1125000, 1293, 337, 1293, 337),
         ("Terravok, The Sleeping Mountain", 1462500, 1462, 427, 1462, 427),

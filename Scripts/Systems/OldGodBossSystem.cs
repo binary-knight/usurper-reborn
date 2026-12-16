@@ -1841,7 +1841,7 @@ namespace UsurperRemake.Systems
 
                 case OldGodType.Terravok: // Floor 95 — Full mechanics, tighter timers
                     ctx.EnrageRound = 25;
-                    ctx.AoEFrequency = 3;
+                    ctx.AoEFrequency = 2;
                     ctx.AoEDamage = 1200;
                     ctx.AoEAbilityName = "old_god.ability.world_breaker";
                     ctx.ChannelFrequency = 4;

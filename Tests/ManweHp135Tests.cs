@@ -32,12 +32,12 @@ public class ManweHp135Tests
     }
 
     [Fact]
-    public void EveryOtherGod_KeepsItsHP()
+    public void EveryOtherGod_HasItsConfiguredHP()
     {
         var hp = OldGodBuild134Support.Rows().ToDictionary(r => r.Row, r => r.Data.HP);
         hp["Maelketh"].Should().Be(22000);
-        hp["Veloura"].Should().Be(120000);
-        hp["Thorgrim"].Should().Be(250000);
+        hp["Veloura"].Should().Be(100000);
+        hp["Thorgrim"].Should().Be(200000);
         hp["Noctura"].Should().Be(380000);
         hp["Aurelion"].Should().Be(500000);
         hp["Terravok"].Should().Be(650000);
