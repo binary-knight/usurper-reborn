@@ -151,7 +151,7 @@ module.exports = [
   ["B21","which classes have a passive","/wiki/en/characters/classes/","A class passive is always on for that class","first"],
   ["B22","which class flees best","/wiki/en/characters/classes/","A Ranger or an Assassin adds 15 to the chance to flee a monster fight","miss: combat/ ranks first"],
   ["B24","who can interrupt a boss","/wiki/en/characters/classes/","The chance is then 60 percent, plus 20 percentage points for an Assassin or a Ranger","first"],
-  ["B25","how much do trolls regenerate","/wiki/en/characters/races/","A Troll you play regains 2 percent of maximum HP at the end of each combat round","first"],
+  ["B25","how much do trolls regenerate","/wiki/en/characters/races/","A Troll you play regains 2 percent of maximum HP at the start of each combat round","first"],
   ["B26","gnoll poisonous bite chance","/wiki/en/characters/races/","Each melee hit a Gnoll lands on a monster has a 15 percent chance to poison it for 3 rounds","first"],
   ["B28","which races have special abilities","/wiki/en/characters/races/","Two races have a passive of their own in a fight","miss: combat/ ranks first"],
   ["B29","race stat bonuses","/wiki/en/characters/races/","At character creation a race adds its bonus to Strength, Stamina, Defense and hit points only","first"],

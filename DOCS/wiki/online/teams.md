@@ -1,8 +1,9 @@
 ---
 title: Teams and guilds
 path: /wiki/en/online/teams/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/WorldSimulator.cs
+history: 1.3.18 | Every team holds up to 10 members, and a team over that loses NPC members at random until it fits.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none

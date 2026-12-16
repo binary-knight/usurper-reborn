@@ -1,8 +1,9 @@
 ---
 title: NPC life and relationships
 path: /wiki/en/online/npcs/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Systems/CompanionSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/NPCSpawnSystem.cs, Scripts/AI/EnhancedNPCBehaviors.cs, Scripts/Systems/FamilySystem.cs, Scripts/Systems/WorldSimService.cs, Scripts/BBS/DoorMode.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.18 | A team, yours or the NPCs' own, holds up to 10 members instead of 5, and one over the limit loses NPC members at random.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -70,6 +71,10 @@ Each tick a female NPC aged 18 to 45 who is not already expecting becomes pregna
 ## Do NPCs divorce
 
 Each tick a married couple divorces with a base chance of 0.3 percent in single-player and 0.02 percent online. Each partner with a commitment below 0.3 adds 0.5 percent, each with a flirtatiousness above 0.7 adds 0.3 percent, and opposite alignments add 0.4 percent; the total is cut to a fifth when both have a commitment above 0.7.
+
+## NPC teams
+
+NPCs found, join and leave teams of their own. Such a team holds at most 10 members, the same limit as a [player's team](/wiki/en/online/teams/#team-size), and a dead member who can still come back counts. A team over the limit loses members at random until it fits; those who leave stay in town without a team.
 
 ## Friendship and faith
 

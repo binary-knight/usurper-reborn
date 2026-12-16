@@ -1,8 +1,9 @@
 ---
 title: Fear, retreat and fleeing
 path: /wiki/en/combat/fleeing/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/GodDeedSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.18 | A group follower who retreats leaves only that fight and can act in the next one.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -69,3 +70,7 @@ See [Favor and Miracles](/wiki/en/gods/favor/) and [Mental](/wiki/en/characters/
 ## Escape abilities
 
 The Jester's Disappearing Act and the Sage's Escape spell work by the flee rules on this page. On Nightmare they do not get you out and the turn is spent. In an Old God fight, or while a floor boss is among the living monsters, they succeed at the Old God chance from Fleeing an Old God; a failure is your turn, with the same failure message, and it does not halve the hits on you that round. Against other monsters they always get you out.
+
+## Retreating as a group follower
+
+As a follower in a [group](/wiki/en/combat/groups/), R takes only you out of the fight, while the others fight on. You earn nothing from that fight and pay nothing for leaving it. You stay in the dungeon group and can act in its next fight. A follower's retreat does not use a Smoke Bomb, and a failed one does not halve the hits on you. When the leader gets away, the fight ends for the whole party, and each living grouped player pays the same Mental cost.

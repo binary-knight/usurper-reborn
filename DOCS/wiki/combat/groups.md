@@ -1,8 +1,9 @@
 ---
 title: Groups, followers and support
 path: /wiki/en/combat/groups/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.18 | The follower menu names what H will do and for whom, a follower has 30 seconds from the prompt, a retreat leaves only the current fight, the survivors fight on when the leader falls, and each player gets their own round-start healing and Defense bonuses.
 history: 1.3.17 | After a group loot pass where a follower passed and the leader's ally took the item, the leader's character is saved, not the follower's.
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -36,6 +37,8 @@ As a follower, check the method and recipient shown beside **H** before you pres
 If a turn or loot offer begins while you have the inventory, unequip or potion menu open, press Enter to close the menu. You can still answer in the time left. If you type your answer straight away, it goes to the new prompt and leaves the menu alone.
 
 When you have first claim on a drop, read the item's bonuses above your choices. The other players see whether you equip it, take it or pass. If the leader ends the dungeon run, you return to town without pressing Enter.
+
+R takes only you out of the current fight, and you can act in the next one: see [retreating as a group follower](/wiki/en/combat/fleeing/#retreating-as-a-group-follower). If the leader falls while another player still stands, the fight goes on and the survivors keep taking their turns. If they win, the leader's death is settled first. Unless it erases the leader's character, the fight then pays its experience, gold and loot. A leader who returns to the Temple ends the run, and no floor boss bonus or secret boss reward is paid.
 
 Only the leader can discover a seal or read a fragment in a dungeon library. Lead a group or visit on your own to collect yours. A fragment awarded for a shared boss victory follows the rules for that fight.
 
@@ -72,7 +75,7 @@ A monster's normal attack on a teammate or companion makes no hit roll: it lands
 
 An invulnerable teammate, companion or grouped player (Divine Shield, Avatar of Light, Divine Intervention, Avatar of Grace or Eternal Vigil) takes no damage from a monster's normal attack or from its ability, as you do; a status or mana drain from the ability still lands. A boss's party-wide blast and channelled attack are not blocked, for you or an ally. Death's Embrace on an ally works as on you: the first monster hit that would bring it to 0 HP leaves it at 15 percent of its maximum HP instead, and it dodges the next attack.
 
-- **Ally defense:** the ally's Defense + a random 0 to Defense / 8 + a random 0 to 5 x the square root of its armor power, plus a ward, any temporary defense and 2 while a living Paladin is in the party. Armor power 400 absorbs 0 to 100. A Barbarian or Mystic Shaman ally then takes 2 less, never below the minimum.
+- **Ally defense:** the ally's Defense + a random 0 to Defense / 8 + a random 0 to 5 x the square root of its armor power, plus a ward, any temporary defense and 2 while a living Paladin is in the party. Armor power 400 absorbs 0 to 100. A Barbarian or Mystic Shaman ally then takes 2 less, never below the minimum. A grouped player's own Well-Rested, food and song bonuses to Defense count too.
 - **Several hits in one round:** the second hit on the same ally that round does 25 percent less and every later one 50 percent less.
 - **Minimum and caps:** a hit does at least the larger of 1, 5 percent of the attack and 0.25 percent of the ally's maximum HP, and at most 75 percent of its maximum HP (85 percent from a boss, {{percent:BossFirstRoundsDamageCapPercent}} percent in a boss fight's first {{balance:BossFirstRoundsDamageCapRounds}} rounds). An ally that defends takes half.
 - **Bosses:** a boss's hit on an ally does at least 1.5 x the boss's level before the cut for several hits in a round. In an Old God fight no single hit on an ally takes more than {{percent:OldGodTeammateDamageCapPercent}} percent of its maximum HP.

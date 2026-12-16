@@ -1,8 +1,9 @@
 ---
 title: Death and resurrection
 path: /wiki/en/combat/death/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+history: 1.3.18 | With permanent death disabled, a group follower who dies returns to the Temple at full HP without spending gold or a resurrection.
 history: 1.3.17 | none
 history: 1.3.16 | After a first death the death menu says 1 death this playthrough, not 1 deaths.
 history: 1.3.15 | The death menu shows how many times you have died this playthrough, with no limit: nothing on that menu erases a character.
@@ -49,7 +50,7 @@ A member of the Faith has a {{percent:DivineFavorBaseChance}} percent chance at 
 
 ## What a death costs
 
-Every real death in a monster fight costs {{balance:MentalDeathLoss}} Mental and up to 3 Fame. Then it depends on the mode.
+Every real death in a monster fight costs {{balance:MentalDeathLoss}} Mental and up to 3 Fame, or 1 Fame if you fall as a group follower. Then it depends on the mode.
 
 ## Resurrect in single-player: the death menu
 

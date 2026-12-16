@@ -1,8 +1,9 @@
 ---
 title: Equipment slots
 path: /wiki/en/items/equipment-slots/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.18 | Every bow needs both hands, a swap checks for pack space before anything comes off, worn cursed gear stays in its slot, and the list for one slot has pages and its own item numbers.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -68,10 +69,11 @@ There are two weapon slots, Main Hand and Off Hand. Each weapon is one-handed, t
 - A one-handed weapon cannot go in the off hand while you hold a two-handed weapon; the game refuses with a message.
 - Staves, mauls, polearms and bows always count as two-handed.
 - When loot offers a shield, the comparison warns if the shield would take off the weapon your class's spells or abilities need.
+- A cursed item you wear stays in its slot. You cannot take it off, and a swap that would replace it is refused. With a cursed item in either hand you cannot equip a two-handed weapon, and a shield cannot replace a cursed two-handed weapon. Lift the curse first: see [shops](/wiki/en/items/shops/).
 
 ## Pack space
 
-The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces.
+The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces. Gear that a companion or NPC teammate swaps out goes to your pack, so the free spaces must be in yours.
 
 With timed party loot, trying to take an item with a full pack passes it along. Unequip All stops when the pack fills.
 
