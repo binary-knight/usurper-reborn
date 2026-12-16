@@ -9864,6 +9864,8 @@
   "temple.aurelion_see_me": "\"Te... látsz engem?\" suttogja egy hang.",
   "temple.aurelion_few_can": "\"Már csak kevesen képesek rá. A hazugságok oly sűrűvé váltak...\"",
   "temple.approach_light": "Közelebb lépsz a halványuló fényhez? (Y = Igen/N = Nem) ",
+  "temple.bring_allies": "Magaddal viszed őket Aurelion ellen? (I = együtt, N = egyedül) ",
+  "temple.allies_unavailable": "A csapatod megváltozott. Hátrébb lépsz a fénytől.",
   "temple.aurelion_flickers": "A fény pislákol, de nem tud teljes egészében manifesztálódni.",
   "temple.aurelion_too_weak": "\"Túl gyenge... vagyok. Előbb a többiekkel kell szembenézned.\"",
   "temple.aurelion_defeat_siblings": "\"Győzd le több bukott testvéremet. Csak azután...\"",

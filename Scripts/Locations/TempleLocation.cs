@@ -1432,10 +1432,15 @@ public partial class TempleLocation : BaseLocation
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (await terminal.AskYesNoAsync(Loc.Get("temple.approach_light")))
         {
+            var allies = await ChooseAurelionParty(currentPlayer, terminal,
+                CompanionSystem.Instance.GetCompanionsAsCharacters(),
+                GameEngine.InstanceIfAny?.DungeonPartyNPCIds, NPCSpawnSystem.Instance?.ActiveNPCs);
+            if (allies == null) return;
+
             story.SetStoryFlag("aurelion_encountered", true);
 
             // Start Aurelion boss encounter (the gate above is the story's own)
-            var result = await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal);
+            var result = await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal, allies);
 
             if (result.Success)
             {
@@ -1466,6 +1471,50 @@ public partial class TempleLocation : BaseLocation
         }
 
         await terminal.PressAnyKey(Loc.Get("temple.press_enter_return"));
+    }
+
+    // The Deep Temple is in town. Offer the player's own allies in dungeon order,
+    // without moving NPCs, editing the saved party or summoning other players.
+    // An empty list means solo. No answer cancels the encounter.
+    internal static async Task<List<Character>?> ChooseAurelionParty(Character player, TerminalEmulator term,
+        IEnumerable<Character> companions, IEnumerable<string>? savedIds, List<NPC>? npcs)
+    {
+        const int maxAllies = 4;
+        static bool Available(Character ally) => ally.IsAlive && !ally.IsDowned && !ally.IsWaiting;
+        bool CanJoin(NPC npc) => Available(npc) && !npc.IsDead && npc.DaysInPrison == 0
+            && DungeonLocation.MayRejoinSavedParty(npc, player);
+
+        var party = companions.Where(c => c.IsCompanion && c.CompanionId.HasValue && Available(c))
+            .DistinctBy(c => c.CompanionId).Take(maxAllies).ToList();
+        if (savedIds != null && npcs != null)
+        {
+            foreach (var id in savedIds.Distinct())
+            {
+                if (party.Count >= maxAllies) break;
+                if (string.IsNullOrEmpty(id)) continue;
+                var npc = npcs.FirstOrDefault(n => n.ID == id && CanJoin(n));
+                if (npc != null) party.Add(npc);
+            }
+        }
+        if (party.Count == 0) return party;
+
+        foreach (var ally in party)
+            UIHelper.WriteRow(term, Loc.Get("combat.teammate_entry", ally.DisplayName, ally.Level), "white");
+        bool? bring = await term.AskYesNoOrNoAnswerAsync(Loc.Get("temple.bring_allies"));
+        if (bring == null) return null;
+        if (!bring.Value) return new List<Character>();
+
+        // A teammate can leave the team or be jailed while the question is open.
+        // Confirm the same roster the player saw, including a healer or tank they relied on.
+        if (party.Any(t => t is NPC npc
+            ? !CanJoin(npc) || npcs?.Contains(npc) != true || savedIds?.Contains(npc.ID) != true
+            : !Available(t)))
+        {
+            UIHelper.WriteRow(term, Loc.Get("temple.allies_unavailable"), "yellow");
+            return null;
+        }
+        foreach (var npc in party.OfType<NPC>()) UsurperRemake.Locations.LevelMasterLocation.EnsureClassStatsForLevel(npc);
+        return party;
     }
 
     /// <summary>

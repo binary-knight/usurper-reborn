@@ -9856,6 +9856,8 @@
   "temple.aurelion_see_me": "\"Tu... peux me voir?\" murmure une voix.",
   "temple.aurelion_few_can": "\"Peu le peuvent encore. Les mensonges sont devenus si épais...\"",
   "temple.approach_light": "Approcher la lumière vacillante? (Y/N) ",
+  "temple.bring_allies": "Affronter Aurelion avec ces alliés ? (O = en groupe, N = en solo) ",
+  "temple.allies_unavailable": "Votre groupe a changé. Vous vous éloignez de la lumière.",
   "temple.aurelion_flickers": "La lumière vacille mais ne parvient pas à se manifester pleinement.",
   "temple.aurelion_too_weak": "\"Je suis... trop faible. Tu dois affronter les autres d’abord.\"",
   "temple.aurelion_defeat_siblings": "\"Vaincs davantage de mes frères corrompus. Alors seulement...\"",

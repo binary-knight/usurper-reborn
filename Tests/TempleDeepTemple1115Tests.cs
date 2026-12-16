@@ -194,7 +194,9 @@ public class TempleDeepTemple1115Tests
         var enter = Body(temple, "private async Task EnterDeepTemple(");
         enter.Should().Contain("await bossSystem.CompleteSaveQuest(currentPlayer, OldGodType.Aurelion, terminal);")
             .And.Contain("await ResolveAurelionAtTemple(saveResult);")
-            .And.Contain("await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal);")
+            .And.Contain("var allies = await ChooseAurelionParty(currentPlayer, terminal,")
+            .And.Contain("if (allies == null) return;")
+            .And.Contain("await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal, allies);")
             .And.Contain("await ResolveAurelionAtTemple(result);");
         enter.IndexOf("await ResolveAurelionAtTemple(result);", StringComparison.Ordinal)
             .Should().BeGreaterThan(enter.IndexOf("StartBossEncounter", StringComparison.Ordinal));

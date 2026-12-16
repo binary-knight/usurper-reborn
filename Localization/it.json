@@ -9856,6 +9856,8 @@
   "temple.aurelion_see_me": "\"Tu... puoi vedermi?\" sussurra una voce.",
   "temple.aurelion_few_can": "\"Pochi ci riescono ormai. Le menzogne sono diventate così fitte...\"",
   "temple.approach_light": "Avvicinarsi alla luce morente? (S/N) ",
+  "temple.bring_allies": "Affrontare Aurelion con questi alleati? (S = in gruppo, N = in solitaria) ",
+  "temple.allies_unavailable": "Il tuo gruppo è cambiato. Ti allontani dalla luce.",
   "temple.aurelion_flickers": "La luce tremola ma non riesce a manifestarsi del tutto.",
   "temple.aurelion_too_weak": "\"Sono... troppo debole. Devi prima affrontare gli altri.\"",
   "temple.aurelion_defeat_siblings": "\"Sconfiggi più dei miei fratelli caduti. Solo allora...\"",

@@ -10074,6 +10074,8 @@
   "temple.aurelion_see_me": "「你...能看见我？」一个声音低语道。",
   "temple.aurelion_few_can": "「如今已少有人能了。谎言积得太厚...」",
   "temple.approach_light": "要走近那消退的光吗？(Y/N) ",
+  "temple.bring_allies": "要带上这些盟友面对奥雷利安吗？(Y = 组队，N = 独自) ",
+  "temple.allies_unavailable": "你的队伍发生了变化。你从光芒前退了回来。",
   "temple.aurelion_flickers": "光在闪动，却无法完全显形。",
   "temple.aurelion_too_weak": "「我...太虚弱了。你必须先去面对其他几位。」",
   "temple.aurelion_defeat_siblings": "「去击败更多我堕落的同胞。只有到那时...」",
