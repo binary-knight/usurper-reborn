@@ -79,6 +79,9 @@ public class GangWarLive1319Tests : IDisposable
         return npc;
     }
 
+    private void Store() =>
+        _db.SaveWorldState(OnlineStateManager.KEY_NPCS, JsonSerializer.Serialize(OnlineStateManager.SerializeCurrentNPCs(), Json)).GetAwaiter().GetResult();
+
     /// <summary>The shared part of another player's login: the stored NPCs become the live roster.</summary>
     private void AnotherLogin()
     {
@@ -97,7 +100,7 @@ public class GangWarLive1319Tests : IDisposable
     /// <summary>The real gang war at Anchor Road, with another login before the given answer (0 the challenge, 1 the speed, 2 the fight).</summary>
     private async Task<string> War(int? loginAt, bool won = true, Action<int>? before = null)
     {
-        await _db.SaveWorldState(OnlineStateManager.KEY_NPCS, JsonSerializer.Serialize(OnlineStateManager.SerializeCurrentNPCs(), Json));
+        Store();
         AnotherLogin();   // the leader's own
         var hero = MentalRecovery1115Tests.Hero("Live Leader", 100);
         hero.Level = 50; hero.HP = hero.MaxHP = hero.BaseMaxHP = 50000; hero.Strength = hero.BaseStrength = 5000; hero.Dexterity = 500; hero.WeapPow = 5000;
@@ -140,6 +143,35 @@ public class GangWarLive1319Tests : IDisposable
         Holders().Should().Equal(new[] { Mine }, "in the live roster");
         AnotherLogin();
         Holders().Should().Equal(new[] { Mine }, "after the next login");
+    }
+
+    // ---------- who is there to fight ----------
+
+    [Fact]
+    public async Task AHolder_DeadInTheRosterALoginBrought_IsNotFought()
+    {
+        Npc("Live Mate", Mine, false);
+        Npc("Live Foe", Theirs, true);
+        string text = await War(0, before: n =>
+        {
+            if (n != 0) return;
+            var foe = Live("Live Foe");
+            foe.IsDead = true;      // in the stored roster only
+            Store();
+            foe.IsDead = false;
+        });
+        text.Should().Contain(Loc.Get("anchor_road.ghost_takeover", Theirs));
+        Holders().Should().Equal(Mine);
+    }
+
+    [Fact]
+    public async Task AFoe_InTheRosterALoginBroughtBeforeTheFight_IsFoughtToo()
+    {
+        Npc("Live Mate", Mine, false);
+        Npc("Live Foe", Theirs, true);
+        string text = await War(1, before: n => { if (n == 1) { Npc("Live Second", Theirs, true); Store(); } });
+        text.Should().Contain(Loc.Get("ui.defeated_all_members", 2, Theirs));
+        Live("Live Second").IsDead.Should().BeTrue();
     }
 
     // ---------- the fallen ----------
