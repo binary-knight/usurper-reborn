@@ -367,6 +367,16 @@ public class SL140StoryLoad : IDisposable
     [Theory]
     [InlineData("private async Task LoadSaveByFileName(string fileName)")]
     [InlineData("private async Task LoadExistingGame(string playerName)")]
+    public void PipDay1318_SessionUsesTheCharacterDayBeforeRestoringTownStories(string signature)
+    {
+        var body = Body(GameEngineSource(), signature);
+        int day = body.IndexOf("SessionCurrentDay = saveData.CurrentDay;", StringComparison.Ordinal);
+        Assert.True(day >= 0 && day < body.IndexOf("RestoreStorySystems(", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("private async Task LoadSaveByFileName(string fileName)")]
+    [InlineData("private async Task LoadExistingGame(string playerName)")]
     public void RoyalLoad1318_ChooseTheCommissionAfterThePlayerAndStoryAreLoaded(string signature)
     {
         var body = Body(GameEngineSource(), signature);

@@ -4759,6 +4759,7 @@ public partial class GameEngine
 
         // Load daily system state
         dailyManager.LoadFromSaveData(saveData);
+        SessionCurrentDay = saveData.CurrentDay;
         
         // Restore world state
         await RestoreWorldState(saveData.WorldState);

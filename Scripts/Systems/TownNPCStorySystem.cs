@@ -1061,13 +1061,24 @@ namespace UsurperRemake.Systems
             {
                 if (NPCStates.ContainsKey(saved.NPCId))
                 {
+                    var days = saved.StageCompletedOnDay == null
+                        ? new Dictionary<int, int>() : new Dictionary<int, int>(saved.StageCompletedOnDay);
+                    // Older online saves used the shared day. Start a missing or
+                    // future wait at load, even if the student visit happens later.
+                    if (saved.NPCId == Pip && saved.ChoicesMade?.GetValueOrDefault(1) == "mentor")
+                    {
+                        int today = StoryDay;
+                        if (!days.TryGetValue(1, out int start) || start > today)
+                            days[1] = today;
+                    }
+
                     NPCStates[saved.NPCId] = new MemorableNPCState
                     {
                         NPCId = saved.NPCId,
                         CurrentStage = saved.CurrentStage,
                         CompletedStages = new HashSet<int>(saved.CompletedStages),
-                        ChoicesMade = saved.ChoicesMade,
-                        StageCompletedOnDay = saved.StageCompletedOnDay ?? new Dictionary<int, int>()
+                        ChoicesMade = saved.ChoicesMade ?? new Dictionary<int, string>(),
+                        StageCompletedOnDay = days
                     };
                 }
             }
