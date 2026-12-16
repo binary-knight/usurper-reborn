@@ -134,6 +134,48 @@ public static class GangWar
         return teams.Concat(ghosts).OrderByDescending(t => t.TotalPower).ToList();
     }
 
+    /// <summary>1.3.19: the Members column: the living NPC members and every player member; NPCs alone when the players could not be counted.</summary>
+    public static int MembersShown(Target team, int? players) => team.MemberCount + (players ?? 0);
+
+    /// <summary>
+    /// 1.3.19: the war's end, put on the live NPCs. The war fights the NPCs it found at its start; another player's
+    /// login meanwhile restores the roster from the stored copy, as new objects, which know nothing of the war. So
+    /// each NPC fighter is looked up by its ID, and only where the live one is another object its end is copied (no
+    /// second death line, permadeath roll or grief): the dead are dead, the others have the HP the war left them. One
+    /// that left the team, left the roster or died in another way meanwhile is left alone. townWon: every live member of the rival team, the
+    /// dead too, loses the town flag and every one of the player's team gets it (v0.57.10: a dead member comes back
+    /// later and would bring the old flag along). Returns the roster's generation it was done on.
+    /// </summary>
+    internal static long Settle(IEnumerable<Character> fighters, string myTeam, string rivalTeam, bool townWon)
+    {
+        lock (OnlineStateManager.RosterLock)
+        {
+            var roster = NPCSpawnSystem.Instance.ActiveNPCs;
+            foreach (var fought in fighters.OfType<NPC>())
+            {
+                var live = roster.FirstOrDefault(n => n.ID == fought.ID);
+                if (live == null || ReferenceEquals(live, fought) || live.Team != fought.Team) continue;
+                if (fought.IsDead)
+                {
+                    live.HP = 0;
+                    live.IsDead = true;
+                    live.IsPermaDead = fought.IsPermaDead;
+                    live.DeathDate = fought.DeathDate;
+                    live.PregnancyDueDate = null;
+                    live.PregnancyFatherName = null;
+                }
+                else if (!live.IsDead)
+                    live.HP = Math.Min(fought.HP, live.MaxHP);
+            }
+            if (townWon)
+            {
+                foreach (var npc in roster.Where(n => n.Team == rivalTeam)) npc.CTurf = false;
+                foreach (var npc in roster.Where(n => n.Team == myTeam)) npc.CTurf = true;
+            }
+            return OnlineStateManager.RosterGeneration;
+        }
+    }
+
     /// <summary>How a chosen war opens: fought, a ghost team taken unopposed, or refused with nobody to fight.</summary>
     public enum Opening { Fight, Ghost, Refused }
 
