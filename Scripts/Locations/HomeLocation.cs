@@ -800,6 +800,7 @@ public class HomeLocation : BaseLocation
         currentPlayer.OnRest();   // 1.2.0: a rest ends the rest buffs
         currentPlayer.HP = currentPlayer.MaxHP;
         currentPlayer.Mana = currentPlayer.MaxMana;
+        CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
         var backend = SaveSystem.Instance.Backend as UsurperRemake.Systems.SqlSaveBackend;
         if (backend != null)
@@ -811,6 +812,9 @@ public class HomeLocation : BaseLocation
         // v1.1.15: sleeping at home eases the mind once a day (HomeSleep); later sleeps still rest the body.
         int mentalBeforeSleep = currentPlayer.Mental;
         MentalUi.ReportGain(terminal, currentPlayer, mentalBeforeSleep, MentalSystem.TryDailyGain(currentPlayer, MentalDailySource.HomeSleep, GameConfig.MentalHomeSleepGain));
+
+        // A standalone online session has no PlayerSession disconnect save.
+        if (!DoorMode.IsMudServerMode) await GameEngine.Instance.SaveCurrentGame();
 
         terminal.SetColor("gray");
         terminal.WriteLine($"\n  {Loc.Get("home.sleep_reinforced")}");

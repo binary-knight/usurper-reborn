@@ -256,7 +256,7 @@ The Regenerating status heals 1 to 6 HP a round for whoever has it; the Tideswor
 
 ### Mana outside a fight
 
-Mana does not come back over time, except 5 percent of maximum mana per game hour with the Tidepool Sprite as active pet in single-player. A dungeon camp restores a quarter of maximum mana, a sanctuary a third, and a table rest at the Inn half of the mana you are missing. In single-player a night's sleep at the Inn or at Home restores all of it. A heavy Blood Price lowers what camp, the Inn and Home restore. The Healer refills your mana to full at no charge. See [rest](/wiki/en/world/rest/).
+Mana does not come back over time, except 5 percent of maximum mana per game hour with the Tidepool Sprite as active pet in single-player. A dungeon camp restores a quarter of maximum mana, a sanctuary a third, and a table rest at the Inn half of the mana you are missing. In single-player a night's sleep at the Inn or at Home restores all of it. A heavy Blood Price lowers what camp, the Inn and Home restore. Online sleep in a rented room or at Home with a Reinforced Door also refills your active companions' mana. The Healer refills your mana to full at no charge. See [rest](/wiki/en/world/rest/).
 
 ## Difficulty and combat
 

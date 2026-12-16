@@ -96,7 +96,7 @@ It rejoins when you walk into its room, with a line, or when you call it back wi
 
 The victory summary lists the healing potions each ally used, including any borrowed from your belt. If the ally drank mana potions, it shows a separate count for those.
 
-A rest at Home, a night at the Inn and the daily reset refill the potions of your active companions and of every NPC on your team or in your dungeon party, and the rest at Home and the night at the Inn also heal all of them to full. An NPC ally that casts spells is filled to 2 healing potions plus half its level, any other to 5 plus half its level, never above 5 plus its level; a caster also gets 3 mana potions plus a third of its level, never above 3 plus half its level. A refill never lowers what an NPC ally already carries. Companion potions are on [companions and beasts](/wiki/en/combat/companions/#companion-potions-and-rest).
+Resting at Home (E) or spending the night at the Inn in single-player fully heals your active companions and every NPC on your team or in your dungeon party. Both also refill their potions, as does the daily reset. When you sleep online at Home or in a rented room, you and your active companions recover full HP and mana. NPC allies and potion stocks stay as they were. An NPC ally that casts spells is filled to 2 healing potions plus half its level, any other to 5 plus half its level, never above 5 plus its level; a caster also gets 3 mana potions plus a third of its level, never above 3 plus half its level. A refill never lowers what an NPC ally already carries. Companion potions are on [companions and beasts](/wiki/en/combat/companions/#companion-potions-and-rest).
 
 ## Party gear
 

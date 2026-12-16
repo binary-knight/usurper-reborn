@@ -5668,6 +5668,7 @@ public class InnLocation : BaseLocation
         // Restore HP/Mana
         currentPlayer.HP = currentPlayer.MaxHP;
         currentPlayer.Mana = currentPlayer.MaxMana;
+        CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
         if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
         {

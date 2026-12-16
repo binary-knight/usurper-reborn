@@ -1539,6 +1539,7 @@ public partial class MainStreetLocation : BaseLocation
                 currentPlayer.OnRest();   // 1.2.0: a rest ends the rest buffs
                 currentPlayer.HP = currentPlayer.MaxHP;
                 currentPlayer.Mana = currentPlayer.MaxMana;
+                CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
                 var backend = SaveSystem.Instance.Backend as UsurperRemake.Systems.SqlSaveBackend;
                 if (backend != null)
@@ -1546,6 +1547,9 @@ public partial class MainStreetLocation : BaseLocation
                     var username = UsurperRemake.BBS.DoorMode.OnlineUsername ?? currentPlayer.Name2;
                     await backend.RegisterSleepingPlayer(username, "home", "[]", 1);
                 }
+
+                // A standalone online session has no PlayerSession disconnect save.
+                if (!DoorMode.IsMudServerMode) await GameEngine.Instance.SaveCurrentGame();
 
                 terminal.SetColor("gray");
                 terminal.WriteLine($"\n  {Loc.Get("main_street.quit_home_sleep")}");

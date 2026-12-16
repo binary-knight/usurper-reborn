@@ -2492,19 +2492,11 @@ namespace UsurperRemake.Systems
             }
         }
 
-        /// <summary>
-        /// Restore the player's whole party (active companions + NPC teammates on the player's team
-        /// or in their dungeon party) to full HP/Mana. v0.65.3: player report -- companions and team
-        /// NPCs never healed in town (a night at the Inn / rest at Home topped up the player but left
-        /// the party wounded), forcing a dungeon trip just to hand them potions. Returns the number of
-        /// party members that were healed so the caller can confirm it to the player. Mirrors
-        /// RefillAllPartyPotions' party enumeration.
-        /// </summary>
-        public int RestoreAllPartyHP(global::Character player, TerminalEmulator? terminal = null)
+        // Sleeping online restores the session's companions without changing shared NPCs.
+        internal int RestoreActiveCompanionVitals()
         {
             int healed = 0;
 
-            // Inn sleep and Home rest restore both pools once per active companion.
             foreach (var companion in GetActiveCompanions())
             {
                 if (companion == null || companion.IsDead) continue;
@@ -2516,6 +2508,20 @@ namespace UsurperRemake.Systems
                 companion.CurrentMana = fighter.MaxMana;
             }
 
+            return healed;
+        }
+
+        /// <summary>
+        /// Restore the player's whole party (active companions + NPC teammates on the player's team
+        /// or in their dungeon party) to full HP/Mana. v0.65.3: player report -- companions and team
+        /// NPCs never healed in town (a night at the Inn / rest at Home topped up the player but left
+        /// the party wounded), forcing a dungeon trip just to hand them potions. Returns the number of
+        /// party members that were healed so the caller can confirm it to the player. Mirrors
+        /// RefillAllPartyPotions' party enumeration.
+        /// </summary>
+        public int RestoreAllPartyHP(global::Character player, TerminalEmulator? terminal = null)
+        {
+            int healed = RestoreActiveCompanionVitals();
             int companionsHealed = healed;
             if (player == null) return healed;
 
