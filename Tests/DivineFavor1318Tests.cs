@@ -58,7 +58,8 @@ public class DivineFavor1318Tests
     private static (TerminalEmulator Term, MemoryStream Output) Terminal(params string[] first)
     {
         var output = new MemoryStream();
-        var lines = first.Concat(Enumerable.Range(0, 120).SelectMany(_ => new[] { "A", "" }));
+        var lines = first.Concat(Enumerable.Range(0, 120).SelectMany(_ => new[] { "A", "" }))
+            .Concat(Enumerable.Range(0, 60).SelectMany(_ => new[] { "P", "N" })).Concat(Enumerable.Repeat("", 40));   // a drop is passed on, then plain keys
         return (new TerminalEmulator(new LineStream(lines), output), output);
     }
 
@@ -136,7 +137,7 @@ public class DivineFavor1318Tests
         var dungeon = new DungeonLocation();
         typeof(BaseLocation).GetField("terminal", F)!.SetValue(dungeon, term);
         typeof(BaseLocation).GetField("currentPlayer", F)!.SetValue(dungeon, hero);
-        typeof(DungeonLocation).GetField("currentDungeonLevel", F)!.SetValue(dungeon, 5);
+        typeof(DungeonLocation).GetField("currentDungeonLevel", F)!.SetValue(dungeon, 40);
         typeof(DungeonLocation).GetField("dungeonRandom", F)!.SetValue(dungeon, new Random(7));
         await (Task)typeof(DungeonLocation).GetMethod("HarassedWomanEncounter", F)!.Invoke(dungeon, Array.Empty<object>())!;
         return (hero, Text(term, output));
