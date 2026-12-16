@@ -38,7 +38,8 @@ namespace UsurperRemake.Systems
         }
 
         // A heavier suit increases the share covered up to the rating for the floor.
-        internal static int ArmorTarget(int floor) => (int)Math.Ceiling(floor * (3.0 + 0.30 * floor));
+        // Hold the first target through Maelketh and the next four floors.
+        internal static int ArmorTarget(int floor) => Math.Max(350, (int)Math.Ceiling(floor * (3.0 + 0.30 * floor)));
 
         private static double ArmorFraction(long armor, int floor) =>
             Math.Clamp((double)armor / ArmorTarget(floor), 0, 1);

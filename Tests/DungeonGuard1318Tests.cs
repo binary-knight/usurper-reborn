@@ -11,12 +11,12 @@ namespace UsurperReborn.Tests;
 
 public partial class GroupCombat1318Tests
 {
-    private CombatResult GuardParty()
+    private CombatResult GuardParty(int floor = 50)
     {
         result.Teammates.RemoveAt(1);
         result.Player.Class = CharacterClass.Ranger;
         result.Player.ArmPow = follower.ArmPow = 900;
-        result.Monsters[0].RoomFloor = 50;
+        result.Monsters[0].RoomFloor = floor;
         return new CombatResult
         {
             GuardFloor = engine.GuardFloorFor(result.Monsters, storyFight: false),
@@ -136,6 +136,24 @@ public partial class GroupCombat1318Tests
         follower.HP = 0;
         party.Player.IsDefending = true;
         Assert.Null(engine.ChooseRoundGuard(party));
+    }
+
+    [Fact]
+    public void GuardArmor_FirstTargetStaysThroughFloor29AndPartialGearStillHelps()
+    {
+        var party = GuardParty(25);
+        for (int floor = 25; floor <= 29; floor++)
+            Assert.Equal(350, DungeonBalance.ArmorTarget(floor));
+        Assert.Equal(360, DungeonBalance.ArmorTarget(30));
+        Assert.Equal(3300, DungeonBalance.ArmorTarget(100));
+
+        var hero = party.Player;
+        hero.ArmPow = 350;
+        follower.ArmPow = 175;
+        party.RoundGuard = engine.ChooseRoundGuard(party);
+        Assert.Equal(170, engine.ShareLinkedHit(hero, 260, party, CombatEventKind.Basic));
+        follower.ArmPow = 350;
+        Assert.Equal(80, engine.ShareLinkedHit(hero, 260, party, CombatEventKind.Basic));
     }
 
     [Fact]
