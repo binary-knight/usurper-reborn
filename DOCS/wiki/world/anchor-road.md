@@ -1,8 +1,9 @@
 ---
 title: Anchor Road challenges
 path: /wiki/en/world/anchor-road/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Systems/GangWarAbsent.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | The list of rival teams counts players as members, and a war keeps its result when another player logs in during it.
 history: 1.3.18 | A gang war is fought in battle rounds with up to 10 on each side, offline players of both teams included; members in prison sit out, and a team that holds the town with every member dead or in prison loses it without a fight.
 history: 1.3.17 | none
 history: 1.3.16 | none
@@ -91,7 +92,7 @@ A completed contract adds 15 standing (tier 1) or 20 (tier 2) with its faction, 
 
 ## Gang war battle rounds
 
-A gang war uses one of your team fights. Only a team with at least one NPC member can be attacked. Your side is you and up to 9 members of your team, the strongest first; theirs is up to 10 of their members, the weakest first. Living NPCs fight, and online so do the offline players of both teams, each as a copy of their saved character.
+A gang war uses one of your team fights. Only a team with at least one NPC member can be attacked; the list of rival teams counts NPCs and players as members. Your side is you and up to 9 members of your team, the strongest first; theirs is up to 10 of their members, the weakest first. Living NPCs fight, and online so do the offline players of both teams, each as a copy of their saved character.
 
 Members in prison sit out on both sides. So does a player who is online, sleeping at Home, resting in the Safe House, already attacked in the Arena or killed in a gang war that day since their last login, killed in their sleep, or in another gang war at that moment. Your other characters on the same account never join.
 

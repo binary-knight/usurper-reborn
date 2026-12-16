@@ -1,8 +1,9 @@
 ---
 title: The Arena
 path: /wiki/en/online/arena/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/ArenaLocation.cs, Scripts/Systems/PlayerCharacterLoader.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | none
 history: 1.3.18 | H names the winner of each fight, S counts Arena results with offline defenses, and an absent player who falls in a gang war is entered in the Arena log.
 history: 1.3.17 | none
 history: 1.3.16 | none

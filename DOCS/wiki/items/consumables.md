@@ -1,8 +1,9 @@
 ---
 title: Potions, herbs and supplies
 path: /wiki/en/items/consumables/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/PotionBonus.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/OldGodBossSystem.cs
+history: 1.3.19 | none
 history: 1.3.18 | The Healer works out how many potions and antidotes you can afford with tax on the whole order and asks before charging a total that differs from the quoted price, and each player's potion wait in an Old God fight shows in the menu and no longer costs a turn when you press I.
 history: 1.3.17 | none
 history: 1.3.16 | none

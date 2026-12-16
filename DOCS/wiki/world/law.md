@@ -1,8 +1,9 @@
 ---
 title: Crime, prison and the law
 path: /wiki/en/world/law/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/PrisonLocation.cs, Scripts/Systems/PrisonActivitySystem.cs, Scripts/Systems/PrisonSentence.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/PrisonWalkLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/SocialInfluenceSystem.cs, Scripts/Core/NPC.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
+history: 1.3.19 | A character with days left starts in the prison at a login or a load, and an arrest comes before any street encounter.
 history: 1.3.18 | An online sentence goes on at each daily reset while you are away, and after a lost fight with a guard captain, a revival at the Temple means no arrest.
 history: 1.3.17 | none
 history: 1.3.16 | none
@@ -71,7 +72,7 @@ It falls by {{balance:MurderWeightDecayPerRealDay}} for each full real day, coun
 
 ## Life in prison
 
-While you have days left, every trip ends at the prison. Its menu offers:
+While you have days left, every trip ends at the prison, and a login or a loaded game starts there. Its menu offers:
 
 - **W** list the prisoners and **S** your status;
 - **A** activities;
