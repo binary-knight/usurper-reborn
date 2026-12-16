@@ -1427,20 +1427,16 @@ public partial class TempleLocation : BaseLocation
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("temple.aurelion_see_me"), "bright_yellow");
         terminal.WriteLine(Loc.Get("temple.aurelion_few_can"), "bright_yellow");
+        terminal.WriteLine(Loc.Get("temple.solo_trial"), "cyan");
         terminal.WriteLine("");
 
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (await terminal.AskYesNoAsync(Loc.Get("temple.approach_light")))
         {
-            var allies = await ChooseAurelionParty(currentPlayer, terminal,
-                () => (CompanionSystem.Instance.GetCompanionsAsCharacters(),
-                    GameEngine.InstanceIfAny?.DungeonPartyNPCIds, NPCSpawnSystem.Instance?.ActiveNPCs));
-            if (allies == null) return;
-
             story.SetStoryFlag("aurelion_encountered", true);
 
             // Start Aurelion boss encounter (the gate above is the story's own)
-            var result = await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal, allies);
+            var result = await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal);
 
             if (result.Success)
             {
@@ -1471,55 +1467,6 @@ public partial class TempleLocation : BaseLocation
         }
 
         await terminal.PressAnyKey(Loc.Get("temple.press_enter_return"));
-    }
-
-    // The Deep Temple is in town. Offer the player's own allies in dungeon order,
-    // without moving NPCs, editing the saved party or summoning other players.
-    // An empty list means solo. No answer cancels the encounter.
-    internal static async Task<List<Character>?> ChooseAurelionParty(Character player, TerminalEmulator term,
-        Func<(IEnumerable<Character> Companions, IEnumerable<string>? SavedIds, List<NPC>? Npcs)> readRoster)
-    {
-        const int maxAllies = 4;
-        static bool Available(Character ally) => ally.IsAlive && !ally.IsDowned && !ally.IsWaiting;
-        bool CanJoin(NPC npc) => Available(npc) && !npc.IsDead && npc.DaysInPrison == 0
-            && DungeonLocation.MayRejoinSavedParty(npc, player);
-
-        List<Character> Eligible()
-        {
-            var (companions, savedIds, npcs) = readRoster();
-            var allies = companions.Where(c => c.IsCompanion && c.CompanionId.HasValue && Available(c))
-                .DistinctBy(c => c.CompanionId).Take(maxAllies).ToList();
-            if (savedIds == null || npcs == null) return allies;
-            foreach (var id in savedIds.Distinct())
-            {
-                if (allies.Count >= maxAllies) break;
-                if (string.IsNullOrEmpty(id)) continue;
-                var npc = npcs.FirstOrDefault(n => n.ID == id && CanJoin(n));
-                if (npc != null) allies.Add(npc);
-            }
-            return allies;
-        }
-        var party = Eligible();
-        if (party.Count == 0) return party;
-
-        foreach (var ally in party)
-            UIHelper.WriteRow(term, Loc.Get("combat.teammate_entry", ally.DisplayName, ally.Level), "white");
-        bool? bring = await term.AskYesNoOrNoAnswerAsync(Loc.Get("temple.bring_allies"));
-        if (bring == null) return null;
-        if (!bring.Value) return new List<Character>();
-
-        // ActiveNPCs is a snapshot online and the saved ID list can be replaced.
-        // Companion wrappers are new on every read. Fight with their current vitals.
-        var current = Eligible();
-        if (current.Count != party.Count || party.Where((ally, i) => ally is NPC
-            ? !ReferenceEquals(ally, current[i])
-            : ally.CompanionId != current[i].CompanionId).Any())
-        {
-            UIHelper.WriteRow(term, Loc.Get("temple.allies_unavailable"), "yellow");
-            return null;
-        }
-        foreach (var npc in current.OfType<NPC>()) UsurperRemake.Locations.LevelMasterLocation.EnsureClassStatsForLevel(npc);
-        return current;
     }
 
     /// <summary>

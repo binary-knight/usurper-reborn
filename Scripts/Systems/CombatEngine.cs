@@ -554,7 +554,7 @@ public partial class CombatEngine
     /// It used to run at the start, before the buffs were read, so a buff bought as "3
     /// combats" worked for 2 and a 1-combat buff for none.
     /// </summary>
-    private static void ConsumeCombatBuffs(Character c)
+    private static void ConsumeCombatBuffs(Character c, bool soloTrial = false)
     {
         if (c.PoisonCoatingCombats > 0)
         {
@@ -593,7 +593,7 @@ public partial class CombatEngine
             }
         }
         ConsumeSong(c);
-        if (c.SettlementBuffCombats > 0)
+        if (c.SettlementBuffCombats > 0 && !(soloTrial && SettlementMilitia.Active(c)))
         {
             // TrapResist buff counts down per trap encounter, not per combat
             if (c.SettlementBuffType != (int)UsurperRemake.Systems.SettlementBuffType.TrapResist)
@@ -1194,6 +1194,10 @@ public partial class CombatEngine
         _victoryPreSaveHookThisFight = VictoryPreSaveHook;
         VictoryPreSaveHook = null;
 
+        // The Deep Temple admits only the hero. Leave any caller's roster intact.
+        bool soloTrial = BossContext?.GodType == OldGodType.Aurelion;
+        if (soloTrial) teammates = null;
+
         // v1.1.15: collapse happens after combat. A fight that ended at Mental 0 is the last one: an
         // action that chains fights (gauntlet waves, a save quest then an ambush) gets this empty
         // result for the next fight, which is not entered, and the location loop carries out the
@@ -1291,7 +1295,7 @@ public partial class CombatEngine
                 }
             }
         }
-        var settlementMilitia = SettlementMilitia.JoinFight(player, currentTeammates);   // 1.3.10 (P6): the Barracks militia, this fight only
+        var settlementMilitia = soloTrial ? null : SettlementMilitia.JoinFight(player, currentTeammates);
 
         // Reset temporary flags per battle
         player.IsDefending = false; // leaks when the prior fight ended mid-round (victory break skips round-end cleanup)
@@ -2630,7 +2634,7 @@ public partial class CombatEngine
         }
         finally
         {
-            ConsumeCombatBuffs(player);
+            ConsumeCombatBuffs(player, soloTrial);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
             player.PotionCooldownRounds = 0;
@@ -4557,8 +4561,12 @@ public partial class CombatEngine
     /// 1.2.0 Temple gods piece 5: the Miracle the actor may call on now in this monster fight, or
     /// None. The combat menus show [M] only for a Miracle offered here.
     /// </summary>
-    private GodDomain MiracleOffered(Character actor, List<Monster> monsters, CombatResult result) =>
-        MiracleSystem.OfferedInFight(actor, monsters, MiracleParty(result), DifficultySystem.CanFlee());
+    private GodDomain MiracleOffered(Character actor, List<Monster> monsters, CombatResult result)
+    {
+        var offered = MiracleSystem.OfferedInFight(actor, monsters, MiracleParty(result), DifficultySystem.CanFlee());
+        // Reject the summon at the offer, before spending the day's Miracle.
+        return offered == GodDomain.Nature && BossContext?.GodType == OldGodType.Aurelion ? GodDomain.None : offered;
+    }
 
     /// <summary>1.2.0: everyone on the actor's side of this fight (the leader and every teammate).</summary>
     private static List<Character> MiracleParty(CombatResult result)

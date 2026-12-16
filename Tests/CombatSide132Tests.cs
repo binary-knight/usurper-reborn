@@ -215,10 +215,10 @@ public class CombatSide132Tests : IDisposable
     {
         var c = Hero();
         c.WorkshopBuffCombats = 10;
-        typeof(CombatEngine).GetMethod("ConsumeCombatBuffs", S)!.Invoke(null, new object[] { c });
+        typeof(CombatEngine).GetMethod("ConsumeCombatBuffs", S)!.Invoke(null, new object[] { c, false });
         c.WorkshopBuffCombats.Should().Be(9);
         c.WorkshopBuffCombats = 0;
-        typeof(CombatEngine).GetMethod("ConsumeCombatBuffs", S)!.Invoke(null, new object[] { c });
+        typeof(CombatEngine).GetMethod("ConsumeCombatBuffs", S)!.Invoke(null, new object[] { c, false });
         c.WorkshopBuffCombats.Should().Be(0);
     }
 

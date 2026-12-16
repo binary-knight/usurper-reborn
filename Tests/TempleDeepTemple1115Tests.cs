@@ -130,6 +130,20 @@ public class TempleDeepTemple1115Tests
         TopKeys(r).Contains("T").Should().Be(shown);
     }
 
+    [Fact]
+    public async Task ThePlayerKnowsItIsASoloTrialBeforeAgreeing()
+    {
+        using var story = new StoryScope(ThreeFaced);
+        StoryProgressionSystem.Instance.SetStoryFlag("aurelion_encountered", false);
+        using var r = Make("Pilgrim", 85, "N");
+        await (Task)Invoke(r.Temple, "EnterDeepTemple")!;
+        string text = r.Text();
+        int warning = text.IndexOf(Loc.Get("temple.solo_trial"), StringComparison.Ordinal);
+        warning.Should().BeGreaterThanOrEqualTo(0);
+        text.IndexOf(Loc.Get("temple.approach_light").Trim(), StringComparison.Ordinal).Should().BeGreaterThan(warning);
+        StoryProgressionSystem.Instance.HasStoryFlag("aurelion_encountered").Should().BeFalse();
+    }
+
     [Theory]
     [InlineData(GodStatus.Defeated, "temple.aurelion_altar_dark")]
     [InlineData(GodStatus.Saved, "temple.aurelion_warm_light")]
@@ -194,9 +208,7 @@ public class TempleDeepTemple1115Tests
         var enter = Body(temple, "private async Task EnterDeepTemple(");
         enter.Should().Contain("await bossSystem.CompleteSaveQuest(currentPlayer, OldGodType.Aurelion, terminal);")
             .And.Contain("await ResolveAurelionAtTemple(saveResult);")
-            .And.Contain("var allies = await ChooseAurelionParty(currentPlayer, terminal,")
-            .And.Contain("if (allies == null) return;")
-            .And.Contain("await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal, allies);")
+            .And.Contain("await bossSystem.StartBossEncounter(currentPlayer, OldGodType.Aurelion, terminal);")
             .And.Contain("await ResolveAurelionAtTemple(result);");
         enter.IndexOf("await ResolveAurelionAtTemple(result);", StringComparison.Ordinal)
             .Should().BeGreaterThan(enter.IndexOf("StartBossEncounter", StringComparison.Ordinal));

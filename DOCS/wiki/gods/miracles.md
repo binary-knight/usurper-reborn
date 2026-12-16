@@ -39,7 +39,7 @@ Chosen starts at {{balance:GodFavorTierChosenMin}} Favor (see the [Favor table](
 - **Judicar:** binds the foe you pick, or the one with the most HP, for {{balance:MiracleBindRounds}} rounds; a boss can resist under the usual hold rules.
 - **Discordia:** confuses every living foe for {{balance:MiracleConfuseRounds}} rounds, with the usual boss limits of Mass Confusion.
 - **Umbrath:** you vanish from the fight without the ordinary flee penalties: no Fame, Mental or Favor is lost. Offered only when the fight can be fled.
-- **Sylvana:** a spirit wolf, a dire wolf of your level, joins you for that fight only.
+- **Sylvana:** a spirit wolf, a dire wolf of your level, joins you for that fight only. You keep this Miracle during the solo trial in the Deep Temple.
 
 ## Mortis and death protection
 

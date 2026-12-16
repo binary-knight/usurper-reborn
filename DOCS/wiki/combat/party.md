@@ -34,7 +34,7 @@ If a saved NPC cannot return, the entry notice names the ally and tells you whet
 
 ## Covering heavy hits
 
-From floor 25, a party with at least two fighters can use cover in ordinary dungeon encounters and the seven Old God fights. A fighting beast cannot provide cover or fill the second slot. The game checks after the party acts, before the enemies strike. There is no cover during a surprise attack before your first turn.
+From floor 25, a party with at least two fighters can use cover in ordinary dungeon encounters and the six Old God fights that allow allies. A fighting beast cannot provide cover or fill the second slot. The game checks after the party acts, before the enemies strike. There is no cover during a surprise attack before your first turn.
 
 - A Warrior, Paladin, Barbarian, Tidesworn, tank companion or NPC with a tank specialization can cover the party at 70% HP or higher. Heal them before the enemy turn to restore cover immediately.
 - Any armored fighter can use **Defend** to cover the party for that round, even when hurt. The eligible fighter with the most Armor Power guards. Multiple guards do not stack.
