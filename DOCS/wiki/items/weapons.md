@@ -1,8 +1,9 @@
 ---
 title: Weapons and restrictions
 path: /wiki/en/items/weapons/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs
+history: 1.3.18 | Every bow, including a short bow from loot, needs both hands.
 history: 1.3.17 | none
 history: 1.3.14 | none
 history: 1.3.10 | none

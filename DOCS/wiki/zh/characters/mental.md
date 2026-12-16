@@ -112,7 +112,7 @@ history: 1.3.0 | none
 
 ## 悲恸
 
-当剧情同伴、NPC 队友、配偶或恋人死亡时，悲恸便会开始。若配偶在你的战斗之外死去，也会引发悲恸：单人中立即开始，在线则在下次登录时开始。悲恸会经历多个阶段，每个阶段都会改变你的战斗，直到下一阶段开始：
+当剧情同伴死亡，或与你并肩作战的配偶、恋人或朋友永久死亡时，悲恸便会开始。若配偶在你的战斗之外死去，也会引发悲恸：单人中立即开始，在线则在下次登录时开始。悲恸会经历多个阶段，每个阶段都会改变你的战斗，直到下一阶段开始：
 
 - 否认，3 天：普通攻击造成的伤害降低 20%。
 - 愤怒，5 天：普通攻击造成的伤害提高 30%，面对怪物攻击时的防御降低 20%。
@@ -122,11 +122,11 @@ history: 1.3.0 | none
 
 在线模式下，每个阶段持续 1 天，上述所有数值减半。单人中，多份悲恸的惩罚会相加，最多 50%；在线则只计算最严重的一份。
 
-每一份为剧情同伴而起、并达到接受的悲恸，会使你的感知增加 5 点。为 NPC 队友、配偶或恋人而起的悲恸不会增加感知。
+每一份为剧情同伴而起、并达到接受的悲恸，会使你的感知增加 5 点。为配偶、恋人或朋友而起的悲恸不会增加感知。
 
 ### 悲恸造成的精神损失
 
-剧情同伴死亡会损失 {{balance:MentalCompanionGriefLoss}} 点精神，NPC 队友、配偶或恋人死亡会损失 {{balance:MentalNpcGriefLoss}} 点。进入抑郁阶段会再损失 {{balance:MentalGriefDepressionLoss}} 点。达到接受阶段会恢复 {{balance:MentalGriefAcceptanceGain}} 点。
+剧情同伴死亡会损失 {{balance:MentalCompanionGriefLoss}} 点精神，配偶、恋人或朋友永久死亡并引发悲恸时会损失 {{balance:MentalNpcGriefLoss}} 点。进入抑郁阶段会再损失 {{balance:MentalGriefDepressionLoss}} 点。达到接受阶段会恢复 {{balance:MentalGriefAcceptanceGain}} 点。
 
 :::spoiler 精确的隐藏效果与崩溃边界
 深层崩溃的边界是地牢第 {{balance:MentalCollapseDeathFloor}} 层。救援会把精神设为 {{balance:MentalCollapseRescueMental}}，并拿走你随身金币的 {{balance:MentalCollapseGoldFeePct}}%。

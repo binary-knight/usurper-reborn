@@ -1,8 +1,9 @@
 ---
 title: Races
 path: /wiki/en/characters/races/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Core/GameConfig.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/Items.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Locations/WeaponShopLocation.cs
+history: 1.3.18 | A Troll who follows another player's group regenerates at the start of each round, as the leader does.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -77,7 +78,7 @@ Out of a fight, a Troll also pays 10 percent less for a weapon at the Weapon Sho
 
 ## Troll regeneration
 
-A Troll you play regains 2 percent of maximum HP at the end of each combat round, and never less than 3 HP, while below full HP. A drug that raises Constitution adds one tenth of that bonus to the amount.
+A Troll you play regains 2 percent of maximum HP at the start of each combat round, and never less than 3 HP, while below full HP. You also regenerate while you follow another player in a group. A drug that raises Constitution adds one tenth of that bonus to the amount.
 
 ## Gnoll Poisonous Bite
 

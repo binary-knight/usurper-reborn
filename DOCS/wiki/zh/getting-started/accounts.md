@@ -174,6 +174,7 @@ history: 1.2.5 | SSH 登录画面新增 G 来更改其语言，默认的每日�
 - `--auto-provision`：为本机的无密码登录创建账号；需要 `--allow-trusted-auth`（默认关闭）
 - `--sysop-level <n>`：打开站长控制台所需的 BBS 安全等级（默认 100）
 - `--idle-timeout <min>`：空闲断开时间，1 到 60 分钟（默认 15）
+- `--utf8`：在标准输入输出 door 模式下发送 UTF-8 而不是 CP437，仅适用于终端能读取 UTF-8 的 BBS（默认关闭）
 - `--screen-reader`：以屏幕阅读模式启动（默认关闭）
 - `--worldsim`、`--no-worldsim`、`--sim-interval`、`--npc-xp`、`--save-interval`：后台世界模拟
 - `--editor`：打开游戏编辑器
