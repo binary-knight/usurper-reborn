@@ -45,7 +45,7 @@ Neither works on Nightmare difficulty, in a player fight, or when the death come
 
 ### Divine Favor
 
-A member of the Faith has a {{percent:DivineFavorBaseChance}} percent chance at rank 0, rising to {{percent:DivineFavorMaxChance}} percent at the top rank, to survive a death with a tenth of maximum HP, once per fight.
+A member of the Faith has a {{percent:DivineFavorBaseChance}} percent chance at rank 0, rising to {{percent:DivineFavorMaxChance}} percent at the top rank, to survive a death with a tenth of maximum HP, once per fight. The fight then ends without a win: the enemies still standing remain, and you earn nothing from it.
 
 ## What a death costs
 

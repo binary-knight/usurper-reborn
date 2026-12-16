@@ -390,6 +390,7 @@ public class DeathRows128Tests : IDisposable
         row["player_hp_end"].Should().Be(expected, "the HP the favor left, not 1");
         f.Hero.HP.Should().Be(expected);
         f.Hero.Resurrections.Should().Be(3);
+        f.Result!.Outcome.Should().Be(CombatOutcome.PlayerEscaped, "the outcome agrees with the row");
     }
 
     // ======================================================================
