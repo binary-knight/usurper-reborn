@@ -33,11 +33,14 @@ public partial class GroupCombat1318Tests
             var boss = new Monster { Name = "Ogre", Level = 10, HP = 50000, MaxHP = 50000, IsBoss = true, IsActive = true };
             var monsters = new List<Monster> { boss };
             DungeonBalance.PrepareRoom(floor, monsters, null);
-            result.Player.HP = result.Player.MaxHP = 50000;
+            // Combat recalculates MaxHP from base stats. A knockout ends the boss's turn early.
+            result.Player.HP = result.Player.MaxHP = result.Player.BaseMaxHP = 50000;
             using var output = new MemoryStream();
             string strike = Loc.Get("combat.monster_attacks", MonsterNames.Display(boss));
+            var attacksAtPrompt = new List<int>();
             var prompt = new LineStream(new[] { "D", "D", "D", "D", "D" }, i =>
             {
+                attacksAtPrompt.Add(Plain(output).Split(strike).Length - 1);
                 if (i == 4) throw new IOException("fifth round");
             });
             var fight = new CombatEngine(new TerminalEmulator(prompt, output));
@@ -46,7 +49,8 @@ public partial class GroupCombat1318Tests
                 fight.PlayerVsMonsters(result.Player, monsters, null, offerMonkEncounter: false));
             Assert.Equal("fifth round", end.Message);
             var text = Plain(output);
-            Assert.Equal(3 + actions, text.Split(strike).Length - 1);
+            Assert.True(result.Player.HP > 1);
+            Assert.Equal(new[] { 0, 1, 2, 3, 3 + actions }, attacksAtPrompt);
             string notice = Loc.Get("combat.floor_boss_actions", 4, actions);
             if (actions > 1)
             {
