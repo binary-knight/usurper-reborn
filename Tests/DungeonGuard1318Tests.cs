@@ -227,6 +227,44 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
+    public async Task GuardBlast_OneWarningThenRisingDamageEvenAfterDispel()
+    {
+        var party = GuardParty();
+        var hero = party.Player;
+        hero.Defence = follower.Defence = 0;
+        var ctx = new BossCombatContext
+        {
+            EnrageRound = 25, AoEFrequency = 3, AoEDamage = 40,
+            TankAbsorptionRate = 0.5, IsEnraged = true
+        };
+        engine.BossContext = ctx;
+        var boss = party.Monsters[0];
+        boss.IsBoss = true;
+        boss.EnrageHeld = false; // a Dispel removed enrage, the deadline stands
+
+        async Task<(long, long)> Hit(int round, CombatResult fight)
+        {
+            ctx.CombatRound = round;
+            hero.HP = follower.HP = 400;
+            await Combat("ProcessBossAoE", boss, hero, fight);
+            return (400 - hero.HP, 400 - follower.HP);
+        }
+
+        Assert.Equal((20L, 50L), await Hit(24, party));
+        Assert.Equal((20L, 50L), await Hit(27, party));
+        Assert.Equal((80L, 110L), await Hit(30, party));
+        Assert.Equal((140L, 170L), await Hit(33, party));
+        Assert.Equal((240L, 240L), await Hit(60, party));
+        Assert.Equal((20L, 50L), await Hit(60, result)); // no room or guardian stamp
+        Assert.Equal(290, DungeonBalance.BlastDamage(290, 400, 5)); // no cut to the original hit
+
+        var en = Loc.GetIn("en", "combat.guard_waves", 15, 60);
+        var hu = Loc.GetIn("hu", "combat.guard_waves", 15, 60);
+        Assert.Equal(2, Plain(leaderScreen).Split(en).Length);
+        Assert.Equal(2, UIHelper.StripAnsi(string.Join("\n", actor.IncomingMessages)).Split(hu).Length);
+    }
+
+    [Fact]
     public async Task GuardBlast_FollowerScreensLeaderAndAnActiveTauntWins()
     {
         var party = GuardParty();

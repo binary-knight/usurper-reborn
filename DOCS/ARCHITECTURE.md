@@ -427,6 +427,10 @@ NPC-built community in the Outskirts, a town location beyond the city gates. 7 b
 
 `ShareLinkedHit` applies cover before Empathic Link at the common direct hit step. Each armor fraction is Armor Power divided by the floor target, rounded up for the target and capped at 1 for the fraction. The target is `ceil(0.3 * floor * (floor + 10))`. The guard blocks its own fraction times `(0.50 + 0.40 * victim fraction)` of the part above 15% of the victim's maximum HP. An active enrage reduces this share by one third until dispelled. The separate Old God area attack chooses the active taunter first, then the eligible tank with the most HP regardless of party slot. A present human follower also rules out the solo Old God modifiers.
 
+For the seven guardians, `GuardianStatusShare` scales only the maximum HP part of the Poisoned and burn ticks to 60%. `TryTeammateBossDispel` lets a Cleric ally cast Dispel Evil on active enrage or temporary phase immunity after the priority cleanse and interrupt checks. Spell toggles, mana costs, silence and the casting roll apply. Human followers choose their own turns.
+
+`ProcessBossAoE` uses the scheduled blasts after the enrage round. The first warns the party, then `DungeonBalance.BlastDamage` adds 15% of each fighter's maximum HP per subsequent wave after tank absorption. The bonus stops when the hit reaches 60% of maximum HP and never reduces the base hit. The usual teammate, flee and Barracks rules follow. Dispel removes the enrage buffs and restores direct cover. The wave count follows the round clock.
+
 ### Combat Actions
 Attack, Defend (+50% defense), Heal (potion), CastSpell, UseAbility, Backstab, Retreat (flee), PowerAttack (1.75x dmg, 15 STA, off-hand follow-up, enchant procs), PreciseStrike, Rage (Barbarian), Smite, Disarm, Taunt (single-target hard), Hide, RangedAttack, AidAlly (heal-or-mana-potion), BegForMercy, Status, UseHerb (J).
 

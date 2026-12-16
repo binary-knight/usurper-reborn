@@ -42,7 +42,7 @@ From floor 25, a party with at least two fighters can use cover in ordinary dung
 
 Cover reduces only the part of a direct hit above 15% of the target's maximum HP. Armor Power on both fighters matters. For full protection aim for 263 each on floor 25, 900 on floor 50 and 3,300 on floor 100. At that rating a guard stops 90% of the excess. For example, a hit of 350 on someone with 1,000 maximum HP lands for 170. Empathic Link then splits the remaining hit.
 
-An enraged Old God cuts the maximum reduction to 60% of the excess until Dispel Evil clears the enrage. Bring enough damage to beat the timer. Area attacks, channels and damage over time have their own rules.
+An enraged Old God cuts the maximum reduction to 60% of the excess until Dispel Evil clears the enrage. A Cleric ally can try this spell for you. Keep a damage dealer attacking. The god's [area attacks](/wiki/en/monsters/bosses/) grow stronger after the timer expires, even if you dispel enrage. Channels and damage over time have their own rules.
 
 ## Dungeon entry fee
 

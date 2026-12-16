@@ -22772,6 +22772,7 @@
   "combat.tank_absorbs": "{0} shields allies from {1}% of the blast!",
   "combat.guard_set": "{0} covers heavy hits. Aim for {1} Armor Power each.",
   "combat.guard_missing": "No cover. Heal a tank to {0}% HP or use Defend in armor.",
+  "combat.guard_waves": "Hurry! Each later blast adds {0}% of max HP, up to {1}% total.",
   "combat.guard_enraged": "Enrage weakens cover. Dispel Evil can clear it.",
   "combat.loom_needed": "You need the Soulweaver's Loom!",
   "combat.boss_too_strong": "{0} is too strong to save yet.",

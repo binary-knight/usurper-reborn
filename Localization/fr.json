@@ -22522,6 +22522,7 @@
   "combat.tank_absorbs": "{0} protège ses alliés de {1} % du souffle !",
   "combat.guard_set": "{0} couvre les coups puissants. Visez {1} de Puissance d’Armure par personne.",
   "combat.guard_missing": "Plus de protection. Soignez un tank à {0} % de PV ou utilisez Défendre en armure.",
+  "combat.guard_waves": "Vite ! Chaque onde ajoute {0} % des PV max., jusqu’à {1} % au total.",
   "combat.guard_enraged": "La rage réduit la protection. Dissiper le Mal peut la lever.",
   "combat.loom_needed": "Tu as besoin du Métier du Tisserand d'Âmes !",
   "combat.boss_too_strong": "{0} est encore trop puissant pour être sauvé.",

@@ -13,6 +13,7 @@ namespace UsurperRemake.Systems
     {
         internal const int GuardFloor = 25;
         internal const int GuardHealthPercent = 70;
+        internal const double GuardianStatusShare = 0.60;
 
         // MonsterGenerator already eases the first three floors and increases danger
         // past 25. Blend into those curves, using the same interpolation as the generator.
@@ -49,6 +50,25 @@ namespace UsurperRemake.Systems
             double share = ArmorFraction(guard.ArmPow, floor) * (0.50 + 0.40 * ArmorFraction(target.ArmPow, floor));
             if (enraged) share *= 2.0 / 3;
             return damage - (long)((damage - threshold) * share);
+        }
+
+        internal const int BlastStepPercent = 15;
+        internal const int BlastCapPercent = 60;
+
+        // Count scheduled blasts strictly after the deadline. Dispelling enrage clears
+        // the god's strength, defense and extra attacks but does not rewind the clock.
+        internal static int OvertimeWave(BossCombatContext ctx)
+        {
+            if (ctx.AoEFrequency <= 0 || ctx.EnrageRound <= 0) return 0;
+            return Math.Max(0, ctx.CombatRound / ctx.AoEFrequency - ctx.EnrageRound / ctx.AoEFrequency);
+        }
+
+        internal static long BlastDamage(long damage, long maxHP, int wave)
+        {
+            if (wave <= 1) return damage;
+            int percent = Math.Min(BlastCapPercent, (wave - 1) * BlastStepPercent);
+            long room = Math.Max(0, maxHP * BlastCapPercent / 100 - damage);
+            return damage + Math.Min(maxHP * percent / 100, room);
         }
 
         internal static void PrepareRoom(int floor, IList<Monster> monsters, List<Character>? teammates)

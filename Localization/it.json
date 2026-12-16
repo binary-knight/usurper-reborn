@@ -22522,6 +22522,7 @@
   "combat.tank_absorbs": "{0} protegge gli alleati dal {1}% dell'esplosione!",
   "combat.guard_set": "{0} ripara dai colpi forti. Puntate a {1} di Potenza Armatura a testa.",
   "combat.guard_missing": "Nessuna copertura. Cura un tank fino al {0}% dei PS o usa Difendi in armatura.",
+  "combat.guard_waves": "Presto! Ogni ondata aggiunge il {0}% dei PF massimi, fino al {1}% totale.",
   "combat.guard_enraged": "L'ira riduce la copertura. Dissipare il Male può placarla.",
   "combat.loom_needed": "Hai bisogno del Telaio dell'Anima!",
   "combat.boss_too_strong": "{0} è ancora troppo forte per essere salvato.",

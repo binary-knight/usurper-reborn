@@ -5215,9 +5215,14 @@ public partial class CombatEngine
         // Fix: BurnRounds is its own field on Monster; both tick blocks run.
 
         // Burn DoT (fire damage) — slightly higher per-tick than poison.
+        // Use a smaller health pool for the percentage part of the two status ticks
+        // on a guardian. Keep the flat level roll, weapon poison and summons intact.
+        double statusHp = monster.MaxHP;
+        if (result.GuardFloor > 0 && monster.IsBoss && BossContext != null)
+            statusHp *= DungeonBalance.GuardianStatusShare;
         if (firstActionThisRound && monster.BurnRounds > 0)
         {
-            int baseDmg = Math.Max(4, (int)(monster.MaxHP * (0.04 + random.NextDouble() * 0.02)));
+            int baseDmg = Math.Max(4, (int)(statusHp * (0.04 + random.NextDouble() * 0.02)));
             int dmg = baseDmg + random.Next(1, player.Level / 5 + 2);
             monster.HP = Math.Max(0, monster.HP - dmg); // hq-armory: out (burn tick, no caster recorded)
             EvHit(player, dmg, CombatEventKind.Dot);   // 1.2.6: no caster recorded, counted to the player
@@ -5236,7 +5241,7 @@ public partial class CombatEngine
         // Poison DoT (independent of burn now -- both can tick on the same round).
         if (firstActionThisRound && monster.PoisonRounds > 0)
         {
-            int baseDmg = Math.Max(3, (int)(monster.MaxHP * (0.03 + random.NextDouble() * 0.02)));
+            int baseDmg = Math.Max(3, (int)(statusHp * (0.03 + random.NextDouble() * 0.02)));
             int dmg = baseDmg + random.Next(1, player.Level / 5 + 2);
             // 1.3.6 G8 (Q3): physical phase immunity and divine armour cut the tick, as the weapon poison tick below
             dmg = (int)ApplyPoisonTickBossProtections(monster, dmg);
@@ -20155,6 +20160,10 @@ public partial class CombatEngine
             var channeling = monsters.FirstOrDefault(m => m.IsChanneling && m.IsAlive);
             if (channeling != null && TryInterruptBossChannel(channeling, teammate))
                 return;
+
+            // A Cleric can spend a turn and mana to end enrage or temporary phase immunity.
+            if (await TryTeammateBossDispel(teammate, monsters, result))
+                return;
         }
 
         // Check if teammate should heal instead of attack
@@ -21069,7 +21078,25 @@ public partial class CombatEngine
         var choice = ChooseSageTeammateSpell(teammate, monsters, result);
         if (choice == null) return false;
         var (spell, target, isWard) = choice.Value;
+        return await CastTeammateUtilitySpell(teammate, monsters, result, spell, target, isWard);
+    }
 
+    internal async Task<bool> TryTeammateBossDispel(Character teammate, List<Monster> monsters, CombatResult result)
+    {
+        const int dispelEvil = 11;
+        if (BossContext == null || result.GuardFloor == 0 || teammate.Class != CharacterClass.Cleric ||
+            teammate.IsGroupedPlayer || !teammate.CanCastSpells()) return false;
+        var boss = monsters.FirstOrDefault(m => m.IsAlive && m.IsBoss &&
+            ((m.EnrageHeld && m.IsEnraged) || m.IsPhysicalImmune || m.IsMagicalImmune));
+        if (boss == null || !SpellSystem.CanCastSpell(teammate, dispelEvil)) return false;
+        var spell = SpellSystem.GetSpellInfo(teammate.Class, dispelEvil);
+        if (spell == null || GetDisabledSpellsFor(teammate).Contains(spell.Name)) return false;
+        return await CastTeammateUtilitySpell(teammate, monsters, result, spell, boss, false);
+    }
+
+    private async Task<bool> CastTeammateUtilitySpell(Character teammate, List<Monster> monsters, CombatResult result,
+        SpellSystem.SpellInfo spell, Monster? target, bool isWard)
+    {
         var spellResult = SpellSystem.CastSpell(teammate, spell.Level, null);
         terminal.WriteLine("");
         terminal.SetColor("magenta");
@@ -32410,6 +32437,9 @@ public partial class CombatEngine
         var allTargets = new List<Character>();
         if (PresentInParty(player)) allTargets.Add(player);
         if (result.Teammates != null) allTargets.AddRange(result.Teammates.Where(PresentInParty));
+        int wave = result.GuardFloor > 0 ? DungeonBalance.OvertimeWave(BossContext) : 0;
+        if (wave == 1)
+            WriteGuardLine(result, "combat.guard_waves", DungeonBalance.BlastStepPercent, DungeonBalance.BlastCapPercent);
         var tank = AreaGuard(boss, allTargets);
         double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
 
@@ -32427,6 +32457,9 @@ public partial class CombatEngine
                 // Tank takes extra from absorbing for the party
                 dmg = (long)(dmg * (1.0 + absorptionRate * 0.5));
             }
+
+            // The tank screens the ordinary hit. The late bonus reaches everyone.
+            dmg = DungeonBalance.BlastDamage(dmg, target.MaxHP, wave);
 
             // Old God fight cap for non-player teammates so AoE can't one-shot companions
             if (target != player)
