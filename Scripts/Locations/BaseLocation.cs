@@ -705,9 +705,12 @@ public abstract class BaseLocation
             if (!currentPlayer.IsAlive || GameEngine.Instance.IsPermadeath) return;
         }
 
+        // 1.3.19: a player under arrest meets the guards (the loop below) before anything else on this entry
+        bool underArrest = currentPlayer.DaysInPrison > 0;
+
         // Check for encounters when first entering location
         bool entryEncounterShown = false;
-        if (ShouldCheckForEncounters())
+        if (!underArrest && ShouldCheckForEncounters())
         {
             // Priority: consequence encounters (grudges, jealous spouses, throne challengers)
             var encounterResult = await StreetEncounterSystem.Instance
@@ -724,10 +727,10 @@ public abstract class BaseLocation
 
         // v1.2.5: the Mysterious Stranger's opening scene, once per character, at an entry with no other
         // scene before it; when it is shown, no other narrative scene or petition follows on this entry
-        bool openingShown = await OpeningSequenceSystem.Instance.CheckOpeningSequenceTriggers(
+        bool openingShown = !underArrest && await OpeningSequenceSystem.Instance.CheckOpeningSequenceTriggers(
             currentPlayer, LocationId, terminal, otherSceneShown: entryEncounterShown);
 
-        if (!openingShown)
+        if (!underArrest && !openingShown)
         {
             // Check for narrative encounters (Stranger, Town NPCs)
             await CheckNarrativeEncounters();

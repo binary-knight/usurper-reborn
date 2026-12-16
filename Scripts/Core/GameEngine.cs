@@ -3349,6 +3349,7 @@ public partial class GameEngine
                 _ = SaveCurrentGame();
             }
 
+            startLocation = JailedStart(currentPlayer, startLocation);   // 1.3.19: after any death above is resolved
             // 1.3.18: a sentence that ran out while the player was away ends here, with the release text, in town
             startLocation = await ReleaseIfServedAway(startLocation);
 
@@ -5551,8 +5552,7 @@ public partial class GameEngine
                 : GameLocation.MainStreet;
         }
         // Override start location if player is in prison
-        if (currentPlayer.DaysInPrison > 0)
-            startLocation = GameLocation.Prison;
+        startLocation = JailedStart(currentPlayer, startLocation);
         // 1.3.18: a sentence that ran out while the player was away ends here, with the release text, in town
         startLocation = await ReleaseIfServedAway(startLocation);
 
@@ -7918,6 +7918,13 @@ public partial class GameEngine
         if (_jailedAtLogin && saved.PrisonCountedAt == default)
             currentPlayer!.PrisonCountedAt = PrisonSentence.CountedAt(saved, currentPlayer.DisplayName, UsurperRemake.BBS.DoorMode.GetPlayerName());
     }
+
+    /// <summary>
+    /// 1.3.19: where a loaded character with prison days left starts: in the cell, in every mode. An immortal is not
+    /// held by a mortal prison and starts at the Pantheon.
+    /// </summary>
+    internal static GameLocation JailedStart(Character player, GameLocation start) =>
+        player.DaysInPrison > 0 && !player.IsImmortal ? GameLocation.Prison : start;
 
     /// <summary>
     /// 1.3.18: the release for a sentence that ran out before the player came back, once, where the start place is

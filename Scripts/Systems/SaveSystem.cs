@@ -2848,9 +2848,12 @@ namespace UsurperRemake.Systems
             }
 
             // Royal Court Political Systems - restore court members, heirs, spouse, plots
+            // 1.3.19: online the king is shared by every session and world_state holds the court, which both callers
+            // load right after this; the copy in a player's save is older and is not put on the shared king. With no
+            // court stored yet, the king in memory stays as it is.
             try
             {
-                if (data.RoyalCourt != null)
+                if (data.RoyalCourt != null && !(UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null))
                 {
                     var king = global::CastleLocation.GetCurrentKing();
                     if (king != null)
