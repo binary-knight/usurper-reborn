@@ -27,9 +27,9 @@ public class AurelionTrial1318Tests
         CombatSpeed = CombatSpeed.Instant, MKills = 5
     };
 
-    private static CombatEngine Engine(OldGodType god, MemoryStream output)
+    private static CombatEngine Engine(OldGodType god, MemoryStream output, string opening = "")
     {
-        var input = new MemoryStream(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("A\n", 20))));
+        var input = new MemoryStream(Encoding.UTF8.GetBytes(opening + string.Concat(Enumerable.Repeat("A\n", 20)) + "P\nP\n\n"));
         var engine = new CombatEngine(new TerminalEmulator(input, output));
         engine.SeedRandomForTests(1310);
         engine.BossContext = new BossCombatContext
@@ -234,5 +234,96 @@ public class AurelionTrial1318Tests
         Assert.Equal((2, 5), (ally.DoomCountdown, ally.CorruptionStacks));
         second.Finish();
         Assert.Equal((0, 0), (ally.DoomCountdown, ally.CorruptionStacks));
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Aurelion)]
+    [InlineData(OldGodType.Terravok)]
+    public async Task OnlyTheTrialPausesAutoCombatForAnAnswer(OldGodType god)
+    {
+        var actor = Hero("Pilgrim");
+        var output = new MemoryStream();
+        var engine = Engine(god, output, "O\nD\n");
+        engine.BossContext!.ChannelFrequency = 2;
+        engine.BossContext.ChannelAbilityName = "Light";
+        var foe = new Monster { Name = "Guardian", Level = 1, HP = 3000, MaxHP = 3000, Strength = 1, IsBoss = true };
+        var result = await engine.PlayerVsMonsters(actor, new() { foe }, offerMonkEncounter: false);
+        string text = Encoding.UTF8.GetString(output.ToArray());
+        Assert.Contains(Loc.Get("combat.auto_running"), text);
+        Assert.True(result.CurrentRound >= 2);
+        bool trial = god == OldGodType.Aurelion;
+        Assert.Equal(trial, text.Contains(Loc.Get("combat.auto_combat_off")));
+        Assert.Equal(trial, text.Contains(Loc.Get("combat.boss_doom_cleanse")));
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Aurelion, 0)]
+    [InlineData(OldGodType.Terravok, 3)]
+    [InlineData(OldGodType.Manwe, 2)]
+    public async Task OnlyThePartyFightsRollDoomBetweenChannels(OldGodType god, int rounds)
+    {
+        var actor = Hero("Pilgrim");
+        var engine = Engine(god, new MemoryStream());
+        engine.BossContext!.CurrentPhase = 3;
+        engine.BossContext.DoomRounds = god == OldGodType.Manwe ? 2 : 3;
+        engine.SeedRandomForTests(Enumerable.Range(0, 100).First(seed => new Random(seed).NextDouble() < 0.15));
+        var foe = new Monster { Name = "Guardian", HP = 100, MaxHP = 1000, IsBoss = true };
+        var result = new CombatResult { Player = actor, Monsters = new() { foe }, Teammates = new() };
+        await (Task)typeof(CombatEngine).GetMethod("ProcessBossRoundMechanics", Private)!
+            .Invoke(engine, new object[] { foe, actor, result, 7 })!;
+        Assert.False(foe.IsChanneling);
+        Assert.Equal(rounds, actor.DoomCountdown);
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Aurelion)]
+    [InlineData(OldGodType.Terravok)]
+    public async Task TheFirstChannelTeachesTheSoloResponse(OldGodType god)
+    {
+        var actor = Hero("Pilgrim");
+        actor.Agility = actor.Dexterity = 1;
+        var output = new MemoryStream();
+        var engine = Engine(god, output);
+        var fight = OldGodBossSystem.BuildBossFight(god, 4, BossDialogue.None, actor);
+        engine.BossContext = fight.Context;
+        typeof(CombatEngine).GetField("currentPlayer", Private)!.SetValue(engine, actor);
+        var foe = fight.Monster;
+        var result = new CombatResult { Player = actor, Monsters = new() { foe }, Teammates = new() };
+        Task Round(int n) => (Task)typeof(CombatEngine).GetMethod("ProcessBossRoundMechanics", Private)!
+            .Invoke(engine, new object[] { foe, actor, result, n })!;
+        Task Defend() => (Task)typeof(CombatEngine).GetMethod("ProcessPlayerActionMultiMonster", Private)!
+            .Invoke(engine, new object[] { new CombatAction { Type = CombatActionType.Defend }, actor, result.Monsters, result })!;
+        bool trial = god == OldGodType.Aurelion;
+        await Round(3);
+        Assert.False(foe.IsChanneling);
+        Assert.Equal(0, actor.DoomCountdown);
+        await Round(4);
+        Assert.True(foe.IsChanneling);
+        Assert.Equal(trial ? 3 : 0, actor.DoomCountdown);
+        string text = Encoding.UTF8.GetString(output.ToArray());
+        Assert.Equal(trial, text.Contains(Loc.Get("combat.trial_doom_warning")));
+        Assert.Equal(!trial, text.Contains(Loc.Get("combat.channel_interrupt_hint")));
+        await Round(5);
+        Assert.True(foe.IsChanneling);
+        await Defend();
+        Assert.Equal(!trial, foe.IsChanneling);
+        Assert.Equal(trial ? 0 : 1, foe.ChannelingRoundsLeft);
+        Assert.Equal(0, actor.DoomCountdown);
+        if (!trial) return;
+
+        // Miss the interruption on the next channel. There is one turn left
+        // to clear Doom, but Defend cannot undo a channel that already landed.
+        await Round(8);
+        Assert.Equal(3, actor.DoomCountdown);
+        await Round(9);
+        long before = actor.HP;
+        await Round(10);
+        Assert.False(foe.IsChanneling);
+        Assert.True(actor.HP > 0 && actor.HP < before);
+        Assert.Equal(1, actor.DoomCountdown);
+        long after = actor.HP;
+        await Defend();
+        Assert.Equal(0, actor.DoomCountdown);
+        Assert.Equal(after, actor.HP);
     }
 }

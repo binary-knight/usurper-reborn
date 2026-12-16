@@ -1826,7 +1826,7 @@ namespace UsurperRemake.Systems
                     ctx.DoomRounds = 0; // 1.3.4: no Doom before Aurelion (her betrayal row too)
                     break;
 
-                case OldGodType.Aurelion: // Floor 85 — Introduces doom (needs healer dispel)
+                case OldGodType.Aurelion: // The solo trial links Doom to each channel.
                     ctx.EnrageRound = 28;
                     ctx.AoEFrequency = 3;
                     ctx.AoEDamage = 900;

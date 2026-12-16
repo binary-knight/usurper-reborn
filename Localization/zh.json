@@ -22609,7 +22609,7 @@
   "combat.gods_not_done": "诸神还没打算放过你。",
   "combat.potion_cooldown_rely": "依靠你的治疗师维持队伍！",
   "combat.potion_on_cooldown": "药剂在冷却中！（剩余 {0} 回合）",
-  "combat.trial_doom_warning": "倒计时结束前，按 [D] 防御即可解除末日。",
+  "combat.trial_doom_warning": "按 [D] 防御可解除末日。趁引导尚未结束，还能将其打断。",
   "combat.doom_healer_warning": "必须由治疗师驱散，否则目标会死！",
   "combat.doom_marked": "{0}被末日标记了！（{1} 回合）",
   "combat.channel_interrupt_warning": "*** 打断引导，否则将承受毁灭性伤害！ ***",

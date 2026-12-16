@@ -1996,7 +1996,9 @@ public partial class CombatEngine
                     int delayMs = Math.Max(50, GetCombatDelay(500));
                     bool stopRequested = await AutoCombatStopRequested(delayMs);
 
-                    if (stopRequested)
+                    // Instant auto-combat can run out the entire Doom clock
+                    // before a player can read the solo trial's warning.
+                    if (stopRequested || (soloTrial && player.DoomCountdown > 0))
                     {
                         autoCombat = false;
                         terminal.SetColor("bright_yellow");
@@ -15179,6 +15181,10 @@ public partial class CombatEngine
                 {
                     player.DoomCountdown = 0;
                     terminal.WriteLine(Loc.Get("combat.boss_doom_cleanse"), "bright_cyan");
+                    // The channel lands one turn before Doom. A last-turn
+                    // defense can still save the hero after the spell lands.
+                    var channel = monsters.FirstOrDefault(m => m.IsBoss && m.IsAlive && m.IsChanneling);
+                    if (channel != null) BreakBossChannel(channel, player);
                 }
                 // Add defending status manually (Character doesn't have AddStatusEffect)
                 if (!player.ActiveStatuses.ContainsKey(StatusEffect.Defending))
@@ -32356,6 +32362,7 @@ public partial class CombatEngine
 
         terminal.SetColor("bright_magenta");
         UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.boss_channeling_ability", MonsterNames.Display(boss), BossAbilityLabel(ctx.ChannelAbilityName))}");
+        if (ctx.GodType == OldGodType.Aurelion) return; // ApplyDoom explains the solo response.
         terminal.SetColor("yellow");
         terminal.WriteLine($"  {Loc.Get("combat.channel_interrupt_warning")}");
         terminal.WriteLine($"  {Loc.Get("combat.channel_interrupt_hint")}");
@@ -32430,15 +32437,17 @@ public partial class CombatEngine
         if (interrupter.Class == CharacterClass.Voidreaver)
             chance += 0.15;
 
-        if (random.NextDouble() < chance)
-        {
-            boss.IsChanneling = false;
-            boss.ChannelingRoundsLeft = 0;
-            terminal.SetColor("bright_green");
-            UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_channel_interrupted", interrupter.DisplayName, MonsterNames.Display(boss), BossAbilityLabel(boss.ChannelingAbilityName))} ***");
-            return true;
-        }
-        return false;
+        if (random.NextDouble() >= chance) return false;
+        BreakBossChannel(boss, interrupter);
+        return true;
+    }
+
+    private void BreakBossChannel(Monster boss, Character interrupter)
+    {
+        boss.IsChanneling = false;
+        boss.ChannelingRoundsLeft = 0;
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_channel_interrupted", interrupter.DisplayName, MonsterNames.Display(boss), BossAbilityLabel(boss.ChannelingAbilityName))} ***");
     }
 
     /// <summary>
@@ -32793,8 +32802,9 @@ public partial class CombatEngine
         ProcessBossChannel(bossMonster, player, result);
 
         // 3. Start new channel if frequency hit and not already channeling
-        if (BossContext.ChannelFrequency > 0 && !bossMonster.IsChanneling &&
-            roundNumber > 1 && roundNumber % BossContext.ChannelFrequency == 0)
+        bool startsChannel = BossContext.ChannelFrequency > 0 && !bossMonster.IsChanneling &&
+            roundNumber > 1 && roundNumber % BossContext.ChannelFrequency == 0;
+        if (startsChannel)
         {
             StartBossChannel(bossMonster, BossContext);
         }
@@ -32916,8 +32926,11 @@ public partial class CombatEngine
             }
         }
 
-        // 9. Boss applies Doom (phase 3 only, 15% chance, once per target)
-        if (BossContext.DoomRounds > 0 && BossContext.CurrentPhase >= 3 && random.NextDouble() < 0.15)
+        // 9. The solo trial marks the hero at the start of each channel, after
+        // the tick above. Terravok and Manwe roll for Doom only in phase three.
+        if (BossContext.DoomRounds > 0 && (BossContext.GodType == OldGodType.Aurelion
+            ? startsChannel
+            : BossContext.CurrentPhase >= 3 && random.NextDouble() < 0.15))
         {
             var targets = new List<Character>();
             if (player.IsAlive && player.DoomCountdown <= 0) targets.Add(player);
