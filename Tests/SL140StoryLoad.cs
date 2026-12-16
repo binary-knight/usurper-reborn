@@ -386,6 +386,21 @@ public class SL140StoryLoad : IDisposable
         Assert.True(player >= 0 && player < story && story < clear);
     }
 
+    [Theory]
+    [InlineData("private async Task LoadSaveByFileName(string fileName)")]
+    [InlineData("private async Task LoadExistingGame(string playerName)")]
+    public void AdminLogin1318_ProtectEditsFromPlayerLoadThroughTheStoryRestore(string signature)
+    {
+        var body = Body(GameEngineSource(), signature);
+        int player = body.IndexOf("currentPlayer = RestorePlayerFromSaveData(", StringComparison.Ordinal);
+        int source = body.IndexOf("SetPlayerRestoreSource(saveData.Player)", StringComparison.Ordinal);
+        int world = body.IndexOf("await RestoreWorldState(", StringComparison.Ordinal);
+        int story = body.IndexOf("RestoreStorySystems(", StringComparison.Ordinal);
+        int edits = body.IndexOf("FinishPlayerRestore()", StringComparison.Ordinal);
+        int quests = body.IndexOf("QuestSystem.ResolveRoyalClearFloors(", StringComparison.Ordinal);
+        Assert.True(player >= 0 && player < source && source < world && world < story && story < edits && edits < quests);
+    }
+
     [Fact]
     public void RankMessage_NeverSaves_AndRunsOnTheLoginPath()
     {
