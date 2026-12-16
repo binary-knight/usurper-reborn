@@ -43,7 +43,7 @@ public class TempleParty1318Tests
         var output = new MemoryStream();
         var term = new TerminalEmulator(new LineStream(new[] { "Y" }), output);
         var party = await TempleLocation.ChooseAurelionParty(hero, term,
-            new[] { absent, first, Companion(CompanionId.Mira), second }, saved, new() { c, a, former, dead, jailed, b });
+            () => (new[] { absent, first, Companion(CompanionId.Mira), second }, saved, new List<NPC> { c, a, former, dead, jailed, b }));
         Assert.Equal(new Character[] { first, second, b, a }, party);
         Assert.Equal((20L, 13L), (first.HP, (long)first.Mana));
         Assert.Equal("Main Street", b.CurrentLocation);
@@ -59,13 +59,13 @@ public class TempleParty1318Tests
     {
         var friend = Companion(CompanionId.Mira);
         var term = new TerminalEmulator(new LineStream(new[] { "N" }), new MemoryStream());
-        var solo = await TempleLocation.ChooseAurelionParty(hero, term, new[] { friend }, null, null);
+        var solo = await TempleLocation.ChooseAurelionParty(hero, term, () => (new[] { friend }, null, null));
         Assert.NotNull(solo);
         Assert.Empty(solo);
         var silent = new MemoryStream();
         var alone = new TerminalEmulator(Stream.Null, silent);
         friend.Lifecycle = AllyLifecycle.Downed;
-        var none = await TempleLocation.ChooseAurelionParty(hero, alone, new[] { friend }, null, null);
+        var none = await TempleLocation.ChooseAurelionParty(hero, alone, () => (new[] { friend }, null, null));
         Assert.NotNull(none);
         Assert.Empty(none);
         Assert.Empty(silent.ToArray());
@@ -78,13 +78,45 @@ public class TempleParty1318Tests
         var roster = new List<NPC> { npc };
         var ids = new[] { npc.ID };
         var empty = new TerminalEmulator(new LineStream(Enumerable.Repeat("?", 12)), new MemoryStream());
-        Assert.Null(await TempleLocation.ChooseAurelionParty(hero, empty, Array.Empty<Character>(), ids, roster));
+        Assert.Null(await TempleLocation.ChooseAurelionParty(hero, empty, () => (Array.Empty<Character>(), ids, roster)));
 
         var input = new LineStream(new[] { "Y" }, _ => npc.DaysInPrison = 1);
         var term = new TerminalEmulator(input, new MemoryStream());
         var other = Companion(CompanionId.Mira);
-        Assert.Null(await TempleLocation.ChooseAurelionParty(hero, term, new[] { other }, ids, roster));
+        Assert.Null(await TempleLocation.ChooseAurelionParty(hero, term, () => (new[] { other }, ids, roster)));
         Assert.Single(roster);
         Assert.Equal("guest", ids[0]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TempleSnapshot_ReplacingEitherListInvalidatesTheOffer(bool replaceWorld)
+    {
+        var npc = Ally("guest");
+        var roster = new List<NPC> { npc };
+        var ids = new[] { npc.ID };
+        var input = new LineStream(new[] { "Y" }, _ =>
+        {
+            if (replaceWorld) roster = new List<NPC> { Ally("guest") };
+            else ids = Array.Empty<string>();
+        });
+        var term = new TerminalEmulator(input, new MemoryStream());
+        var confirmed = await TempleLocation.ChooseAurelionParty(hero, term,
+            () => (Array.Empty<Character>(), ids, roster));
+        Assert.Null(confirmed);
+    }
+
+    [Fact]
+    public async Task TempleSnapshot_TheSameCompanionJoinsWithCurrentHealthAndMana()
+    {
+        var mira = Companion(CompanionId.Mira);
+        var current = Companion(CompanionId.Mira);
+        current.HP = 14;
+        current.Mana = 9;
+        var input = new LineStream(new[] { "Y" }, _ => mira = current);
+        var term = new TerminalEmulator(input, new MemoryStream());
+        var party = await TempleLocation.ChooseAurelionParty(hero, term, () => (new[] { mira }, null, null));
+        Assert.Same(current, Assert.Single(party!));
     }
 }

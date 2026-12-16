@@ -60,5 +60,5 @@ Confession belongs at the [Church](/wiki/en/world/church/#how-much-does-confessi
 :::spoiler Late Temple boss access
 The Deep Temple opens for the eligible late story fight. Follow the game's quest and readiness messages; a dungeon pointer is not the fight itself. Resolved story encounters are remembered rather than being offered as ordinary repeatable altar actions.
 
-When Aurelion waits in the Deep Temple, you can bring up to four allies. The Temple offers your active companions first, then eligible NPCs from your saved dungeon party. Check the list before you agree. Say no to face Aurelion alone. Other online players stay where they are.
+When Aurelion waits in the Deep Temple, you can bring up to four allies. The Temple offers your active companions first, then eligible NPCs from your saved dungeon party. Check the list before you agree. If it changes while you decide, you step back and can approach again. Say no to face Aurelion alone. Other online players stay where they are.
 :::
