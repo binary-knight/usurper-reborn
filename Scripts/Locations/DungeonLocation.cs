@@ -19415,7 +19415,9 @@ public class DungeonLocation : BaseLocation
                         term.CurrentInputGuard = previousGuard;
                     }
                     if (!Following()) break;
-                    if (reply != null)
+                    // Enter dismisses the local menu. Leave the leader's pending
+                    // prompt and its original deadline alone until an actual reply.
+                    if (!string.IsNullOrWhiteSpace(reply))
                     {
                         if (reply.Trim().Equals("Q", StringComparison.OrdinalIgnoreCase)) break;
                         ForwardReply(reply.Trim());

@@ -96,13 +96,17 @@ public partial class GroupCombat1318Tests : IDisposable
     {
         public readonly Channel<string> Lines = Channel.CreateUnbounded<string>();
         public readonly TaskCompletionSource ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource ReadAfterEnter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool enter;
         public bool Cancelled;
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
         {
             try
             {
                 ReadStarted.TrySetResult();
+                if (enter) ReadAfterEnter.TrySetResult();
                 string line = await Lines.Reader.ReadAsync(token);
+                enter = line.Length == 0;
                 return Encoding.UTF8.GetBytes(line + "\n", buffer.Span);
             }
             catch (OperationCanceledException) { Cancelled = true; throw; }
