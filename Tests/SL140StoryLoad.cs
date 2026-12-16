@@ -364,6 +364,18 @@ public class SL140StoryLoad : IDisposable
             before.Should().NotContain(save, $"no {save} runs before the story is restored");
     }
 
+    [Theory]
+    [InlineData("private async Task LoadSaveByFileName(string fileName)")]
+    [InlineData("private async Task LoadExistingGame(string playerName)")]
+    public void RoyalLoad1318_ChooseTheCommissionAfterThePlayerAndStoryAreLoaded(string signature)
+    {
+        var body = Body(GameEngineSource(), signature);
+        int player = body.IndexOf("currentPlayer = RestorePlayerFromSaveData(", StringComparison.Ordinal);
+        int story = body.IndexOf("RestoreStorySystems(", StringComparison.Ordinal);
+        int clear = body.IndexOf("QuestSystem.ResolveRoyalClearFloors(currentPlayer)", StringComparison.Ordinal);
+        Assert.True(player >= 0 && player < story && story < clear);
+    }
+
     [Fact]
     public void RankMessage_NeverSaves_AndRunsOnTheLoginPath()
     {

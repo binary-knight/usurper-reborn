@@ -2934,6 +2934,7 @@ public partial class GameEngine
             // entry for a deleted same-name character was restored with any save.
             string? godRestoreFilter = GodRestoreFilterFor(currentPlayer);
             SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godRestoreFilter);
+            QuestSystem.ResolveRoyalClearFloors(currentPlayer);
             GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
             AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
             RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
@@ -4787,6 +4788,7 @@ public partial class GameEngine
         // snapshots would overwrite their current worship choices in the shared GodSystem.
         string? godFilter = GodRestoreFilterFor(currentPlayer); // v1.1.11: single-player too
         SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godFilter);
+        QuestSystem.ResolveRoyalClearFloors(currentPlayer);
         GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
         AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
         RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character

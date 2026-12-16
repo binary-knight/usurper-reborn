@@ -105,6 +105,12 @@ public partial class Quest
     /// </summary>
     public string GetDisplayTitle()
     {
+        // The objective is the source of the floor number in every viewer's language.
+        if (QuestTarget == QuestTarget.ClearFloor && QuestSystem.IsRoyalCommission(this) &&
+            Objectives.FirstOrDefault(o => o.ObjectiveType == QuestObjectiveType.ClearDungeonFloor) is { } clear &&
+            int.TryParse(clear.TargetId, out int floor))
+            return Loc.Get(QuestSystem.RoyalCommissionTitleKey, Loc.Get("quest.title.clear_floor", floor));
+
         if (!string.IsNullOrEmpty(TitleKey))
         {
             return TitleArgs.Count > 0

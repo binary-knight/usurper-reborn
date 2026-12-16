@@ -276,6 +276,46 @@ public class WorldFixes132Tests : IDisposable
         }
     }
 
+    private sealed class ClearFloorRoll : Random
+    {
+        public override int Next(int maxValue) => maxValue == CastleLocation.RoyalQuestTypes.Length ? 2 : 0;
+    }
+
+    [Theory]
+    [InlineData("en", "Y")]
+    [InlineData("hu", "Y")]
+    [InlineData("en", "N")]
+    [InlineData("hu", "N")]
+    public async Task RoyalOffer1318_NamesTheExactFloorBeforeConsent(string lang, string reply)
+    {
+        using var isolated = new QuestListScope();
+        CastleLocation.SetKing(TestKing());
+        GameConfig.Language = lang;
+        var hero = Hero(20);
+        hero.Chivalry = hero.Fame = 500;
+        var before = (hero.Gold, hero.Experience);
+        var castle = new CastleLocation();
+        var s = At(castle, hero, reply, "");
+        typeof(CastleLocation).GetField("random", F)!.SetValue(castle, new ClearFloorRoll());
+        await Run(castle, "AudienceRequestQuest");
+        int prompt = s.Text.IndexOf(Loc.Get("castle.quest_accept_yn").Trim(), StringComparison.Ordinal);
+        Assert.True(prompt > 0);
+        string objective = Loc.Get("quest.objective.clear_monsters", 24);
+        Assert.Contains(Loc.Get("castle.quest_desc", objective), s.Text[..prompt]);
+        Assert.All(Rows(s.Text), row => Assert.True(row.Length <= 79, row));
+        if (reply == "N")
+        {
+            Assert.Empty(QuestDb());
+            Assert.Equal(before, (hero.Gold, hero.Experience));
+            return;
+        }
+
+        var quest = Assert.Single(QuestDb());
+        Assert.Contains(Loc.Get("castle.quest_objective", objective), s.Text[prompt..]);
+        Assert.Equal("24", Assert.Single(quest.Objectives).TargetId);
+        Assert.Equal(Loc.Get("quest.royal_commission", Loc.Get("quest.title.clear_floor", 24)), quest.GetDisplayTitle());
+    }
+
     // ================= 3. the jailbreak =================
 
     private const string OldWarning = "You could end up in prison yourself if caught.";

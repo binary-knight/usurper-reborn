@@ -7076,6 +7076,13 @@ public class DungeonLocation : BaseLocation
         GetOldGodForFloor(floor) is { } god && !StoryProgressionSystem.Instance.IsGodResolved(god)
             && player?.ClearedSpecialFloors.Contains(floor) != true;
 
+    // Gods and seals use story outcomes instead of room victories. A floor
+    // that stays cleared can report completion simply by leaving it again.
+    internal static bool CanAssignFloorClear(Character player, int floor) =>
+        !OldGodFloors.Contains(floor) && !SealFloors.Contains(floor) &&
+        !player.ClearedSpecialFloors.Contains(floor) &&
+        !(player.DungeonFloorStates.TryGetValue(floor, out var state) && state.IsPermanentlyClear);
+
     internal static int GetMaxAccessibleFloor(Character? player, int requestedFloor)
     {
         if (player == null) return requestedFloor;

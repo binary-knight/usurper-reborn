@@ -1232,27 +1232,63 @@ public partial class QuestSystem
             TargetFloor = data.TargetFloor
         };
 
-        // Older commissions put the floor number in the required count and
-        // accepted any floor. Keep earned counts, including completed jobs.
-        if (quest.QuestTarget == QuestTarget.ClearFloor && IsRoyalCommission(quest)
-            && objective.ObjectiveType == QuestObjectiveType.ClearDungeonFloor
-            && string.IsNullOrEmpty(objective.TargetId) && objective.RequiredProgress > 0
-            && objective.TargetFloor == 0 && objective.TargetName == $"Floor {objective.RequiredProgress}"
-            && string.IsNullOrEmpty(objective.DescriptionKey))
+        // Preserve earned counts. Untouched commissions need the player's
+        // story state, which is not loaded yet in any of the quest readers.
+        if (IsLegacyRoyalClear(quest, objective) && objective.CurrentProgress > 0)
         {
-            int floor = objective.RequiredProgress;
-            if (objective.CurrentProgress == 0)
-            {
-                var named = ClearFloorObjective(floor);
-                named.Id = objective.Id;
-                named.IsOptional = objective.IsOptional;
-                named.BonusReward = objective.BonusReward;
-                return named;
-            }
             objective.DescriptionKey = "quest.objective.counted_clears";
-            objective.DescriptionArgs = new List<string> { floor.ToString() };
+            objective.DescriptionArgs = new List<string> { objective.RequiredProgress.ToString() };
         }
         return objective;
+    }
+
+    private static bool IsLegacyRoyalClear(Quest quest, QuestObjective objective) =>
+        quest.QuestTarget == QuestTarget.ClearFloor && IsRoyalCommission(quest) &&
+        objective.ObjectiveType == QuestObjectiveType.ClearDungeonFloor &&
+        string.IsNullOrEmpty(objective.TargetId) && objective.RequiredProgress > 0 &&
+        objective.TargetFloor == 0 && objective.TargetName == $"Floor {objective.RequiredProgress}" &&
+        string.IsNullOrEmpty(objective.DescriptionKey);
+
+    private static int? RoyalClearFloor(Character player, int requested)
+    {
+        int limit = ReachableFloor(player);
+        int start = Math.Clamp(requested, 1, limit);
+        for (int floor = start; floor >= 1; floor--)
+            if (DungeonLocation.CanAssignFloorClear(player, floor)) return floor;
+
+        // Normally floor 1 always respawns. An edited save may mark it permanent.
+        for (int floor = start + 1; floor <= limit; floor++)
+            if (DungeonLocation.CanAssignFloorClear(player, floor)) return floor;
+        return null;
+    }
+
+    internal static void ResolveRoyalClearFloors(Character player)
+    {
+        foreach (var quest in GetPlayerQuests(player.Name2))
+        {
+            if (quest.QuestTarget != QuestTarget.ClearFloor || !IsRoyalCommission(quest)) continue;
+            for (int i = 0; i < quest.Objectives.Count; i++)
+            {
+                var old = quest.Objectives[i];
+                if (old.CurrentProgress != 0 || old.ObjectiveType != QuestObjectiveType.ClearDungeonFloor) continue;
+                // Also repair an untouched named target from an earlier save.
+                int requested;
+                if (IsLegacyRoyalClear(quest, old)) requested = old.RequiredProgress;
+                else if (old.RequiredProgress != 1 || old.DescriptionKey != "quest.objective.clear_monsters" ||
+                         !int.TryParse(old.TargetId, out requested)) continue;
+
+                if (RoyalClearFloor(player, requested) is not int floor) continue;
+                if (old.TargetId != floor.ToString())
+                {
+                    var named = ClearFloorObjective(floor);
+                    named.Id = old.Id;
+                    named.IsOptional = old.IsOptional;
+                    named.BonusReward = old.BonusReward;
+                    quest.Objectives[i] = named;
+                }
+                quest.Title = quest.GetDisplayTitle();
+            }
+        }
     }
 
     /// <summary>
@@ -2687,6 +2723,16 @@ public partial class QuestSystem
     public static Quest CreateRoyalAudienceQuest(Character player, string kingName, int difficulty,
         long goldReward, long xpReward, string questDescription)
     {
+        var quest = BuildRoyalAudienceOffer(player, kingName, difficulty, questDescription)
+            ?? throw new InvalidOperationException(Loc.Get("quest_hall.no_quests_available"));
+        AcceptRoyalAudienceQuest(player, quest);
+        return quest;
+    }
+
+    // The audience shows this exact quest before asking for consent. Do not
+    // register it or pay the advance until the player accepts.
+    internal static Quest? BuildRoyalAudienceOffer(Character player, string kingName, int difficulty, string questDescription)
+    {
         int royalType = Array.IndexOf(CastleLocation.RoyalQuestTypes, questDescription);
         // Determine quest type based on description
         QuestTarget questTarget;
@@ -2726,7 +2772,8 @@ public partial class QuestSystem
         {
             questTarget = QuestTarget.ClearFloor;
             objectiveType = QuestObjectiveType.ClearDungeonFloor;
-            targetValue = ClampFloor(player.Level - 5 + difficulty * 5); // Near player level
+            if (RoyalClearFloor(player, player.Level - 5 + difficulty * 5) is not int floor) return null;
+            targetValue = floor;
             targetName = $"Floor {targetValue}";
         }
         else if (kind == 4)
@@ -2780,6 +2827,7 @@ public partial class QuestSystem
         else if (objectiveType == QuestObjectiveType.ClearDungeonFloor)
         {
             quest.Objectives.Add(ClearFloorObjective(targetValue));
+            quest.Title = quest.GetDisplayTitle();
         }
         else
         {
@@ -2798,21 +2846,13 @@ public partial class QuestSystem
             quest.Monsters.Add(new QuestMonster(0, targetValue, targetName));
         }
 
-        // Store the actual gold/xp rewards as custom values
-        // We'll use Reward field creatively: high byte = gold tier, low byte = xp tier
-        // Or we can just use Comment to store them... let's use a simpler approach
-        // Actually the quest has CalculateReward which uses player level
-        // Let's just set high rewards and let the system work
-
-        AddQuestToDatabase(quest);
-
-        // Also add to player's active quests if they're a Player
-        if (player is Player p)
-        {
-            p.ActiveQuests.Add(quest);
-        }
-
         return quest;
+    }
+
+    internal static void AcceptRoyalAudienceQuest(Character player, Quest quest)
+    {
+        AddQuestToDatabase(quest);
+        if (player is Player p) p.ActiveQuests.Add(quest);
     }
 
     // ────────────────────────────────────────────────────────────────────────
