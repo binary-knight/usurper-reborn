@@ -467,8 +467,10 @@ public class QuestPicks1310Tests : IDisposable
         string root = RepoRoot();
         int Sites(string file, string needle) =>
             File.ReadAllText(Path.Combine(root, "Scripts", "Systems", file)).Split(needle).Length - 1;
-        Sites("QuestSystem.cs", "BonusReward = objData.BonusReward,").Should().Be(3);
-        Sites("QuestSystem.cs", "TargetFloor = objData.TargetFloor").Should().Be(3, "each restore path reads it");
+        Sites("QuestSystem.cs", "quest.Objectives.Add(RestoreObjective(quest, objData))").Should().Be(3,
+            "all three restore paths use the same objective reader");
+        Sites("QuestSystem.cs", "BonusReward = data.BonusReward,").Should().Be(1);
+        Sites("QuestSystem.cs", "TargetFloor = data.TargetFloor").Should().Be(1);
         Sites("SaveSystem.cs", "TargetFloor = objective.TargetFloor").Should().Be(1);
         Sites("OnlineStateManager.cs", "TargetFloor = objective.TargetFloor").Should().Be(1);
     }

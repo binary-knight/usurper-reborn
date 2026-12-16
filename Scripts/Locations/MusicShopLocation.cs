@@ -998,6 +998,17 @@ public class MusicShopLocation : BaseLocation
         await Pacing.Wait(300);
         terminal.SetColor("bright_green");
         terminal.WriteLine(Loc.Get("music_shop.buff_gained", songName, (int)(value1 * 100), GameConfig.SongBuffDuration, songEffect));
+        await FinishPerformance(keyPre, performer);
+    }
+
+    private async Task FinishPerformance(string songKey, string performer)
+    {
+        if (performer == "Cadence" && songKey == "music.song.hymn.2")
+        {
+            var question = await terminal.GetInput(Loc.Get("music_shop.cadence_tune"));
+            if (!question.Trim().Equals("M", StringComparison.OrdinalIgnoreCase)) return;
+            terminal.WriteLine(Loc.Get("music_shop.cadence_reply"), "cyan");
+        }
         await terminal.PressAnyKey();
     }
 

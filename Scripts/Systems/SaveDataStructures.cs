@@ -32,6 +32,8 @@ namespace UsurperRemake.Systems
         // Ocean Philosophy
         public int AwakeningLevel { get; set; }
         public List<int> CollectedFragments { get; set; } = new();
+        public CompanionId? FirstRecruit { get; set; }
+        public CompanionId? FirstLoss { get; set; }
         public List<int> ExperiencedMoments { get; set; } = new();
         public List<string> OceanInsightIds { get; set; } = new(); // v1.1.12: distinct insights, by source id
 
@@ -218,6 +220,8 @@ namespace UsurperRemake.Systems
         public DeathType? DeathType { get; set; }
         public int HealingPotions { get; set; }
         public int ManaPotions { get; set; }
+        public int? CurrentHP { get; set; }
+        public long? CurrentMana { get; set; }
 
         // Level and experience
         public int Level { get; set; }
@@ -1969,6 +1973,9 @@ namespace UsurperRemake.Systems
         public bool InsightGranted { get; set; }
         public bool MemoryTriggered { get; set; }
         public bool SecretBossDefeated { get; set; }
+
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public List<string>? ExaminedFeatures { get; set; }
     }
 
     /// <summary>

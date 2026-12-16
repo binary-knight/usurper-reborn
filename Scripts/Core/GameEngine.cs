@@ -30,6 +30,37 @@ public partial class GameEngine
     /// </summary>
     internal Dictionary<int, int>? DynamicEquipIdRemap { get; set; }
 
+    // The character loads before the world and the story. Serialize admin
+    // edits with the two synchronous restore steps, never with the async wait.
+    internal readonly object PlayerEditLock = new();
+    private PlayerData? restoringPlayer;
+    private Action? pendingStoryEdits;
+
+    internal void SetPlayerRestoreSource(PlayerData? data)
+    {
+        restoringPlayer = data;
+        pendingStoryEdits = null;
+    }
+
+    internal void PreserveLoginEdit(PlayerData? edited, Action? storyEdit)
+    {
+        if (restoringPlayer == null) return;
+        if (edited != null)
+        {
+            // AwakeningBonus restores clamped vitals from these values later.
+            restoringPlayer.HP = edited.HP;
+            restoringPlayer.Mana = edited.Mana;
+        }
+        pendingStoryEdits += storyEdit;
+    }
+
+    internal void FinishPlayerRestore()
+    {
+        var apply = pendingStoryEdits;
+        SetPlayerRestoreSource(null);
+        apply?.Invoke();
+    }
+
     /// <summary>
     /// Pending notifications to show the player (team events, important world events, etc.)
     /// In MUD mode, stored per-session in SessionContext. In single-player, uses static queue.
@@ -2754,7 +2785,11 @@ public partial class GameEngine
             DebugLogger.Instance.LogDebug("LOAD", $"Save file data - HP={saveData.Player.HP}/{saveData.Player.MaxHP}, BaseMaxHP={saveData.Player.BaseMaxHP}");
 
             // Restore player from save data
-            currentPlayer = RestorePlayerFromSaveData(saveData.Player);
+            lock (PlayerEditLock)
+            {
+                currentPlayer = RestorePlayerFromSaveData(saveData.Player);
+                SetPlayerRestoreSource(saveData.Player);
+            }
 
             if (currentPlayer == null)
             {
@@ -2933,10 +2968,15 @@ public partial class GameEngine
             // v1.1.11: single-player too. Every save carries the whole worship dictionary, so an old
             // entry for a deleted same-name character was restored with any save.
             string? godRestoreFilter = GodRestoreFilterFor(currentPlayer);
-            SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godRestoreFilter);
-            GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
-            AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
-            RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+            lock (PlayerEditLock)
+            {
+                SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godRestoreFilter);
+                GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
+                AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
+                RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+                FinishPlayerRestore();
+                QuestSystem.ResolveRoyalClearFloors(currentPlayer);
+            }
 
             // Migration: sync RelationshipSystem with RomanceTracker for saves affected by
             // the bidirectional key bug (pre-v0.42.4). If RomanceTracker says Lover/Spouse/FWB
@@ -4760,10 +4800,15 @@ public partial class GameEngine
         }
 
         // Restore player from save data
-        currentPlayer = RestorePlayerFromSaveData(saveData.Player);
+        lock (PlayerEditLock)
+        {
+            currentPlayer = RestorePlayerFromSaveData(saveData.Player);
+            SetPlayerRestoreSource(saveData.Player);
+        }
 
         // Load daily system state
         dailyManager.LoadFromSaveData(saveData);
+        SessionCurrentDay = saveData.CurrentDay;
         
         // Restore world state
         await RestoreWorldState(saveData.WorldState);
@@ -4792,10 +4837,15 @@ public partial class GameEngine
         // In online mode, only restore this player's god entry — other players' stale
         // snapshots would overwrite their current worship choices in the shared GodSystem.
         string? godFilter = GodRestoreFilterFor(currentPlayer); // v1.1.11: single-player too
-        SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godFilter);
-        GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
-        AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
-        RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+        lock (PlayerEditLock)
+        {
+            SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godFilter);
+            GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
+            AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
+            RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+            FinishPlayerRestore();
+            QuestSystem.ResolveRoyalClearFloors(currentPlayer);
+        }
 
         // In online mode, override royal court, children, and marriages with world_state
         // (authoritative source). RestoreStorySystems loaded stale data from the player's
@@ -5138,7 +5188,11 @@ public partial class GameEngine
             return; // Player cancelled creation
         }
 
-        currentPlayer = (Character)newCharacter;
+        lock (PlayerEditLock)
+        {
+            currentPlayer = (Character)newCharacter;
+            SetPlayerRestoreSource(null); // A new character has no older story to restore.
+        }
 
         // v1.1.11: backstop for every path, single-player included. Player report: a character
         // deleted and recreated under the same name kept the old god and quest list. Clear what the
@@ -6025,11 +6079,9 @@ public partial class GameEngine
                 if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
                 {
                     // MUD mode: assign fresh unique ID to avoid collisions with other players
-                    int newId = EquipmentDatabase.RegisterDynamic(equipment);
-                    if (newId != equipData.Id)
-                    {
-                        equipIdRemap[equipData.Id] = newId;
-                    }
+                    // Record unchanged IDs too. A companion's saved item must belong
+                    // to this load, even if the shared registry already has that number.
+                    equipIdRemap[equipData.Id] = EquipmentDatabase.RegisterDynamic(equipment);
                 }
                 else
                 {
@@ -6655,7 +6707,8 @@ public partial class GameEngine
                     LoreCollected = roomData.LoreCollected,
                     InsightGranted = roomData.InsightGranted,
                     MemoryTriggered = roomData.MemoryTriggered,
-                    SecretBossDefeated = roomData.SecretBossDefeated
+                    SecretBossDefeated = roomData.SecretBossDefeated,
+                    ExaminedFeatures = roomData.ExaminedFeatures?.ToList()
                 };
             }
 

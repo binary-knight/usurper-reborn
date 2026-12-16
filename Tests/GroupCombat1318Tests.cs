@@ -44,7 +44,12 @@ public partial class GroupCombat1318Tests : IDisposable
             var session = new PlayerSession(user, "Web", null!, Stream.Null, null!, server, default);
             server.ActiveSessions[user] = session;
             typeof(PlayerSession).GetProperty("Context")!.SetValue(session,
-                new SessionContext { Username = user, Language = lang, Terminal = term });
+                new SessionContext
+                {
+                    Username = user, Language = lang, Terminal = term,
+                    // Normal sessions create this before the equipment check at a loot offer.
+                    Alignment = new AlignmentSystem()
+                });
             term.MessageSource = () => session.IncomingMessages.TryDequeue(out var msg) ? msg : null;
             if (!group.IsLeader(user))
             {
@@ -90,12 +95,18 @@ public partial class GroupCombat1318Tests : IDisposable
     private sealed class Input : MemoryStream
     {
         public readonly Channel<string> Lines = Channel.CreateUnbounded<string>();
+        public readonly TaskCompletionSource ReadStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public readonly TaskCompletionSource ReadAfterEnter = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool enter;
         public bool Cancelled;
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
         {
             try
             {
+                ReadStarted.TrySetResult();
+                if (enter) ReadAfterEnter.TrySetResult();
                 string line = await Lines.Reader.ReadAsync(token);
+                enter = line.Length == 0;
                 return Encoding.UTF8.GetBytes(line + "\n", buffer.Span);
             }
             catch (OperationCanceledException) { Cancelled = true; throw; }

@@ -71,6 +71,9 @@ namespace UsurperRemake.Systems
             : AwakeningLevel < MaxStage ? StageThresholds[StageThresholds.Length - 1]
             : -1;
 
+        public CompanionId? FirstRecruit { get; private set; }
+        public CompanionId? FirstLoss { get; private set; }
+
         /// <summary>
         /// Wave Fragments: Cryptic lore pieces found throughout the game
         /// </summary>
@@ -81,10 +84,10 @@ namespace UsurperRemake.Systems
         /// </summary>
         public List<OceanInsight> Insights { get; private set; } = new();
 
-        /// <summary>
-        /// Tracks if the player has experienced the key moments for awakening
-        /// </summary>
-        public HashSet<AwakeningMoment> ExperiencedMoments { get; private set; } = new();
+        // At most one entry for each of the fifteen moments. Keep the save's order
+        // explicitly so the journal can tell a loss before a recruitment from one after it.
+        private readonly List<AwakeningMoment> experiencedMoments = new();
+        public IReadOnlyList<AwakeningMoment> ExperiencedMoments => experiencedMoments;
 
         /// <summary>
         /// The ambient wisdom phrases that NPCs might say based on awakening level.
@@ -134,11 +137,14 @@ namespace UsurperRemake.Systems
         /// <summary>
         /// Record that the player experienced a key awakening moment
         /// </summary>
-        public void ExperienceMoment(AwakeningMoment moment)
+        public void ExperienceMoment(AwakeningMoment moment, CompanionId? companion = null)
         {
-            if (ExperiencedMoments.Add(moment))
+            if (!experiencedMoments.Contains(moment))
             {
-                // GD.Print($"[Ocean] Experienced moment: {moment}");
+                experiencedMoments.Add(moment);
+                // Recruits and losses after the first must not rename an earlier memory.
+                if (moment == AwakeningMoment.SacrificedForAnother) FirstRecruit = companion;
+                if (moment == AwakeningMoment.FirstCompanionDeath) FirstLoss = companion;
 
                 // Add insight based on moment
                 var insight = CreateInsightForMoment(moment);
@@ -218,7 +224,7 @@ namespace UsurperRemake.Systems
         /// v1.1.12: the stage the points and moments reach. Stages 1-6 by points; stage 7 needs the
         /// stage 6 points and AllSealsCollected, or TrueIdentityRevealed alone.
         /// </summary>
-        private int CalculateAwakeningLevel() => StageFor(ExperiencedMoments, CollectedFragments.Count, InsightIds.Count);
+        private int CalculateAwakeningLevel() => StageFor(experiencedMoments, CollectedFragments.Count, InsightIds.Count);
 
         /// <summary>v1.1.12: the points function, without the session's state: the stage the distinct moments,
         /// the fragment count and the distinct insight count reach (also a loaded save, AwakeningBonus.StageFromSave).</summary>
@@ -241,13 +247,19 @@ namespace UsurperRemake.Systems
         /// v1.1.12: replay a save. Nothing is announced, and the level is at least the saved level.
         /// </summary>
         public void RestoreFromSave(IEnumerable<WaveFragment> fragments, IEnumerable<AwakeningMoment> moments,
-            IEnumerable<string>? insightIds, int savedLevel)
+            IEnumerable<string>? insightIds, int savedLevel, CompanionId? firstRecruit = null, CompanionId? firstLoss = null)
         {
             _restoring = true;
             try
             {
                 foreach (var f in fragments) CollectFragment(f);
-                foreach (var m in moments) ExperienceMoment(m);
+                foreach (var m in moments)
+                    ExperienceMoment(m, m switch
+                    {
+                        AwakeningMoment.SacrificedForAnother => firstRecruit,
+                        AwakeningMoment.FirstCompanionDeath => firstLoss,
+                        _ => null
+                    });
                 if (insightIds != null)
                     foreach (var id in insightIds)
                         if (!string.IsNullOrEmpty(id) && InsightIds.Add(id)) CheckAwakeningProgress();
@@ -430,6 +442,8 @@ namespace UsurperRemake.Systems
                 AwakeningLevel = AwakeningLevel,
                 CollectedFragments = CollectedFragments.ToList(),
                 ExperiencedMoments = ExperiencedMoments.ToList(),
+                FirstRecruit = FirstRecruit,
+                FirstLoss = FirstLoss,
                 Insights = Insights.ToList()
             };
         }
@@ -443,7 +457,11 @@ namespace UsurperRemake.Systems
 
             AwakeningLevel = data.AwakeningLevel;
             CollectedFragments = new HashSet<WaveFragment>(data.CollectedFragments);
-            ExperiencedMoments = new HashSet<AwakeningMoment>(data.ExperiencedMoments);
+            experiencedMoments.Clear();
+            foreach (var moment in data.ExperiencedMoments)
+                if (!experiencedMoments.Contains(moment)) experiencedMoments.Add(moment);
+            FirstRecruit = data.FirstRecruit;
+            FirstLoss = data.FirstLoss;
             Insights = data.Insights?.ToList() ?? new List<OceanInsight>();
             StampPlayer();
         }
@@ -455,7 +473,9 @@ namespace UsurperRemake.Systems
         {
             AwakeningLevel = 0;
             CollectedFragments = new HashSet<WaveFragment>();
-            ExperiencedMoments = new HashSet<AwakeningMoment>();
+            experiencedMoments.Clear();
+            FirstRecruit = null;
+            FirstLoss = null;
             Insights = new List<OceanInsight>();
             InsightIds = new HashSet<string>();
             PendingAnnouncementStage = 0;
@@ -551,6 +571,8 @@ namespace UsurperRemake.Systems
     {
         public int AwakeningLevel { get; set; }
         public List<WaveFragment> CollectedFragments { get; set; } = new();
+        public CompanionId? FirstRecruit { get; set; }
+        public CompanionId? FirstLoss { get; set; }
         public List<AwakeningMoment> ExperiencedMoments { get; set; } = new();
         public List<OceanInsight> Insights { get; set; } = new();
     }

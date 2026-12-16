@@ -53,7 +53,7 @@ namespace UsurperRemake.Systems
                 Content = new[] {
                     "You dream of drowning.",
                     "Not in water though. In light. Bright, warm light everywhere.",
-                    "For a second it doesnt feel like drowning. It feels like home.",
+                    "For a second it doesn't feel like drowning. It feels like home.",
                     "Then you wake up gasping, grabbing at nothing."
                 },
                 PhilosophicalHint = "That light. You know that light from somewhere."
@@ -150,11 +150,10 @@ namespace UsurperRemake.Systems
                 Priority = 20, // High priority - foreshadowing
                 Content = new[] {
                     "You dream of a warrior kneeling in a field of swords.",
-                    "He looks exhausted. Like hes been fighting for centuries.",
-                    "'I cant even remember why I started,' he says.",
-                    "He looks up. His eyes are yours. 'Youre coming. I know you are.'"
-                },
-                PhilosophicalHint = "He looked tired. Really tired."
+                    "He looks exhausted. Like he's been fighting for centuries.",
+                    "'I can't even remember why I started,' he says.",
+                    "He looks up. His eyes are yours. 'You're coming. I know you are.'"
+                }
             },
 
             new NarrativeDreamData
@@ -171,7 +170,7 @@ namespace UsurperRemake.Systems
                     "He fades, still waiting, still wondering."
                 },
                 AwakeningGain = 1,
-                PhilosophicalHint = "You dont have an answer either."
+                PhilosophicalHint = "You don't have an answer either."
             },
 
             new NarrativeDreamData
@@ -185,7 +184,7 @@ namespace UsurperRemake.Systems
                     "You dream of a garden where roses bleed.",
                     "A woman kneels among them, hands stained red.",
                     "'They used to love me,' she says. 'Now they just take.'",
-                    "She looks at you like youre supposed to fix it. You dont know how."
+                    "She looks at you like you're supposed to fix it. You don't know how."
                 },
                 PhilosophicalHint = "She was begging. But not to you."
             },
@@ -234,7 +233,7 @@ namespace UsurperRemake.Systems
                 Content = new[] {
                     "You dream of standing at the edge of an ocean.",
                     "Something in the waves seems to recognize you.",
-                    "'I dont know what I am,' you say to nobody.",
+                    "'I don't know what I am,' you say to nobody.",
                     "The sound of the waves changes. Almost like laughing. 'You always say that.'"
                 },
                 AwakeningGain = 1,
@@ -301,7 +300,7 @@ namespace UsurperRemake.Systems
                     "In the dream, you stand in a courtroom that goes on forever.",
                     "A judge sits on a bone throne. The scales in his hand are empty.",
                     "'ORDER,' he thunders. 'WITHOUT ORDER, CHAOS.'",
-                    "You want to argue but you cant find the words."
+                    "You want to argue but you can't find the words."
                 },
                 PhilosophicalHint = "You talked back to a god. In a dream. Bold."
             },
@@ -381,13 +380,13 @@ namespace UsurperRemake.Systems
                 Priority = 15,
                 Content = new[] {
                     "You dream of being alone. Completely alone.",
-                    "Not lonely. Theres nobody to miss. Just... nothing else exists.",
+                    "Not lonely. There's nobody to miss. Just... nothing else exists.",
                     "And then you think: 'What if I made something?'",
                     "You wake up with the strangest feeling that you just remembered how the world began."
                 },
                 AwakeningGain = 2,
                 WaveFragment = WaveFragment.Origin,
-                PhilosophicalHint = "Being alone like that. You cant even imagine it."
+                PhilosophicalHint = "Being alone like that. You can't even imagine it."
             },
 
             new NarrativeDreamData
@@ -434,8 +433,8 @@ namespace UsurperRemake.Systems
                 Content = new[] {
                     "You dream of a single candle in total darkness.",
                     "The flame keeps guttering. Almost going out.",
-                    "'Dont forget,' something whispers. 'Please dont forget.'",
-                    "You dont know what youre supposed to remember."
+                    "'Don't forget,' something whispers. 'Please don't forget.'",
+                    "You don't know what you're supposed to remember."
                 },
                 PhilosophicalHint = "It was begging you to remember. Desperate."
             },
@@ -482,11 +481,11 @@ namespace UsurperRemake.Systems
                 Priority = 20,
                 Content = new[] {
                     "You dream of being a mountain. Heavy. Still. Ancient.",
-                    "Youve been here for so long you forgot how to move.",
+                    "You've been here for so long you forgot how to move.",
                     "Somewhere far away, you hear waves.",
-                    "'When I wake up,' you think, 'everything changes.' You cant tell if thats good or bad."
+                    "'When I wake up,' you think, 'everything changes.' You can't tell if that's good or bad."
                 },
-                PhilosophicalHint = "Mountains dont dream. But this one did."
+                PhilosophicalHint = "Mountains don't dream. But this one did."
             },
 
             new NarrativeDreamData
@@ -499,8 +498,8 @@ namespace UsurperRemake.Systems
                 Priority = 25, // Highest priority
                 Content = new[] {
                     "You dream of a throne at the bottom of everything.",
-                    "Someone sits there. Hes been waiting a very long time.",
-                    "'Almost,' he says. 'Youre almost here.'",
+                    "Someone sits there. He's been waiting a very long time.",
+                    "'Almost,' he says. 'You're almost here.'",
                     "You open your mouth and the word that comes out is 'Father.' He just nods."
                 },
                 AwakeningGain = 2,
@@ -517,13 +516,13 @@ namespace UsurperRemake.Systems
                 RequiresCompanionDeath = "Lyris",
                 Priority = 30,
                 Content = new[] {
-                    "You dream of a forest that doesnt exist anymore.",
+                    "You dream of a forest that doesn't exist anymore.",
                     "Lyris is there, bow in hand, watching the canopy.",
                     "'The trees are growing back,' she says. 'It just took a while.'",
                     "She nocks an arrow, aims at nothing, and lets it fly into the green."
                 },
                 AwakeningGain = 1,
-                PhilosophicalHint = "She looked like she was home. Thats the strange part."
+                PhilosophicalHint = "She looked like she was home. That's the strange part."
             },
 
             new NarrativeDreamData
@@ -534,8 +533,8 @@ namespace UsurperRemake.Systems
                 Priority = 30,
                 Content = new[] {
                     "Aldric shows up in your dreams. Shield down for once.",
-                    "'Shouldve ducked,' he says. Almost laughing.",
-                    "Then hes serious. 'Finish this. For both of us.'",
+                    "'Should've ducked,' he says. Almost laughing.",
+                    "Then he's serious. 'Finish this. For both of us.'",
                     "He salutes and fades out."
                 },
                 AwakeningGain = 1,
@@ -550,8 +549,8 @@ namespace UsurperRemake.Systems
                 Priority = 30,
                 Content = new[] {
                     "Mira visits your dreams. She looks tired but calm.",
-                    "'I couldnt save myself,' she says. 'Funny, right?'",
-                    "'But I saved you. Thats enough.'",
+                    "'I couldn't save myself,' she says. 'Funny, right?'",
+                    "'But I saved you. That's enough.'",
                     "She touches your forehead and a warmth spreads through you."
                 },
                 AwakeningGain = 2,
@@ -622,8 +621,7 @@ namespace UsurperRemake.Systems
                     "'Force of habit,' she says, not looking up.",
                     "She pauses. 'Can I ask you something? If you could save everyone -- every single person -- but it cost you everything you are... would you?'",
                     "She doesn't wait for an answer. She already knows what she'd choose."
-                },
-                PhilosophicalHint = "She already made her choice. Long before she asked you."
+                }
             },
 
             new NarrativeDreamData
@@ -638,8 +636,7 @@ namespace UsurperRemake.Systems
                     "He's not joking for once. Not performing. Just watching the sky change color.",
                     "'You know I'm dying, right?' he says. 'I mean, everyone is. I just know roughly when.'",
                     "He turns to you. 'Don't be sad about it. I got more than I deserved. Way more.'"
-                },
-                PhilosophicalHint = "Behind every joke, he was saying goodbye."
+                }
             },
 
             // ====== STORY MILESTONE DREAMS ======
@@ -683,11 +680,10 @@ namespace UsurperRemake.Systems
                 Content = new[] {
                     "A warm light reaches for you in the dream. Not sunlight. Something older.",
                     "It knows your name. All of your names. Every one you've ever had.",
-                    "'You chose well,' it says. Not praising. Just acknowledging.",
+                    "'You chose well,' it says.",
                     "For a moment you feel connected to something vast and kind. Then you wake up."
                 },
-                AwakeningGain = 1,
-                PhilosophicalHint = "The light remembered you. Even when you forgot yourself."
+                AwakeningGain = 1
             },
 
             new NarrativeDreamData
@@ -749,9 +745,9 @@ namespace UsurperRemake.Systems
                 Priority = 10,
                 Content = new[] {
                     "The dream feels familiar. Way too familiar.",
-                    "Youve been here before. Done all this before.",
+                    "You've been here before. Done all this before.",
                     "'How many times?' you mutter.",
-                    "Nobody answers. But you get the feeling its been a lot."
+                    "Nobody answers. But you get the feeling it's been a lot."
                 },
                 PhilosophicalHint = "How many times have you done this?"
             },
@@ -767,7 +763,7 @@ namespace UsurperRemake.Systems
                     "You dream of all the other times.",
                     "Different faces every time. Same road though.",
                     "Someone always has to reach the end.",
-                    "Someone always has to make the choice. This time its you. Again."
+                    "Someone always has to make the choice. This time it's you. Again."
                 },
                 AwakeningGain = 2,
                 PhilosophicalHint = "Different face every time. Same ending."
@@ -1024,6 +1020,19 @@ namespace UsurperRemake.Systems
             _lastDreamId = dream.Id;
             _restsSinceLastDream = 0;
 
+            // Change only this telling. The catalog is shared between players.
+            var story = StoryProgressionSystem.Instance;
+            if (dream.Id == "dream_maelketh_before" &&
+                (story?.OldGodStates.GetValueOrDefault(OldGodType.Maelketh)?.HasBeenEncountered == true ||
+                 story?.IsGodResolved(OldGodType.Maelketh) == true))
+                return dream.WithScene([.. dream.LocContentLines().SkipLast(1), Loc.Get("dream.memory_maelketh")]);
+            if (dream.Id == "dream_old_road" && story?.HasStoryFlag("mural_traced_wheel") == true)
+                return dream.WithScene([.. dream.LocContentLines().SkipLast(1), Loc.Get("dream.memory_wheel")], hideHint: true);
+            if (dream.Id == "dream_with_mira" && story?.HasStoryFlag("cav_fish_bite") == true)
+            {
+                var lines = dream.LocContentLines();
+                return dream.WithScene([.. lines.Take(1), Loc.Get("dream.memory_bite"), .. lines.Skip(1)]);
+            }
             return dream;
         }
 
@@ -1421,6 +1430,14 @@ namespace UsurperRemake.Systems
         public string LocTitle() => _resolvedTitle ?? LocScalarDream("title", Title);
         public string[] LocContentLines() => _resolvedContent ?? LocArrDream("content", Content);
         public string LocHintText() => _resolvedHint ?? (string.IsNullOrEmpty(PhilosophicalHint) ? PhilosophicalHint : LocScalarDream("hint", PhilosophicalHint));
+
+        internal NarrativeDreamData WithScene(string[] lines, bool hideHint = false)
+        {
+            var clone = (NarrativeDreamData)MemberwiseClone();
+            clone._resolvedContent = lines;
+            if (hideHint) clone.PhilosophicalHint = "";
+            return clone;
+        }
 
         /// <summary>
         /// Build a clone with the {VICTIM} token replaced inside the localized title/content/hint

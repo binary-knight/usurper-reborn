@@ -964,16 +964,25 @@ namespace UsurperRemake.Systems
         /// </summary>
         internal static bool ApplyEditsToLiveSession(PlayerSession session, string key, SaveGameData save, StoryEdits edits, bool playerEdited)
         {
-            // A session belongs to the account. The selected slot can change before its character loads.
+            // IsInGame enables broadcasts later in login. The selected slot and
+            // the character already loaded into the account's engine must both match.
             var ctx = session.Context;
-            if (!session.IsInGame || ctx?.Engine?.CurrentPlayer is not Character player
-                || !string.Equals(ctx.CharacterKey, key, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(string.IsNullOrEmpty(player.Name1) ? player.Name2 : player.Name1, key, StringComparison.OrdinalIgnoreCase))
-                return false;
+            if (ctx?.Engine is not GameEngine engine) return false;
+            lock (engine.PlayerEditLock)
+            {
+                if (engine.CurrentPlayer is not Character player
+                    || !string.Equals(ctx.CharacterKey, key, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(string.IsNullOrEmpty(player.Name1) ? player.Name2 : player.Name1, key, StringComparison.OrdinalIgnoreCase))
+                    return false;
 
-            if (playerEdited) ApplyEditsToPlayer(player, save.Player);
-            edits.ApplyTo(ctx, save.StorySystems);
-            return true;
+                if (playerEdited) ApplyEditsToPlayer(player, save.Player);
+                void ApplyStory() => edits.ApplyTo(ctx, save.StorySystems);
+                ApplyStory();
+                // If the earlier save is still loading, reapply just the explicit
+                // story edits after it, in order. Never replay player balances.
+                engine.PreserveLoginEdit(playerEdited ? save.Player : null, edits.HasChanges ? ApplyStory : null);
+                return true;
+            }
         }
 
         /// <summary>
@@ -1330,6 +1339,8 @@ namespace UsurperRemake.Systems
                 ss.ActiveCompanionIds?.Remove(idx);
                 ss.FallenCompanions?.RemoveAll(f => f.CompanionId == idx);
                 comp.IsDead = edit == CompanionEdit.Kill;
+                comp.CurrentHP = null;
+                comp.CurrentMana = null;
                 comp.DeathType = comp.IsDead ? DeathType.Combat : null;
                 if (comp.IsDead)
                 {

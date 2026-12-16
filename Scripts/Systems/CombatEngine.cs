@@ -1886,49 +1886,7 @@ public partial class CombatEngine
             // Process plague/disease damage from world events and character conditions
             if (player.IsAlive) await ProcessPlagueDamage(player, result);
 
-            // Troll racial passive regeneration
-            if (player.Race == CharacterRace.Troll && player.HP < player.MaxHP && player.IsAlive)
-            {
-                // Scale with level: ~2% of max HP per round, minimum 3
-                int regenAmount = Math.Max(3, (int)(player.MaxHP * 0.02));
-
-                // Drug ConstitutionBonus boosts Troll regeneration (e.g., Ironhide: +25 CON = +2 regen)
-                var conDrugEffects = DrugSystem.GetDrugEffects(player);
-                if (conDrugEffects.ConstitutionBonus > 0)
-                    regenAmount += conDrugEffects.ConstitutionBonus / 10;
-
-                long actualRegen = Math.Min(regenAmount, player.MaxHP - player.HP);
-                player.HP += actualRegen;
-                terminal.SetColor("bright_green");
-                terminal.WriteLine(Loc.Get("combat.troll_regen", actualRegen));
-            }
-
-            // v0.61.0 Druid's Shrines: Terravok attunement = flat HP regen per round.
-            // The mountain breathes through the player; old wounds knit a little faster.
-            if (player.IsAttunedTo("terravok") && player.HP < player.MaxHP && player.IsAlive)
-            {
-                long terraRegen = Math.Min((long)GameConfig.ShrineTerravokHpRegenPerRound, player.MaxHP - player.HP);
-                if (terraRegen > 0)
-                {
-                    player.HP += terraRegen;
-                    terminal.SetColor("dark_green");
-                    terminal.WriteLine(Loc.Get("combat.shrine_terravok_regen", terraRegen));
-                }
-            }
-
-            // Alignment passive — Blessed Aura (Good/Holy): regen a fraction of MaxHP each
-            // round. The light sustains you the way the dark sustains the wicked through Soul Drain.
-            float blessedPct = AlignmentSystem.Instance.GetBlessedRegenPercent(player);
-            if (blessedPct > 0f && player.HP < player.MaxHP && player.IsAlive)
-            {
-                long blessedRegen = Math.Min((long)(player.MaxHP * blessedPct), player.MaxHP - player.HP);
-                if (blessedRegen > 0)
-                {
-                    player.HP += blessedRegen;
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine(Loc.Get("combat.blessed_aura", blessedRegen));
-                }
-            }
+            RegeneratePlayersAtRoundStart(player, result.Teammates);
 
             // Drug HPDrain: some drugs cost HP each round (e.g., Haste: -5 HP/round)
             {
@@ -2673,6 +2631,9 @@ public partial class CombatEngine
             foreach (var fight in followerFights.Values) fight.Finish();
             followerFights.Clear();
             ResolveDownedAtFightEnd(result);   // 1.3.3: no-op after the normal end; a fight left by a throw leaves no ally Downed
+            // Include casts, drains and regeneration even on a retreat or a mid-round victory.
+            foreach (var mate in currentTeammates)
+                if (mate.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(mate);
             EndFightEvents(player);   // 1.2.6: no-op after the normal end; closes a fight left by a throw
             _eventTally = null;
         }
@@ -8276,7 +8237,7 @@ public partial class CombatEngine
             {
                 terminal.WriteLine("");
                 terminal.SetColor("dark_magenta");
-                terminal.WriteLine($"  {flashback}");
+                UIHelper.WriteRow(terminal, $"  {flashback}");
                 await Pacing.Wait(GetCombatDelay(2000));
             }
         }
@@ -10791,6 +10752,26 @@ public partial class CombatEngine
         return (true, null);
     }
 
+    private static EquipmentSlot? TimedLootSlot(Character who, Equipment item) =>
+        item.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger ? GetBestRingSlotForComparison(who) : null;
+
+    private static bool CanWearTimedLoot(string lang, Character who, Item drop, bool inferArmorWeight, out string reason)
+    {
+        using (Loc.RenderLanguage(lang))
+        {
+            var item = ConvertLootItemToEquipment(drop, inferArmorWeight);
+            return who.CanEquipWithRoom(item, TimedLootSlot(who, item), who.Inventory.Count, out reason);
+        }
+    }
+
+    private static void ShowTakeChoice(TerminalEmulator term, string lang, Character who, string key)
+    {
+        if (who.IsInventoryFull)
+            UIHelper.WriteRow(term, Loc.GetIn(lang, "combat.loot_take_inventory_full", who.Inventory.Count, GameConfig.MaxInventoryItems));
+        else
+            term.WriteLine(Loc.GetIn(lang, key));
+    }
+
     private async Task<(string choice, Character selectedCharacter)> GetEquipmentDropInput(Item lootItem, Monster monster, Character player, LocalizedLines lootBroadcastSb)
     {
         // Ask player what to do — loop until we get valid E/T/P input
@@ -10799,28 +10780,35 @@ public partial class CombatEngine
         // handed to one during the run is lost on reload. Exclude them from the loot recipient
         // cycler so </> can never land on an echo (mirrors the auto-pickup skip in
         // TryTeammatePickupItem and the party-equipment manager's existing echo block).
-        List<Character> party = [currentPlayer, .. (this.currentTeammates ?? []).Where(t => !t.IsEcho)];
-        // Reset index to 0 (player) at start of each loot drop to avoid stale/out-of-bounds index
-        _droppedEquipmentPartyIdx = 0;
+        // Royal bodyguards and beasts have no saved inventory or equipment slots.
+        List<Character> party = [currentPlayer, .. (this.currentTeammates ?? []).Where(t => !t.IsEcho && !t.IsMercenary && !t.IsPet)];
+        // A cancelled hand choice or refused swap returns to the same comparison.
+        _droppedEquipmentPartyIdx = party.IndexOf(player);
+        if (_droppedEquipmentPartyIdx < 0 || DetachedFollower(player))
+        {
+            _droppedEquipmentPartyIdx = 0;
+            await RenderEquipment(lootItem, monster, currentPlayer, lootBroadcastSb);
+        }
         Character selectedCharacter = party[_droppedEquipmentPartyIdx];
 
-        // Check class restrictions AND level requirement for identified items.
-        // Player report (Lv.20 Cleric in a live-player party): over-leveled drops
-        // showed the [E] Equip option as if available; pressing E silently failed
-        // and the item just dumped to inventory with no feedback that it was a
-        // level mismatch. Now we gate [E] on both class and level, surface the
-        // actual reason at the top of the prompt, and the </> selector recomputes
-        // both checks for the newly-chosen recipient.
-        bool canPlayerUseItem = true;
-        string? cantUseReason = null;
-
-        if (lootItem.IsIdentified)
-        {
-            (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-        }
-
+        var equipment = lootItem.IsIdentified ? ConvertLootItemToEquipment(lootItem, inferArmorWeight: false) : null;
         while (true)
         {
+            // The selected bag takes transfers. Displaced equipment goes to the owner.
+            var (canPlayerUseItem, cantUseReason) = equipment == null
+                ? (true, (string?)null) : GetLootEquipEligibility(selectedCharacter, lootItem);
+            int packCount = GearOwner(selectedCharacter).Inventory.Count;
+            if (canPlayerUseItem && equipment != null &&
+                !selectedCharacter.CanEquipWithRoom(equipment, null, packCount, out var reason))
+            {
+                // An explicit hand or finger can still be legal if the default one is bound.
+                EquipmentSlot? alternative = Character.RequiresSlotSelection(equipment) ? EquipmentSlot.OffHand
+                    : equipment.Slot == EquipmentSlot.LFinger ? EquipmentSlot.RFinger : null;
+                canPlayerUseItem = alternative.HasValue &&
+                    selectedCharacter.CanEquipWithRoom(equipment, alternative, packCount, out _);
+                cantUseReason = reason;
+            }
+
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("combat.loot_found_on_corpse", MonsterNames.Display(monster)));
             terminal.WriteLine("");
@@ -10828,7 +10816,9 @@ public partial class CombatEngine
             if (!canPlayerUseItem && cantUseReason != null)
             {
                 terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("combat.loot_cannot_equip", cantUseReason));
+                UIHelper.WriteRow(terminal, selectedCharacter == currentPlayer
+                    ? Loc.Get("combat.loot_cannot_equip", cantUseReason)
+                    : Loc.Get("team.cannot_use_item", selectedCharacter.DisplayName, cantUseReason));
                 terminal.SetColor("white");
                 terminal.WriteLine("");
             }
@@ -10877,8 +10867,6 @@ public partial class CombatEngine
                 {
                     _droppedEquipmentPartyIdx = 0;
                     selectedCharacter = currentPlayer;
-                    if (lootItem.IsIdentified)
-                        (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
                     await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                     continue;
                 }
@@ -10888,16 +10876,6 @@ public partial class CombatEngine
             {
                 _droppedEquipmentPartyIdx = (_droppedEquipmentPartyIdx + 1) % (party.Count);
                 selectedCharacter = party[_droppedEquipmentPartyIdx];
-                // Recalculate class AND level restrictions for the newly selected character
-                if (lootItem.IsIdentified)
-                {
-                    (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-                }
-                else
-                {
-                    canPlayerUseItem = true;
-                    cantUseReason = null;
-                }
                 await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                 continue;
             }
@@ -10906,33 +10884,15 @@ public partial class CombatEngine
             {
                 _droppedEquipmentPartyIdx = _droppedEquipmentPartyIdx <= 0 ? party.Count - 1 : _droppedEquipmentPartyIdx - 1;
                 selectedCharacter = party[_droppedEquipmentPartyIdx];
-                // Recalculate class AND level restrictions for the newly selected character
-                if (lootItem.IsIdentified)
-                {
-                    (canPlayerUseItem, cantUseReason) = GetLootEquipEligibility(selectedCharacter, lootItem);
-                }
-                else
-                {
-                    canPlayerUseItem = true;
-                    cantUseReason = null;
-                }
                 await RenderEquipment(lootItem, monster, selectedCharacter, lootBroadcastSb);
                 continue;
             }
             // Accept L as silent alias for P (backwards compatibility)
             if (choice == "L") choice = "P";
 
-            if (choice == "T" || choice == "P" || (choice == "E" && lootItem.IsIdentified && canPlayerUseItem))
-                break;
-            if (choice == "E" && !lootItem.IsIdentified)
-                break; // Handled below with redirect to inventory
-            if (choice == "E" && !canPlayerUseItem)
-            {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("combat.loot_cannot_equip", cantUseReason));
-                terminal.WriteLine("");
-                continue;
-            }
+            if (choice == "T" && selectedCharacter.IsInventoryFull) continue;
+            if (choice == "E" && (!canPlayerUseItem || (!lootItem.IsIdentified && selectedCharacter.IsInventoryFull))) continue;
+            if (choice is "E" or "T" or "P") break;
 
             terminal.SetColor("yellow");
             terminal.WriteLine(Loc.Get("combat.loot_invalid_choice", choice));
@@ -10944,169 +10904,63 @@ public partial class CombatEngine
 
     private async Task HandleEquipmentDropInput(Item lootItem, Monster monster, Character player, LocalizedLines lootBroadcastSb)
     {
-        // Ask player what to do — loop until we get valid E/T/P input
-        var result = await GetEquipmentDropInput(lootItem, monster, player, lootBroadcastSb);
-        string choice = result.choice;
-        player = result.selectedCharacter ?? player;
+        string choice;
+        while (true)
+        {
+            (choice, player) = await GetEquipmentDropInput(lootItem, monster, player, lootBroadcastSb);
+            if (choice != "E") break;
+            if (!lootItem.IsIdentified)
+            {
+                terminal.WriteLine(Loc.Get("combat.unidentified_no_equip"), "yellow");
+                choice = "T";
+                break;
+            }
+
+            var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
+            EquipmentSlot? slot = null;
+            bool chooseHand = Character.RequiresSlotSelection(equipment);
+            bool chooseRing = equipment.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger &&
+                player.GetEquipment(EquipmentSlot.LFinger) != null && player.GetEquipment(EquipmentSlot.RFinger) != null;
+            if (chooseHand || chooseRing)
+            {
+                slot = chooseHand ? await PromptForWeaponSlot(player) : await PromptForRingSlot(player);
+                if (DetachedFollower(player)) continue;
+                if (slot == null)
+                {
+                    // The inventory option is for the owner, even while viewing an ally.
+                    if (currentPlayer.IsInventoryFull) continue;
+                    player = currentPlayer;
+                    choice = "T";
+                    break;
+                }
+            }
+
+            if (!TryEquipPartyDrop(player, equipment, slot, out string equipMsg))
+            {
+                terminal.SetColor("yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.loot_equip_failed", equipMsg));
+                continue;
+            }
+
+            if (lootItem.IsCursed)
+            {
+                terminal.SetColor("red");
+                terminal.WriteLine("");
+                terminal.WriteLine(Loc.Get("combat.cursed_bind", player.DisplayName));
+                terminal.WriteLine(Loc.Get("combat.cursed_hold"));
+            }
+            else
+            {
+                terminal.SetColor("green");
+                UIHelper.WriteRow(terminal, player != currentPlayer
+                    ? Loc.Get("combat.loot_equipped_on_companion", ItemNames.Display(lootItem), player.DisplayName)
+                    : equipMsg);
+            }
+            return;
+        }
 
         switch (choice)
         {
-            case "E":
-                // Block equipping unidentified items
-                if (!lootItem.IsIdentified)
-                {
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.unidentified_no_equip"));
-                    if (!player.IsInventoryFull)
-                    {
-                        player.Inventory.Add(lootItem);
-                        string unidDisplayName = LootGenerator.GetUnidentifiedName(lootItem);
-                        terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", unidDisplayName));
-                    }
-                    else
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.inventory_full_item_dropped"));
-                    }
-                    break;
-                }
-                var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
-
-                // Track whether this equip is targeting a companion so slot-cancellation fallbacks
-                // route the item to the REAL player's inventory, not the companion's (v0.57.1 fix
-                // for "disappearing epic loot" — Lumina bug report).
-                var actualPlayer = currentPlayer ?? player;
-                bool isCompanionEquip = player != actualPlayer;
-
-                // For one-handed weapons, ask which slot to use
-                EquipmentSlot? targetSlot = null;
-                if (Character.RequiresSlotSelection(equipment))
-                {
-                    targetSlot = await PromptForWeaponSlot(player);
-                    if (targetSlot == null || DetachedFollower(player))
-                    {
-                        // Player cancelled - add to ACTUAL player inventory (not companion's)
-                        actualPlayer.Inventory.Add(lootItem);
-                        terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                        break;
-                    }
-                }
-
-                // For rings, prompt if both finger slots are full
-                if (equipment.Slot == EquipmentSlot.LFinger || equipment.Slot == EquipmentSlot.RFinger)
-                {
-                    var leftRing = player.GetEquipment(EquipmentSlot.LFinger);
-                    var rightRing = player.GetEquipment(EquipmentSlot.RFinger);
-
-                    if (leftRing != null && rightRing != null)
-                    {
-                        targetSlot = await PromptForRingSlot(player);
-                        if (targetSlot == null || DetachedFollower(player))
-                        {
-                            // Player chose inventory - route to ACTUAL player (not companion)
-                            actualPlayer.Inventory.Add(lootItem);
-                            terminal.SetColor("cyan");
-                            terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                            break;
-                        }
-                    }
-                }
-
-                // Track companion inventory before equip so displaced items can be moved to the real player
-                int inventoryBefore = isCompanionEquip ? player.Inventory.Count : 0;
-
-                EquipmentDatabase.RegisterDynamic(equipment);
-                if (player.EquipItem(equipment, targetSlot, out string equipMsg))
-                {
-                    // Move any displaced items from companion's inventory to the actual player's inventory.
-                    // v0.57.1 — honor IsInventoryFull; previously this bypassed the cap and let players
-                    // inflate their inventory past MaxInventoryItems by repeatedly equipping upgrades on
-                    // companions (reported by Aura Maximillion as 127/50 carry).
-                    if (isCompanionEquip && player.Inventory.Count > inventoryBefore)
-                    {
-                        var displacedItems = player.Inventory.Skip(inventoryBefore).ToList();
-                        foreach (var displaced in displacedItems)
-                        {
-                            player.Inventory.Remove(displaced);
-                            if (actualPlayer.IsInventoryFull)
-                            {
-                                terminal.SetColor("red");
-                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(displaced)));
-                            }
-                            else
-                            {
-                                actualPlayer.Inventory.Add(displaced);
-                                terminal.SetColor("cyan");
-                                WriteItemRow(Loc.Get("combat.loot_displaced_to_player", ItemNames.Display(displaced), player.DisplayName));
-                            }
-                        }
-                    }
-
-                    if (lootItem.IsCursed)
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine("");
-                        terminal.WriteLine(Loc.Get("combat.cursed_bind", player.DisplayName));
-                        terminal.WriteLine(Loc.Get("combat.cursed_hold"));
-                    }
-                    else
-                    {
-                        terminal.SetColor("green");
-                        // v0.57.9 (Aura report: "Moved X to inventory" followed by "couldn't fit X"
-                        // contradictory messages on companion equip): `equipMsg` from EquipItem
-                        // contains "Moved {displacedItem} to inventory. " whenever the equip
-                        // displaced a prior weapon. That message was accurate for player-equipped
-                        // items but misleading for companion equips — the displaced-items loop at
-                        // ~7757 already prints the real outcome per item (moved to player bag or
-                        // dropped if full). Suppress equipMsg on companion equips so the player
-                        // sees only the accurate per-item line plus a clean "equipped on X" line.
-                        if (isCompanionEquip)
-                            terminal.WriteLine(Loc.Get("combat.loot_equipped_on_companion", ItemNames.Display(lootItem), player.DisplayName));
-                        else
-                            UIHelper.WriteRow(terminal, equipMsg);
-                    }
-
-                    // v0.57.13: sync wrapper changes back to the underlying Companion. Without this,
-                    // the combat-loot [E] equip-on-companion path updated only the transient wrapper
-                    // from GetCompanionsAsCharacters — on the next wrapper regeneration (e.g.,
-                    // re-entering the dungeon, save/load), companion.EquippedItems still held the
-                    // original recruit-time starting gear, so the companion visibly reverted. The
-                    // Home/Inn/TeamCorner manual-equip flows already call SyncCompanionEquipment
-                    // (v0.57.7 fix for Lyris); the combat-loot manual path was missing it.
-                    //
-                    // v0.60.11 (Spud report): same shape gap for non-companion teammates. Team
-                    // NPCs recruited from Team Corner aren't Companions, so SyncCompanionEquipment
-                    // is a no-op for them. Without an additional SyncNPCTeammateToActiveNPCs the
-                    // equipment stayed on the orphaned combat reference and the canonical NPC in
-                    // ActiveNPCs (which is what SaveAllSharedState serializes) kept the old gear.
-                    if (isCompanionEquip)
-                    {
-                        if (player.IsCompanion)
-                            CompanionSystem.Instance?.SyncCompanionEquipment(player);
-                        else
-                            SyncNPCTeammateToActiveNPCs(player);
-                    }
-                }
-                else
-                {
-                    // Equip failed - add to inventory instead
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("combat.loot_equip_failed", equipMsg));
-                    if (!actualPlayer.IsInventoryFull)
-                    {
-                        actualPlayer.Inventory.Add(lootItem);
-                        terminal.WriteLine(Loc.Get("combat.loot_added_inventory", ItemNames.Display(lootItem)));
-                    }
-                    else
-                    {
-                        terminal.SetColor("red");
-                        terminal.WriteLine(Loc.Get("combat.inventory_full_item_dropped"));
-                    }
-                }
-                break;
-
             case "T":
                 // Add to inventory (with capacity check)
                 if (player.IsInventoryFull)
@@ -11160,92 +11014,7 @@ public partial class CombatEngine
 
             default:
                 // Player passed — try NPC/companion auto-pickup first (instant), then offer to other players
-                bool itemTaken = false;
-
-                // Try companion/NPC auto-pickup first. v0.57.7 (Lumina report "Aldric auto
-                // equipped trash again. I choose Pass to throw it out and he grabbed it"):
-                // teammate auto-equip now surfaces a stat-compare prompt to the player
-                // BEFORE taking the item, instead of silently snatching whatever the
-                // weighted-power heuristic decided was an upgrade.
-                if (lootItem.IsIdentified && currentTeammates != null && currentTeammates.Count > 0)
-                {
-                    var pickup = TryTeammatePickupItem(lootItem);
-                    if (pickup.HasValue)
-                    {
-                        var (teammate, upgradePercent, slot) = pickup.Value;
-                        bool playerApproved = await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot);
-                        if (DetachedFollower(player)) player = currentPlayer;
-                        if (playerApproved)
-                        {
-                            var teammateEquip = ConvertLootItemToEquipment(lootItem);
-                            if (teammateEquip != null)
-                            {
-                                EquipmentDatabase.RegisterDynamic(teammateEquip);
-                                int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, slot, out _))
-                                {
-                                    teammate.RecalculateStats();
-                                    // Move displaced items from companion inventory to player inventory.
-                                    // v0.57.1 — honor the player's inventory cap; previously this unconditionally
-                                    // piled companion-displaced gear into the player's bag, letting carry grow
-                                    // past MaxInventoryItems.
-                                    if (teammate.Inventory != null && teammate.Inventory.Count > invBefore)
-                                    {
-                                        var displaced = teammate.Inventory.Skip(invBefore).ToList();
-                                        foreach (var d in displaced)
-                                        {
-                                            teammate.Inventory.Remove(d);
-                                            if (player.IsInventoryFull)
-                                            {
-                                                terminal.SetColor("red");
-                                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(d)));
-                                            }
-                                            else
-                                            {
-                                                player.Inventory?.Add(d);
-                                            }
-                                        }
-                                        if (displaced.Count > 0 && !player.IsInventoryFull)
-                                        {
-                                            terminal.SetColor("cyan");
-                                            WriteItemRow(Loc.Get("combat.loot_displaced_to_inventory", ItemNames.Display(displaced[0])));
-                                        }
-                                    }
-                                    // v0.60.11 (Spud report): also sync to ActiveNPCs for non-companion
-                                    // teammates so combat auto-equip on pass-loot persists across relog
-                                    // (the equipment stayed on the orphaned combat reference and never
-                                    // reached the canonical NPC that SaveAllSharedState serializes).
-                                    if (teammate.IsCompanion)
-                                        CompanionSystem.Instance?.SyncCompanionEquipment(teammate);
-                                    else
-                                        SyncNPCTeammateToActiveNPCs(teammate);
-                                    string teammateName = teammate.Name2 ?? teammate.Name1 ?? Loc.Get("combat.your_ally");
-                                    // v0.57.8: "You nod. Aldric gears up." moved here from the confirm
-                                    // prompt so it only prints when the equip actually succeeds.
-                                    terminal.SetColor("gray");
-                                    terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammateName));
-                                    terminal.SetColor("bright_green");
-                                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammateName, ItemNames.Display(lootItem), upgradePercent));
-                                    itemTaken = true;
-
-                                    // v0.57.1 — await the save so companion loot pickup isn't lost if the
-                                    // player disconnects before a fire-and-forget Task would complete.
-                                    // 1.3.17: save the player whose session this is. "player" here is the party
-                                    // member last selected with < and >, which can be an ally, and AutoSave writes
-                                    // under this session's save key.
-                                    try
-                                    {
-                                        SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
-                                        if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
-                                            await OnlineStateManager.Instance.SaveAllSharedState();
-                                    }
-                                    catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
-                                }
-                            }
-                        }
-                    }
-                }
+                bool itemTaken = await TrySuggestedUpgrade(lootItem);
 
                 // If no NPC wanted it (or the player declined), offer to other grouped players
                 if (!itemTaken && lootItem.IsIdentified && currentTeammates != null)
@@ -11266,8 +11035,76 @@ public partial class CombatEngine
         }
     }
 
+    private Character GearOwner(Character target) => target.IsGroupedPlayer ? target : currentPlayer;
+
+    // No await between checking capacity and moving all displaced pieces. The
+    // leader owns the party's gear even when a follower passed on the new drop.
+    private bool TryEquipPartyDrop(Character target, Equipment equipment, EquipmentSlot? slot, out string message)
+    {
+        var owner = GearOwner(target);
+        if (!target.CanEquipWithRoom(equipment, slot, owner.Inventory.Count, out message)) return false;
+        int before = target.Inventory.Count;
+        EquipmentDatabase.RegisterDynamic(equipment);
+        if (!target.EquipAndRecalculate(equipment, slot, out message)) return false;
+        if (target == owner) return true;
+
+        var returned = target.Inventory.GetRange(before, target.Inventory.Count - before);
+        target.Inventory.RemoveRange(before, returned.Count);
+        owner.Inventory.AddRange(returned);
+        if (target.IsCompanion)
+            CompanionSystem.Instance?.SyncCompanionEquipment(target);
+        else
+            SyncNPCTeammateToActiveNPCs(target);
+
+        foreach (var item in returned)
+        {
+            terminal.SetColor("cyan");
+            WriteItemRow(Loc.Get("combat.loot_displaced_to_player", ItemNames.Display(item), target.DisplayName));
+        }
+        return true;
+    }
+
+    private async Task<bool> TrySuggestedUpgrade(Item lootItem)
+    {
+        if (!lootItem.IsIdentified || TryTeammatePickupItem(lootItem) is not { } pickup) return false;
+        var (teammate, upgradePercent, slot) = pickup;
+        var equipment = ConvertLootItemToEquipment(lootItem);
+        if (!teammate.CanEquipWithRoom(equipment, slot, currentPlayer.Inventory.Count, out var reason))
+        {
+            terminal.SetColor("yellow");
+            UIHelper.WriteRow(terminal, Loc.Get("team.cannot_use_item", teammate.DisplayName, reason));
+            return false;
+        }
+        if (!await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot)) return false;
+        if (!TryEquipPartyDrop(teammate, equipment, slot, out reason))
+        {
+            terminal.SetColor("yellow");
+            UIHelper.WriteRow(terminal, Loc.Get("combat.loot_equip_failed", reason));
+            return false;
+        }
+
+        terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammate.DisplayName), "gray");
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammate.DisplayName, ItemNames.Display(lootItem), upgradePercent));
+
+        // The save key belongs to the leader, regardless of who passed.
+        try
+        {
+            SaveSystem.Instance.ResetAutoSaveThrottle();
+            await SaveSystem.Instance.AutoSave(currentPlayer);
+            if (DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
+                await OnlineStateManager.Instance.SaveAllSharedState();
+        }
+        catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
+        return true;
+    }
+
     private static void ShowOfferStats(TerminalEmulator term, Item lootItem, LocalizedLines? broadcast = null)
     {
+        // The first offer carries the warning in its broadcast. A later recipient
+        // sees a fresh comparison without that broadcast.
+        if (broadcast == null && lootItem.IsIdentified && lootItem.IsCursed)
+            UIHelper.WriteRow(term, Loc.Get("combat.loot_cursed_warning"), "red");
         var offered = ConvertLootItemToEquipment(lootItem);
         void Power(string key, int value)
         {
@@ -11518,6 +11355,8 @@ public partial class CombatEngine
             if (lootItem.IsIdentified)
             {
                 (followerCanUse, followerCantUseReason) = InLanguage(followerLang, () => GetLootEquipEligibility(player, lootItem));
+                if (followerCanUse && !CanWearTimedLoot(followerLang, player, lootItem, true, out var refusal))
+                    (followerCanUse, followerCantUseReason) = (false, refusal);
             }
 
             // Always show the level requirement on the follower's terminal when
@@ -11535,7 +11374,7 @@ public partial class CombatEngine
             if (!followerCanUse && followerCantUseReason != null)
             {
                 followerTerm.SetColor("red");
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_cannot_equip", followerCantUseReason));
+                UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_cannot_equip", followerCantUseReason));
                 followerTerm.SetColor("white");
                 followerTerm.WriteLine("");
             }
@@ -11544,7 +11383,7 @@ public partial class CombatEngine
             {
                 if (lootItem.IsIdentified && followerCanUse)
                     followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_option"));
-                followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_take_option"));
+                ShowTakeChoice(followerTerm, followerLang, player, "combat.loot_take_option");
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_pass_option"));
                 followerTerm.WriteLine("");
             }
@@ -11587,30 +11426,36 @@ public partial class CombatEngine
                 var equipResult = ConvertLootItemToEquipment(lootItem);
                 if (equipResult != null)
                 {
-                    EquipmentDatabase.RegisterDynamic(equipResult);
                     if (EquipIn(followerLang, player, equipResult, out string equipMsg))
                     {
-                        player.RecalculateStats();
                         followerTerm.SetColor("green");
                         UIHelper.WriteRow(followerTerm, equipMsg);
                         terminal.SetColor("bright_green");
                         ReportChoice("combat.loot_teammate_equips");
                     }
-                    else
+                    else if (!player.IsInventoryFull)
                     {
-                        player.Inventory?.Add(lootItem);
+                        player.Inventory.Add(lootItem);
                         followerTerm.SetColor("yellow");
-                        followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
+                        UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         ReportChoice("combat.loot_teammate_takes");
                     }
+                    else
+                    {
+                        UIHelper.WriteRow(followerTerm, Loc.GetIn(followerLang, "combat.loot_equip_failed", equipMsg));
+                        followerChoice = "P";
+                    }
                 }
-                await Pacing.Wait(GetCombatDelay(1500));
-                return;
+                if (followerChoice != "P")
+                {
+                    await Pacing.Wait(GetCombatDelay(1500));
+                    return;
+                }
             }
-            else if (followerChoice == "T")
+            if (followerChoice == "T" && !player.IsInventoryFull)
             {
-                player.Inventory?.Add(lootItem);
+                player.Inventory.Add(lootItem);
                 followerTerm.SetColor("cyan");
                 string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(followerLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(followerLang, lootItem);
                 followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_added_inventory", invName));
@@ -11621,95 +11466,15 @@ public partial class CombatEngine
             }
             else
             {
+                if (followerChoice == "T")
+                    followerTerm.WriteLine(Loc.GetIn(followerLang, "adv_magic.inventory_full"), "yellow");
                 // Follower passed — try NPC auto-pickup first, then cascade to other players
                 if (player.CombatInputChannel == originalChannel && !DetachedFollower(player))
                     followerTerm.WriteLine(Loc.GetIn(followerLang, "combat.loot_you_pass"), "gray");
                 terminal.SetColor("gray");
                 ReportChoice("combat.loot_teammate_passes");
 
-                bool itemTaken = false;
-
-                // Try companion/NPC auto-pickup first. v0.57.7 — teammate auto-equip
-                // now surfaces a stat-compare prompt to the LEADER (not the follower who
-                // passed) before taking the item. This is the grouped-player variant of
-                // the same fix on the single-monster path; the leader is the one who
-                // sees the party's companions and has the most context to judge.
-                if (lootItem.IsIdentified && currentTeammates != null && currentTeammates.Count > 0)
-                {
-                    var pickup = TryTeammatePickupItem(lootItem);
-                    if (pickup.HasValue)
-                    {
-                        var (teammate, upgradePercent, slot) = pickup.Value;
-                        bool playerApproved = await ConfirmTeammateAutoEquip(teammate, lootItem, upgradePercent, slot);
-                        if (playerApproved)
-                        {
-                            var teammateEquip = ConvertLootItemToEquipment(lootItem);
-                            if (teammateEquip != null)
-                            {
-                                EquipmentDatabase.RegisterDynamic(teammateEquip);
-                                int invBefore = teammate.Inventory?.Count ?? 0;
-                                if (teammate.EquipItem(teammateEquip, slot, out _))
-                                {
-                                    teammate.RecalculateStats();
-                                    // Move displaced items from companion inventory to player inventory
-                                    // The original recipient may have quit during the leader's confirmation.
-                                    var recipient = DetachedFollower(player) || player.CombatInputChannel != originalChannel
-                                        ? currentPlayer : player;
-                                    if (teammate.Inventory != null && teammate.Inventory.Count > invBefore)
-                                    {
-                                        var displaced = teammate.Inventory.Skip(invBefore).ToList();
-                                        foreach (var d in displaced)
-                                        {
-                                            teammate.Inventory.Remove(d);
-                                            if (recipient.IsInventoryFull)
-                                            {
-                                                terminal.SetColor("red");
-                                                WriteItemRow(Loc.Get("combat.loot_displaced_dropped", ItemNames.Display(d)));
-                                            }
-                                            else
-                                            {
-                                                recipient.Inventory?.Add(d);
-                                            }
-                                        }
-                                        if (displaced.Count > 0 && !recipient.IsInventoryFull)
-                                        {
-                                            terminal.SetColor("cyan");
-                                            WriteItemRow(Loc.Get("combat.loot_displaced_to_inventory", ItemNames.Display(displaced[0])));
-                                        }
-                                    }
-                                    // v0.60.11 (Spud report): mirror the single-monster fix for the
-                                    // grouped multi-monster path — non-companion teammates need
-                                    // SyncNPCTeammateToActiveNPCs to persist the equipment on
-                                    // the canonical NPC.
-                                    if (teammate.IsCompanion)
-                                        CompanionSystem.Instance?.SyncCompanionEquipment(teammate);
-                                    else
-                                        SyncNPCTeammateToActiveNPCs(teammate);
-                                    string teammateName = teammate.Name2 ?? teammate.Name1 ?? Loc.Get("combat.your_ally");
-                                    // v0.57.8: "You nod. X gears up." only after the equip actually succeeds.
-                                    terminal.SetColor("gray");
-                                    terminal.WriteLine(Loc.Get("combat.loot_ally_approved", teammateName));
-                                    terminal.SetColor("bright_green");
-                                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_picks_up", teammateName, ItemNames.Display(lootItem), upgradePercent));
-                                    itemTaken = true;
-
-                                    // v0.57.1 — await the save (same fix as the other companion-pickup branch)
-                                    // 1.3.17: save the leader, whose ally took the item. "player" is the follower who
-                                    // passed, and AutoSave writes under this (the leader's) session's save key, so it
-                                    // wrote the follower's character into the leader's save row.
-                                    try
-                                    {
-                                        SaveSystem.Instance.ResetAutoSaveThrottle();
-                                        await SaveSystem.Instance.AutoSave(currentPlayer ?? player);
-                                        if (UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null)
-                                            await OnlineStateManager.Instance.SaveAllSharedState();
-                                    }
-                                    catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"Failed to save after companion loot pickup: {ex.Message}"); }
-                                }
-                            }
-                        }
-                    }
-                }
+                bool itemTaken = await TrySuggestedUpgrade(lootItem);
 
                 // If no NPC wanted it, offer to other grouped players (excluding this follower)
                 if (!itemTaken && lootItem.IsIdentified && currentTeammates != null)
@@ -11747,6 +11512,7 @@ public partial class CombatEngine
         string lang, Action showChoices, int seconds, bool allowLocal = false)
     {
         if (DetachedFollower(recipient) || recipient.CombatInputChannel != channel) return null;
+        bool prompted = false;
         string input;
         try
         {
@@ -11759,6 +11525,7 @@ public partial class CombatEngine
                     showChoices();
                     if (recipient.CombatInputChannel != channel) return null;
                     term.SetFollowerPrompt(() => Loc.GetIn(lang, "ui.your_choice"));
+                    prompted = true;
                     using var deadline = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(seconds));
                     input = await channel.Reader.ReadAsync(deadline.Token);
                 }
@@ -11778,12 +11545,19 @@ public partial class CombatEngine
                 if (!allowLocal || recipient.IsGroupedPlayer || recipient.GroupPlayerUsername != null) return null;
                 showChoices();
                 term.Write(Loc.GetIn(lang, "ui.your_choice"));
+                prompted = true;
                 input = await term.GetKeyInput().WaitAsync(TimeSpan.FromSeconds(seconds));
             }
         }
         catch (OperationCanceledException) { return null; }
         catch (ChannelClosedException) { return null; }
         catch (TimeoutException) { return null; }
+        finally
+        {
+            // An asynchronous reply can arrive without a line ending on this terminal.
+            if (prompted && !DetachedFollower(recipient) && recipient.CombatInputChannel == channel && term.Column > 0)
+                term.WriteLine("");
+        }
         string choice = input.Trim().ToUpperInvariant();
         return choice == "L" ? "P" : choice;
     }
@@ -11796,6 +11570,9 @@ public partial class CombatEngine
     {
         if (DetachedFollower(winner)) return;
         var originalChannel = winner.CombatInputChannel;
+        if (winner.IsGroupedPlayer && originalChannel == null) return;
+        bool LeftOffer() => DetachedFollower(winner) || winner.CombatInputChannel != originalChannel
+            || originalChannel?.Reader.Completion.IsCompleted == true;
         string winnerLang = LanguageOf(winner);   // v1.2.2: the winner reads these on their own terminal
         if (!winner.IsGroupedPlayer) winnerTerm.FlushPendingInput();
 
@@ -11811,11 +11588,20 @@ public partial class CombatEngine
                 ShowEquipmentComparison(winnerTerm, lootItem, winner);
             }
         }
+        var (eligible, reason) = lootItem.IsIdentified
+            ? InLanguage(winnerLang, () => GetLootEquipEligibility(winner, lootItem))
+            : (true, (string?)null);
         void ShowWinnerChoices()
         {
             if (lootItem.IsIdentified)
-                winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
-            winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_take_option"));
+            {
+                string refusal = reason ?? "";
+                if (eligible && CanWearTimedLoot(winnerLang, winner, lootItem, false, out refusal))
+                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_option"));
+                else
+                    UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_cannot_equip", refusal));
+            }
+            ShowTakeChoice(winnerTerm, winnerLang, winner, "combat.loot_take_option");
             winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_pass_option"));
             winnerTerm.WriteLine("");
         }
@@ -11824,7 +11610,7 @@ public partial class CombatEngine
         try
         {
             string? answer = await ReadLootChoice(winner, originalChannel, winnerTerm, winnerLang, ShowWinnerChoices, 30, allowLocal: true);
-            if (DetachedFollower(winner) || winner.CombatInputChannel != originalChannel) return;
+            if (LeftOffer()) return;
             if (answer != null)
             {
                 choice = answer;
@@ -11832,19 +11618,25 @@ public partial class CombatEngine
                 if (choice != "E" && choice != "T" && choice != "P")
                 {
                     winnerTerm.SetColor("yellow");
-                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_invalid_taking", choice));
+                    if (!winner.IsInventoryFull)
+                        UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_invalid_taking", choice));
                     choice = "T";
                 }
             }
             else
             {
                 winnerTerm.SetColor("yellow");
-                winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_timed_out_taken"));
+                if (!winner.IsInventoryFull)
+                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_timed_out_taken"));
                 choice = "T";
             }
         }
         catch (Exception ex) { DebugLogger.Instance.LogError("COMBAT", $"[PromptLootWinner] Loot winner input failed: {ex.Message}"); choice = "T"; }
 
+        if (LeftOffer()) return;
+        // A winner's refused equip falls back to their pack, as with a late refusal.
+        if (choice == "E" && !eligible) choice = "T";
+        bool claimed = false;
         switch (choice)
         {
             case "E":
@@ -11855,6 +11647,7 @@ public partial class CombatEngine
                     if (!winner.IsInventoryFull)
                     {
                         winner.Inventory.Add(lootItem);
+                        claimed = true;
                         string unidName = LootGenerator.GetUnidentifiedNameIn(winnerLang, lootItem);
                         winnerTerm.SetColor("cyan");
                         winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", unidName));
@@ -11868,10 +11661,9 @@ public partial class CombatEngine
                 }
 
                 var equipment = ConvertLootItemToEquipment(lootItem, inferArmorWeight: false);
-                EquipmentDatabase.RegisterDynamic(equipment);
-
                 if (EquipIn(winnerLang, winner, equipment, out string equipMsg))
                 {
+                    claimed = true;
                     if (lootItem.IsCursed)
                     {
                         winnerTerm.SetColor("red");
@@ -11886,10 +11678,11 @@ public partial class CombatEngine
                 else
                 {
                     winnerTerm.SetColor("yellow");
-                    winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_equip_failed", equipMsg));
+                    UIHelper.WriteRow(winnerTerm, Loc.GetIn(winnerLang, "combat.loot_equip_failed", equipMsg));
                     if (!winner.IsInventoryFull)
                     {
                         winner.Inventory.Add(lootItem);
+                        claimed = true;
                         winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", ItemNames.DisplayIn(winnerLang, lootItem)));
                     }
                     else
@@ -11909,6 +11702,7 @@ public partial class CombatEngine
                 else
                 {
                     winner.Inventory.Add(lootItem);
+                    claimed = true;
                     winnerTerm.SetColor("cyan");
                     string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(winnerLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(winnerLang, lootItem);
                     winnerTerm.WriteLine(Loc.GetIn(winnerLang, "combat.loot_added_inventory", invName));
@@ -11921,10 +11715,10 @@ public partial class CombatEngine
                 break;
         }
 
-        // Announce to the group what the winner chose
-        string itemName = lootItem.IsIdentified ? ItemNames.Display(lootItem) : Loc.Get("combat.loot_unidentified_item");
-        if (choice.ToUpper() == "E" || choice.ToUpper() == "T")
+        // Never announce a take when the item could not be kept.
+        if (claimed)
         {
+            string itemName = lootItem.IsIdentified ? ItemNames.Display(lootItem) : Loc.Get("combat.loot_unidentified_item");
             terminal.SetColor("cyan");
             terminal.WriteLine(Loc.Get("combat.loot_teammate_takes", winner.DisplayName, itemName));
         }
@@ -11970,8 +11764,8 @@ public partial class CombatEngine
             // so the item would be silently lost. Echoes are never eligible loot recipients.
             if (teammate.IsEcho) continue;
 
-            // Skip mercenaries (royal bodyguards) — they use baked-in stats, no equipment
-            if (teammate.IsMercenary) continue;
+            // Temporary allies have no saved inventory or equipment slots.
+            if (teammate.IsMercenary || teammate.IsPet) continue;
 
             // Check class restrictions — companions can't grab weapons/shields their class can't use
             var (canUseClass, _) = LootGenerator.CanClassUseLootItem(teammate.Class, lootItem);
@@ -12325,6 +12119,8 @@ public partial class CombatEngine
             if (lootItem.IsIdentified)
             {
                 (otherCanUse, otherCantUseReason) = InLanguage(otherLang, () => GetLootEquipEligibility(otherPlayer, lootItem));
+                if (otherCanUse && !CanWearTimedLoot(otherLang, otherPlayer, lootItem, true, out var refusal))
+                    (otherCanUse, otherCantUseReason) = (false, refusal);
             }
 
             // Show item on their terminal
@@ -12370,7 +12166,7 @@ public partial class CombatEngine
             if (!otherCanUse && otherCantUseReason != null)
             {
                 otherTerm.SetColor("red");
-                otherTerm.WriteLine($"  {Loc.GetIn(otherLang, "combat.cant_equip_reason", otherCantUseReason)}");
+                UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.cant_equip_reason", otherCantUseReason));
                 otherTerm.SetColor("white");
                 otherTerm.WriteLine("");
             }
@@ -12379,7 +12175,7 @@ public partial class CombatEngine
             {
                 if (lootItem.IsIdentified && otherCanUse)
                     otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.equip_immediately"));
-                otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.take_inventory"));
+                ShowTakeChoice(otherTerm, otherLang, otherPlayer, "combat.take_inventory");
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_loot"));
                 otherTerm.WriteLine("");
             }
@@ -12417,30 +12213,29 @@ public partial class CombatEngine
                 var equipResult = ConvertLootItemToEquipment(lootItem);
                 if (equipResult != null)
                 {
-                    EquipmentDatabase.RegisterDynamic(equipResult);
                     if (EquipIn(otherLang, otherPlayer, equipResult, out string equipMsg))
                     {
-                        otherPlayer.RecalculateStats();
                         otherTerm.SetColor("green");
                         UIHelper.WriteRow(otherTerm, equipMsg);
                         terminal.SetColor("bright_green");
                         terminal.WriteLine(Loc.Get("combat.other_equips", otherName, ItemNames.Display(lootItem)));
                         return true;
                     }
-                    else
+                    else if (!otherPlayer.IsInventoryFull)
                     {
-                        otherPlayer.Inventory?.Add(lootItem);
+                        otherPlayer.Inventory.Add(lootItem);
                         otherTerm.SetColor("yellow");
-                        otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.loot_equip_failed_inventory", equipMsg));
+                        UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.loot_equip_failed_inventory", equipMsg));
                         terminal.SetColor("cyan");
                         UIHelper.WriteRow(terminal, Loc.Get("combat.other_takes_to_inventory", otherName, ItemNames.Display(lootItem)));
                         return true;
                     }
+                    UIHelper.WriteRow(otherTerm, Loc.GetIn(otherLang, "combat.loot_equip_failed", equipMsg));
                 }
             }
-            else if (otherChoice == "T")
+            if (otherChoice == "T" && !otherPlayer.IsInventoryFull)
             {
-                otherPlayer.Inventory?.Add(lootItem);
+                otherPlayer.Inventory.Add(lootItem);
                 otherTerm.SetColor("cyan");
                 string invName = lootItem.IsIdentified ? ItemNames.DisplayIn(otherLang, lootItem) : LootGenerator.GetUnidentifiedNameIn(otherLang, lootItem);
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.added_to_inventory", invName));
@@ -12450,6 +12245,8 @@ public partial class CombatEngine
             }
             else
             {
+                if (otherChoice == "T")
+                    otherTerm.WriteLine(Loc.GetIn(otherLang, "adv_magic.inventory_full"), "yellow");
                 otherTerm.SetColor("gray");
                 otherTerm.WriteLine(Loc.GetIn(otherLang, "combat.pass_on_item"));
                 terminal.SetColor("gray");
@@ -12599,7 +12396,7 @@ public partial class CombatEngine
             string label = BaseLocation.WeaponTypeLabel(lost.WeaponType);
             terminal.SetColor("red");
             terminal.WriteLine("");
-            terminal.WriteLine(Loc.Get("combat.loot_ability_req_warning", character.DisplayName, label));
+            UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_warning", character.DisplayName, label));
             terminal.WriteLine(Loc.Get("combat.loot_ability_req_block_shield", label));
             terminal.WriteLine("");
             return;
@@ -12656,8 +12453,8 @@ public partial class CombatEngine
                     var reqType = blockedAbilities[0].RequiredWeaponTypes![0];
                     terminal.SetColor("red");
                     terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("combat.loot_ability_req_warning", character.DisplayName, reqType));
-                    terminal.WriteLine(Loc.Get("combat.loot_ability_req_block", inferredType));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_warning", character.DisplayName, BaseLocation.WeaponTypeLabel(reqType)));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ability_req_block", BaseLocation.WeaponTypeLabel(inferredType)));
                     terminal.WriteLine("");
                 }
             }
@@ -12750,7 +12547,7 @@ public partial class CombatEngine
         }
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get("combat.cancel_to_inventory")}");
+        terminal.WriteLine(currentPlayer.IsInventoryFull ? Loc.Get("main_street.attack_cancel") : $"  {Loc.Get("combat.cancel_to_inventory")}");
         terminal.WriteLine("");
 
         terminal.Write(Loc.Get("ui.your_choice"));
@@ -12835,7 +12632,7 @@ public partial class CombatEngine
         }
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get("combat.inventory_instead")}");
+        terminal.WriteLine(currentPlayer.IsInventoryFull ? Loc.Get("main_street.attack_cancel") : $"  {Loc.Get("combat.inventory_instead")}");
         terminal.WriteLine("");
 
         terminal.Write(Loc.Get("ui.your_choice"));
@@ -13607,7 +13404,10 @@ public partial class CombatEngine
         if (status == StatusEffect.Blessed && p.FightLongBlessing)
             return $"{name} ({Loc.Get("combat.whole_fight")})";
         if (turns <= 0 || turns >= 999) return name;
-        return compact ? $"{name}({turns})" : Loc.Get("combat.status_turns", name, turns);
+        if (compact) return $"{name}({turns})";
+        return turns == 1
+            ? Loc.Get("combat.status_turn", name, turns)
+            : Loc.Get("combat.status_turns", name, turns);
     }
 
     private void DisplayPlayerStatusEffects(Character player)
@@ -13637,9 +13437,24 @@ public partial class CombatEngine
             string color = kvp.Key.GetDisplayColor();
             int turns = kvp.Value;
             if (kvp.Key.PreventsAction())
-                entries.Add((Loc.Get("combat.status_hold", name, Math.Max(0, turns - 1)), color));
+            {
+                int lost = Math.Max(0, turns - 1);
+                string hold = lost switch
+                {
+                    0 => Loc.Get("combat.status_hold_none", name),
+                    1 => Loc.Get("combat.status_hold_one", name, lost),
+                    _ => Loc.Get("combat.status_hold", name, lost)
+                };
+                entries.Add((hold, color));
+            }
             else if (Character.StatusDamagePerTurn(kvp.Key, p.Level) is (int min, int max))
-                entries.Add((Loc.Get("combat.status_dot", name, turns, min == max ? min.ToString() : $"{min}-{max}"), color));
+            {
+                string damage = min == max ? min.ToString() : $"{min}-{max}";
+                string text = turns == 1
+                    ? Loc.Get("combat.status_dot_one", name, turns, damage)
+                    : Loc.Get("combat.status_dot", name, turns, damage);
+                entries.Add((text, color));
+            }
             else
             {
                 // The dungeon HUD precedes the start-of-turn status tick. The
@@ -15284,6 +15099,26 @@ public partial class CombatEngine
                         UIHelper.WriteRow(terminal, Loc.Get("combat.proficiency_up",
                             TrainingSystem.GetProficiencyName(TrainingSystem.GetSkillProficiency(player, "basic_attack"))));
                     }
+                }
+                break;
+
+            case CombatActionType.HealAlly:
+                if (action.HealTargetOverride is { } recipient && recipient != player && recipient.IsAlive
+                    && !DetachedFollower(recipient) && !DetachedFollower(player))
+                {
+                    if (action.GiveManaPotion)
+                    {
+                        if (player.ManaPotions <= 0 || recipient.Mana >= recipient.MaxMana) break;
+                        long recovered = GiveManaPotion(player, recipient);
+                        WritePotionAid(recipient.DisplayName, true, 1, recovered, recipient.Mana >= recipient.MaxMana);
+                    }
+                    else if (recipient.HP < recipient.MaxHP)
+                        await TeammateHealWithPotion(player, recipient, result);
+                }
+                else if (action.PotionAid is { } receipt)
+                {
+                    WritePotionAid(receipt.Recipient, receipt.Mana, receipt.Used, receipt.Amount, receipt.Full);
+                    await Pacing.Wait(GetCombatDelay(1000));
                 }
                 break;
 
@@ -19645,6 +19480,36 @@ public partial class CombatEngine
         }
     }
 
+    private long GiveManaPotion(Character giver, Character recipient)
+    {
+        giver.ManaPotions--;
+        long amount = Math.Min(recipient.MaxMana - recipient.Mana, 20 + giver.Level * 3 + random.Next(5, 25));
+        recipient.Mana += amount;
+        if (recipient.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(recipient);
+        return amount;
+    }
+
+    private void WritePotionAid(string recipient, bool mana, int used, long amount, bool full)
+    {
+        terminal.WriteLine("");
+        if (mana)
+        {
+            terminal.WriteLine(used == 1
+                ? Loc.Get("combat.aid_give_mana_potion", recipient)
+                : Loc.Get("combat.aid_give_mana_potions", used, recipient), "bright_blue");
+            terminal.WriteLine(Loc.Get("combat.aid_recover_mp", recipient, amount), "blue");
+            if (full) terminal.WriteLine(Loc.Get("combat.aid_mana_full", recipient), "bright_blue");
+        }
+        else
+        {
+            terminal.WriteLine(used == 1
+                ? Loc.Get("combat.aid_give_heal_potion", recipient)
+                : Loc.Get("combat.aid_give_heal_potions", used, recipient), "bright_green");
+            terminal.WriteLine(Loc.Get("combat.aid_recover_hp", recipient, amount), "green");
+            if (full) terminal.WriteLine(Loc.Get("combat.aid_fully_healed", recipient), "bright_green");
+        }
+    }
+
     /// <summary>
     /// Handle player aiding an ally. Prompt order: the aid option (HP potion, mana potion or heal
     /// spell); for a heal spell, the spell; then the ally. A party heal skips the ally pick and
@@ -19900,39 +19765,18 @@ public partial class CombatEngine
                 return null;
             }
 
-            // Apply mana potions
-            long totalRestore = 0;
             long oldMana = targetAlly.Mana;
-
-            for (int i = 0; i < potionsToUse && targetAlly.Mana < targetAlly.MaxMana; i++)
+            int used = 0;
+            for (; used < potionsToUse && targetAlly.Mana < targetAlly.MaxMana; used++)
             {
-                player.ManaPotions--;
-                int restoreAmount = 20 + player.Level * 3 + random.Next(5, 25);
-                targetAlly.Mana = Math.Min(targetAlly.MaxMana, targetAlly.Mana + restoreAmount);
+                GiveManaPotion(player, targetAlly);
             }
 
-            totalRestore = targetAlly.Mana - oldMana;
-
-            terminal.WriteLine("");
-            terminal.SetColor("bright_blue");
-            if (potionsToUse == 1)
+            return new CombatAction
             {
-                terminal.WriteLine(Loc.Get("combat.aid_give_mana_potion", targetAlly.DisplayName));
-            }
-            else
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_mana_potions", potionsToUse, targetAlly.DisplayName));
-            }
-            terminal.WriteLine(Loc.Get("combat.aid_recover_mp", targetAlly.DisplayName, totalRestore), "blue");
-
-            if (targetAlly.Mana >= targetAlly.MaxMana)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_mana_full", targetAlly.DisplayName), "bright_blue");
-            }
-
-            await Pacing.Wait(GetCombatDelay(1000));
-
-            return new CombatAction { Type = CombatActionType.HealAlly };
+                Type = CombatActionType.HealAlly,
+                PotionAid = (targetAlly.DisplayName, true, used, targetAlly.Mana - oldMana, targetAlly.Mana >= targetAlly.MaxMana)
+            };
         }
         else if (selectedOption.type == "potion")
         {
@@ -19992,10 +19836,9 @@ public partial class CombatEngine
             }
 
             // Apply healing potions
-            long totalHeal = 0;
             long oldHP = targetAlly.HP;
-
-            for (int i = 0; i < potionsToUse && targetAlly.HP < targetAlly.MaxHP; i++)
+            int used = 0;
+            for (; used < potionsToUse && targetAlly.HP < targetAlly.MaxHP; used++)
             {
                 player.Healing--;
                 int healAmount = (int)PotionBonus.BaseHeal(player, random, receiver: targetAlly); // 1.2.8: at least 20% of the ally's MaxHP
@@ -20006,39 +19849,17 @@ public partial class CombatEngine
                 targetAlly.HP = Math.Min(targetAlly.MaxHP, targetAlly.HP + healAmount);
             }
 
-            totalHeal = targetAlly.HP - oldHP;
-
-            // Track statistics
+            long totalHeal = targetAlly.HP - oldHP;
             player.Statistics.RecordPotionUsed(totalHeal);
-
-            terminal.WriteLine("");
-            terminal.SetColor("bright_green");
-            if (potionsToUse == 1)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_heal_potion", targetAlly.DisplayName));
-            }
-            else
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_give_heal_potions", potionsToUse, targetAlly.DisplayName));
-            }
-            terminal.WriteLine(Loc.Get("combat.aid_recover_hp", targetAlly.DisplayName, totalHeal), "green");
-            if (totalHeal > 0) GodDeedSystem.Record(player, GodAct.AllyHealed, terminal);   // 1.2.0 Temple gods: Love deed
-
-            if (targetAlly.HP >= targetAlly.MaxHP)
-            {
-                terminal.WriteLine(Loc.Get("combat.aid_fully_healed", targetAlly.DisplayName), "bright_green");
-            }
-
-            // Sync companion HP if this is a companion
+            if (totalHeal > 0) GodDeedSystem.Record(player, GodAct.AllyHealed, terminal);
             if (targetAlly.IsCompanion && targetAlly.CompanionId.HasValue)
-            {
                 CompanionSystem.Instance.SyncCompanionHP(targetAlly);
-            }
 
-            await Pacing.Wait(GetCombatDelay(1000));
-
-            // Return a "no action" since healing used the turn but isn't an attack
-            return new CombatAction { Type = CombatActionType.HealAlly };
+            return new CombatAction
+            {
+                Type = CombatActionType.HealAlly,
+                PotionAid = (targetAlly.DisplayName, false, used, totalHeal, targetAlly.HP >= targetAlly.MaxHP)
+            };
         }
         else // spell
         {
@@ -20655,6 +20476,11 @@ public partial class CombatEngine
             teammate.Mana = Math.Min(teammate.MaxMana, teammate.Mana + restoreAmount);
         }
 
+        if (teammate.IsCompanion)
+        {
+            CompanionSystem.Instance.SyncCompanionVitals(teammate);
+            CompanionSystem.Instance.SyncCompanionPotions(teammate);
+        }
         StatsFor(teammate).ManaPotionsDrunk += potionsUsed;
         long actualRestore = teammate.Mana - oldMana;
 
@@ -20837,6 +20663,12 @@ public partial class CombatEngine
             terminal.WriteLine(Loc.Get("combat.you_recover_hp", actualHeal));
         else
             terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", target.DisplayName, actualHeal));
+
+        if (teammate.IsGroupedPlayer && target != teammate)
+        {
+            teammate.Statistics.RecordPotionUsed(actualHeal);
+            if (actualHeal > 0) GodDeedSystem.Record(teammate, GodAct.AllyHealed, terminal);
+        }
 
         // Sync companion state (HP and potions)
         if (target.IsCompanion && target.CompanionId.HasValue)
@@ -23048,6 +22880,11 @@ public partial class CombatEngine
     private async Task HandleVictoryMultiMonster(CombatResult result, bool offerMonkEncounter)
     {
         PruneDetachedFollowers();
+        // A follower's finishing blow reaches the leader through the session queue.
+        // The next input can be a loot choice, well after the victory and awards.
+        // The last follower can have left after the hit was queued.
+        terminal.FlushIncomingMessages();
+
         // 1.2.8: before any reward, loot screen or the victory autosave below
         RunVictoryPreSaveHook(result);
 
@@ -23536,7 +23373,7 @@ public partial class CombatEngine
             {
                 terminal.WriteLine("");
                 terminal.SetColor("dark_magenta");
-                terminal.WriteLine($"  {flashback}");
+                UIHelper.WriteRow(terminal, $"  {flashback}");
                 await Pacing.Wait(GetCombatDelay(2000));
             }
         }
@@ -27698,6 +27535,52 @@ public partial class CombatEngine
         await Task.CompletedTask;
     }
 
+    // Player passives run before anyone can choose a heal, even with a fallen
+    // leader. The existing status capture sends the named lines to the party.
+    internal void RegeneratePlayersAtRoundStart(Character leader, List<Character>? teammates)
+    {
+        Regenerate(leader);
+        if (teammates == null) return;
+        var seen = new HashSet<Character>(ReferenceEqualityComparer.Instance) { leader };
+        foreach (var member in teammates)
+        {
+            if (member == null || !member.IsGroupedPlayer || !seen.Add(member)) continue;
+            if (!DetachedFollower(member)) Regenerate(member);
+        }
+
+        void Regenerate(Character player)
+        {
+            if (!player.IsAlive || player.HP >= player.MaxHP) return;
+
+            void Restore(long amount, string own, string named, string color)
+            {
+                long restored = Math.Min(amount, player.MaxHP - player.HP);
+                if (restored <= 0) return;
+                lock (player.FollowerFightLock)
+                {
+                    if (DetachedFollower(player)) return;
+                    player.HP += restored;
+                }
+                terminal.WriteLine(player == leader
+                    ? Loc.Get(own, restored)
+                    : Loc.Get(named, player.DisplayName, restored), color);
+            }
+
+            if (player.Race == CharacterRace.Troll)
+            {
+                int regen = Math.Max(3, (int)(player.MaxHP * 0.02));
+                regen += Math.Max(0, DrugSystem.GetDrugEffects(player).ConstitutionBonus) / 10;
+                Restore(regen, "combat.troll_regen", "combat.troll_regen_third", "bright_green");
+            }
+            if (player.IsAttunedTo("terravok"))
+                Restore((long)GameConfig.ShrineTerravokHpRegenPerRound, "combat.shrine_terravok_regen",
+                    "combat.shrine_terravok_regen_third", "dark_green");
+
+            float blessedPct = AlignmentSystem.Instance.GetBlessedRegenPercent(player);
+            Restore((long)(player.MaxHP * blessedPct), "combat.blessed_aura", "combat.blessed_aura_third", "bright_green");
+        }
+    }
+
     /// <summary>
     /// 1.3.2: round-end stamina and mana for every living party member other than the leader, by the
     /// leader's own formula on that member's stats (RegenerateCombatStamina; GetManaRegenPerRound with
@@ -27723,6 +27606,7 @@ public partial class CombatEngine
                 tm.Mana = Math.Min(tm.MaxMana, tm.Mana + manaRegen);
             }
             ApplyMemberGearRegenShare(tm);
+            if (tm.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(tm);
         }
     }
 
@@ -27748,8 +27632,6 @@ public partial class CombatEngine
         if (hpRegen > 0 && tm.HP < tm.MaxHP)
         {
             tm.HP = Math.Min(tm.MaxHP, tm.HP + GearRegenAmount(tm.MaxHP, hpRegen));
-            if (tm.IsCompanion && tm.CompanionId.HasValue)
-                CompanionSystem.Instance.SyncCompanionHP(tm);
         }
         int manaRegen = tm.GetEquipmentManaRegen();
         if (manaRegen > 0 && tm.Mana < tm.MaxMana)
@@ -28850,9 +28732,10 @@ public partial class CombatEngine
         {
             // 1.2.0: Amara's boon on a heal the attacker casts (no monsters, so Solarius's never fires)
             abilityResult.Healing = (int)Math.Min(GodBoonSystem.CastHeal(attacker, abilityResult.Healing, null), int.MaxValue);
-            attacker.HP = Math.Min(attacker.MaxHP, attacker.HP + abilityResult.Healing);
-            terminal.SetColor("bright_green");
-            terminal.WriteLine(Loc.Get("combat.you_recover_hp", abilityResult.Healing));
+            long before = attacker.HP;
+            attacker.HP = Math.Min(attacker.MaxHP, before + abilityResult.Healing);
+            if (attacker.HP > before)
+                terminal.WriteLine(Loc.Get("combat.you_recover_hp", attacker.HP - before), "bright_green");
         }
 
         // Apply temp attack/defense bonuses to attacker
@@ -29006,8 +28889,10 @@ public partial class CombatEngine
                 {
                     // 1.2.0: the gods' cast-heal boons (none for an NPC)
                     abilityResult.Healing = (int)Math.Min(GodBoonSystem.CastHeal(computer, abilityResult.Healing, null), int.MaxValue);
-                    computer.HP = Math.Min(computer.MaxHP, computer.HP + abilityResult.Healing);
-                    terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", computer.DisplayName, abilityResult.Healing), "green");
+                    long before = computer.HP;
+                    computer.HP = Math.Min(computer.MaxHP, before + abilityResult.Healing);
+                    if (computer.HP > before)
+                        terminal.WriteLine(Loc.Get("combat.ally_recovers_hp", computer.DisplayName, computer.HP - before), "green");
                 }
                 if (abilityResult.AttackBonus > 0)
                 {
@@ -30923,7 +30808,7 @@ public partial class CombatEngine
             if (teammate.IsCompanion)
             {
                 // Award to companion through CompanionSystem
-                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, slotXP, terminal);
+                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, slotXP, terminal, fromCombat: true);
                 terminal.SetColor("bright_magenta");
                 // v1.3.5: the companion's progress to its next level, as the NPC line shows it. Read from the
                 // Companion itself (the wrapper's Experience is not the companion's), after the award, so a level
@@ -32228,7 +32113,8 @@ public partial class CombatEngine
 
         terminal.WriteLine("");
         terminal.SetColor("bright_red");
-        terminal.WriteLine($"  {Loc.Get("combat.spectral_soldiers", count)}");
+        string arrival = count == 1 ? Loc.Get("combat.spectral_soldier") : Loc.Get("combat.spectral_soldiers", count);
+        terminal.WriteLine($"  {arrival}");
         return soldiers;
     }
 
@@ -33145,6 +33031,10 @@ public partial class CombatEngine
             return;
         }
 
+        // The previous action is queued, but this player's burn and other
+        // status ticks are printed directly, even when they lose their turn.
+        remoteTerminal.FlushIncomingMessages();
+
         // Tick statuses and honor control effects, mirroring the NPC-teammate path
         // (ProcessTeammateActionMultiMonster). Connected grouped players used to skip
         // both: poison never dealt damage, durations never decayed, and stun/freeze
@@ -33209,15 +33099,8 @@ public partial class CombatEngine
             // (the leader is the combat owner, not in currentTeammates). Show a compact
             // party-HP line every turn so a follower healer always sees who needs healing.
             RenderFollowerPartyLine(remoteTerminal, teammate, leader, currentTeammates);
-            // v0.65.1: include the LEADER (not in currentTeammates) so [H] shows when only the
-            // leader is hurt -- a follower healer's most common target.
-            bool hasInjuredTeammates = (leader != null && leader.IsAlive && leader.HP < leader.MaxHP)
-                || (currentTeammates?.Any(t => t.IsAlive && t.HP < t.MaxHP) ?? false);
-            bool hasManaNeededTeammates = (leader != null && leader.IsAlive && leader.MaxMana > 0 && leader.Mana < leader.MaxMana)
-                || (currentTeammates?.Any(t => t.IsAlive && t.MaxMana > 0 && t.Mana < t.MaxMana) ?? false);
-            bool hasTeammatesNeedingAid = hasInjuredTeammates || hasManaNeededTeammates;
-            bool canHealAlly = hasTeammatesNeedingAid && (teammate.Healing > 0 || teammate.ManaPotions > 0 ||
-                (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0));
+            var aid = FollowerAid(teammate, leader, out bool hasTeammatesNeedingAid);
+            bool canHealAlly = aid.Type != CombatActionType.None;
             var classInfo = GetClassSpecificActions(teammate);
             var miracleOffered = MiracleOffered(teammate, monsters, result);   // 1.2.0 Temple gods piece 5: each follower's own
 
@@ -33233,6 +33116,8 @@ public partial class CombatEngine
             {
                 ShowDungeonCombatMenuStandard(teammate, hasTeammatesNeedingAid, canHealAlly, classInfo, isFollower: true, miracle: miracleOffered);
             }
+
+            PreviewFollowerAid(teammate, aid);
 
             // Show available spells so followers know their C# options
             if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
@@ -33312,9 +33197,23 @@ public partial class CombatEngine
                         cts.Token.ThrowIfCancellationRequested();
                         input = await channel.Reader.ReadAsync(cts.Token);
                         if (teammate.CombatInputChannel != channel) break;
-                        if (!input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
-                            || BossPotionWait(teammate) is not string wait) break;
-                        terminal.WriteLine(wait, "yellow");
+                        if (input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase))
+                        {
+                            // A departure must never silently switch the advertised
+                            // recipient, spell or potion. Keep the original deadline.
+                            var now = FollowerAid(teammate, leader, out _);
+                            if (now.Type != CombatActionType.None && now.Type == aid.Type
+                                && now.HealTargetOverride == aid.HealTargetOverride
+                                && now.SpellIndex == aid.SpellIndex && now.GiveManaPotion == aid.GiveManaPotion)
+                                break;
+                            terminal.WriteLine(Loc.Get("combat.follower_aid_unavailable"), "yellow");
+                            aid = now;
+                            PreviewFollowerAid(teammate, aid);
+                        }
+                        else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
+                                 && BossPotionWait(teammate) is string wait)
+                            terminal.WriteLine(wait, "yellow");
+                        else break;
                         terminal.SetFollowerPrompt(Prompt);
                     }
                 }
@@ -33343,7 +33242,8 @@ public partial class CombatEngine
                     return;
                 }
                 PruneDetachedFollowers();
-                action = ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                action = input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase)
+                    ? aid : ParseGroupCombatInput(input, teammate, leader, monsters, result);
             }
             finally
             {
@@ -33419,6 +33319,50 @@ public partial class CombatEngine
             terminal = savedTerminal;
             currentPlayer = savedPlayer;
         }
+    }
+
+    // H is one timed choice. Like the leader's aid menu it targets another
+    // living character. I and C#T1 remain available for self care.
+    private CombatAction FollowerAid(Character actor, Character leader, out bool needed)
+    {
+        var allies = BuildFollowerHealTargets(actor, leader)
+            .Where(t => t != actor && !DetachedFollower(t)).ToList();
+        var wounded = allies.Where(t => t.HP < t.MaxHP).MinBy(t => (double)t.HP / t.MaxHP);
+        var depleted = allies.Where(t => t.MaxMana > 0 && t.Mana < t.MaxMana)
+            .MinBy(t => (double)t.Mana / t.MaxMana);
+        needed = wounded != null || depleted != null;
+        if (wounded != null)
+        {
+            if (ClassAbilitySystem.IsSpellcaster(actor.Class) && actor.Mana > 0)
+            {
+                var spell = GetAvailableHealSpells(actor)
+                    .Where(s => SpellSystem.RestoresHitPoints(actor.Class, s)
+                        && actor.Mana >= SpellSystem.CalculateManaCost(s, actor))
+                    .MaxBy(s => s.Level);
+                if (spell != null)
+                    return new CombatAction
+                    {
+                        Type = CombatActionType.CastSpell, SpellIndex = spell.Level,
+                        TargetAllMonsters = spell.IsMultiTarget, HealTargetOverride = spell.IsMultiTarget ? null : wounded
+                    };
+            }
+            if (actor.Healing > 0)
+                return new CombatAction { Type = CombatActionType.HealAlly, HealTargetOverride = wounded };
+        }
+        if (depleted != null && actor.ManaPotions > 0)
+            return new CombatAction { Type = CombatActionType.HealAlly, HealTargetOverride = depleted, GiveManaPotion = true };
+        return new CombatAction { Type = CombatActionType.None };
+    }
+
+    private void PreviewFollowerAid(Character actor, CombatAction aid)
+    {
+        if (aid.Type == CombatActionType.None) return;
+        string method = aid.Type == CombatActionType.CastSpell
+            ? SpellSystem.GetSpellInfo(actor.Class, aid.SpellIndex).DisplayName
+            : Loc.Get("combat.follower_aid_one", aid.GiveManaPotion
+                ? Loc.Get("world_boss.mana_potion") : Loc.Get("world_boss.healing_potion"));
+        string recipient = aid.HealTargetOverride?.DisplayName ?? Loc.Get("combat.follower_aid_party");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.follower_aid_preview", method, recipient), "bright_green");
     }
 
     // Keep T# bound to the actual menu during a follower's turn, even if someone leaves.
@@ -33614,42 +33558,7 @@ public partial class CombatEngine
             return action;
         }
 
-        // Heal ally -- v0.65.1: cast a heal spell on an ally if able (incl. the leader),
-        // otherwise fall back to a self potion (quick mode, never blocks on a prompt).
-        if (trimmed == "H")
-        {
-            // Target list includes the leader, so [H] fires even when only the leader is hurt.
-            var healTargets = BuildFollowerHealTargets(teammate, leader);
-            bool anyInjured = healTargets.Any(t => t.IsAlive && t.HP < t.MaxHP);
-
-            if (anyInjured && ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
-            {
-                var castableHeal = SpellSystem.GetAvailableSpells(teammate)
-                    .Where(s => SpellSystem.RestoresHitPoints(teammate.Class, s) && !SpellSystem.IsCasterOnly(teammate.Class, s)   // 1.3.6 G6: heals an ally
-                                && teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                    .OrderByDescending(s => s.Level)
-                    .FirstOrDefault();
-                if (castableHeal != null)
-                {
-                    action.Type = CombatActionType.CastSpell;
-                    action.SpellIndex = castableHeal.Level;
-                    if (castableHeal.IsMultiTarget) action.TargetAllMonsters = true;
-                    else action.HealTargetOverride = PickDefaultHealTarget(healTargets, true);
-                    return action;
-                }
-            }
-
-            // No heal spell -> use a potion on self (only useful if the follower is hurt and
-            // carries potions). CombatActionType.Heal uses quick mode for followers (no prompt).
-            if ((teammate.HP < teammate.MaxHP && teammate.Healing > 0)
-                || (teammate.Mana < teammate.MaxMana && teammate.ManaPotions > 0))
-            {
-                action.Type = CombatActionType.Heal;
-                return action;
-            }
-            action.Type = CombatActionType.Attack;
-            return action;
-        }
+        if (trimmed == "H") return FollowerAid(teammate, leader, out _);
 
         // Power Attack (with optional target: P2 = power attack monster #2)
         if (trimmed.StartsWith("P"))
@@ -33878,6 +33787,10 @@ public partial class CombatEngine
         return verb + (isUpper ? "S" : "s");
     }
 
+    // Story companions and echoes have no persistent purse.
+    internal static bool TakesPartyGold(Character member) =>
+        member.IsAlive && !member.IsCompanion && !member.IsEcho;
+
     /// <summary>
     /// Distribute XP and gold to grouped players independently.
     /// Each grouped player calculates XP based on their own level vs monster level,
@@ -33900,7 +33813,7 @@ public partial class CombatEngine
         }
 
         // Count total party members for gold split (leader + all alive teammates including NPCs)
-        var aliveTeammates = result.Teammates.Where(t => t.IsAlive && !t.IsCompanion && !t.IsEcho).ToList();
+        var aliveTeammates = result.Teammates.Where(TakesPartyGold).ToList();
         int totalPartyMembers = 1 + aliveTeammates.Count;
 
         // Calculate gold share (leader already got full gold above,
@@ -34194,15 +34107,18 @@ public partial class CombatEngine
     }
 
     /// <summary>
-    /// v1.2.2: Character.EquipItem with its message built in `lang`, for a message shown on another
+    /// v1.2.2: A completed equipment change with its message built in `lang`, for a message shown on another
     /// player's terminal. The session language is switched only for the synchronous call.
     /// </summary>
     internal static bool EquipIn(string lang, Character who, Equipment item, out string message)
     {
-        EquipmentSlot? ring = item.Slot is EquipmentSlot.LFinger or EquipmentSlot.RFinger
-            ? GetBestRingSlotForComparison(who) : null;
+        var slot = TimedLootSlot(who, item);
         using (Loc.RenderLanguage(lang))
-            return who.EquipItem(item, ring, out message);
+        {
+            if (!who.CanEquipWithRoom(item, slot, who.Inventory.Count, out message)) return false;
+            if (item.Id == 0) EquipmentDatabase.RegisterDynamic(item);
+            return who.EquipAndRecalculate(item, slot, out message);
+        }
     }
 
     /// <summary>
@@ -34332,6 +34248,9 @@ public partial class CombatEngine
         ["base.poison_cleared"] = "combat.poison_cleared_third",
         ["combat.quick_heal_potion"] = "combat.pvp_ai_heals",
         ["combat.aid_give_heal_potion"] = "combat.teammate_gives_potion",
+        ["combat.aid_give_heal_potions"] = "combat.aid_give_heal_potions_third",
+        ["combat.aid_give_mana_potion"] = "combat.aid_give_mana_potion_third",
+        ["combat.aid_give_mana_potions"] = "combat.aid_give_mana_potions_third",
         // 1.2.8: "You are stunned and cannot act!" reads "Name is stunned and cannot act!" for another reader
         ["combat.you_status_prevented"] = "combat.teammate_status_prevented",
         ["combat.cannot_act"] = "combat.teammate_status_prevented",
@@ -34746,7 +34665,13 @@ public class CombatAction
     public int? TargetIndex { get; set; }         // Which monster (0-based index) or null for random
     public bool TargetAllMonsters { get; set; }   // True for AoE abilities
 
-    // Ally targeting for heal spells
+    // Leader aid commits during menu selection. Only its receipt belongs in
+    // the party action capture, never the method, target or quantity prompts.
+    internal (string Recipient, bool Mana, int Used, long Amount, bool Full)? PotionAid { get; set; }
+
+    internal bool GiveManaPotion { get; set; }
+
+    // Ally targeting for heal spells and quick potion aid
     public int? AllyTargetIndex { get; set; }     // Which teammate to heal (null = self)
 
     // The selected leader, self or teammate. Roster indices can change while a menu is open.

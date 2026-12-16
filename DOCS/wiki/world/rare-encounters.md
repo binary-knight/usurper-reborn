@@ -72,7 +72,7 @@ Asking about the old world gives floor x 200 experience. Seeking combat advice g
 
 ### Ancient Library
 
-Combat techniques give Strength +3 and Dexterity +2. Arcane knowledge gives Intelligence +3 and maximum mana +10 and fills your mana. Ancient history gives floor x 400 experience and Wisdom +2. A search for treasure maps finds floor x 600 gold 60 percent of the time.
+Combat techniques give Strength +3 and Dexterity +2. Arcane knowledge gives Intelligence +3 and maximum mana +10 and fills your mana. Ancient history offers one of three short accounts depending on the floor, then gives floor x 400 experience and Wisdom +2. A search for treasure maps finds floor x 600 gold 60 percent of the time.
 
 ### Wishing Well
 

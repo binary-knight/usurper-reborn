@@ -34,7 +34,7 @@ The first time you enter, the game puts you on the floor equal to your level. La
 
 ## How deep you can go
 
-The deepest floor you may enter is your level + 3 at levels 1 to 5, your level + 5 at levels 6 to 15, your level + 8 at levels 16 to 30 and your level + 10 from level 31, never past floor 100. A level 20 character may go down to floor 28. You may always go back up to any shallower floor. The same limit applies to the stairs down.
+The deepest floor you may enter is your level + 3 at levels 1 to 5, your level + 5 at levels 6 to 15, your level + 8 at levels 16 to 30 and your level + 10 from level 31, never past floor 100. At level 20 your level limit is floor 28. If a guardian blocks the way, L shows both the level limit and the deepest floor you can reach. Ask for a deeper floor by number or step and the game explains why you stop at the gate. You may always go back up to any shallower floor. The same limit applies to the stairs down.
 
 Some floors have a guardian that must be dealt with before you can go deeper: you can reach such a floor but not pass it until its guardian is resolved. Which floors these are is in the spoiler below.
 
@@ -48,7 +48,7 @@ On the 5 floors before each Old God floor, ordinary monsters gain HP and damage 
 
 ## Floor layout
 
-A floor has 15 + floor / 8 rooms, at least 15 and at most 25: floors 1 to 7 have 15 rooms, floor 40 has 20 and floors 80 to 100 have 25. Each floor's layout is the same every time you visit it and the same for every player. The floor has a danger rating of 1 + floor / 10 (at most 10) and each room a danger value of 1 to 3; neither number changes a fight.
+Each floor's layout is the same every time you visit it and the same for every player. A floor has 15 + floor / 8 rooms, at least 15 and at most 25: floors 1 to 7 have 15 rooms, floor 40 has 20 and floors 80 to 100 have 25. The floor has a danger rating of 1 + floor / 10 (at most 10) and each room a danger value of 1 to 3; neither number changes a fight.
 
 ### Dungeon floors table
 

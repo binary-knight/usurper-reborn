@@ -1539,6 +1539,7 @@ public partial class MainStreetLocation : BaseLocation
                 currentPlayer.OnRest();   // 1.2.0: a rest ends the rest buffs
                 currentPlayer.HP = currentPlayer.MaxHP;
                 currentPlayer.Mana = currentPlayer.MaxMana;
+                CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
                 var backend = SaveSystem.Instance.Backend as UsurperRemake.Systems.SqlSaveBackend;
                 if (backend != null)
@@ -1546,6 +1547,9 @@ public partial class MainStreetLocation : BaseLocation
                     var username = UsurperRemake.BBS.DoorMode.OnlineUsername ?? currentPlayer.Name2;
                     await backend.RegisterSleepingPlayer(username, "home", "[]", 1);
                 }
+
+                // A standalone online session has no PlayerSession disconnect save.
+                if (!DoorMode.IsMudServerMode) await GameEngine.Instance.SaveCurrentGame();
 
                 terminal.SetColor("gray");
                 terminal.WriteLine($"\n  {Loc.Get("main_street.quit_home_sleep")}");
@@ -1819,7 +1823,6 @@ public partial class MainStreetLocation : BaseLocation
                 currentPlayer.Statistics?.RecordGoldSpent(alms);
             }
             currentPlayer.ChivNr--;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 10, isGood: true, "main_street.good_deed"); // v0.57.12: paired movement
             
             var deedName = deed switch
             {
@@ -1829,7 +1832,8 @@ public partial class MainStreetLocation : BaseLocation
                 _ => Loc.Get("main_street.deed_generic")
             };
 
-            terminal.WriteLine(Loc.Get("main_street.deed_chivalry_gain", deedName), "green");
+            terminal.WriteLine(Loc.Get("main_street.deed_done", deedName), "green");
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 10, true, "main_street.good_deed", terminal, "green");
             await Pacing.Wait(1500);
         }
     }

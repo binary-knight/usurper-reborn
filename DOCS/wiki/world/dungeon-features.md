@@ -89,7 +89,7 @@ The evade chance is Agility / 3, at most 75%, minus 1 point per 5 floors. Assass
 A trap you do not evade is one of six with equal weight. Most then allow a follow up check on a stat: that stat / 3, at most 70%, minus 1 point per 6 floors, kept between 5% and 80%. The Outskirts Prison buff halves the pit, dart and fire damage before that check.
 
 - **Pit:** floor x 3 + 0 to 9 damage; an Agility check halves it.
-- **Poison darts:** floor x 2 + 0 to 7 damage and poison for 5 + floor / 5 rounds; a Constitution check halves the damage and stops the poison, and resisting poison also stops it.
+- **Poison darts:** floor x 2 + 0 to 7 damage and poison for 5 + floor / 5 rounds; a Constitution check halves the damage and stops the poison, and resisting poison also stops it. On a failed check an active Marsh Toad has a 25% chance to stop this dose. Neither defense cures earlier poison. The party sees the HP lost and whether the venom took effect.
 - **Fire:** floor x 4 + 0 to 11 damage; a Dexterity check halves it.
 - **Acid:** destroys a tenth of the gold you carry, at most floor x 150; a Dexterity check halves the loss.
 - **Curse:** drains the least of floor x 50, 5% of your experience (at least 50) and your level x 25 experience. Constitution lowers the drain by Constitution percent, at most 40%, and the drain is at least 10. A Wisdom check cancels it.
@@ -116,7 +116,9 @@ Desecration gives floor x 200 gold plus 0 to 499 more (4,000 to 4,499 on floor 2
 
 ## Examining room features
 
-Many rooms contain objects you can interact with, such as a reliquary, a grate, a crystal or an altar. Choose **Examine features** to list them. Each shows the way you interact with it: examine, open, search, read, take, use, break or enter. Features fit the floor's theme, so the Catacombs hold different objects from the Frozen Depths. A used feature disappears from the list. Some scripted discoveries happen only once per character, and those do not return on later visits.
+Many rooms contain objects you can interact with, such as a reliquary, a grate, a crystal or an altar. Choose **Examine features** to list them. Each shows the way you interact with it: examine, open, search, read, take, use, break or enter. Features fit the floor's theme, so the Catacombs hold different objects from the Frozen Depths. A used feature disappears from the list. It stays off the list through floor changes, trips to town, language changes and reconnects. Repeatable features return when the floor respawns. Permanently cleared floors never respawn. Some scripted discoveries happen only once per character, and those do not return on later visits. In a group, the room description lists what the leader can still examine.
+
+A singing crystal can recall an earlier failed attempt in the same room. Tracing the figure on the wheel can connect the mural to a dream, whichever you find first. You can still look away.
 
 ### How many features a room has
 
@@ -126,13 +128,23 @@ A room has no features 50% of the time, one feature 37% of the time and two feat
 
 A roll of 0 to 99 is checked against the result kinds in this order, each taking the next share: lore 15 + floor / 10, skill check 20, moral choice 10 + floor / 20, class bonus 15, risk and reward 20, memory 5 + floor / 15, insight 5 + floor / 25, and anything left is a plain result. Reading adds 30 to lore and 15 to insight, examining adds 10 to lore and 10 to memory, and opening or breaking adds 20 to risk and 10 to skill check. Because the shares are taken in order, a large lore share leaves little room for the kinds after it.
 
+When the leader reads lore on a plain feature, followers in the dungeon read the same passage in their own language before the rewards. Hearing the story leaves your own features available and grants no extra reward.
+
 ### Feature skill check
 
 A skill check rolls a twenty-sided die plus the stat / 10 (at most +40) against 8 + floor / 4. Floor 20 needs 13, and a stat of 400 or more passes every check. Opening and breaking test Strength, searching and reading Intelligence, taking and entering Dexterity, and using and examining Wisdom.
 
+Clerics, Paladins and players who have Mira beside them can examine a dying creature's wound once before deciding what to do. Answering its question or offering a hand costs nothing. You can still choose any of the original three actions.
+
 ### Feature class bonus
 
 Warriors and Barbarians gain 5 + floor / 10 attack for the next fight, Magicians and Sages regain 10 + floor / 5 mana, Clerics and Paladins heal a quarter of their maximum HP and so does each living teammate with you (not one told to wait), Assassins gain 1 + floor / 25 poison vials, Rangers find gold and one healing potion, Bards gain experience, and every other class finds gold.
+
+### The lamplighter and the water
+
+At the drowned lamplighter, returning his sealed pay to the watch earns a reward and 5 points toward the Light before diminishing returns. Taking the wages gives the same range of gold. Leaving them gives no reward.
+
+If you have read the overseer's ledger, open The Forgetting again by its number in the Awakening journal to see a note in the margin. Staring into a still underground pool and hearing a familiar voice in a dream can give you one more answer at a later pool. Either memory can come first.
 
 ### Risk and reward features
 
@@ -155,7 +167,7 @@ A riddle allows 3 attempts. You type the answer; alternate phrasings are accepte
 Puzzle difficulty is 1 + floor / 15, at most 5. A solved puzzle pays floor x 30 + difficulty x floor x 15 gold and 15 x floor^1.5 x (1 + 0.3 x difficulty) experience: 1,200 gold and 2,146 experience on floor 20. Its clues stay on screen after each wrong try. The kinds, with their tries and the share of your maximum HP a failure costs (d is the difficulty):
 
 - Lever sequence: 3 + d tries, 10 + 5 x d percent.
-- Symbol alignment: 5 + d tries, 5 + 3 x d percent.
+- Symbol alignment: 5 + d tries, 5 + 3 x d percent. Followers read the same inscriptions once in their own language. The leader enters the answer.
 - Number grid: 3 + d tries, 10 percent.
 - Pressure plates, from floor 15: 2 + d tries, 15 + 5 x d percent.
 - Memory test, from floor 15: 2 + d / 2 tries, 8 + 3 x d percent.
@@ -182,7 +194,7 @@ A stranger event is one of five with equal weight.
 
 ## Mystery events
 
-A mystery event is one of five with equal weight: a vision that reveals the whole floor map, a time shift worth 22 x floor^1.5 experience (1,967 on floor 20), a ghostly message, a teleport to a random room on the floor, or a shower of floor x 100 + 0 to 499 gold (2,000 to 2,499 on floor 20).
+A mystery event is one of five with equal weight: a vision that reveals the whole floor map, a time shift worth 22 x floor^1.5 experience (1,967 on floor 20), a ghost's memory of the chamber of bones, a teleport to a random room on the floor, or a shower of floor x 100 + 0 to 499 gold (2,000 to 2,499 on floor 20).
 
 ## Floor themes and special rooms
 

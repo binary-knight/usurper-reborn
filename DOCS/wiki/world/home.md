@@ -28,7 +28,7 @@ Your Home is a private base with rest, storage, upgrades and family life. Online
 ## The Home menu
 
 - **E Rest:** heals part of your HP and mana and the whole party. Rests per day and the amount healed grow with your Living Quarters. A rest also restores some Mental once a day.
-- **Z Sleep:** in single-player you sleep in the evening, recover fully and wake the next morning. Online, sleeping at home needs the Reinforced Door and logs you out safely.
+- **Z Sleep:** in single-player you sleep in the evening, recover fully and wake the next morning. Online, sleeping at Home needs the Reinforced Door. You and your active companions recover full HP and mana before you log out safely. Choosing Home in the Main Street quit menu works too.
 - **D, W, L:** deposit, withdraw and list items in your chest.
 - **A and J:** gather and use herbs from your garden.
 - **U Renovations:** buy home improvements. Your bed and Living Quarters have separate levels. The quarters set your recovery and the number of rests you get each day.

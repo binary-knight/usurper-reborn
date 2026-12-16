@@ -1147,19 +1147,51 @@ public abstract class BaseLocation
         }
     }
 
+    // Dungeon camps and both kinds of rest at home and at the Inn share the same telling.
+    protected async Task ShowRestDream(NarrativeDreamData dream)
+    {
+        UIHelper.WriteRow(terminal, $"=== {dream.LocTitle()} ===", "bright_magenta");
+        terminal.WriteLine("");
+        foreach (var line in dream.LocContentLines())
+        {
+            UIHelper.WriteRow(terminal, $"  {line}", "magenta");
+            await Pacing.Wait(1200);
+        }
+
+        string hint = dream.LocHintText();
+        if (!string.IsNullOrEmpty(hint))
+        {
+            terminal.WriteLine("");
+            UIHelper.WriteRow(terminal, $"  ({hint})", "dark_cyan");
+        }
+        terminal.WriteLine("");
+        DreamSystem.Instance.ExperienceDream(dream.Id);
+    }
+
+    private void WriteStrangerOption(string key, string text)
+    {
+        string prefix = IsScreenReader ? $"{key}. " : $"    [{key}] ";
+        var rows = UIHelper.WrapAfterPrefix(prefix, text);
+        if (!IsScreenReader) terminal.Write("    ");
+        WriteSRMenuOption(key, rows[0]);
+        string indent = new string(' ', UIHelper.VisibleLength(prefix));
+        for (int i = 1; i < rows.Count; i++)
+            terminal.WriteLine(indent + rows[i]);
+    }
+
     /// <summary>
     /// Display a contextual random Stranger (Noctura) encounter with response tracking
     /// </summary>
     private async Task DisplayStrangerEncounter(StrangerEncounter encounter)
     {
         terminal.ClearScreen();
-        WriteBoxHeader(Loc.Get("base.mysterious_encounter"), "dark_magenta");
+        WriteBoxHeader(Loc.Get("base.mysterious_encounter"), "dark_magenta", 77);
         terminal.WriteLine("");
 
         terminal.SetColor("white");
-        terminal.WriteLine($"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.name")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.name")}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.desc")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"stranger.disguise.{encounter.Disguise}.desc")}");
         terminal.WriteLine("");
 
         await Pacing.Wait(1500);
@@ -1169,7 +1201,7 @@ public abstract class BaseLocation
         foreach (var line in dialogueLines)
         {
             terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"  {line}");
+            UIHelper.WriteRow(terminal, $"  {line}");
             await Pacing.Wait(800);
         }
         terminal.WriteLine("");
@@ -1187,23 +1219,7 @@ public abstract class BaseLocation
             terminal.WriteLine("");
 
             foreach (var opt in encounter.ResponseOptions)
-            {
-                if (IsScreenReader)
-                {
-                    WriteSRMenuOption(opt.Key, opt.Text);
-                }
-                else
-                {
-                    terminal.SetColor("white");
-                    terminal.Write("    [");
-                    terminal.SetColor("bright_yellow");
-                    terminal.Write(opt.Key);
-                    terminal.SetColor("white");
-                    terminal.Write("] ");
-                    terminal.SetColor("white");
-                    terminal.WriteLine(opt.Text);
-                }
-            }
+                WriteStrangerOption(opt.Key, opt.Text);
 
             terminal.WriteLine("");
             var choice = await terminal.GetInput(Loc.Get("base.your_response"));
@@ -1216,11 +1232,15 @@ public abstract class BaseLocation
                 responseType = selectedOpt.ResponseType;
                 receptivityChange = selectedOpt.ReceptivityChange;
 
+                // Two replies can be reflective. Only the first found comfort in waking up.
+                if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selectedOpt.Key == "1")
+                    StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
+
                 terminal.WriteLine("");
                 foreach (var replyLine in selectedOpt.StrangerReply)
                 {
                     terminal.SetColor("magenta");
-                    terminal.WriteLine($"  {replyLine}");
+                    UIHelper.WriteRow(terminal, $"  {replyLine}");
                     await Pacing.Wait(800);
                 }
                 terminal.WriteLine("");
@@ -1236,16 +1256,7 @@ public abstract class BaseLocation
             terminal.WriteLine("");
 
             foreach (var (key, text, _) in options)
-            {
-                terminal.SetColor("white");
-                terminal.Write("    [");
-                terminal.SetColor("bright_yellow");
-                terminal.Write(key);
-                terminal.SetColor("white");
-                terminal.Write("] ");
-                terminal.SetColor("white");
-                terminal.WriteLine(text);
-            }
+                WriteStrangerOption(key, text);
 
             terminal.WriteLine("");
             var choice = await terminal.GetInput(Loc.Get("base.your_response"));
@@ -1255,7 +1266,7 @@ public abstract class BaseLocation
             {
                 terminal.WriteLine("");
                 terminal.SetColor("magenta");
-                terminal.WriteLine($"  {selectedOption.response}");
+                UIHelper.WriteRow(terminal, $"  {selectedOption.response}");
                 terminal.WriteLine("");
             }
         }
@@ -1269,7 +1280,7 @@ public abstract class BaseLocation
     /// <summary>
     /// Display a scripted Stranger encounter (guaranteed story beats with full narration)
     /// </summary>
-    private async Task DisplayScriptedStrangerEncounter(ScriptedStrangerEncounter encounter)
+    protected async Task DisplayScriptedStrangerEncounter(ScriptedStrangerEncounter encounter)
     {
         terminal.ClearScreen();
 
@@ -1285,14 +1296,14 @@ public abstract class BaseLocation
             return Loc.Has(key) ? Loc.Get(key) : fallback;
         }
 
-        WriteBoxHeader(SLoc("title", encounter.Title), "dark_magenta");
+        WriteBoxHeader(SLoc("title", encounter.Title), "dark_magenta", 77);
         terminal.WriteLine("");
 
         // Intro narration (atmospheric, gray)
         for (int i = 0; i < encounter.IntroNarration.Length; i++)
         {
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {SLoc($"intro.{i + 1}", encounter.IntroNarration[i])}");
+            UIHelper.WriteRow(terminal, $"  {SLoc($"intro.{i + 1}", encounter.IntroNarration[i])}");
             await Pacing.Wait(1200);
         }
         terminal.WriteLine("");
@@ -1305,9 +1316,9 @@ public abstract class BaseLocation
             string dnKey = $"stranger.disguise.{encounter.Disguise}.name";
             string ddKey = $"stranger.disguise.{encounter.Disguise}.desc";
             terminal.SetColor("white");
-            terminal.WriteLine($"  {(Loc.Has(dnKey) ? Loc.Get(dnKey) : disguiseData.Name)}");
+            UIHelper.WriteRow(terminal, $"  {(Loc.Has(dnKey) ? Loc.Get(dnKey) : disguiseData.Name)}");
             terminal.SetColor("darkgray");
-            terminal.WriteLine($"  {(Loc.Has(ddKey) ? Loc.Get(ddKey) : disguiseData.Description)}");
+            UIHelper.WriteRow(terminal, $"  {(Loc.Has(ddKey) ? Loc.Get(ddKey) : disguiseData.Description)}");
             terminal.WriteLine("");
             await Pacing.Wait(800);
         }
@@ -1323,7 +1334,7 @@ public abstract class BaseLocation
                 continue;
             }
             terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"  {SLoc($"dialogue.{i + 1}", line)}");
+            UIHelper.WriteRow(terminal, $"  {SLoc($"dialogue.{i + 1}", line)}");
             await Pacing.Wait(1000);
         }
         terminal.WriteLine("");
@@ -1339,16 +1350,16 @@ public abstract class BaseLocation
             terminal.WriteLine(Loc.Get("base.how_respond"));
             terminal.WriteLine("");
 
+            // The last lesson can precede the revelation. Even a hostile witness heard her name.
+            var stranger = StrangerEncounterSystem.Instance;
+            bool unnamed = encounter.Type == ScriptedEncounterType.PreFloor70 &&
+                !stranger.PlayerKnowsTruth &&
+                !stranger.CompletedScriptedEncounters.Contains(ScriptedEncounterType.TheRevelation);
             foreach (var opt in encounter.Responses)
             {
-                terminal.SetColor("white");
-                terminal.Write("    [");
-                terminal.SetColor("bright_yellow");
-                terminal.Write(opt.Key);
-                terminal.SetColor("white");
-                terminal.Write("] ");
-                terminal.SetColor("white");
-                terminal.WriteLine(SLoc($"response.{opt.Key}.text", opt.Text));
+                WriteStrangerOption(opt.Key, unnamed && opt.Key == "1"
+                    ? Loc.Get("stranger.lesson_unintroduced")
+                    : SLoc($"response.{opt.Key}.text", opt.Text));
             }
 
             terminal.WriteLine("");
@@ -1366,7 +1377,7 @@ public abstract class BaseLocation
                 for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
                 {
                     terminal.SetColor("magenta");
-                    terminal.WriteLine($"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
+                    UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
                     await Pacing.Wait(1000);
                 }
                 terminal.WriteLine("");
@@ -1381,7 +1392,7 @@ public abstract class BaseLocation
             for (int i = 0; i < encounter.ClosingNarration.Length; i++)
             {
                 terminal.SetColor("gray");
-                terminal.WriteLine($"  {SLoc($"closing.{i + 1}", encounter.ClosingNarration[i])}");
+                UIHelper.WriteRow(terminal, $"  {SLoc($"closing.{i + 1}", encounter.ClosingNarration[i])}");
                 await Pacing.Wait(1200);
             }
             terminal.WriteLine("");
@@ -1415,7 +1426,7 @@ public abstract class BaseLocation
         terminal.SetColor("white");
         foreach (var line in TownNPCStorySystem.GetLocalizedDialogue(npcKey, stage))
         {
-            terminal.WriteLine($"  {line}");
+            UIHelper.WriteRow(terminal, $"  {line}");
             await Pacing.Wait(1500);
         }
         terminal.WriteLine("");
@@ -11390,6 +11401,17 @@ public abstract class BaseLocation
             UsurperRemake.Systems.CompanionSystem.Instance?.SyncCompanionEquipment(target);
     }
 
+    // A pack source frees one slot. A worn source frees none. In Equip Best the
+    // pending returns are still in the target's bag until the first save finishes.
+    protected bool CanGiveGear(Character target, Equipment item, EquipmentSlot slot, bool wasEquipped, int pending = 0)
+    {
+        int packCount = currentPlayer.Inventory.Count + pending - (wasEquipped ? 0 : 1);
+        if (target.CanEquipWithRoom(item, slot, packCount, out var reason)) return true;
+        terminal.SetColor("red");
+        UIHelper.WriteRow(terminal, reason);
+        return false;
+    }
+
     /// <summary>
     /// v1.1.12: takes the item being given from the player: off the slot it is worn in, or out of the pack.
     /// v1.1.13: a pack item is removed as the very instance listed (source); name matching is only for callers
@@ -11454,6 +11476,7 @@ public abstract class BaseLocation
         terminal.WriteLine(Loc.Get("inn.equip_best_scanning", target.DisplayName));
         terminal.WriteLine("");
 
+        var (hp, mana) = (target.HP, target.Mana);
         int equippedCount = 0;
         var displacedAll = new List<Item>();
 
@@ -11519,6 +11542,8 @@ public abstract class BaseLocation
             var fromBag = bestCandidate.fromBag;
             var invItem = fromBag ?? bestCandidate.fromPack;
             if (invItem == null) continue;
+            if (!CanGiveGear(target, bestCandidate.item, slot, wasEquipped: false, pending: displacedAll.Count))
+                continue;
             if (fromBag != null) { target.Inventory.Remove(fromBag); displacedAll.Remove(fromBag); }
             else if (!currentPlayer.Inventory.Remove(invItem)) continue;
 
@@ -11547,6 +11572,8 @@ public abstract class BaseLocation
             }
         }
 
+        // Equip Best is one change. An early swap may lower a limit that a later one restores.
+        (target.HP, target.Mana) = (hp, mana);
         target.RecalculateStats();
         terminal.WriteLine("");
 

@@ -525,6 +525,21 @@ namespace UsurperRemake.Systems
                 ModifyAlignment(character, -opposite, scaledAmount, reason);
         }
 
+        /// <summary>Report both applied changes, including a capped gain and a partial opposite reduction.</summary>
+        internal void ChangeAndReport(Character player, int amount, bool isGood, string reason,
+            TerminalEmulator? terminal, string color, string? gainKey = null)
+        {
+            long chivalry = player.Chivalry, darkness = player.Darkness;
+            ChangeAlignment(player, amount, isGood, reason);
+            long light = player.Chivalry - chivalry;
+            long dark = player.Darkness - darkness;
+            if (terminal == null) return;
+            if (gainKey != null && (isGood ? light : dark) > 0)
+                terminal.WriteLine(Loc.Get(gainKey), color);
+            terminal.WriteLine(Loc.Get("quest.reward_alignment",
+                light.ToString("+0;-0;0"), dark.ToString("+0;-0;0")), color);
+        }
+
         /// <summary>
         /// v0.60.0 alignment-audit DR helper. Scales an alignment GAIN by the current value
         /// of the relevant scale so the last 200 points cost roughly 10x what the first 500 do.

@@ -63,7 +63,7 @@ public class BetrayScenes128Tests : IDisposable
         OnlineField.SetValue(null, _online);
         WorldSimField.SetValue(null, _worldSim);
         MudField.SetValue(null, _mud);
-        foreach (var npc in _npcs) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
+        foreach (var npc in _npcs) NPCSpawnSystem.Instance.RemoveNPC(npc);
         foreach (var (f, v) in _old) f.SetValue(null, v);
         GameConfig.Language = _language;
     }
@@ -142,6 +142,9 @@ public class BetrayScenes128Tests : IDisposable
     {
         var npc = new NPC { ID = id, Name1 = name, Name2 = name, Level = 20, HP = 300, MaxHP = 300 };
         NPCSpawnSystem.Instance.ActiveNPCs.Add(npc);
+        // The offline fixture edits the live list directly. A later online read
+        // must see the new names even if a prior session cached a snapshot.
+        NPCSpawnSystem.Instance.InvalidateSnapshot();
         _npcs.Add(npc);
         return npc;
     }
@@ -692,7 +695,7 @@ public class BetrayScenes128Tests : IDisposable
             WorldSimField.SetValue(null, false);
             MudField.SetValue(null, false);
             FreshWorld();
-            foreach (var npc in _npcs) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
+            foreach (var npc in _npcs) NPCSpawnSystem.Instance.RemoveNPC(npc);
             _npcs.Clear();
             MarriedToAnNpc();
             RomanceTracker.Instance.AddLover(LoverId);

@@ -72,16 +72,11 @@ public class DungeonLocation : BaseLocation
         // re-enters EnterLocation after /prefs exits -- it just redraws.
         // Nulling currentFloor here therefore NREs on the next redisplay.
         //
-        // Fix: if we currently have a floor (player is mid-dungeon), save its
-        // state and immediately regenerate from saved state with the new-language
-        // strings baked in. GenerateOrRestoreFloor is deterministic per floor
-        // level and restores IsExplored / IsCleared / treasure / event flags
-        // from DungeonFloorState, so room progress is preserved. If no floor
-        // is cached (player never entered the dungeon this session), null is
-        // fine -- next entry generates fresh.
-        if (currentFloor != null && currentPlayer != null)
+        // A floor cached while in town may predate a reset scroll or a natural
+        // respawn. Only a live visit owns changes, and a redraw is not a departure.
+        if (floorActiveForSave && currentFloor != null && currentPlayer != null)
         {
-            SaveFloorState(currentPlayer);
+            CopyFloorState(currentPlayer);
             var floorResult = GenerateOrRestoreFloor(currentPlayer, currentDungeonLevel);
             currentFloor = floorResult.Floor;
             roomsExploredThisFloor = currentFloor.Rooms.Count(r => r.IsExplored);
@@ -178,7 +173,7 @@ public class DungeonLocation : BaseLocation
 
         // Check if player is trying to skip an uncleared boss/seal floor
         // They can't enter floors beyond an uncleared special floor
-        currentDungeonLevel = GetMaxAccessibleFloor(player!, currentDungeonLevel);
+        currentDungeonLevel = GetMaxAccessibleFloor(player, currentDungeonLevel);
         player!.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}";
         player.LastDungeonFloor = currentDungeonLevel;
 
@@ -196,7 +191,7 @@ public class DungeonLocation : BaseLocation
         // reset on re-entry (and a later SaveFloorState could overwrite the reset from the
         // stale, still-cleared cache, losing it permanently even across a relog). When the
         // persisted state says this floor should respawn, force a regenerate so the reset (or
-        // a natural 24h respawn that elapsed mid-session) actually takes effect. This is
+        // a natural one-hour respawn that elapsed mid-session) actually takes effect. This is
         // narrower than nulling the cache on every dungeon exit: a plain town-and-back trip
         // with no pending respawn still resumes silently without replaying the entry screen.
         bool respawnPendingForCachedFloor = currentFloor != null
@@ -826,7 +821,7 @@ public class DungeonLocation : BaseLocation
             var scriptedEncounter = strangerSystem.GetPendingScriptedEncounter("Dungeon", player);
             if (scriptedEncounter != null)
             {
-                await DisplayScriptedStrangerEncounterInDungeon(scriptedEncounter, player, term);
+                await DisplayScriptedStrangerEncounter(scriptedEncounter);
             }
         }
 
@@ -2000,120 +1995,6 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Display a scripted Stranger encounter in the dungeon (PreFloor70 or others).
-    /// Similar to BaseLocation's version but adapted for dungeon context.
-    /// </summary>
-    private async Task DisplayScriptedStrangerEncounterInDungeon(
-        UsurperRemake.Systems.ScriptedStrangerEncounter encounter, Character player, TerminalEmulator term)
-    {
-        term.ClearScreen();
-        WriteBoxHeader(encounter.Title, "dark_magenta");
-        term.WriteLine("");
-
-        // Intro narration
-        foreach (var line in encounter.IntroNarration)
-        {
-            term.SetColor("gray");
-            term.WriteLine($"  {line}");
-            await Pacing.Wait(1200);
-        }
-        term.WriteLine("");
-        await Pacing.Wait(500);
-
-        // Disguise
-        var disguiseData = UsurperRemake.Systems.StrangerEncounterSystem.Disguises.GetValueOrDefault(encounter.Disguise);
-        if (disguiseData != null)
-        {
-            term.SetColor("white");
-            term.WriteLine($"  {disguiseData.Name}");
-            term.SetColor("darkgray");
-            term.WriteLine($"  {disguiseData.Description}");
-            term.WriteLine("");
-            await Pacing.Wait(800);
-        }
-
-        // Dialogue
-        foreach (var line in encounter.Dialogue)
-        {
-            if (string.IsNullOrEmpty(line))
-            {
-                term.WriteLine("");
-                await Pacing.Wait(400);
-                continue;
-            }
-            term.SetColor("bright_magenta");
-            term.WriteLine($"  {line}");
-            await Pacing.Wait(1000);
-        }
-        term.WriteLine("");
-        await Pacing.Wait(500);
-
-        // Response choices
-        var responseType = UsurperRemake.Systems.StrangerResponseType.Silent;
-        int receptivityChange = 0;
-
-        if (encounter.Responses.Count > 0)
-        {
-            term.SetColor("cyan");
-            term.WriteLine(Loc.Get("dungeon.how_respond"));
-            term.WriteLine("");
-
-            foreach (var opt in encounter.Responses)
-            {
-                term.SetColor("darkgray");
-                term.Write("    [");
-                term.SetColor("bright_yellow");
-                term.Write($"{opt.Key}");
-                term.SetColor("darkgray");
-                term.Write("] ");
-                term.SetColor("white");
-                term.WriteLine(opt.Text);
-            }
-
-            term.WriteLine("");
-            var choice = await term.GetInput(Loc.Get("dungeon.your_response"));
-
-            var selectedOpt = encounter.Responses
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
-            {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                term.WriteLine("");
-                foreach (var replyLine in selectedOpt.StrangerReply)
-                {
-                    term.SetColor("magenta");
-                    term.WriteLine($"  {replyLine}");
-                    await Pacing.Wait(1000);
-                }
-                term.WriteLine("");
-                await Pacing.Wait(500);
-            }
-        }
-
-        // Closing narration
-        if (encounter.ClosingNarration.Length > 0)
-        {
-            term.WriteLine("");
-            foreach (var line in encounter.ClosingNarration)
-            {
-                term.SetColor("gray");
-                term.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-            term.WriteLine("");
-        }
-
-        // Record completion
-        UsurperRemake.Systems.StrangerEncounterSystem.Instance.CompleteScriptedEncounter(
-            encounter.Type, responseType, receptivityChange);
-
-        await term.PressAnyKey();
-    }
-
-    /// <summary>
     /// Handle the result of an Old God boss encounter
     /// </summary>
     /// <summary>1.2.0 Temple gods piece 7: set while an Old God fought at the Temple is resolved here.</summary>
@@ -2179,8 +2060,7 @@ public class DungeonLocation : BaseLocation
                 // result.XPGained and GoldGained here paid them again
 
                 // Chivalry impact — v0.57.12: paired movement (killing an Old God is evil, lowers chivalry)
-                AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: false, "dungeon.old_god_killed");
-                term.WriteLine(Loc.Get("dungeon.darkness_deepens"), "red");
+                AlignmentSystem.Instance.ChangeAndReport(player, 100, false, "dungeon.old_god_killed", term, "red", "dungeon.darkness_deepens");
 
                 // Check achievements
                 AchievementSystem.CheckAchievements(player);
@@ -2202,8 +2082,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_corruption_lifts"), "bright_cyan");
                 term.WriteLine(Loc.Get("dungeon.divine_gratitude"), "white");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 150, isGood: true, "dungeon.old_god_saved"); // v0.57.12: paired movement
-                term.WriteLine(Loc.Get("dungeon.chivalry_grows"), "bright_green");
+                AlignmentSystem.Instance.ChangeAndReport(player, 150, true, "dungeon.old_god_saved", term, "bright_green", "dungeon.chivalry_grows");
 
                 // Ocean Philosophy moment
                 OceanPhilosophySystem.Instance.CollectFragment(WaveFragment.TheCycle);
@@ -2222,7 +2101,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_alliance"), "bright_magenta");
                 term.WriteLine(Loc.Get("dungeon.forged_alliance"), "white");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 50, isGood: true, "dungeon.old_god_allied"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(player, 50, true, "dungeon.old_god_allied", term, "bright_green");
                 player.GrantPermanentStat(StatKind.Wisdom, 2); // 1.2.0: lasting, written to Base
                 break;
 
@@ -2232,8 +2111,8 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine(Loc.Get("dungeon.god_spared_lingers"), "white");
                 term.WriteLine("");
 
-                AlignmentSystem.Instance.ChangeAlignment(player, 75, isGood: true, "dungeon.old_god_spared"); // v0.57.12: paired movement
                 term.WriteLine(Loc.Get("dungeon.chivalry_mercy"), "bright_green");
+                AlignmentSystem.Instance.ChangeAndReport(player, 75, true, "dungeon.old_god_spared", term, "bright_green");
 
                 // Online news
                 if (UsurperRemake.Systems.OnlineStateManager.IsActive)
@@ -4648,7 +4527,7 @@ public class DungeonLocation : BaseLocation
         if (fragmentCount > 0)
         {
             terminal.SetColor("dark_cyan");
-            foreach (var fragment in ocean.CollectedFragments)
+            foreach (var fragment in ocean.CollectedFragments.OrderBy(f => (int)f))
             {
                 if (OceanPhilosophySystem.FragmentData.TryGetValue(fragment, out var data))
                 {
@@ -5570,6 +5449,39 @@ public class DungeonLocation : BaseLocation
         return passed;
     }
 
+    // The room trap and the exploration event use the same roll and receipts.
+    // A successful save only blocks this application. Prior poison keeps ticking.
+    private void PoisonDarts(Character player)
+    {
+        int damage = ApplyTrapResistBuff(player, currentDungeonLevel * 2 + dungeonRandom.Next(8));
+        bool resisted = TrapMitigationCheck(player, player.Constitution, "ui.stat_constitution");
+        if (resisted) damage /= 2;
+        long before = player.HP;
+        player.HP = Math.Max(1, before - damage);
+        long lost = Math.Max(0, before - player.HP);
+        string name = player.Name2;
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.trap_darts", lost), "red");
+        BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_trap_darts", name, lost)}\u001b[0m");
+
+        if (resisted)
+        {
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.dart_resist"), "bright_green");
+            BroadcastDungeonEvent(lang => $"\u001b[32m  {Loc.GetIn(lang, "dungeon.bc_darts_resisted", name)}\u001b[0m");
+        }
+        else if (player.TryResistPoison(dungeonRandom))
+        {
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.toad_resist_poison"), "bright_green");
+            BroadcastDungeonEvent(lang => $"\u001b[32m  {Loc.GetIn(lang, "dungeon.bc_darts_toad", name)}\u001b[0m");
+        }
+        else
+        {
+            player.Poison = Math.Max(player.Poison, 1);
+            player.PoisonTurns = Math.Max(player.PoisonTurns, 5 + currentDungeonLevel / 5);
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.chest_poisoned"), "magenta");
+            BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_darts_poisoned", name)}\u001b[0m");
+        }
+    }
+
     /// <summary>
     /// Trigger a trap when entering a room
     /// </summary>
@@ -5615,24 +5527,7 @@ public class DungeonLocation : BaseLocation
                 break;
 
             case 1:
-                var dartDmg = currentDungeonLevel * 2 + dungeonRandom.Next(8);
-                dartDmg = ApplyTrapResistBuff(player, dartDmg);
-                bool dartShrugged = TrapMitigationCheck(player, player.Constitution, "ui.stat_constitution");
-                if (dartShrugged) dartDmg /= 2;
-                player.HP = Math.Max(1, player.HP - dartDmg);
-                // A passed Constitution check throws off the venom outright; otherwise
-                // the Marsh Toad pet (v0.61.1) still gets its own absorb roll.
-                if (dartShrugged || player.TryResistPoison())
-                {
-                    terminal.WriteLine(Loc.Get("dungeon.toad_resist_poison"), "bright_green");
-                }
-                else
-                {
-                    player.Poison = Math.Max(player.Poison, 1);
-                    player.PoisonTurns = Math.Max(player.PoisonTurns, 5 + currentDungeonLevel / 5);
-                }
-                terminal.WriteLine(Loc.Get("dungeon.trap_darts", dartDmg));
-                BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_trap_darts", player!.Name2, dartDmg)}\u001b[0m");
+                PoisonDarts(player);
                 break;
 
             case 2:
@@ -5947,19 +5842,13 @@ public class DungeonLocation : BaseLocation
         bool roomClearedAtVictory = false;
         var fightFloor = currentFloor;
         int fightLevel = currentDungeonLevel;
-        combatEngine.VictoryPreSaveHook = _ =>
+        void RecordVictory()
         {
-            if (player.HP <= 0) return;
-            room.IsCleared = true;
-            fightFloor.MonstersKilled += monsters.Count;
-            if (room.IsBossRoom)
-            {
-                fightFloor.BossDefeated = true;
-                if (player.DungeonFloorStates.TryGetValue(fightLevel, out var bossFloorState))
-                    bossFloorState.BossDefeated = true;
-            }
+            if (roomClearedAtVictory || player.HP <= 0) return;
             roomClearedAtVictory = true;
-        };
+            RecordRoomVictory(player, fightFloor, fightLevel, room, monsters.Count);
+        }
+        combatEngine.VictoryPreSaveHook = _ => RecordVictory();
         var combatResult = await combatEngine.PlayerVsMonsters(player, monsters, teammates, offerMonkEncounter: true, isAmbush: isAmbush);
         DropFallenGroupedPlayers(); // v1.2 (design item B)
 
@@ -5976,11 +5865,7 @@ public class DungeonLocation : BaseLocation
         // Check if player survived AND won (fleeing doesn't clear the room)
         if (player.HP > 0 && combatResult.Outcome == CombatOutcome.Victory)
         {
-            if (!roomClearedAtVictory)
-            {
-                room.IsCleared = true;
-                currentFloor.MonstersKilled += monsters.Count;
-            }
+            RecordVictory();
 
             terminal.SetColor("green");
             terminal.WriteLine(Loc.Get("dungeon.room_cleared"));
@@ -5988,17 +5873,6 @@ public class DungeonLocation : BaseLocation
 
             if (room.IsBossRoom)
             {
-                if (!roomClearedAtVictory)   // 1.2.8: else the win already set both flags
-                {
-                    currentFloor.BossDefeated = true;
-
-                    // Also set the persistent flag in floor state
-                    if (player.DungeonFloorStates.TryGetValue(currentDungeonLevel, out var floorState))
-                    {
-                        floorState.BossDefeated = true;
-                    }
-                }
-
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("dungeon.boss_defeated"));
                 terminal.WriteLine("");
@@ -6599,8 +6473,8 @@ public class DungeonLocation : BaseLocation
     /// <summary>1.2.4: the feature's name in `lang` (a discovery's key), else its generated name.</summary>
     private static string ResolveFeatureNameIn(RoomFeature f, string lang)
     {
-        if (string.IsNullOrEmpty(f.DiscoveryId)) return f.Name;
-        string key = $"discovery.{f.DiscoveryId}.name";
+        if (string.IsNullOrEmpty(f.FeatureKey)) return f.Name;
+        string key = string.IsNullOrEmpty(f.DiscoveryId) ? f.ThemeKey + ".n" : $"discovery.{f.DiscoveryId}.name";
         string v = Loc.GetIn(lang, key);
         return (string.IsNullOrEmpty(v) || v == key) ? f.Name : v;
     }
@@ -6699,7 +6573,7 @@ public class DungeonLocation : BaseLocation
         var def = string.IsNullOrEmpty(feature.DiscoveryId) ? null : DiscoveryCatalog.ById(feature.DiscoveryId);
         if (def != null)
         {
-            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates());   // 1.3.8 H
+            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates(), currentFloor?.CurrentRoomId);   // 1.3.8 H
             // One-time set-pieces are recorded so they never re-trigger for this character.
             if (def.OneTime && player != null)
                 player.DiscoveredFeatureIds.Add(def.Id);
@@ -6722,9 +6596,8 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// The feature outcome's split over the party, after the leader took all of it: gold to grouped
-    /// players, experience to grouped players by the group rules and 0.75 of it to each living NPC
-    /// teammate and companion, then the broadcast. 1.3.5: split out of InteractWithFeature.
+    /// Show the shared event before the receipts. Gold goes to grouped players,
+    /// experience follows the group rules and living companions and NPCs get 75% XP.
     /// </summary>
     private void SplitFeatureOutcome(Character player, RoomFeature feature, FeatureOutcome outcome)
     {
@@ -6743,10 +6616,18 @@ public class DungeonLocation : BaseLocation
         // ShareEventRewardsWithGroup's pattern. XP still splits to NPC mates
         // at 0.75x (gives them progression). 1.3.5: a living companion takes the
         // same 0.75x, paid to its own Companion record with its level up check.
-        var party = PresentTeammates();   // 1.3.8 H: a waiting ally takes no share
-        if (party.Count > 0 && (outcome.GoldGained > 0 || outcome.ExperienceGained > 0))
+        var party = PresentTeammates();
+        party.RemoveAll(t => !t.IsAlive);
+        if (party.Count == 0) return;
+
+        string examiner = player.Name2 ?? "";
+        BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature,
+            outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained, outcome.LoreLines),
+            outcome.IsBattleRecord ? recipient => outcome.RememberRecord(recipient.Story, feature) : null);
+
+        if (outcome.GoldGained > 0 || outcome.ExperienceGained > 0)
         {
-            var groupedPlayers = party.Where(t => t != null && t.IsAlive && t.IsGroupedPlayer).ToList();
+            var groupedPlayers = party.Where(t => t.IsGroupedPlayer).ToList();
             int totalGoldRecipients = 1 + groupedPlayers.Count;
             long goldPerMember = outcome.GoldGained > 0 ? outcome.GoldGained / totalGoldRecipients : 0;
 
@@ -6763,7 +6644,7 @@ public class DungeonLocation : BaseLocation
 
             // Split XP and send personalized reward notifications
             int highestLevel = Math.Max(player!.Level, party.Max(t => t.Level));
-            foreach (var t in party.Where(t => t != null && t.IsAlive))
+            foreach (var t in party)
             {
                 if (t.IsGroupedPlayer)
                 {
@@ -6801,15 +6682,8 @@ public class DungeonLocation : BaseLocation
                 }
             }
 
-            // Broadcast interaction narrative with outcome details
-            string examiner = player?.Name2 ?? "";
-            BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature, outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained));
-        }
-        else if (party.Count > 0)
-        {
-            // No rewards, but still broadcast what happened
-            string examiner = player?.Name2 ?? "";
-            BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature, outcome.LoreDiscovered, outcome.DamageTaken, outcome.OceanInsightGained));
+            if (outcome.ExperienceGained > 0)
+                CompanionSystem.Instance?.SyncCompanionLevelToWrappers(party);
         }
     }
 
@@ -6817,11 +6691,19 @@ public class DungeonLocation : BaseLocation
     /// 1.2.4: what the group sees when the leader examines a feature, in the follower's language.
     /// </summary>
     internal static string FeatureExamineBroadcast(string lang, string examiner, RoomFeature feature,
-        bool lore, long damage, bool insight)
+        bool lore, long damage, bool insight, IReadOnlyList<string>? loreLines = null)
     {
         var sb = new System.Text.StringBuilder();
         sb.AppendLine($"\u001b[96m  {Loc.GetIn(lang, "dungeon.examine_bc_examines", examiner, ResolveFeatureNameIn(feature, lang))}\u001b[0m");
-        if (lore)
+        if (loreLines is { Count: > 0 })
+        {
+            if (feature.ThemeKey == "dg.feat.cav.1")
+                sb.AppendLine($"\u001b[36m  {Loc.GetIn(lang, "dungeon.examine_crystal_writing")}\u001b[0m");
+            foreach (string line in loreLines)
+                foreach (string row in UIHelper.MessageRows("  " + FeatureInteractionSystem.ResolveLoreLineIn(lang, line)))
+                    sb.AppendLine($"\u001b[35m{row}\u001b[0m");
+        }
+        else if (lore)
             sb.AppendLine($"\u001b[35m  {Loc.GetIn(lang, "dungeon.examine_bc_lore")}\u001b[0m");
         if (damage > 0)
             sb.AppendLine($"\u001b[31m  {Loc.GetIn(lang, "dungeon.examine_bc_damage", examiner, damage)}\u001b[0m");
@@ -6909,7 +6791,7 @@ public class DungeonLocation : BaseLocation
     {
         public DungeonFloor Floor;
         public bool WasRestored;  // True if floor was restored from save
-        public bool DidRespawn;   // True if monsters respawned (24h passed)
+        public bool DidRespawn;   // True if monsters respawned
         public bool RestedOnThisFloor; // v1.1.12: the floor's one rest is already spent
     }
 
@@ -6942,8 +6824,11 @@ public class DungeonLocation : BaseLocation
             bool shouldRespawn = savedState.ShouldRespawn();
 
             // v1.1.12: a respawned floor is fresh, so its rest is available again.
-            if (shouldRespawn && !savedState.IsPermanentlyClear)
+            if (shouldRespawn)
+            {
                 savedState.RestedOnThisFloor = false;
+                if (!IsOldGodFloor(floorLevel)) savedState.BossDefeated = false;
+            }
 
             // Restore room states
             foreach (var room in floor.Rooms)
@@ -6952,7 +6837,16 @@ public class DungeonLocation : BaseLocation
                 {
                     room.IsExplored = roomState.IsExplored;
 
-                    // Monster clear status respawns after 24h (unless permanent).
+                    // A floor change, language switch or reconnect is not a fresh visit.
+                    // Clear spent entries only on the existing floor reset. One-time
+                    // discoveries still have their separate character record.
+                    if (shouldRespawn)
+                        roomState.ExaminedFeatures = null;
+                    else if (roomState.ExaminedFeatures is { Count: > 0 } examined)
+                        foreach (var feature in room.Features)
+                            feature.IsInteracted = examined.Contains(feature.FeatureKey);
+
+                    // Monster clear status resets on respawn (unless permanent).
                     // v0.57.10 (Lumina report — "25/25 explored, 24/25 cleared,
                     // no known destinations"): only respawn rooms that actually
                     // had monsters. Rooms with HasMonsters=false (settlements,
@@ -6970,14 +6864,11 @@ public class DungeonLocation : BaseLocation
                     // Net effect: respawn now only resets IsCleared on
                     // monster rooms. No-monster rooms stay cleared across
                     // respawns, matching the actual gameplay meaning.
-                    if (shouldRespawn && !savedState.IsPermanentlyClear && room.HasMonsters)
-                    {
-                        room.IsCleared = false;
-                    }
-                    else
-                    {
-                        room.IsCleared = roomState.IsCleared;
-                    }
+                    // The entry prompt precedes the first live-floor save. Keep the reset
+                    // in the character snapshot too if the player disconnects at that prompt.
+                    if (shouldRespawn && room.HasMonsters)
+                        roomState.IsCleared = false;
+                    room.IsCleared = roomState.IsCleared;
 
                     // These are permanent - never respawn
                     room.TreasureLooted = roomState.TreasureLooted;
@@ -7035,11 +6926,8 @@ public class DungeonLocation : BaseLocation
                         // Non-Old-God floors: Boss room should ONLY be cleared if we have proof
                         // that the actual boss room boss was defeated (BossDefeated flag).
                         // This prevents any false clears from mini-bosses or save corruption.
-                        if (!savedState.BossDefeated)
-                        {
-                            // Boss was never actually defeated, force room to be uncleared
-                            room.IsCleared = false;
-                        }
+                        if (!savedState.BossDefeated) room.IsCleared = false;
+                        floor.BossDefeated = room.IsCleared;
                     }
                 }
             }
@@ -7148,6 +7036,11 @@ public class DungeonLocation : BaseLocation
         floorState.RoomStates.Clear();
         foreach (var room in currentFloor.Rooms)
         {
+            List<string>? examined = null;
+            foreach (var feature in room.Features)
+                if (feature.IsInteracted && feature.FeatureKey is { Length: > 0 } key)
+                    (examined ??= new()).Add(key);
+
             floorState.RoomStates[room.Id] = new DungeonRoomState
             {
                 RoomId = room.Id,
@@ -7161,10 +7054,31 @@ public class DungeonLocation : BaseLocation
                 LoreCollected = room.LoreCollected,
                 InsightGranted = room.InsightGranted,
                 MemoryTriggered = room.MemoryTriggered,
-                SecretBossDefeated = room.SecretBossDefeated
+                SecretBossDefeated = room.SecretBossDefeated,
+                ExaminedFeatures = examined
             };
         }
         return floorState;
+    }
+
+    private static bool AllMonsterRoomsCleared(DungeonFloor floor) =>
+        floor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
+
+    // Called once per won fight, before the victory save when possible. Only the
+    // Journal changes here. The stairs still own the one-time completion bonus.
+    internal static void RecordRoomVictory(Character player, DungeonFloor floor, int level, DungeonRoom room, int killed)
+    {
+        room.IsCleared = true;
+        floor.MonstersKilled += killed;
+        if (room.IsBossRoom)
+        {
+            floor.BossDefeated = true;
+            if (player.DungeonFloorStates.TryGetValue(level, out var state))
+                state.BossDefeated = true;
+        }
+
+        if (!AllSpecialFloors.Contains(level) && AllMonsterRoomsCleared(floor))
+            QuestSystem.OnLastMonsterRoomWon(player, level);
     }
 
     /// <summary>1.2.8: the clear step of SaveFloorState: the cleared flags and the quest notice.</summary>
@@ -7197,63 +7111,30 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Get the maximum floor the player can access based on Old God floor gates.
-    /// Old God floors are hard gates - players MUST defeat the god before going deeper.
-    /// Seal floors are NOT hard gates - players can skip seals (affects endings only).
+    /// Old God floors can be entered but block further travel. Old saves recorded
+    /// successful encounters in ClearedSpecialFloors before tracking each god.
+    /// Seal floors do not restrict travel.
     /// </summary>
-    internal static int GetMaxAccessibleFloor(Character player, int requestedFloor)
+    private static bool OldGodBlocksTravel(Character? player, int floor) =>
+        GetOldGodForFloor(floor) is { } god && !StoryProgressionSystem.Instance.IsGodResolved(god)
+            && player?.ClearedSpecialFloors.Contains(floor) != true;
+
+    // Gods and seals use story outcomes instead of room victories. A floor
+    // that stays cleared can report completion simply by leaving it again.
+    internal static bool CanAssignFloorClear(Character player, int floor) =>
+        !OldGodFloors.Contains(floor) && !SealFloors.Contains(floor) &&
+        !player.ClearedSpecialFloors.Contains(floor) &&
+        !(player.DungeonFloorStates.TryGetValue(floor, out var state) && state.IsPermanentlyClear);
+
+    internal static int GetMaxAccessibleFloor(Character? player, int requestedFloor)
     {
-        if (player == null)
-            return requestedFloor;
+        if (player == null) return requestedFloor;
 
-        // Only Old God floors are hard progression gates
-        foreach (int godFloor in OldGodFloors.OrderBy(f => f))
-        {
-            // If player wants to go past this Old God floor
-            if (requestedFloor > godFloor)
-            {
-                // Check if the Old God on this floor has been defeated/resolved
-                var godType = GetOldGodForFloor(godFloor);
-                bool isResolved = false;
-
-                if (godType != null)
-                {
-                    var story = StoryProgressionSystem.Instance;
-                    if (story.OldGodStates.TryGetValue(godType.Value, out var state))
-                    {
-                        isResolved = state.Status == GodStatus.Defeated ||
-                                     state.Status == GodStatus.Saved ||
-                                     state.Status == GodStatus.Allied ||
-                                     state.Status == GodStatus.Awakened ||
-                                     state.Status == GodStatus.Consumed;
-                    }
-                }
-
-                // Also check ClearedSpecialFloors as a backup (for saves before Old God tracking)
-                if (!isResolved)
-                {
-                    isResolved = player.ClearedSpecialFloors.Contains(godFloor);
-                }
-
-                // If Old God not defeated, cap access at this floor (player can reach the floor but not pass it)
-                if (!isResolved)
-                {
-                    return Math.Min(requestedFloor, godFloor);
-                }
-            }
-        }
+        foreach (int floor in OldGodFloors.OrderBy(f => f))
+            if (floor < requestedFloor && OldGodBlocksTravel(player, floor))
+                return floor;
 
         return requestedFloor;
-    }
-
-    /// <summary>
-    /// Check if current floor requires clearing before the player can descend deeper.
-    /// Old God floors are hard gates - players MUST defeat the god before progressing.
-    /// Seal floors are soft gates - players can skip seals (affects endings only).
-    /// </summary>
-    private bool RequiresFloorClear()
-    {
-        return OldGodFloors.Contains(currentDungeonLevel);
     }
 
     /// <summary>
@@ -7289,26 +7170,9 @@ public class DungeonLocation : BaseLocation
     {
         if (currentFloor == null) return true;
 
-        // Old God boss floors - check if the god has been defeated/resolved
-        if (IsOldGodFloor(currentDungeonLevel))
-        {
-            var godType = GetOldGodForFloor(currentDungeonLevel);
-            if (godType != null)
-            {
-                var story = StoryProgressionSystem.Instance;
-                if (story.OldGodStates.TryGetValue(godType.Value, out var state))
-                {
-                    // God is resolved if defeated, saved, allied, awakened, or consumed
-                    return state.Status == GodStatus.Defeated ||
-                           state.Status == GodStatus.Saved ||
-                           state.Status == GodStatus.Allied ||
-                           state.Status == GodStatus.Awakened ||
-                           state.Status == GodStatus.Consumed;
-                }
-                // God not yet encountered - floor not cleared
-                return false;
-            }
-        }
+        // Encounter rewards require the story outcome, even for a legacy travel unlock.
+        if (GetOldGodForFloor(currentDungeonLevel) is { } god)
+            return StoryProgressionSystem.Instance.IsGodResolved(god);
 
         // Seal floors - check if the seal has been collected
         if (SealFloors.Contains(currentDungeonLevel))
@@ -7322,36 +7186,18 @@ public class DungeonLocation : BaseLocation
         }
 
         // Default: all monster rooms must be cleared
-        return currentFloor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
+        return AllMonsterRoomsCleared(currentFloor);
     }
 
-    /// <summary>
-    /// Get description of what remains to clear on the floor
-    /// </summary>
-    private string GetRemainingClearInfo()
+    private void ShowTravelGate(int floor)
     {
-        if (currentFloor == null) return "";
-
-        // Old God floors - show god status
-        if (IsOldGodFloor(currentDungeonLevel))
-        {
-            var godType = GetOldGodForFloor(currentDungeonLevel);
-            if (godType != null)
-            {
-                return Loc.Get("dungeon.clear_info_god_awaits", godType.Value);
-            }
-        }
-
-        // Seal floors
-        if (SealFloors.Contains(currentDungeonLevel))
-        {
-            return Loc.Get("dungeon.clear_info_seal_claim");
-        }
-
-        // Default: show monster room count
-        int remaining = currentFloor.Rooms.Count(r => r.HasMonsters && !r.IsCleared);
-        int total = currentFloor.Rooms.Count(r => r.HasMonsters);
-        return Loc.Get("dungeon.clear_info_monsters_remain", remaining, total);
+        var god = GetOldGodForFloor(floor);
+        var name = god.HasValue
+            ? Loc.Get($"dungeon.god_name_{god.Value.ToString().ToLowerInvariant()}")
+            : Loc.Get("dungeon.an_old_god");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.must_defeat_god_floor", name, floor), "yellow");
+        if (god == OldGodType.Aurelion)
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.aurelion_at_temple_hint"), "cyan");
     }
 
     /// <summary>
@@ -7438,13 +7284,12 @@ public class DungeonLocation : BaseLocation
         var playerLevel = player?.Level ?? 1;
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
-        // Old God floors are hard gates - must defeat the god before descending
-        if (RequiresFloorClear() && !IsFloorCleared())
+        // The stairs and level picker share the same travel rule.
+        if (OldGodBlocksTravel(player, currentDungeonLevel))
         {
             terminal.WriteLine("", "red");
             terminal.WriteLine(Loc.Get("dungeon.presence_blocks_descent"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.defeat_old_god_first"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
+            ShowTravelGate(currentDungeonLevel);
             terminal.WriteLine(Loc.Get("dungeon.may_ascend"), "cyan");
             await Pacing.Wait(2500);
             return;
@@ -7592,6 +7437,21 @@ public class DungeonLocation : BaseLocation
         RequestRedisplay();
     }
 
+    private bool sawMelodiaAtCamp;
+
+    // The necklace may have come from any drop. The reflection needs only the worn amulet.
+    internal string? MelodiaAtCamp(IEnumerable<Character> party)
+    {
+        static bool Warding(Equipment? item) => item is { IsIdentified: true } &&
+            (item.Family == "Amulet of Warding" || item.Name == "Amulet of Warding");
+
+        if (sawMelodiaAtCamp || !party.Any(m => m is { IsCompanion: true, CompanionId: CompanionId.Melodia, IsAlive: true } &&
+            (Warding(m.GetEquipment(EquipmentSlot.Neck)) || Warding(m.GetEquipment(EquipmentSlot.Neck2)))))
+            return null;
+        sawMelodiaAtCamp = true;
+        return Loc.Get("dungeon.tales_camp_light");
+    }
+
     /// <summary>
     /// Rest in a cleared room (once per floor)
     /// </summary>
@@ -7653,6 +7513,8 @@ public class DungeonLocation : BaseLocation
                     }
                 }
             }
+            if (MelodiaAtCamp(teamSnap) is string light)
+                UIHelper.WriteRow(terminal, light, "cyan");
         }
 
         if (restEfficiency < 1.0f)
@@ -7694,26 +7556,7 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            UsurperRemake.Systems.DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
         else
         {
@@ -7759,23 +7602,29 @@ public class DungeonLocation : BaseLocation
 
     private async Task ChangeDungeonLevel()
     {
-        var playerLevel = GetCurrentPlayer()?.Level ?? 1;
+        var player = GetCurrentPlayer();
+        var playerLevel = player?.Level ?? 1;
 
         // v0.60.0 beta: scaled-floor-reach. Allowance is +3 at Lv.1-5, +5 at
         // Lv.6-15, +8 at Lv.16-30, +10 at Lv.31+. Pass actual allowance to
         // the loc string so the parenthetical ("your level + N") matches the
         // real number instead of hard-coding "+10" (Coosh report at Lv.12).
         int reachAllowance = GetFloorReachAllowance(playerLevel);
-        int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + reachAllowance);
+        int levelLimit = Math.Min(maxDungeonLevel, playerLevel + reachAllowance);
+        int maxAccessible = GetMaxAccessibleFloor(player, levelLimit);
 
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("dungeon.current_level", currentDungeonLevel), "white");
         terminal.WriteLine(Loc.Get("dungeon.your_level", playerLevel), "cyan");
-        terminal.WriteLine(Loc.Get("dungeon.deepest_accessible", maxAccessible, reachAllowance), "yellow");
+        string reach = maxAccessible < levelLimit
+            ? Loc.Get("dungeon.guardian_limit", levelLimit, reachAllowance, maxAccessible)
+            : Loc.Get("dungeon.deepest_accessible", maxAccessible, reachAllowance);
+        UIHelper.WriteRow(terminal, reach, "yellow");
         foreach (var line in FloorReachRuleLines(77)) terminal.WriteLine($"  {line}", "gray");   // 1.3.10 (B11): the whole rule
         terminal.WriteLine("");
 
         var input = await terminal.GetInput(Loc.Get("dungeon.enter_target_level"));
+        if (terminal.Column > 0) terminal.WriteLine("");
 
         int targetLevel = currentDungeonLevel;
 
@@ -7792,53 +7641,28 @@ public class DungeonLocation : BaseLocation
             targetLevel = absolute;
         }
 
-        // Players can always go up (min floor 1), but can't descend past playerLevel + 10
-        targetLevel = Math.Max(1, Math.Min(maxAccessible, targetLevel));
-
-        // Cap at the first undefeated Old God floor between current position and target
-        int requestedTarget = targetLevel;
+        // Travelling up or cancelling never forces a move to an earlier gate.
+        targetLevel = Math.Max(1, targetLevel);
         if (targetLevel > currentDungeonLevel)
         {
-            var player2 = GetCurrentPlayer();
-            if (player2 != null)
+            int requested = Math.Min(levelLimit, targetLevel);
+            int destination = GetMaxAccessibleFloor(player, requested);
+            if (destination < requested)
             {
-                targetLevel = GetMaxAccessibleFloor(player2, targetLevel);
+                terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
+                ShowTravelGate(destination);
+                if (destination <= currentDungeonLevel)
+                {
+                    terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
+                    await Pacing.Wait(2500);
+                    return;
+                }
             }
-        }
-
-        // If GetMaxAccessibleFloor capped the target (Old God gate), explain why
-        if (targetLevel < requestedTarget && targetLevel <= currentDungeonLevel)
-        {
-            // Find which Old God floor is blocking
-            var blockingFloor = OldGodFloors.OrderBy(f => f).FirstOrDefault(f => f >= currentDungeonLevel && f <= requestedTarget);
-            var blockingGod = blockingFloor > 0 ? GetOldGodForFloor(blockingFloor) : null;
-            var godName = blockingGod != null ? blockingGod.Value.ToString() : Loc.Get("dungeon.an_old_god");
-
-            terminal.WriteLine("", "red");
-            terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_god_floor", godName, blockingFloor), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
-            await Pacing.Wait(2500);
-            return;
-        }
-
-        // Check if trying to DESCEND past an Old God floor that hasn't been cleared
-        // Players CAN ascend (retreat to prepare) but CANNOT descend (skip the god) until defeated
-        if (targetLevel > currentDungeonLevel && RequiresFloorClear() && !IsFloorCleared())
-        {
-            terminal.WriteLine("", "red");
-            terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_old_god_this_floor"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
-            terminal.WriteLine(Loc.Get("dungeon.may_still_ascend"), "cyan");
-            await Pacing.Wait(2500);
-            return;
+            targetLevel = Math.Max(currentDungeonLevel, destination);
         }
 
         if (targetLevel != currentDungeonLevel)
         {
-            var player = GetCurrentPlayer();
-
             // v1.1.15: Mental before a jump deeper (Breaking asks twice); going up is never asked
             if (targetLevel > currentDungeonLevel && !await ConfirmMentalDescent(player))
                 return;
@@ -8283,11 +8107,9 @@ public class DungeonLocation : BaseLocation
             case 0: // Blessing
                 {
                     long chivalryGain = dungeonRandom.Next(500) + 50;
-                    AlignmentSystem.Instance.ChangeAlignment(player, (int)chivalryGain, isGood: true, "dungeon.scroll_blessing"); // v0.57.12: paired movement
-
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("dungeon.scroll_divine_light"));
-                    terminal.WriteLine(Loc.Get("dungeon.scroll_chivalry_gain", chivalryGain));
+                    AlignmentSystem.Instance.ChangeAndReport(player, (int)chivalryGain, true, "dungeon.scroll_blessing", terminal, "bright_yellow");
                 }
                 break;
 
@@ -8540,9 +8362,8 @@ public class DungeonLocation : BaseLocation
         {
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("dungeon.pray_for_fallen"));
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 2, isGood: true, "dungeon.pray_fallen"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 2, true, "dungeon.pray_fallen", terminal, "green");
             terminal.SetColor("green");
-            terminal.WriteLine(Loc.Get("dungeon.chivalry_increases_slightly"));
         }
 
         await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
@@ -8866,7 +8687,7 @@ public class DungeonLocation : BaseLocation
                 long xpReward = TeamHQBonus.ApplyXP(currentPlayer, (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + rivalryBonus * 0.5))); // v1.1.11: Team HQ Training
                 currentPlayer.Gold += goldReward;
                 currentPlayer.Experience += xpReward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 5, isGood: true, "dungeon.duelist_victory"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.duelist_victory", terminal, "white");
 
                 terminal.WriteLine(Loc.Get("dungeon.duelist_rewards", goldReward, xpReward));
             }
@@ -9491,10 +9312,9 @@ public class DungeonLocation : BaseLocation
                 long chivGain = dungeonRandom.Next(50) + 30;
 
                 terminal.WriteLine(Loc.Get("dungeon.damsel_reward", reward), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.chivalry_increase", chivGain), "white");
 
                 currentPlayer.Gold += reward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)chivGain, isGood: true, "dungeon.damsel_rescue"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)chivGain, true, "dungeon.damsel_rescue", terminal, "white");
             }
         }
         else if (choice.ToUpper() == "J")
@@ -9507,10 +9327,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(75) + 50;
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.damsel_ruffian"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.damsel_ruffian", terminal, "magenta");
 
             terminal.WriteLine(Loc.Get("dungeon.damsel_steal", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
         }
         else
         {
@@ -9555,10 +9374,9 @@ public class DungeonLocation : BaseLocation
                 long chivGain = dungeonRandom.Next(40) + 20;
 
                 terminal.WriteLine(Loc.Get("dungeon.wounded_reward", reward), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.chivalry_increase", chivGain), "white");
 
                 currentPlayer.Gold += reward;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)chivGain, isGood: true, "dungeon.wounded_heal"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)chivGain, true, "dungeon.wounded_heal", terminal, "white");
             }
             else
             {
@@ -9585,10 +9403,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(80) + 60;
 
             terminal.WriteLine(Loc.Get("dungeon.wounded_rob_gold", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.wounded_rob"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.wounded_rob", terminal, "magenta");
 
             terminal.WriteLine(Loc.Get("dungeon.wounded_dies_cursing"), "gray");
         }
@@ -9688,10 +9505,9 @@ public class DungeonLocation : BaseLocation
             long darkGain = dungeonRandom.Next(50) + 30;
 
             terminal.WriteLine(Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.darkness_increase", darkGain), "magenta");
 
             currentPlayer.Gold += stolen;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, (int)darkGain, isGood: false, "dungeon.shrine_desecrate"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.shrine_desecrate", terminal, "magenta");
             ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
 
             // Chance of angering spirits
@@ -9946,25 +9762,9 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.trap_fall_damage", fallDmg), "red");
                 break;
             case 1:
-                terminal.WriteLine(Loc.Get("dungeon.trap_poison_darts"), "white");
-                var dartDmg = currentDungeonLevel * 2 + dungeonRandom.Next(8);
-                dartDmg = ApplyTrapResistBuff(currentPlayer, dartDmg);
-                bool dartShrugged2 = TrapMitigationCheck(currentPlayer, currentPlayer.Constitution, "ui.stat_constitution");
-                if (dartShrugged2) dartDmg /= 2;
-                currentPlayer.HP = Math.Max(1, currentPlayer.HP - dartDmg);
-                // A passed Constitution check throws off the venom outright; otherwise
-                // the Marsh Toad pet (v0.61.1) still gets its own absorb roll.
-                if (dartShrugged2 || currentPlayer.TryResistPoison())
-                {
-                    terminal.WriteLine(Loc.Get("dungeon.toad_resist_poison"), "bright_green");
-                }
-                else
-                {
-                    currentPlayer.Poison = Math.Max(currentPlayer.Poison, 1);
-                    currentPlayer.PoisonTurns = Math.Max(currentPlayer.PoisonTurns, 5 + currentDungeonLevel / 5);
-                    terminal.WriteLine(Loc.Get("dungeon.trap_dart_damage_poisoned", dartDmg), "magenta");
-                }
+                PoisonDarts(currentPlayer);
                 break;
+
             case 2:
                 terminal.WriteLine(Loc.Get("dungeon.trap_rune_explodes"), "bright_magenta");
                 var runeDmg = currentDungeonLevel * 5 + dungeonRandom.Next(15);
@@ -10218,16 +10018,10 @@ public class DungeonLocation : BaseLocation
                     {
                         mate.Gold += goldPerMember;
                         mate.Healing = Math.Min(mate.MaxPotions, mate.Healing + 3);
-                        AlignmentSystem.Instance.ChangeAlignment(mate, 10, isGood: false, "dungeon.merchant_rob_group"); // v0.57.12: paired movement per group member
                         mate.Statistics?.RecordGoldChange(mate.Gold);
-
-                        if (mate.RemoteTerminal != null)
-                        {
-                            mate.RemoteTerminal.SetColor("yellow");
-                            mate.RemoteTerminal.WriteLine(Loc.Get("dungeon.merchant_loot", goldPerMember));
-                            mate.RemoteTerminal.SetColor("red");
-                            mate.RemoteTerminal.WriteLine(Loc.Get("dungeon.merchant_darkness"));
-                        }
+                        var language = GroupSystem.GetSession(mate.GroupPlayerUsername ?? "")?.Context?.Language ?? GameConfig.Language;
+                        mate.RemoteTerminal?.WriteLine(Loc.GetIn(language, "dungeon.merchant_loot", goldPerMember), "yellow");
+                        ReportMerchantAttack(mate, mate.RemoteTerminal, language, grouped: true);
                     }
                 }
                 else
@@ -10240,9 +10034,7 @@ public class DungeonLocation : BaseLocation
             }
 
             // Evil deed (leader always gets darkness — group members handled above) — v0.57.12: paired movement
-            AlignmentSystem.Instance.ChangeAlignment(player, 10, isGood: false, "dungeon.merchant_rob_leader");
-            terminal.SetColor("red");
-            terminal.WriteLine(Loc.Get("dungeon.merchant_darkness"));
+            ReportMerchantAttack(player, terminal, GameConfig.Language, grouped: false);
         }
         else // L or empty — leave peacefully
         {
@@ -10251,6 +10043,14 @@ public class DungeonLocation : BaseLocation
         }
 
         await terminal.PressAnyKey();
+    }
+
+    internal static void ReportMerchantAttack(Character member, TerminalEmulator? screen, string language, bool grouped)
+    {
+        using var scope = Loc.RenderLanguage(language);
+        screen?.WriteLine(Loc.Get("dungeon.merchant_darkness"), "red");
+        AlignmentSystem.Instance.ChangeAndReport(member, 10, false,
+            grouped ? "dungeon.merchant_rob_group" : "dungeon.merchant_rob_leader", screen, "red");
     }
 
     private async Task MerchantTradeMenu(Character player)
@@ -10881,13 +10681,12 @@ public class DungeonLocation : BaseLocation
         var playerLevel = player?.Level ?? 1;
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
-        // Old God floors are hard gates - must defeat the god before descending
-        if (RequiresFloorClear() && !IsFloorCleared())
+        // The stairs and level picker share the same travel rule.
+        if (OldGodBlocksTravel(player, currentDungeonLevel))
         {
             terminal.WriteLine("", "red");
             terminal.WriteLine(Loc.Get("dungeon.presence_blocks"), "bright_red");
-            terminal.WriteLine(Loc.Get("dungeon.must_defeat_old_god"), "yellow");
-            terminal.WriteLine($"({GetRemainingClearInfo()})", "gray");
+            ShowTravelGate(currentDungeonLevel);
             await Pacing.Wait(2500);
             return;
         }
@@ -11463,7 +11262,7 @@ public class DungeonLocation : BaseLocation
                 isManaClass = tm.IsManaClass,
                 weapon = tm.GetEquipment(EquipmentSlot.MainHand)?.Name ?? "(none)",
                 armor = tm.GetEquipment(EquipmentSlot.Body)?.Name ?? "(none)",
-                isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho,
+                isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho && !tm.IsMercenary && !tm.IsPet,
             }).ToList();
 
             ElectronBridge.Emit("party_status", new { members = partyData });
@@ -11484,7 +11283,6 @@ public class DungeonLocation : BaseLocation
             for (int i = 0; i < teammates.Count; i++)
             {
                 var tm = teammates[i];
-                bool isCompanion = !tm.IsGroupedPlayer && !tm.IsEcho;
                 string hpColor = tm.HP < tm.MaxHP * 0.3 ? "red" : tm.HP < tm.MaxHP * 0.7 ? "yellow" : "bright_green";
 
                 terminal.SetColor("bright_yellow");
@@ -11596,7 +11394,7 @@ public class DungeonLocation : BaseLocation
             {
                 var selectedMember = teammates[idx - 1];
 
-                // Don't allow managing grouped player equipment or echo characters or mercenaries
+                // Other players manage their own gear. Temporary allies cannot keep it.
                 if (selectedMember.IsGroupedPlayer)
                 {
                     terminal.SetColor("yellow");
@@ -11611,10 +11409,11 @@ public class DungeonLocation : BaseLocation
                     await Pacing.Wait(1500);
                     continue;
                 }
-                if (selectedMember.IsMercenary)
+                if (selectedMember.IsMercenary || selectedMember.IsPet)
                 {
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("dungeon.bodyguard_cannot_equip"));
+                    UIHelper.WriteRow(terminal, Loc.Get(selectedMember.IsPet
+                        ? "dungeon.beast_cannot_equip" : "dungeon.bodyguard_cannot_equip"));
                     await Pacing.Wait(1500);
                     continue;
                 }
@@ -12022,11 +11821,8 @@ public class DungeonLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine($"  {Loc.Get("dungeon.cannot_use_item", target.DisplayName, equipReason)}");
                 await Pacing.Wait(2000);
                 continue;
             }
@@ -12045,8 +11841,7 @@ public class DungeonLocation : BaseLocation
             // Track displaced items
             var targetInventoryBefore = target.Inventory.Count;
 
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {
@@ -12838,7 +12633,7 @@ public class DungeonLocation : BaseLocation
                     else
                         WriteSRMenuOption("M", Loc.Get("dungeon.no_mana_potions"));
                 }
-                if (player.ManaPotions > 0 && allPartyMembers.Any(m => m.MaxMana > 0 && m.Mana < m.MaxMana))
+                if (player.ManaPotions > 0 && allPartyMembers.Any(m => CanReceiveManaPotion(player, m)))
                     WriteSRMenuOption("G", Loc.Get("dungeon.give_mana_teammate", player.ManaPotions));
                 // v0.61.3: gift potions to teammate stash (so their AI auto-heal works mid-fight).
                 // Distinct from [T] / [G] which drink the potion to instant-heal/restore.
@@ -12949,7 +12744,7 @@ public class DungeonLocation : BaseLocation
                 }
 
                 // Give mana potion to teammate option
-                if (player.ManaPotions > 0 && allPartyMembers.Any(m => m.MaxMana > 0 && m.Mana < m.MaxMana))
+                if (player.ManaPotions > 0 && allPartyMembers.Any(m => CanReceiveManaPotion(player, m)))
                 {
                     terminal.SetColor("darkgray");
                     terminal.Write("  [");
@@ -13080,9 +12875,9 @@ public class DungeonLocation : BaseLocation
                     break;
 
                 case "G":
-                    if (player.ManaPotions > 0 && allPartyMembers.Count > 0)
+                    if (player.ManaPotions > 0)
                     {
-                        await GiveManaPotsToTeammate(player, allPartyMembers);
+                        await GiveManaPotsToTeammate(player, GetAllPartyMembers());
                     }
                     break;
 
@@ -13136,24 +12931,15 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private List<Character> GetAllPartyMembers()
     {
-        var result = new List<Character>();
-
-        // Add NPC teammates (includes spouses, team members, etc.); 1.3.8 H: not one told to wait
-        foreach (var teammate in PresentTeammates())
-        {
-            if (teammate != null && teammate.IsAlive)
-            {
-                result.Add(teammate);
-            }
-        }
-
-        // Add companions
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
-        var companions = companionSystem.GetCompanionsAsCharacters();
-        var waitingIds = WaitingTeammates().Where(w => w.CompanionId.HasValue).Select(w => w.CompanionId!.Value).ToList();
+        // Snapshot once. A fresh wrapper must not replace a waiting or fallen ally.
+        List<Character> roster;
+        lock (teammates) roster = teammates.Where(t => t != null).ToList();
+        var result = roster.Where(t => t.IsAlive && !t.IsWaiting && !t.IsDowned).ToList();
+        var rosterIds = roster.Where(t => t.CompanionId.HasValue).Select(t => t.CompanionId!.Value).ToHashSet();
+        var companions = CompanionSystem.Instance.GetCompanionsAsCharacters();
         foreach (var companion in companions)
         {
-            if (companion.CompanionId.HasValue && waitingIds.Contains(companion.CompanionId.Value)) continue;   // 1.3.8 H
+            if (!companion.IsAlive || (companion.CompanionId.HasValue && rosterIds.Contains(companion.CompanionId.Value))) continue;
             // Avoid duplicates (if somehow an NPC is also tracked as a companion)
             if (!result.Any(r => r.DisplayName == companion.DisplayName))
             {
@@ -13164,13 +12950,15 @@ public class DungeonLocation : BaseLocation
         return result;
     }
 
-    /// <summary>
-    /// Heal a specific teammate using the player's potions
-    /// </summary>
+    private static bool CanReceiveManaPotion(Character giver, Character target) =>
+        target != giver && target.IsAlive && !target.IsDowned && !target.IsWaiting
+        && target.MaxMana > 0 && target.Mana < target.MaxMana;
+
     private async Task GiveManaPotsToTeammate(Character player, List<Character> partyMembers)
     {
-        // Filter to teammates that use mana and need it
-        var manaTeammates = partyMembers.Where(m => m.MaxMana > 0 && m.Mana < m.MaxMana).ToList();
+        // Keep a remote player's choice tied to this dungeon visit across both prompts.
+        var manaTeammates = partyMembers.Where(m => CanReceiveManaPotion(player, m))
+            .Select(m => (Target: m, m.RemoteTerminal, m.CombatInputChannel)).ToList();
         if (manaTeammates.Count == 0)
         {
             terminal.SetColor("yellow");
@@ -13184,10 +12972,10 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.give_mana_potions_to"));
         terminal.WriteLine("");
 
-        int manaNameWidth = Math.Max(18, manaTeammates.Max(m => TextWidth.Width(m.DisplayName)));
+        int manaNameWidth = Math.Max(18, manaTeammates.Max(m => TextWidth.Width(m.Target.DisplayName)));
         for (int i = 0; i < manaTeammates.Count; i++)
         {
-            var tm = manaTeammates[i];
+            var tm = manaTeammates[i].Target;
             int mpPercent = tm.MaxMana > 0 ? (int)(100 * tm.Mana / tm.MaxMana) : 100;
             string mpColor = mpPercent < 25 ? "red" : mpPercent < 50 ? "yellow" : "bright_cyan";
             terminal.SetColor("white");
@@ -13206,7 +12994,18 @@ public class DungeonLocation : BaseLocation
         if (!int.TryParse(input, out int idx) || idx < 1 || idx > manaTeammates.Count)
             return;
 
-        var target = manaTeammates[idx - 1];
+        var (target, remote, channel) = manaTeammates[idx - 1];
+        bool StillEligible() => player.ManaPotions > 0 && CanReceiveManaPotion(player, target)
+            && target.RemoteTerminal == remote && target.CombatInputChannel == channel
+            && (target.IsCompanion || teammates.Contains(target));
+        async Task Unavailable()
+        {
+            terminal.WriteLine(Loc.Get("combat.follower_aid_unavailable"), "yellow");
+            await Pacing.Wait(1000);
+        }
+        bool eligible;
+        lock (teammates) eligible = StillEligible();
+        if (!eligible) { await Unavailable(); return; }
         long missingMP = target.MaxMana - target.Mana;
         int restorePerPotion = 20 + player.Level * 3 + 15;
         int potionsNeeded = (int)Math.Ceiling((double)missingMP / restorePerPotion);
@@ -13236,20 +13035,28 @@ public class DungeonLocation : BaseLocation
         else if (potChoice != "1")
             return;
 
-        long oldMana = target.Mana;
-        for (int i = 0; i < potionsToUse && target.Mana < target.MaxMana; i++)
+        int used = 0;
+        long totalRestore;
+        lock (teammates)
         {
-            player.ManaPotions--;
-            int restoreAmount = 20 + player.Level * 3 + Random.Shared.Next(5, 25);
-            target.Mana = Math.Min(target.MaxMana, target.Mana + restoreAmount);
+            eligible = StillEligible();
+            long oldMana = target.Mana;
+            while (eligible && used < potionsToUse && player.ManaPotions > 0 && target.Mana < target.MaxMana)
+            {
+                player.ManaPotions--;
+                used++;
+                int restoreAmount = 20 + player.Level * 3 + dungeonRandom.Next(5, 25);
+                target.Mana = Math.Min(target.MaxMana, target.Mana + restoreAmount);
+            }
+            totalRestore = target.Mana - oldMana;
         }
-        long totalRestore = target.Mana - oldMana;
+        if (used == 0) { await Unavailable(); return; }
+        if (target.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(target);
 
-        terminal.SetColor("bright_blue");
-        if (potionsToUse > 1)
-            terminal.WriteLine(Loc.Get("dungeon.give_mana_potions_many", potionsToUse, target.DisplayName, totalRestore, target.Mana, target.MaxMana));
-        else
-            terminal.WriteLine(Loc.Get("dungeon.give_mana_potion_one", target.DisplayName, totalRestore, target.Mana, target.MaxMana));
+        string receipt = used > 1
+            ? Loc.Get("dungeon.give_mana_potions_many", used, target.DisplayName, totalRestore, target.Mana, target.MaxMana)
+            : Loc.Get("dungeon.give_mana_potion_one", target.DisplayName, totalRestore, target.Mana, target.MaxMana);
+        UIHelper.WriteRow(terminal, receipt, "bright_blue");
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("dungeon.mana_potions_remaining", player.ManaPotions));
         await Pacing.Wait(1500);
@@ -15339,9 +15146,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer"), "red");
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
-                    AlignmentSystem.Instance.ChangeAlignment(player, 25, isGood: false, "dungeon.rob_explorer"); // v0.57.12: paired movement
+                    AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_gold", reward), "red");
-                    terminal.WriteLine(Loc.Get("dungeon.darkness_increases"), "dark_magenta");
                     ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
@@ -15352,9 +15158,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.guide_explorer"), "green");
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
-                    AlignmentSystem.Instance.ChangeAlignment(player, 20, isGood: true, "dungeon.guide_explorer"); // v0.57.12: paired movement
+                    AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
                     terminal.WriteLine(Loc.Get("dungeon.explorer_reward", reward), "yellow");
-                    terminal.WriteLine(Loc.Get("dungeon.chivalry_increases"), "white");
                     ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
@@ -15483,8 +15288,16 @@ public class DungeonLocation : BaseLocation
 
         var puzzle = PuzzleSystem.Instance.GeneratePuzzle(puzzleType, difficulty, theme);
 
-        // Display puzzle description
-        terminal.WriteLine(puzzle.Description, "white");
+        // Send the inscriptions once, before the leader's attempts. The answer
+        // prompt and the retry loop belong to the reader at the mechanism.
+        bool panels = puzzle.Type == PuzzleType.SymbolAlignment;
+        if (panels)
+        {
+            BroadcastDungeonEvent(lang => string.Join("\n", PuzzleSystem.SymbolHintsIn(puzzle, lang)
+                .Where(line => line.Length > 0).Select(line => $"\u001b[36m  {line.Trim()}\u001b[0m")));
+        }
+
+        UIHelper.WriteRow(terminal, puzzle.Description, "white");
         terminal.WriteLine("");
 
         // Show hints/clues if available
@@ -15494,7 +15307,7 @@ public class DungeonLocation : BaseLocation
             foreach (var hint in puzzle.Hints)
             {
                 // Don't add bullet points - the hint formatting is already handled
-                terminal.WriteLine(hint);
+                UIHelper.WriteRow(terminal, hint);
             }
             terminal.WriteLine("");
         }
@@ -15550,7 +15363,7 @@ public class DungeonLocation : BaseLocation
                     {
                         terminal.SetColor("cyan");
                         foreach (var hint in puzzle.Hints)
-                            terminal.WriteLine(hint);
+                            UIHelper.WriteRow(terminal, hint);
                         terminal.WriteLine("");
                     }
                 }
@@ -15563,13 +15376,21 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.puzzle_solved_header"));
 
+            if (panels)
+            {
+                string ending = PuzzleSystem.SymbolEnding(puzzle);
+                UIHelper.WriteRow(terminal, Loc.Get(ending), "bright_cyan");
+                BroadcastDungeonEvent(lang => $"\u001b[36m  {Loc.GetIn(lang, ending)}\u001b[0m");
+            }
+
             // Rewards scaled to dungeon level - roughly 2-3 monster kills worth
             long goldReward = currentDungeonLevel * 30 + difficulty * currentDungeonLevel * 15;
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.3));
+            long beforeGold = player.Gold;
             player.Gold += goldReward;
             player.Experience += expReward;
-            terminal.WriteLine(Loc.Get("dungeon.puzzle_gain_gold_xp", goldReward, expReward));
             ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", player.Gold - beforeGold, expReward));
 
             PuzzleSystem.Instance.MarkPuzzleSolved(currentDungeonLevel, puzzle.Title);
         }
@@ -15578,6 +15399,8 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("red");
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.puzzle_failed"));
+            if (panels)
+                BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.puzzle_failed")}\u001b[0m");
 
             int damage = (int)(player.MaxHP * (puzzle.FailureDamagePercent / 100.0));
             damage = ApplyTrapResistBuff(player, damage);
@@ -15674,10 +15497,11 @@ public class DungeonLocation : BaseLocation
 
     private async Task<bool> HandleSymbolPuzzle(PuzzleInstance puzzle, Character player)
     {
-        terminal.WriteLine(Loc.Get("dungeon.symbol_puzzle", string.Join(", ", puzzle.AvailableChoices)), "white");
-        terminal.WriteLine(Loc.Get("dungeon.symbol_enter", puzzle.Solution.Count), "white");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.symbol_puzzle", string.Join(", ", puzzle.AvailableChoices)), "white");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.symbol_enter", puzzle.Solution.Count), "white");
 
         var input = await terminal.GetInput("> ");
+        if (terminal.Column > 0) terminal.WriteLine("");
         var parts = input.Split(',', ' ').Select(s => s.Trim().ToLower()).Where(s => !string.IsNullOrEmpty(s)).ToList();
 
         if (parts.Count != puzzle.Solution.Count) return false;
@@ -16508,10 +16332,10 @@ public class DungeonLocation : BaseLocation
 
             case 2: // Ghostly message
                 terminal.WriteLine(Loc.Get("dungeon.ghost_appears_room"), "white");
-                terminal.WriteLine(Loc.Get("dungeon.ghost_seek_chamber"), "yellow");
-                terminal.WriteLine(Loc.Get("dungeon.ghost_find_seek"), "yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_seek_chamber"), "yellow");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_find_seek"), "yellow");
                 await Pacing.Wait(1500);
-                terminal.WriteLine(Loc.Get("dungeon.ghost_points"), "gray");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.ghost_points"), "gray");
                 break;
 
             case 3: // Random teleport
@@ -17182,11 +17006,10 @@ public class DungeonLocation : BaseLocation
             if (currentPlayer.Gold >= giveAmount)
             {
                 currentPlayer.Gold -= giveAmount;
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 5, isGood: true, "dungeon.beggar_give"); // v0.57.12: paired movement
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.beggar_give", terminal, "bright_green");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("dungeon.beggar_give", giveAmount), "green");
                 terminal.WriteLine(Loc.Get("dungeon.beggar_bless"), "green");
-                terminal.WriteLine(Loc.Get("dungeon.beggar_chivalry"), "bright_green");
 
                 // Small chance the beggar rewards your kindness
                 if (dungeonRandom.Next(100) < 15)
@@ -17209,11 +17032,10 @@ public class DungeonLocation : BaseLocation
         {
             int stolenGold = 5 + dungeonRandom.Next(currentPlayer.Level, currentPlayer.Level * 3);
             currentPlayer.Gold += stolenGold;
-            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, 10, isGood: false, "dungeon.beggar_rob"); // v0.57.12: paired movement
+            AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 10, false, "dungeon.beggar_rob", terminal, "bright_red");
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("dungeon.beggar_rob"), "red");
             terminal.WriteLine(Loc.Get("dungeon.beggar_rob_gold", stolenGold), "yellow");
-            terminal.WriteLine(Loc.Get("dungeon.beggar_darkness"), "bright_red");
             currentPlayer.Statistics?.RecordGoldChange(currentPlayer.Gold);
 
             // Chance the beggar fights back
@@ -17477,7 +17299,7 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("white");
         for (int i = 0; i < def.IntroLines; i++)
         {
-            terminal.WriteLine($"  {Loc.Get($"{k}.i{i}")}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.i{i}")}");
             await Pacing.Wait(600);
         }
 
@@ -17486,7 +17308,7 @@ public class DungeonLocation : BaseLocation
             string fightName = Loc.Get($"{k}.fight");
             terminal.WriteLine("");
             terminal.SetColor("red");
-            terminal.WriteLine($"  {Loc.Get("cbeat.fight_approaches", fightName)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("cbeat.fight_approaches", fightName)}");
             terminal.SetColor("white");
             await terminal.PressAnyKey();
 
@@ -17509,7 +17331,7 @@ public class DungeonLocation : BaseLocation
             // resolved -- swap in the past-tense variant for that one line.
             if (companion.Id == UsurperRemake.Systems.CompanionId.Mira && beat == 2 && i == 4 && IsVelouraResolved())
                 lineKey = $"{k}.p4_alt";
-            terminal.WriteLine($"  {Loc.Get(lineKey)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(lineKey)}");
             await Pacing.Wait(600);
         }
 
@@ -17518,7 +17340,7 @@ public class DungeonLocation : BaseLocation
         for (int c = 1; c <= 3; c++)
         {
             terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"  [{c}] {Loc.Get($"{k}.c{c}")}");
+            UIHelper.WriteRow(terminal, $"  [{c}] {Loc.Get($"{k}.c{c}")}");
         }
         terminal.SetColor("white");
         terminal.WriteLine("");
@@ -17527,16 +17349,19 @@ public class DungeonLocation : BaseLocation
 
         terminal.WriteLine("");
         terminal.SetColor("cyan");
-        terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}a")}");
-        await Pacing.Wait(600);
-        terminal.WriteLine($"  {Loc.Get($"{k}.r{choice}b")}");
+        string lines = companion.Id == CompanionId.Melodia && beat == 1 && choice == 1 ? "abcdef" : "ab";
+        foreach (char line in lines)
+        {
+            if (line != 'a') await Pacing.Wait(600);
+            UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.r{choice}{line}")}");
+        }
         terminal.WriteLine("");
 
         RecordChainChoice(companion, beat, choice);
         ApplyChainBeatReward(player, companion, beat);
 
         terminal.SetColor("bright_green");
-        terminal.WriteLine($"  {Loc.Get($"{k}.reward")}");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get($"{k}.reward")}");
         terminal.SetColor("white");
 
         companion.PersonalQuestBeat = beat;
@@ -18991,14 +18816,14 @@ public class DungeonLocation : BaseLocation
     /// 1.2.3: BroadcastDungeonEvent rendered per follower. `buildMessage` receives each
     /// follower's language code, so every group member reads the event in their own language.
     /// </summary>
-    private void BroadcastDungeonEvent(Func<string, string> buildMessage)
+    private void BroadcastDungeonEvent(Func<string, string> buildMessage, Action<SessionContext>? onDelivery = null)
     {
         var ctx = SessionContext.Current;
         if (ctx == null) return;
         var group = GroupSystem.Instance?.GetGroupFor(ctx.Username);
         if (group == null || !group.IsLeader(ctx.Username)) return;
         GroupSystem.Instance!.BroadcastToAllGroupSessionsLocalized(group, FollowerMessage(buildMessage),
-            excludeUsername: ctx.Username, inDungeonOnly: true);
+            excludeUsername: ctx.Username, inDungeonOnly: true, onDelivery: onDelivery);
     }
 
     /// <summary>1.2.3: a follower's broadcast, built in their language and wrapped to 79 columns.</summary>
@@ -19239,9 +19064,9 @@ public class DungeonLocation : BaseLocation
         if (room.HasStairsDown)
             sb.AppendLine($"\u001b[94m  {Loc.GetIn(lang, "dungeon.room_stairs_down")}\u001b[0m");
 
-        // Unexamined features
-        var unexamined = room.Features?.Where(f => !f.IsInteracted).ToList();
-        if (unexamined != null && unexamined.Count > 0)
+        // Followers see what the leader can examine, including after a respawn.
+        var unexamined = ExaminableFeatures(room);
+        if (unexamined.Count > 0)
         {
             sb.AppendLine($"\u001b[96m  {Loc.GetIn(lang, "dungeon.you_notice")}\u001b[0m");
             foreach (var f in unexamined)
@@ -19267,8 +19092,8 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Split dungeon rewards among all party members (leader + teammates including NPCs).
-    /// Gold: divided evenly by party size.
+    /// Split dungeon bonuses when a living grouped player is present.
+    /// Gold follows the same recipients as the gold from combat.
     /// XP for grouped players: full XP with level gap penalty.
     /// XP for NPC teammates: 75% of total XP (matches AwardTeammateExperience rate).
     /// 1.3.5: a living companion takes the same 0.75, paid to its Companion record by CompanionSystem.
@@ -19279,27 +19104,19 @@ public class DungeonLocation : BaseLocation
         var player = GetCurrentPlayer();
         if (player == null) return (totalXP, totalGold);
 
-        // Snapshot teammates for thread safety; 1.3.8 H: a waiting ally takes no share
-        List<Character> teamSnap = PresentTeammates();
+        // Use the same visit for the group check, the level gap and the payouts.
+        var teamSnap = PresentTeammates();
+        teamSnap.RemoveAll(t => !t.IsAlive);
+        if (!teamSnap.Any(t => t.IsGroupedPlayer)) return (totalXP, totalGold);
 
-        int totalMembers = 1 + teamSnap.Count;
-        if (totalMembers <= 1) return (totalXP, totalGold);
+        var recipients = teamSnap.Where(CombatEngine.TakesPartyGold).ToList();
+        long goldPerMember = totalGold / (1 + recipients.Count);
+        foreach (var recipient in recipients)
+            recipient.Gold += goldPerMember;
 
-        long goldPerMember = totalGold / totalMembers;
-
-        // Find highest level for gap penalty
-        int highestLevel = player.Level;
-        foreach (var t in teamSnap)
-            if (t.Level > highestLevel) highestLevel = t.Level;
-
-        // Award each teammate
+        int highestLevel = Math.Max(player.Level, teamSnap.Max(t => t.Level));
         foreach (var teammate in teamSnap)
         {
-            if (teammate == null || !teammate.IsAlive) continue;
-
-            // Gold share for everyone
-            teammate.Gold += goldPerMember;
-
             if (teammate.IsGroupedPlayer)
             {
                 // Real players: full XP with level gap penalty
@@ -19323,7 +19140,7 @@ public class DungeonLocation : BaseLocation
             else if (teammate.IsCompanion && !teammate.IsEcho)
             {
                 // 1.3.5: a companion takes the NPC teammate's 0.75, on its own Companion record.
-                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, (long)(totalXP * 0.75), terminal);
+                CompanionSystem.Instance?.AwardSpecificCompanionXP(teammate.DisplayName, (long)(totalXP * 0.75), terminal, fromCombat);
             }
             else if (!teammate.IsCompanion && !teammate.IsEcho)
             {
@@ -19332,6 +19149,9 @@ public class DungeonLocation : BaseLocation
                 teammate.Experience += npcXP; // hq-training: out (NPC teammate share, never the leader's bonus)
             }
         }
+
+        if (totalXP > 0)
+            CompanionSystem.Instance?.SyncCompanionLevelToWrappers(teamSnap);
 
         // Leader's share
         float leaderMult = GroupSystem.GetGroupXPMultiplier(player.Level, highestLevel);
@@ -19350,25 +19170,11 @@ public class DungeonLocation : BaseLocation
         var player = GetCurrentPlayer();
         if (player == null) return (xp, gold);
 
-        // Only split rewards when there are actual grouped human players
-        // NPC teammates (mercenaries, spouse) don't reduce the leader's non-combat rewards
-        bool hasGroupedPlayers;
-        lock (teammates) { hasGroupedPlayers = teammates.Any(t => t.IsGroupedPlayer); }
-        if (hasGroupedPlayers)
-        {
-            var (leaderXP, leaderGold) = SplitPartyRewards(xp, gold, sourceKey, fromCombat);
-            if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
-            player.Gold += leaderGold;
-            player.Experience += leaderXP;
-            return (leaderXP, leaderGold);
-        }
-        else
-        {
-            if (fromCombat) xp = TeamHQBonus.ApplyXP(player, xp);
-            player.Gold += gold;
-            player.Experience += xp;
-            return (xp, gold);
-        }
+        var (leaderXP, leaderGold) = SplitPartyRewards(xp, gold, sourceKey, fromCombat);
+        if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
+        player.Gold += leaderGold;
+        player.Experience += leaderXP;
+        return (leaderXP, leaderGold);
     }
 
     /// <summary>
@@ -19564,20 +19370,28 @@ public class DungeonLocation : BaseLocation
                 UIHelper.WriteWrapped(term, Loc.Get("group.follower_revive_rule"), "  ");
             }
 
-            while (mySession.IsGroupFollower && leaderSession.Context != null)
+            bool Following() => mySession.IsGroupFollower && leaderSession.Context != null &&
+                player.PendingGroupDeath == null && !player.PendingMentalRescue;
+            var followerGuard = new TerminalEmulator.InputGuard(() => !Following(), () => Task.FromResult(Following()));
+
+            // A combat or loot prompt can open while an inventory or potion read is in flight.
+            // Keep one reader on the follower's stream and never wait for a full reply queue.
+            bool ForwardReply(string reply)
+            {
+                if (!player.IsAwaitingCombatInput || player.CombatInputChannel is not { } channel) return false;
+                channel.Writer.TryWrite(reply);
+                return true;
+            }
+
+            while (Following())
             {
                 // Active read from follower's own terminal — message pump is active,
                 // so EnqueueMessage broadcasts appear at the prompt
                 string? input;
-                if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died in the leader's fight; v1.1.15: or collapsed
-                // The leader can end the run while this read waits indefinitely. Guard only
-                // the follower loop's read, leaving inventory, chat and later town reads alone.
-                bool Following() => mySession.IsGroupFollower && leaderSession.Context != null;
                 var previousGuard = term.CurrentInputGuard;
                 try
                 {
-                    term.CurrentInputGuard = new TerminalEmulator.InputGuard(
-                        () => !Following(), () => Task.FromResult(Following()));
+                    term.CurrentInputGuard = followerGuard;
                     input = await term.GetInput("");
                 }
                 catch (TerminalEmulator.InputClosedException)
@@ -19609,7 +19423,7 @@ public class DungeonLocation : BaseLocation
                 }
 
                 if (input == null) break; // disconnect
-                if (player.PendingGroupDeath != null || player.PendingMentalRescue) break; // v1.2: died (v1.1.15: or collapsed) while this read was pending
+                if (!Following()) break; // The visit may have ended while the read was pending.
 
                 var trimmed = input.Trim();
 
@@ -19617,18 +19431,7 @@ public class DungeonLocation : BaseLocation
                 if (trimmed.Equals("Q", StringComparison.OrdinalIgnoreCase))
                     break;
 
-                // If combat engine is waiting for this player's input, forward to channel
-                if (player.IsAwaitingCombatInput && player.CombatInputChannel != null)
-                {
-                    try
-                    {
-                        // One reply per prompt. A second buffered reply must not block
-                        // the follower loop when the leader ends the fight or run.
-                        player.CombatInputChannel.Writer.TryWrite(trimmed);
-                    }
-                    catch (Exception ex) { DebugLogger.Instance.LogError("DUNGEON", $"[GroupFollowerLoop] Combat input channel write failed: {ex.Message}"); }
-                    continue;
-                }
+                if (ForwardReply(trimmed)) continue;
 
                 // Slash commands — both chat and game commands
                 if (trimmed.StartsWith("/"))
@@ -19639,27 +19442,38 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
-                // * / I = Inventory (* is the global shortcut, I kept as legacy alias)
-                if (trimmed == "*" || trimmed.Equals("I", StringComparison.OrdinalIgnoreCase))
+                bool inventory = trimmed == "*" || trimmed.Equals("I", StringComparison.OrdinalIgnoreCase);
+                bool potion = trimmed.Equals("P", StringComparison.OrdinalIgnoreCase);
+                if (inventory || potion || trimmed is "%" or "=")
                 {
-                    await ShowFollowerInventory(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
-                    continue;
-                }
-
-                // P = Use potion (healing or mana)
-                if (trimmed.Equals("P", StringComparison.OrdinalIgnoreCase))
-                {
-                    await UseFollowerPotion(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
-                    continue;
-                }
-
-                // % / = = Character status (% is the global shortcut, = kept as legacy alias)
-                if (trimmed == "%" || trimmed == "=")
-                {
-                    await ShowFollowerStatus(player, term);
-                    RePushRoomToFollower(player, leaderDungeon, group);
+                    string? reply = null;
+                    try
+                    {
+                        // Leave the menu when the visit ends, even if nobody presses Enter.
+                        term.CurrentInputGuard = followerGuard;
+                        if (inventory) reply = await ShowFollowerInventory(player, term);
+                        else if (potion) reply = await UseFollowerPotion(player, term);
+                        else await ShowFollowerStatus(player, term);
+                    }
+                    catch (TerminalEmulator.InputClosedException)
+                    {
+                        term.FlushIncomingMessages();
+                        break;
+                    }
+                    finally
+                    {
+                        term.CurrentInputGuard = previousGuard;
+                    }
+                    if (!Following()) break;
+                    // Enter dismisses the local menu. Leave the leader's pending
+                    // prompt and its original deadline alone until an actual reply.
+                    if (!string.IsNullOrWhiteSpace(reply))
+                    {
+                        if (reply.Trim().Equals("Q", StringComparison.OrdinalIgnoreCase)) break;
+                        ForwardReply(reply.Trim());
+                    }
+                    else if (!player.IsAwaitingCombatInput)
+                        RePushRoomToFollower(player, leaderDungeon, group);
                     continue;
                 }
 
@@ -19895,9 +19709,9 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
-    /// Show a follower's equipped items and backpack on their terminal.
+    /// Return a reply meant for a turn or loot offer that opened while reading the inventory.
     /// </summary>
-    private static async Task ShowFollowerInventory(Character player, TerminalEmulator term)
+    private static async Task<string?> ShowFollowerInventory(Character player, TerminalEmulator term)
     {
         // v1.3.5: an item name ends each list row; a name longer than the rest of the row in this language
         // (a world boss drop in Spanish) is cut with a closing period, so the row fits 79 columns. No English
@@ -19910,7 +19724,7 @@ public class DungeonLocation : BaseLocation
                 : TextWidth.Truncate(shown, room - 1).TrimEnd() + ".";
         }
 
-        while (true)
+        while (!player.IsAwaitingCombatInput && term.CurrentInputGuard?.Expired() != true)
         {
             term.ClearScreen();
             if (GameConfig.ScreenReaderMode)
@@ -19937,17 +19751,16 @@ public class DungeonLocation : BaseLocation
                 (EquipmentSlot.Neck, Loc.Get("ui.neck")),
                 (EquipmentSlot.LFinger, Loc.Get("dungeon.slot_l_ring")),
                 (EquipmentSlot.RFinger, Loc.Get("dungeon.slot_r_ring")),
+                (EquipmentSlot.Face, Loc.Get("ui.face")),
+                (EquipmentSlot.Neck2, Loc.Get("ui.neck_2")),
             };
 
             var equippedList = new List<(EquipmentSlot slot, string name, Equipment equip)>();
             foreach (var (slot, name) in slotNames)
             {
-                if (player.EquippedItems.TryGetValue(slot, out var id) && id > 0)
-                {
-                    var equip = EquipmentDatabase.GetById(id);
-                    if (equip != null)
-                        equippedList.Add((slot, name, equip));
-                }
+                var equip = player.GetEquipment(slot);
+                if (equip != null)
+                    equippedList.Add((slot, name, equip));
             }
 
             if (equippedList.Count == 0)
@@ -19972,20 +19785,23 @@ public class DungeonLocation : BaseLocation
             term.WriteLine("");
             term.SetColor("white");
             term.WriteLine($"  {Loc.Get("dungeon.follower_backpack")}");
-            if (player.Inventory.Count == 0)
+            // Keep the item that was shown at each number. A group drop can
+            // change this pack while the player is deciding.
+            var pack = player.Inventory.ToArray();
+            if (pack.Length == 0)
             {
                 term.SetColor("gray");
                 term.WriteLine($"  {Loc.Get("inventory.backpack_empty")}");
             }
             else
             {
-                for (int i = 0; i < player.Inventory.Count; i++)
+                for (int i = 0; i < pack.Length; i++)
                 {
                     term.SetColor("gray");
                     string number = $"    {i + 1}. ";
                     term.Write(number);
                     term.SetColor("cyan");
-                    term.WriteLine(FitRow(ItemNames.Display(player.Inventory[i]), number.Length));
+                    term.WriteLine(FitRow(ItemNames.Display(pack[i]), number.Length));
                 }
             }
 
@@ -19994,7 +19810,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  {Loc.Get("dungeon.follower_inv_totals", $"{player.Gold:N0}", player.Healing, player.ManaPotions)}");
 
             // Show equip/unequip options
-            bool hasBackpackItems = player.Inventory.Count > 0;
+            bool hasBackpackItems = pack.Length > 0;
             bool hasEquippedItems = equippedList.Count > 0;
 
             if (hasBackpackItems || hasEquippedItems)
@@ -20015,15 +19831,21 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  [{Loc.Get("dungeon.enter_key")}] {Loc.Get("dungeon.close")}");
             term.Write("  > ");
             var choice = await term.GetInput("");
+            if (player.IsAwaitingCombatInput) return choice;
             var trimChoice = choice.Trim();
 
             if (string.IsNullOrEmpty(trimChoice))
                 break;
 
             // Equip from backpack by number
-            if (int.TryParse(trimChoice, out int itemNum) && itemNum >= 1 && itemNum <= player.Inventory.Count)
+            if (int.TryParse(trimChoice, out int itemNum) && itemNum >= 1 && itemNum <= pack.Length)
             {
-                var item = player.Inventory[itemNum - 1];
+                var item = pack[itemNum - 1];
+                if (!player.Inventory.Contains(item))
+                {
+                    term.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                    continue;
+                }
                 if (!item.CanUse(player))
                 {
                     term.SetColor("red");
@@ -20032,32 +19854,22 @@ public class DungeonLocation : BaseLocation
                     continue;
                 }
 
-                // Look up as Equipment in the database
-                var knownEquip = EquipmentDatabase.GetByName(item.Name);
-                if (knownEquip != null)
+                // Two drops can have the same name and different powers. Build
+                // from this item, just like the regular backpack menu.
+                var gear = InventorySystem.PreviewEquipment(item);
+                if (gear.Slot == EquipmentSlot.None)
                 {
-                    // Use Character.EquipItem which handles slot detection, unequip old, etc.
-                    if (player.EquipItem(knownEquip, out string equipMsg))
-                    {
-                        player.Inventory.RemoveAt(itemNum - 1);
-                        term.SetColor("bright_green");
-                        UsurperRemake.UI.UIHelper.WriteRow(term, Loc.Get("dungeon.equipped_item_self", ItemNames.Display(knownEquip)));
-                        if (!string.IsNullOrEmpty(equipMsg))
-                        {
-                            term.SetColor("gray");
-                            UsurperRemake.UI.UIHelper.WriteRow(term, $"  {equipMsg}");
-                        }
-                    }
-                    else
-                    {
-                        term.SetColor("red");
-                        UsurperRemake.UI.UIHelper.WriteRow(term, $"  {Loc.Get("inventory.cannot_equip", equipMsg)}");
-                    }
+                    UIHelper.WriteRow(term, $"  {Loc.Get("dungeon.follower_cannot_be_equipped", ItemNames.Display(item))}", "red");
+                }
+                else if (InventorySystem.TryEquipFromPack(player, item, gear, null, out string equipMsg))
+                {
+                    UIHelper.WriteRow(term, Loc.Get("dungeon.equipped_item_self", ItemNames.Display(gear)), "bright_green");
+                    if (!string.IsNullOrEmpty(equipMsg))
+                        UIHelper.WriteRow(term, $"  {equipMsg}", "gray");
                 }
                 else
                 {
-                    term.SetColor("red");
-                    UsurperRemake.UI.UIHelper.WriteRow(term, $"  {Loc.Get("dungeon.follower_cannot_be_equipped", ItemNames.Display(item))}");
+                    UIHelper.WriteRow(term, $"  {Loc.Get("inventory.cannot_equip", equipMsg)}", "red");
                 }
                 await Pacing.Wait(1500);
                 continue;
@@ -20081,10 +19893,22 @@ public class DungeonLocation : BaseLocation
                 term.SetColor("gray");
                 term.Write($"  {Loc.Get("dungeon.follower_unequip_prompt")}");
                 var unequipChoice = await term.GetInput("");
+                if (player.IsAwaitingCombatInput) return unequipChoice;
                 if (int.TryParse(unequipChoice.Trim(), out int slotNum) &&
                     slotNum >= 1 && slotNum <= equippedList.Count)
                 {
                     var (uSlot, _, uEquip) = equippedList[slotNum - 1];
+                    // The leader can resolve a drop while this prompt is open.
+                    if (!ReferenceEquals(player.GetEquipment(uSlot), uEquip))
+                    {
+                        term.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+                        continue;
+                    }
+                    if (player.IsInventoryFull)
+                    {
+                        UIHelper.WriteRow(term, Loc.Get("party_inv.player_inventory_full"), "red");
+                        continue;
+                    }
                     var unequipped = player.UnequipSlot(uSlot);
                     if (unequipped != null)
                     {
@@ -20105,13 +19929,14 @@ public class DungeonLocation : BaseLocation
                 continue;
             }
         }
+        return null;
     }
 
     /// <summary>
     /// Use a healing or mana potion for a group follower.
     /// If player has both types, prompts for choice; otherwise auto-uses the available type.
     /// </summary>
-    private static async Task UseFollowerPotion(Character player, TerminalEmulator term)
+    private static async Task<string?> UseFollowerPotion(Character player, TerminalEmulator term)
     {
         term.WriteLine("");
         bool hasHealPots = player.Healing > 0 && player.HP < player.MaxHP;
@@ -20130,7 +19955,7 @@ public class DungeonLocation : BaseLocation
                 term.WriteLine($"  {Loc.Get("dungeon.follower_hp_mana_full")}");
             }
             await Pacing.Wait(1500);
-            return;
+            return null;
         }
 
         bool useMana = false;
@@ -20141,6 +19966,7 @@ public class DungeonLocation : BaseLocation
             term.SetColor("gray");
             term.Write($"  {Loc.Get("dungeon.choose")}");
             var choice = await term.GetInput("");
+            if (player.IsAwaitingCombatInput) return choice;
             useMana = choice.Trim().Equals("M", StringComparison.OrdinalIgnoreCase);
         }
         else if (hasManaPots)
@@ -20178,6 +20004,7 @@ public class DungeonLocation : BaseLocation
             term.WriteLine($"  {Loc.Get("dungeon.hp_label")}: {player.HP}/{player.MaxHP}    {Loc.Get("dungeon.potions_label")}: {player.Healing}/{player.MaxPotions}");
         }
         await Pacing.Wait(1500);
+        return null;
     }
 
     /// <summary>

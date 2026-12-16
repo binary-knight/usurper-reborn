@@ -23,7 +23,10 @@ namespace UsurperRemake.Systems
             _ => "default"
         };
 
-        private static Random random = Random.Shared;
+        // GenerateFloor is synchronous and reseeds before the first draw. Concurrent
+        // sessions must never advance or replace one another's layout sequence.
+        [ThreadStatic]
+        private static Random random = null!;
 
         // Seal floors where Seven Seals are found
         private static readonly int[] SealFloors = { 15, 30, 45, 60, 80, 99 };
@@ -510,54 +513,57 @@ namespace UsurperRemake.Systems
             if (tk != "cat" && tk != "sew" && tk != "cav" && tk != "ruin" && tk != "demon")
                 tk = "default";
 
+            static RoomFeature Themed(string id, FeatureInteraction interaction) =>
+                new(Loc.Get(id + ".n"), Loc.Get(id + ".d"), interaction) { ThemeKey = id };
+
             return tk switch
             {
                 "cat" => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.cat.1.n"), Loc.Get("dg.feat.cat.1.d"), FeatureInteraction.Examine),
-                    new(Loc.Get("dg.feat.cat.2.n"), Loc.Get("dg.feat.cat.2.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.cat.3.n"), Loc.Get("dg.feat.cat.3.d"), FeatureInteraction.Break),
-                    new(Loc.Get("dg.feat.cat.4.n"), Loc.Get("dg.feat.cat.4.d"), FeatureInteraction.Read),
-                    new(Loc.Get("dg.feat.cat.5.n"), Loc.Get("dg.feat.cat.5.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.cat.6.n"), Loc.Get("dg.feat.cat.6.d"), FeatureInteraction.Open)
+                    Themed("dg.feat.cat.1", FeatureInteraction.Examine),
+                    Themed("dg.feat.cat.2", FeatureInteraction.Open),
+                    Themed("dg.feat.cat.3", FeatureInteraction.Break),
+                    Themed("dg.feat.cat.4", FeatureInteraction.Read),
+                    Themed("dg.feat.cat.5", FeatureInteraction.Open),
+                    Themed("dg.feat.cat.6", FeatureInteraction.Open)
                 },
                 "sew" => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.sew.1.n"), Loc.Get("dg.feat.sew.1.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.sew.2.n"), Loc.Get("dg.feat.sew.2.d"), FeatureInteraction.Search),
-                    new(Loc.Get("dg.feat.sew.3.n"), Loc.Get("dg.feat.sew.3.d"), FeatureInteraction.Use),
-                    new(Loc.Get("dg.feat.sew.4.n"), Loc.Get("dg.feat.sew.4.d"), FeatureInteraction.Search),
-                    new(Loc.Get("dg.feat.sew.5.n"), Loc.Get("dg.feat.sew.5.d"), FeatureInteraction.Enter)
+                    Themed("dg.feat.sew.1", FeatureInteraction.Open),
+                    Themed("dg.feat.sew.2", FeatureInteraction.Search),
+                    Themed("dg.feat.sew.3", FeatureInteraction.Use),
+                    Themed("dg.feat.sew.4", FeatureInteraction.Search),
+                    Themed("dg.feat.sew.5", FeatureInteraction.Enter)
                 },
                 "cav" => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.cav.1.n"), Loc.Get("dg.feat.cav.1.d"), FeatureInteraction.Take),
-                    new(Loc.Get("dg.feat.cav.2.n"), Loc.Get("dg.feat.cav.2.d"), FeatureInteraction.Examine),
-                    new(Loc.Get("dg.feat.cav.3.n"), Loc.Get("dg.feat.cav.3.d"), FeatureInteraction.Enter),
-                    new(Loc.Get("dg.feat.cav.4.n"), Loc.Get("dg.feat.cav.4.d"), FeatureInteraction.Take),
-                    new(Loc.Get("dg.feat.cav.5.n"), Loc.Get("dg.feat.cav.5.d"), FeatureInteraction.Examine)
+                    Themed("dg.feat.cav.1", FeatureInteraction.Take),
+                    Themed("dg.feat.cav.2", FeatureInteraction.Examine),
+                    Themed("dg.feat.cav.3", FeatureInteraction.Enter),
+                    Themed("dg.feat.cav.4", FeatureInteraction.Take),
+                    Themed("dg.feat.cav.5", FeatureInteraction.Examine)
                 },
                 "ruin" => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.ruin.1.n"), Loc.Get("dg.feat.ruin.1.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.ruin.2.n"), Loc.Get("dg.feat.ruin.2.d"), FeatureInteraction.Read),
-                    new(Loc.Get("dg.feat.ruin.3.n"), Loc.Get("dg.feat.ruin.3.d"), FeatureInteraction.Examine),
-                    new(Loc.Get("dg.feat.ruin.4.n"), Loc.Get("dg.feat.ruin.4.d"), FeatureInteraction.Search),
-                    new(Loc.Get("dg.feat.ruin.5.n"), Loc.Get("dg.feat.ruin.5.d"), FeatureInteraction.Use)
+                    Themed("dg.feat.ruin.1", FeatureInteraction.Open),
+                    Themed("dg.feat.ruin.2", FeatureInteraction.Read),
+                    Themed("dg.feat.ruin.3", FeatureInteraction.Examine),
+                    Themed("dg.feat.ruin.4", FeatureInteraction.Search),
+                    Themed("dg.feat.ruin.5", FeatureInteraction.Use)
                 },
                 "demon" => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.demon.1.n"), Loc.Get("dg.feat.demon.1.d"), FeatureInteraction.Examine),
-                    new(Loc.Get("dg.feat.demon.2.n"), Loc.Get("dg.feat.demon.2.d"), FeatureInteraction.Examine),
-                    new(Loc.Get("dg.feat.demon.3.n"), Loc.Get("dg.feat.demon.3.d"), FeatureInteraction.Take),
-                    new(Loc.Get("dg.feat.demon.4.n"), Loc.Get("dg.feat.demon.4.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.demon.5.n"), Loc.Get("dg.feat.demon.5.d"), FeatureInteraction.Examine)
+                    Themed("dg.feat.demon.1", FeatureInteraction.Examine),
+                    Themed("dg.feat.demon.2", FeatureInteraction.Examine),
+                    Themed("dg.feat.demon.3", FeatureInteraction.Take),
+                    Themed("dg.feat.demon.4", FeatureInteraction.Open),
+                    Themed("dg.feat.demon.5", FeatureInteraction.Examine)
                 },
                 _ => new List<RoomFeature>
                 {
-                    new(Loc.Get("dg.feat.default.1.n"), Loc.Get("dg.feat.default.1.d"), FeatureInteraction.Open),
-                    new(Loc.Get("dg.feat.default.2.n"), Loc.Get("dg.feat.default.2.d"), FeatureInteraction.Read),
-                    new(Loc.Get("dg.feat.default.3.n"), Loc.Get("dg.feat.default.3.d"), FeatureInteraction.Search)
+                    Themed("dg.feat.default.1", FeatureInteraction.Open),
+                    Themed("dg.feat.default.2", FeatureInteraction.Read),
+                    Themed("dg.feat.default.3", FeatureInteraction.Search)
                 }
             };
         }
@@ -1248,6 +1254,11 @@ namespace UsurperRemake.Systems
         // Name/Description hold the English source; display resolves discovery.{id}.name/.desc.
         public string DiscoveryId { get; set; } = "";
 
+        // Each pool entry can occur at most once per room. Its localization
+        // key stays the same when a floor is rebuilt in a different language.
+        internal string ThemeKey { get; init; } = "";
+        internal string FeatureKey => string.IsNullOrEmpty(DiscoveryId) ? ThemeKey : "discovery." + DiscoveryId;
+
         public RoomFeature(string name, string desc, FeatureInteraction interaction)
         {
             Name = name;
@@ -1420,5 +1431,6 @@ namespace UsurperRemake.Systems
         public bool InsightGranted { get; set; }      // Permanent
         public bool MemoryTriggered { get; set; }     // Permanent
         public bool SecretBossDefeated { get; set; }  // Permanent
+        public List<string>? ExaminedFeatures { get; set; } // Reset when this floor respawns
     }
 }

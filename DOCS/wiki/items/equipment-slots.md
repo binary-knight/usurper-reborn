@@ -30,6 +30,8 @@ Your character wears equipment in named slots. Open your inventory from a locati
 
 The inventory screen groups the slots in three sections. The key before each slot selects it.
 
+Select a slot to see only the items that fit it. Use `<` or `>` to turn pages and enter the number shown, such as `B16`, to inspect an item. The numbers belong to the current list. After `Q` takes you back to the full backpack, the same number may refer to a different item.
+
 **Weapons**
 
 - 1, Main Hand: your main weapon.
@@ -44,8 +46,10 @@ The inventory screen groups the slots in three sections. The key before each slo
 - 7, Legs: greaves.
 - 8, Feet: boots.
 - 9, Waist: belts.
-- F, Face: masks.
+- F, Face: masks. While following a dungeon leader, press `*` to see your mask and `U` to choose an item to remove.
 - C, Cloak: cloaks.
+
+Your follower inventory uses the numbers on the list you opened. If a drop moves an item, you still equip the one you chose. If it has left the pack, choose again. Make room before removing gear. A swap can use the space freed by the item you equip, but a two-handed weapon may send two items back to your pack.
 
 **Accessories**
 
@@ -64,6 +68,14 @@ There are two weapon slots, Main Hand and Off Hand. Each weapon is one-handed, t
 - A one-handed weapon cannot go in the off hand while you hold a two-handed weapon; the game refuses with a message.
 - Staves, mauls, polearms and bows always count as two-handed.
 - When loot offers a shield, the comparison warns if the shield would take off the weapon your class's spells or abilities need.
+
+## Pack space
+
+The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces.
+
+With timed party loot, trying to take an item with a full pack passes it along. Unequip All stops when the pack fills.
+
+At home, the equipment menu uses the same space and slot checks as the backpack. A cloak goes into its own slot. When you swap gear from a pack, a party drop or a companion menu, your current HP and mana stay the same unless the new outfit lowers a maximum below what you have.
 
 ## Rings
 

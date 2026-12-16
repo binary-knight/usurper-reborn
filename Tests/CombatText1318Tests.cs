@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using FluentAssertions;
 using UsurperRemake;
 using UsurperRemake.Systems;
+using UsurperRemake.UI;
 using Xunit;
 
 namespace UsurperReborn.Tests;
@@ -130,17 +131,87 @@ public class CombatText1318Tests : IDisposable
         Read(term, output).Should().Contain(Loc.Get("combat.heals_hitpoints", caster.DisplayName, 1));
     }
 
+    [Theory]
+    [InlineData("en", "1 turn", "4-7 dmg/turn", "no turns lost", "1 turn lost", "2 turns lost")]
+    [InlineData("es", "1 turno", "4-7 daño/turno", "no pierdes turnos", "pierdes 1 turno", "pierdes 2 turnos")]
+    [InlineData("fr", "1 tour", "4-7 dégâts/tour", "aucun tour perdu", "vous perdez 1 tour", "vous perdez 2 tours")]
+    [InlineData("hu", "1 kör", "4-7 sebzés/kör", "egy kör sem marad ki", "1 kör kimarad", "2 kör kimarad")]
+    [InlineData("it", "1 turno", "4-7 danni/turno", "non perdi turni", "perdi 1 turno", "perdi 2 turni")]
+    [InlineData("zh", "1回合", "每回合4-7伤害", "不损失回合", "失去1回合", "失去2回合")]
+    public void StatusCountdown_UsesActualRemainingTurns(string lang, string one, string damage, string noneLost,
+        string oneLost, string twoLost)
+    {
+        GameConfig.Language = lang;
+        var hero = Cleric(2);
+        hero.Level = 20;
+        hero.ApplyStatus(StatusEffect.Blessed, 1);
+        hero.ApplyStatus(StatusEffect.Poisoned, 1);
+        hero.ApplyStatus(StatusEffect.Raging, 2);
+        var entries = CombatEngine.BuildPlayerStatusEntries(hero).Select(e => e.text).ToList();
+        entries.Should().Contain("BLS " + one).And.Contain("RAG " + one);
+        entries.Should().Contain("PSN " + one + (lang == "zh" ? "，" : ", ") + damage);
+        entries.Where(e => e.StartsWith("PSN ")).Should().OnlyContain(e => TextWidth.Width(e) <= 79);
+        hero.ActiveStatuses[StatusEffect.Poisoned] = 2;
+        CombatEngine.BuildPlayerStatusEntries(hero).Select(e => e.text)
+            .Should().Contain(Loc.Get("combat.status_dot", "PSN", 2, "4-7"));
+
+        // A hold ticks before the action. Its cost can differ from the stored duration.
+        foreach (var (turns, expected) in new[] { (1, noneLost), (2, oneLost), (3, twoLost) })
+        {
+            hero.ActiveStatuses[StatusEffect.Stunned] = turns;
+            CombatEngine.BuildPlayerStatusEntries(hero).Select(e => e.text)
+                .Should().Contain((lang == "zh" ? "STN" : "STN ") + expected);
+            hero.ActiveStatuses[StatusEffect.Stunned].Should().Be(turns);
+        }
+    }
+
+    [Theory]
+    [InlineData("en", "1 turn")]
+    [InlineData("es", "1 turno")]
+    [InlineData("fr", "1 tour")]
+    [InlineData("hu", "1 kör")]
+    [InlineData("it", "1 turno")]
+    [InlineData("zh", "1回合")]
+    public void StatusCountdown_ReaderAndCompactMenu(string lang, string one)
+    {
+        GameConfig.Language = lang;
+        var hero = Cleric(2);
+        hero.ApplyStatus(StatusEffect.Blessed, 1);
+        var monster = new Monster { Name = "Kobold", Level = 3, HP = 10, MaxHP = 10, IsActive = true };
+        string Menu(string method)
+        {
+            using var output = new MemoryStream();
+            var term = new TerminalEmulator(new MemoryStream(), output);
+            typeof(CombatEngine).GetMethod(method, F)!.Invoke(new CombatEngine(term),
+                new object?[] { hero, monster, null, false });
+            return Read(term, output);
+        }
+        string blessed = Loc.Get("status.blessed");
+        Menu("ShowCombatMenuStandard").Should().Contain(blessed + "(1)");
+        Menu("ShowCombatMenuScreenReader").Split('\n', StringSplitOptions.TrimEntries)
+            .Should().Contain(Loc.Get("combat.status_label", blessed + " " + one));
+    }
+
     [Fact]
     public void Blessing_StaysFightLongAfterTicksAndCanBeReplacedWithAShortWard()
     {
         var p = Cleric(2);
         p.ApplyStatus(StatusEffect.Blessed, 999);
-        p.ProcessStatusEffects();
-        p.ActiveStatuses[StatusEffect.Blessed].Should().Be(998);
-        var lines = CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text);
-        lines.Should().Contain("BLS (" + Loc.Get("combat.whole_fight") + ")");
+        for (int turn = 0; turn <= 8; turn++)
+        {
+            p.ActiveStatuses[StatusEffect.Blessed].Should().Be(999 - turn);
+            CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text)
+                .Should().Contain("BLS (" + Loc.Get("combat.whole_fight") + ")");
+            p.ProcessStatusEffects();
+        }
         p.ApplyStatus(StatusEffect.Blessed, 3);
-        CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text).Should().Contain(Loc.Get("combat.status_turns", "BLS", 3));
+        for (int turns = 3; turns > 0; turns--)
+        {
+            CombatEngine.BuildPlayerStatusEntries(p).Select(e => e.text)
+                .Should().Contain(turns == 1 ? "BLS 1 turn" : Loc.Get("combat.status_turns", "BLS", turns));
+            p.ProcessStatusEffects();
+        }
+        p.HasStatus(StatusEffect.Blessed).Should().BeFalse();
     }
 
     [Theory]

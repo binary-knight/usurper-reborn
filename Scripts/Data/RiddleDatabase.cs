@@ -270,10 +270,10 @@ namespace UsurperRemake.Data
             {
                 Id = ++id,
                 Difficulty = 1,
-                Text = new[] { "I have cities, but no houses live there.",
+                Text = new[] { "I have cities, but no one lives there.",
                               "I have mountains, but no trees grow there.",
                               "I have water, but no fish swim there.",
-                              "I have roads, but no cars drive there.",
+                              "I have roads, but no carts roll there.",
                               "What am I?" },
                 Answer = "map",
                 AlternateAnswers = new[] { "a map" },

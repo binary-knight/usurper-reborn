@@ -38,7 +38,7 @@ The board keeps 5 open dungeon quests for your level and refreshes each day; an 
 
 - **Defeat a boss:** kill a monster type's champion of about your level + 3 x difficulty. When you take it, the champion waits in one room of a floor at your level + 3 x difficulty, kept within its type's levels and the floors you can reach; the quest names the floor, and any other champion of that type also counts.
 - **Expedition:** reach a floor about your level + 2 x difficulty + 1 to 3 and defeat 3 + 2 x difficulty monsters.
-- **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little.
+- **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little. On an ordinary floor, the Journal checks off the objective when you win the last monster fight. Take the stairs down to collect the separate first-clear bonus.
 - **Survive the depths:** after you take it, descend 3 x difficulty + 2 to 4 floors (at most 15; each floor down counts) and defeat 10 monsters.
 
 ## Quest reward by tier
@@ -70,7 +70,11 @@ A monster bounty asks you to kill one named criminal: a Bandit Leader, an Escape
 
 A royal quest comes from an audience at the [Castle](/wiki/en/world/castle/#royal-quests); you can hold one at a time. Its difficulty is 1 + your level / 15, at most 4, and it gives you 7 + 2 x difficulty days. The offer shows what it pays: when you accept, a quarter of (500 to 999) x your level x (difficulty + 1) gold and a quarter of (100 to 199) x your level x (difficulty + 1) experience; when you complete it, your level x 1,000 gold.
 
-Its goal is one of: kill 5 + 3 x difficulty monsters; recover the stolen artifact by killing the Relic Thief, who waits in one room of a floor at your level + 3 x difficulty; investigate by reaching a floor at your level + 3 x difficulty; clear a floor at your level - 5 + 5 x difficulty; or slay any dungeon floor boss. Floors are kept between 1 and your level + 10.
+The ruler may ask you to kill 5 + 3 x difficulty monsters, recover the stolen artifact from the Relic Thief, investigate a floor, clear a floor or slay any dungeon floor boss. For an investigation or a hunt for the thief, the starting target is your level + 3 x difficulty. Floors stay between 1 and your level + 10, up to floor 100.
+
+For a clear, the offer names the floor before you accept. Clear that one floor once. The target starts at your level - 5 + 5 x difficulty, within reach and below the first Old God blocking your way. The ruler skips Old God floors, seal floors and floors that stay cleared, stepping down to a lower number if needed. At level 35, if Maelketh still bars the way at floor 25, the offer and your Journal both name floor 24.
+
+An older commission with no progress follows the same rule when you load it. If you already started a tally, you keep the original count and your credit toward it.
 
 ## Keep story discoveries in context
 

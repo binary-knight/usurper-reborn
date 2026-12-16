@@ -66,19 +66,23 @@ At the Music Shop press T. From level 20 Melodia offers to join and Y accepts; b
 
 ## Companion levels and growth
 
-A companion uses the same experience table as you and stops at level 100. Each level gained adds 12 to 24 HP plus 1 for every 10 levels; a Tank gets 8 more, a Healer 2 more and a Bard 1 more. Other gains follow the role: a Tank gains 2 or 3 defense and 1 or 2 attack, a Damage companion 3 or 4 attack, 1 or 2 speed and 1 defense, a Healer 4 or 5 healing, 2 or 3 magic and 1 defense, a Bard 3 or 4 magic, 2 or 3 healing, 1 or 2 speed and 1 attack.
+A companion uses your experience table and stops at level 100, the same max level as a player. Each level gained adds 12 to 24 HP plus 1 for every 10 levels; a Tank gets 8 more, a Healer 2 more and a Bard 1 more. Other gains follow the role: a Tank gains 2 or 3 defense and 1 or 2 attack, a Damage companion 3 or 4 attack, 1 or 2 speed and 1 defense, a Healer 4 or 5 healing, 2 or 3 magic and 1 defense, a Bard 3 or 4 magic, 2 or 3 healing, 1 or 2 speed and 1 attack.
 
 A living companion and a living NPC teammate in your dungeon party each take 75 percent of the experience you gain from a room feature you examine. In a group with another player they also each take 75 percent of the experience from treasure, a treasure chest, a cleared floor and the floor boss bonus, on top of their part of the fight's experience.
+
+A companion who gains a level from a discovery fights at that level right away. The gain raises current HP by the increase in maximum HP and leaves current mana unchanged. The companion's history distinguishes levels gained on the road, in combat and in training.
 
 A companion can train a skill up to Superb; an NPC ally stops at Expert. At the Level Master, H (help a team member) gives an active companion, an NPC on your team or your spouse up to half of your own experience, which leaves your total.
 
 ## Companion gear in a fight
 
+When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately. If a saved piece of gear is missing when you load the game, its slot opens up for a replacement.
+
 A companion fights with its own gear. Thorns on it return their summed percent of the damage a monster's normal attack did to the companion, at least 1, as yours do, and a monster the thorns kill counts as killed. Its own HP and mana regeneration gear restores a share each round (see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat)), and Titan's Resolve raises its maximum HP as it does yours.
 
 ## Companion loyalty
 
-Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 loyalty, 200 gold for 8, 500 gold for 15. There is no daily limit on gifts.
+Loyalty runs from 0 to 100 and starts at 50. Each level a companion gains adds 1. At the Inn, P (manage party), the companion's number, then G gives a gift: 50 gold for 3 loyalty, 200 gold for 8, 500 gold for 15. These are the base amounts. The menu shows the actual gain for your difficulty, up to 100 loyalty. You can still give a gift at 100. There is no daily limit on gifts.
 
 Difficulty scales loyalty gains only: Easy gives 1.5 times, Hard 0.75 times and Nightmare half, never less than 1. Losses are not scaled.
 
@@ -99,6 +103,8 @@ A personal quest can start at loyalty 50, so a new companion can start it at onc
 - Vex: any floor, 10 percent a room, once one of these holds: 10 real days since he joined, floor 70 or deeper, or his second story scene is done.
 
 ### Companion story scenes
+
+At the Inn, press P, select Mira and press S to sit with her. After a dream about Mira, press D to tell her about it. With Vex, press S to sit by the window. If you have dreamed about the rooftop, you can ask him about it. These conversations cost nothing and leave loyalty and quest progress unchanged.
 
 Before the quest, each companion has two story scenes, in order, on any floor at or below a minimum: Aldric 10 then 30, Lyris 15 then 45, Mira 20 then 32, Melodia 20 then 38, Vex 25 then 45. Each new room has a 12 percent chance per active companion, with one scene per companion per dungeon visit and none on an Old God's floor. A room that plays a story scene plays no quest scene. Story scenes stop once the companion's quest is complete.
 
@@ -134,7 +140,11 @@ A companion who left cannot be recruited again in the usual way. The Faith room 
 
 ## Companion potions and rest
 
-A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions: a Healer or Bard to 2 plus half its level, any other companion to 5 plus half its level, within that limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level. A rest at Home and a night at the Inn also heal the whole party to full.
+Your companions keep their current HP, mana and remaining potions when you return to town or reload a save. Camping and sanctuary rest restore HP and mana for companions with you. Both use the same rest for that floor. Resting at Home (E) or sleeping at the Inn in single-player restores the whole party to full HP and mana. Online, renting a room at the Inn or sleeping behind the Reinforced Door at Home restores you and your active companions. Their potion counts stay the same.
+
+In the dungeon potion menu, G uses your mana potions on a living ally with you. F uses up to the number shown and stops when the ally reaches full mana. You keep any unused potions.
+
+A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions in single-player. Online, the refill comes from Home rest (E) and the daily reset. A refill brings a Healer or Bard to 2 plus half its level and any other companion to 5 plus half its level, within the carry limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level.
 
 Each living story companion in your dungeon party cuts dungeon Mental strain by {{balance:MentalStrainCompanionCutPct}} percent, up to {{balance:MentalStrainCompanionCutMaxPct}} percent.
 

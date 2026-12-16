@@ -246,11 +246,11 @@ namespace UsurperRemake.Systems
             // Award experience and Chivalry — v0.57.12: paired movement
             long xpReward = boss.Level * 1000;
             player.Experience += xpReward;
-            AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: true, "old_god.save");
 
             terminal.SetColor("bright_green");
             terminal.WriteLine(Loc.Get("old_god.save_xp_reward", xpReward));
             terminal.WriteLine(Loc.Get("old_god.save_chivalry"));
+            AlignmentSystem.Instance.ChangeAndReport(player, 100, true, "old_god.save", terminal, "bright_green");
             terminal.WriteLine("");
 
             // Grant Ocean Philosophy fragment
@@ -568,8 +568,9 @@ namespace UsurperRemake.Systems
                 activeCombatModifiers.HasRageBoost = true;
                 activeCombatModifiers.DamageMultiplier = 1.25; // 25% more damage
                 activeCombatModifiers.DefenseMultiplier = 0.85; // 15% less defense (reckless)
-                activeCombatModifiers.CriticalChance = 0.15; // 15% crit chance
+                activeCombatModifiers.CriticalChance = 0.15;
                 terminal.WriteLine($"  {Loc.Get("old_god.mod_fury_bright")}", "bright_red");
+                ShowDialogueCritBonus(terminal);
             }
             // Option 3: "Teach me" - Humble approach = Learn his patterns
             else if (story.HasStoryFlag("maelketh_teaching"))
@@ -855,6 +856,9 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  {Loc.Get("old_god.mod_manwe_destroyed")}", "dark_red");
             }
 
+            // Destroyed gods can replace the aggressive bonus. Report the total once.
+            ShowDialogueCritBonus(terminal);
+
             // Defiant to stranger bonus
             if (story.HasStoryFlag("defiant_to_stranger"))
             {
@@ -1106,13 +1110,23 @@ namespace UsurperRemake.Systems
         /// </summary>
         private void ApplyModifiersToPlayer(Character player) => ApplyDialogueToPlayer(player, activeCombatModifiers.ToDialogue());
 
+        private static int DialogueCritPoints(double chance) =>
+            (int)Math.Round((chance - BossDialogue.None.CriticalChance) * 100);
+
+        private void ShowDialogueCritBonus(TerminalEmulator terminal)
+        {
+            int points = DialogueCritPoints(activeCombatModifiers.CriticalChance);
+            if (points > 0)
+                UIHelper.WriteRow(terminal, Loc.Get("old_god.mod_crit_points", points), "bright_red");
+        }
+
         private static void ApplyDialogueToPlayer(Character player, BossDialogue dialogue)
         {
             // v1.1.10: called by the combat engine after its fight-start reset. The answer's damage and
             // defence are carried on the god (ApplyModifiersToMonster), which every attack reaches;
             // crit chance, bloodlust and insight belong to the player.
             // CriticalChance is written as a total with 5% as the neutral base; the difference is the bonus
-            player.TempCritChanceBonus = (int)Math.Round((dialogue.CriticalChance - 0.05) * 100);
+            player.TempCritChanceBonus = DialogueCritPoints(dialogue.CriticalChance);
 
             if (dialogue.HasRageBoost)
             {
@@ -1373,8 +1387,7 @@ namespace UsurperRemake.Systems
             terminal.WriteLine(Loc.Get("old_god.saved_xp", $"{xpReward:N0}"), "cyan");
 
             // Award chivalry — v0.57.12: paired movement
-            AlignmentSystem.Instance.ChangeAlignment(player, 100, isGood: true, "old_god.saved");
-            terminal.WriteLine(Loc.Get("old_god.saved_chivalry"), "bright_green");
+            AlignmentSystem.Instance.ChangeAndReport(player, 100, true, "old_god.saved", terminal, "bright_green");
 
             // Saved gods give their artifact as a gift (instead of looting from their corpse).
             // 1.3.2: Manwe has none of his own (his ArtifactDropped is unset), so a saved Manwe gives nothing

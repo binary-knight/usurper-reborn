@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using UsurperRemake;
@@ -125,6 +126,74 @@ public sealed class StoryTrackers1318Tests : IDisposable
         Assert.Equal(3, town.GetNextStage(Pip, hero)?.StageId);
         town.NPCStates[Pip].StageCompletedOnDay.Clear();
         Assert.Null(town.GetNextStage(Pip, hero));
+    }
+
+    [Theory]
+    [InlineData(430, 100)]
+    [InlineData(null, 100)]
+    [InlineData(91, 91)]
+    [InlineData(80, 80)]
+    public void PipDay1318_OldMentorStampRunsOnceFromTheCharacterDay(int? savedDay, int expected)
+    {
+        var town = TownNPCStorySystem.Instance;
+        var engine = StartSession(town);
+        var pip = new NPCStateSaveData
+        {
+            NPCId = Pip, CurrentStage = 2, CompletedStages = new() { 0, 1 },
+            ChoicesMade = new() { [1] = "mentor" },
+            StageCompletedOnDay = new() { [0] = 34 }
+        };
+        if (savedDay.HasValue) pip.StageCompletedOnDay[1] = savedDay.Value;
+        town.Deserialize(new TownNPCStorySaveData { NPCStates = new() { pip } });
+        var state = town.NPCStates[Pip];
+        Assert.Equal(expected, state.StageCompletedOnDay[1]);
+        Assert.Equal(34, state.StageCompletedOnDay[0]);
+        Assert.Equal(2, town.GetNextStage(Pip, hero)?.StageId);
+
+        // Reload before the student visit. The choice day cannot drift with logins.
+        var json = JsonSerializer.Serialize(town.Serialize());
+        town = new TownNPCStorySystem();
+        SessionContext.Current!.TownNPCStories = town;
+        engine.SessionCurrentDay = Math.Min(104, expected + 20);
+        town.Deserialize(JsonSerializer.Deserialize<TownNPCStorySaveData>(json));
+        Assert.Equal(expected, town.NPCStates[Pip].StageCompletedOnDay[1]);
+        town.CompleteStage(Pip, 2);
+        if (engine.SessionCurrentDay < expected + 20)
+        {
+            engine.SessionCurrentDay = expected + 19;
+            Assert.Null(town.GetNextStage(Pip, hero));
+            Assert.Null(town.GetNextNotification(hero));
+        }
+        engine.SessionCurrentDay = expected + 20;
+        Assert.Equal(3, town.GetNextStage(Pip, hero)?.StageId);
+        Assert.NotNull(town.GetNextNotification(hero));
+    }
+
+    [Theory]
+    [InlineData("mentor", true)]
+    [InlineData("forgive", false)]
+    [InlineData("guards", false)]
+    [InlineData(null, false)]
+    public void PipDay1318_NoDayMapIsRepairedOnlyForTheMentor(string? choice, bool repair)
+    {
+        var town = TownNPCStorySystem.Instance;
+        var engine = StartSession(town);
+        var pip = new NPCStateSaveData
+        {
+            NPCId = Pip, CurrentStage = 3, CompletedStages = new() { 0, 1, 2 },
+            StageCompletedOnDay = null!
+        };
+        if (choice != null) pip.ChoicesMade[1] = choice;
+        var other = new NPCStateSaveData
+        {
+            NPCId = "Marcus_WoundedSoldier", ChoicesMade = new() { [1] = "mentor" },
+            StageCompletedOnDay = new() { [1] = 400 }
+        };
+        town.Deserialize(new TownNPCStorySaveData { NPCStates = new() { pip, other } });
+        Assert.Equal(400, town.NPCStates[other.NPCId].StageCompletedOnDay[1]);
+        Assert.Equal(repair, town.NPCStates[Pip].StageCompletedOnDay.ContainsKey(1));
+        engine.SessionCurrentDay += 20;
+        Assert.Equal(repair, town.GetNextStage(Pip, hero)?.StageId == 3);
     }
 
     [Fact]

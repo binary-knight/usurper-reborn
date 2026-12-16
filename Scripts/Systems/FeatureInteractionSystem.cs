@@ -45,7 +45,7 @@ public class FeatureInteractionSystem
                 break;
 
             case FeatureInteractionType.MoralChoice:
-                await HandleMoralChoice(feature, player, dungeonLevel, terminal, outcome);
+                await HandleMoralChoice(feature, player, dungeonLevel, terminal, outcome, teammates);
                 break;
 
             case FeatureInteractionType.ClassSpecific:
@@ -146,10 +146,23 @@ public class FeatureInteractionSystem
         terminal.WriteLine("");
         terminal.SetColor("white");
 
+        // Retain the selected public lines. Followers should read this account
+        // in their own language, without another roll or the reader's visions.
+        outcome.LoreLines = lore.Text;
+        outcome.IsBattleRecord = lore.IsBattleRecord;
         foreach (var line in lore.Text)
         {
-            terminal.WriteLine($"  {ResolveLoreLine(line)}");
+            UIHelper.WriteRow(terminal, $"  {ResolveLoreLine(line)}");
             await Pacing.Wait(400);
+        }
+
+        if (lore.IsBattleRecord)
+        {
+            var story = StoryProgressionSystem.Instance;
+            if (feature.ThemeKey == "dg.feat.cav.2" &&
+                story?.HasStoryFlag(StoryProgressionSystem.MaelkethCrystalRecord) == true)
+                UIHelper.WriteRow(terminal, Loc.Get("feature.battle_record_pool"), "cyan");
+            outcome.RememberRecord(story, feature);
         }
 
         terminal.WriteLine("");
@@ -169,18 +182,9 @@ public class FeatureInteractionSystem
         {
             // v0.57.12: paired movement -- lore events nudge you toward light/dark AND away from the opposite
             int amount = Math.Abs(lore.AlignmentShift);
-            if (lore.AlignmentShift > 0)
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: true, "feature.lore_light");
-                terminal.SetColor("bright_yellow");
-                terminal.WriteLine(Loc.Get("feature.drawn_to_light", amount));
-            }
-            else
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: false, "feature.lore_dark");
-                terminal.SetColor("dark_magenta");
-                terminal.WriteLine(Loc.Get("feature.drawn_to_darkness", amount));
-            }
+            bool good = lore.AlignmentShift > 0;
+            AlignmentSystem.Instance.ChangeAndReport(player, amount, good, good ? "feature.lore_light" : "feature.lore_dark",
+                terminal, good ? "bright_yellow" : "dark_magenta", good ? "feature.drawn_to_light" : "feature.drawn_to_darkness");
         }
 
         if (lore.RevealsOldGod != null)
@@ -215,11 +219,14 @@ public class FeatureInteractionSystem
     // feature.lore.<sha256(line)[:12]>. en.json carries the English under those hashed
     // keys; translations override per language; a missing key falls back to the English
     // line. The same hash is computed by the generator that seeds en.json, so they match.
-    private static string ResolveLoreLine(string line)
+    private static string ResolveLoreLine(string line) => ResolveLoreLineIn(GameConfig.Language, line);
+
+    internal static string ResolveLoreLineIn(string lang, string line)
     {
         if (string.IsNullOrEmpty(line)) return line;
         string key = "feature.lore." + LoreLineKey(line);
-        return Loc.Has(key) ? Loc.Get(key) : line;
+        string localized = Loc.GetIn(lang, key);
+        return localized == key ? line : localized;
     }
 
     private static string LoreLineKey(string line)
@@ -265,6 +272,7 @@ public class FeatureInteractionSystem
             },
             new()
             {
+                IsBattleRecord = true,
                 Text = new[]
                 {
                     "Ancient battle records, written in dried blood:",
@@ -851,7 +859,7 @@ public class FeatureInteractionSystem
     #region Moral Choice
 
     private async Task HandleMoralChoice(RoomFeature feature, Character player, int level,
-        TerminalEmulator terminal, FeatureOutcome outcome)
+        TerminalEmulator terminal, FeatureOutcome outcome, List<Character>? teammates)
     {
         var choice = GetMoralChoice(feature, level);
 
@@ -863,24 +871,34 @@ public class FeatureInteractionSystem
         terminal.SetColor("white");
         foreach (var line in choice.Situation)
         {
-            terminal.WriteLine(line);
+            UIHelper.WriteRow(terminal, line);
             await Pacing.Wait(300);
         }
 
-        terminal.WriteLine("");
-        terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("feature.what_do_you_do"));
-        terminal.WriteLine("");
-        terminal.SetColor("bright_cyan");
-        terminal.WriteLine($"[1] {choice.Option1.Description}");
-        terminal.SetColor("bright_magenta");
-        terminal.WriteLine($"[2] {choice.Option2.Description}");
-        terminal.SetColor("gray");
-        terminal.WriteLine($"[3] {Loc.Get("feature.walk_away")}");
-        terminal.WriteLine("");
+        bool mira = choice.HasWound && teammates?.Any(t => t is
+            { IsCompanion: true, CompanionId: CompanionId.Mira, IsAlive: true, IsWaiting: false }) == true;
+        bool examine = choice.HasWound && (mira || player.Class is CharacterClass.Cleric or CharacterClass.Paladin);
+        string input;
+        while (true)
+        {
+            terminal.WriteLine("");
+            terminal.WriteLine(Loc.Get("feature.what_do_you_do"), "yellow");
+            terminal.WriteLine("");
+            UIHelper.WriteRow(terminal, $"[1] {choice.Option1.Description}", "bright_cyan");
+            UIHelper.WriteRow(terminal, $"[2] {choice.Option2.Description}", "bright_magenta");
+            UIHelper.WriteRow(terminal, $"[3] {Loc.Get("feature.walk_away")}", "gray");
+            if (examine)
+                UIHelper.WriteRow(terminal, $"[4] {Loc.Get("dungeon.moral.dying_creature.examine")}", "cyan");
+            terminal.WriteLine("");
 
-        var input = await terminal.GetValidChoice("> ", new[] { "1", "2", "3" }, "3"); // v1.1.13: a typo asks again
-        terminal.WriteLine("");
+            input = await terminal.GetValidChoice("> ", examine ? new[] { "1", "2", "3", "4" } : new[] { "1", "2", "3" }, "3");
+            terminal.WriteLine("");
+            if (input != "4") break;
+
+            // Looking and answering cost nothing. The original decision still belongs to the player.
+            examine = false;
+            await ExamineWound(terminal, mira);
+        }
 
         switch (input)
         {
@@ -892,8 +910,13 @@ public class FeatureInteractionSystem
                 break;
             default:
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("feature.not_your_concern"));
-                terminal.WriteLine(Loc.Get("feature.wisdom_walk_away"));
+                if (choice.HasWound)
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.moral.dying_creature.leave"));
+                else
+                {
+                    terminal.WriteLine(Loc.Get("feature.not_your_concern"));
+                    terminal.WriteLine(Loc.Get("feature.wisdom_walk_away"));
+                }
                 break;
         }
 
@@ -901,12 +924,31 @@ public class FeatureInteractionSystem
         await terminal.PressAnyKey();
     }
 
+    private static async Task ExamineWound(TerminalEmulator terminal, bool mira)
+    {
+        bool remembers = StoryProgressionSystem.Instance?.HasStoryFlag(StrangerEncounterSystem.ComfortInSleep) == true;
+        UIHelper.WriteRow(terminal, Loc.Get(mira ? "dungeon.moral.dying_creature.mira" : "dungeon.moral.dying_creature.wound"), "cyan");
+        UIHelper.WriteRow(terminal, Loc.Get("dungeon.moral.dying_creature.waking"), "white");
+        terminal.WriteLine("");
+        UIHelper.WriteRow(terminal, $"[1] {Loc.Get("dungeon.moral.dying_creature.unsure")}", "white");
+        if (remembers)
+            UIHelper.WriteRow(terminal, $"[2] {Loc.Get("dungeon.moral.dying_creature.comfort")}", "white");
+        UIHelper.WriteRow(terminal, $"[0] {Loc.Get("dungeon.moral.dying_creature.silence")}", "gray");
+        var reply = await terminal.GetValidChoice("> ", remembers ? new[] { "1", "2", "0" } : new[] { "1", "0" }, "0");
+        UIHelper.WriteRow(terminal, Loc.Get(reply switch
+        {
+            "1" => "dungeon.moral.dying_creature.honest",
+            "2" => "dungeon.moral.dying_creature.name",
+            _ => "dungeon.moral.dying_creature.hand"
+        }), "cyan");
+    }
+
     private async Task ApplyMoralChoice(Character player, MoralOption option, TerminalEmulator terminal,
         FeatureOutcome outcome, int level)
     {
         terminal.SetColor(option.IsLight ? "bright_yellow" : "dark_magenta");
         foreach (var line in option.ResultText.Split('\n'))
-            terminal.WriteLine(line);
+            UIHelper.WriteRow(terminal, line);
         terminal.WriteLine("");
         await Pacing.Wait(500);
 
@@ -915,16 +957,9 @@ public class FeatureInteractionSystem
         {
             // v0.57.12: paired movement -- soul-path choices also cleanse the opposite scale
             int amount = Math.Abs(option.AlignmentShift);
-            if (option.AlignmentShift > 0)
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: true, "feature.soul_light");
-                terminal.WriteLine(Loc.Get("feature.soul_toward_light", amount), "bright_cyan");
-            }
-            else
-            {
-                AlignmentSystem.Instance.ChangeAlignment(player, amount, isGood: false, "feature.soul_dark");
-                terminal.WriteLine(Loc.Get("feature.soul_toward_darkness", amount), "dark_red");
-            }
+            bool good = option.AlignmentShift > 0;
+            AlignmentSystem.Instance.ChangeAndReport(player, amount, good, good ? "feature.soul_light" : "feature.soul_dark",
+                terminal, good ? "bright_cyan" : "dark_red", good ? "feature.soul_toward_light" : "feature.soul_toward_darkness");
         }
 
         // Apply rewards/consequences
@@ -967,6 +1002,7 @@ public class FeatureInteractionSystem
         {
             new()
             {
+                HasWound = true,
                 Situation = new[]
                 {
                     Loc.Get("dungeon.moral.dying_creature.sit.0"),
@@ -1151,6 +1187,7 @@ public class FeatureInteractionSystem
                         long actualAllyHeal = ally.HP - allyHpBefore;
                         if (actualAllyHeal > 0)
                         {
+                            if (ally.IsCompanion) CompanionSystem.Instance.SyncCompanionHP(ally);
                             terminal.WriteLine(Loc.Get("feature.divine_heal_ally", ally.DisplayName, actualAllyHeal));
                             healedCount++;
                         }
@@ -1632,6 +1669,17 @@ public class FeatureOutcome
     public long ExperienceGained { get; set; }
     public long DamageTaken { get; set; }
     public bool LoreDiscovered { get; set; }
+    internal IReadOnlyList<string> LoreLines { get; set; } = Array.Empty<string>();
+    internal bool IsBattleRecord { get; set; }
+
+    internal void RememberRecord(StoryProgressionSystem? story, RoomFeature feature)
+    {
+        if (!IsBattleRecord || story == null) return;
+        story.SetStoryFlag(StoryProgressionSystem.MaelkethBattleRecord, true);
+        if (feature.ThemeKey == "dg.feat.cav.1")
+            story.SetStoryFlag(StoryProgressionSystem.MaelkethCrystalRecord, true);
+    }
+
     public bool MemoryTriggered { get; set; }
     public bool OceanInsightGained { get; set; }
     public bool ChoiceMade { get; set; }
@@ -1639,6 +1687,7 @@ public class FeatureOutcome
 
 public class LoreFragment
 {
+    internal bool IsBattleRecord { get; init; }
     public string[] Text { get; set; } = Array.Empty<string>();
     public bool GrantsExperience { get; set; }
     public bool AffectsAlignment { get; set; }
@@ -1648,6 +1697,7 @@ public class LoreFragment
 
 public class MoralChoice
 {
+    internal bool HasWound { get; init; }
     public string[] Situation { get; set; } = Array.Empty<string>();
     public MoralOption Option1 { get; set; } = new();
     public MoralOption Option2 { get; set; } = new();

@@ -153,6 +153,6 @@ Members of The Faith pay 15 to 35 percent less at the Healer, by rank, before ta
 
 ## Royal quests
 
-A royal quest from an audience asks you to kill monsters, recover a stolen artifact from the thief who waits on a dungeon floor (the quest names the floor), clear a dungeon floor, slay a dungeon floor boss or investigate by reaching a floor. It has a time limit, pays an advance in gold and experience when you accept and 1,000 gold per level when you complete it, and you can hold one at a time. The ruler's Quests screen shows the royal bounties, which you take at the [Quest Hall](/wiki/en/world/town/#guild-row).
+A royal quest from an audience asks you to kill monsters, recover a stolen artifact from the thief who waits on a dungeon floor (the quest names the floor), clear a dungeon floor, slay a dungeon floor boss or investigate by reaching a floor. For a [floor clear](/wiki/en/world/quests/#royal-quests), the offer names a reachable floor. Clear it once. The ruler skips Old God floors, seal floors and permanently cleared floors. The quest has a time limit, pays an advance in gold and experience when you accept and 1,000 gold per level when you complete it, and you can hold one at a time. The ruler's Quests screen shows the royal bounties, which you take at the [Quest Hall](/wiki/en/world/town/#guild-row).
 
 See [crime and prison](/wiki/en/world/law/) for what happens to prisoners.

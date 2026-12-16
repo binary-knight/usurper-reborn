@@ -1202,15 +1202,19 @@ namespace UsurperRemake.Locations
             currentPlayer.Darkness = Math.Max(0, currentPlayer.Darkness - darknessReduction);
 
             // Small chivalry gain
-            int chivalryGain = Random.Shared.Next(2, 6);
-            currentPlayer.Chivalry += chivalryGain;
+            long chivalryBefore = currentPlayer.Chivalry;
+            currentPlayer.Chivalry += Random.Shared.Next(2, 6);
+            long chivalryGain = currentPlayer.Chivalry - chivalryBefore;
 
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("church.confess_forgiven"), "bright_yellow");
             terminal.WriteLine(Loc.Get("church.confess_sin_no_more"), "bright_yellow");
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("church.confess_darkness_decrease", darknessReduction), "bright_green");
-            terminal.WriteLine(Loc.Get("church.confess_chivalry_increase", chivalryGain), "cyan");
+            if (chivalryGain > 0)
+                terminal.WriteLine(Loc.Get("church.confess_chivalry_increase", chivalryGain), "cyan");
+            else
+                terminal.WriteLine(Loc.Get("church.donate_chivalry_capped"), "gray");
             terminal.WriteLine(Loc.Get("church.confess_penance_paid", penanceCost.ToString("N0")), "yellow");
             terminal.WriteLine(Loc.Get("church.confess_cleansed"), "bright_white");
             int mentalBeforeConfession = currentPlayer.Mental;

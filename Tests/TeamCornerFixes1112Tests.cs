@@ -725,7 +725,7 @@ public class TeamCornerFixes1112Tests : IDisposable
         hero.Inventory.Should().BeEmpty();
 
         string body = MethodBody("EquipItemToCharacter");
-        body.IndexOf("if (!TakeFromPlayerForEquip(").Should().BeGreaterThan(0).And.BeLessThan(body.IndexOf("target.EquipItem("));
+        body.IndexOf("if (!TakeFromPlayerForEquip(").Should().BeGreaterThan(0).And.BeLessThan(body.IndexOf("target.EquipAndRecalculate("));
     }
 
     // ---------- 9. team size ----------
@@ -1140,7 +1140,7 @@ public class TeamCornerFixes1112Tests : IDisposable
         int give = equip.IndexOf("await SaveGearGivenToNpc(target)");
         int back = equip.IndexOf("currentPlayer.Inventory.Add(displaced)");
         int take = equip.IndexOf("await SaveGearTakenFromNpc(target)");
-        give.Should().BeGreaterThan(equip.IndexOf("target.EquipItem("));
+        give.Should().BeGreaterThan(equip.IndexOf("target.EquipAndRecalculate("));
         back.Should().BeGreaterThan(give);
         take.Should().BeGreaterThan(back);
 
