@@ -57,7 +57,7 @@ When you dual wield, each swing uses the weapon in its own hand and the off-hand
 
 Spells and martial abilities use their own effect definitions. Read [spells](/wiki/en/characters/spells/) and [abilities](/wiki/en/characters/abilities/) for resource costs and target behavior.
 
-From dungeon floor 25, [a party member can cover heavy hits](/wiki/en/combat/party/). Keep your tank at 70% HP or use Defend in armor before the enemies act. The combat log names your guard and shows the Armor Power target for this floor.
+From dungeon floor 25, [a party member can cover heavy hits](/wiki/en/combat/party/). Keep a frontline fighter at 70% HP or higher, or use Defend in armor before the enemies act. The combat log names your guard and shows the Armor Power target for this floor.
 
 ## The hit roll
 
