@@ -21,6 +21,9 @@ public class Monster
     /// </summary>
     [System.Text.Json.Serialization.JsonIgnore]
     internal Func<string>? PhraseInLanguage;
+    // Only a regular dungeon room or wandering pack has this marker. A straggler's level can be lower.
+    [System.Text.Json.Serialization.JsonIgnore]
+    internal int RoomFloor { get; set; }
     public int MagicRes { get; set; }                   // magic resistance
     public long Strength { get; set; }                  // strength
     public int Defence { get; set; }                    // defence

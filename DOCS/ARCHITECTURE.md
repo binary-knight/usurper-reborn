@@ -417,6 +417,14 @@ NPC-built community in the Outskirts, a town location beyond the city gates. 7 b
 3. Stand Downed allies up, then determine outcome and route rewards / death
 ```
 
+### Dungeon difficulty and party cover
+
+`DungeonLocation.FightRoomMonsters` and `MonsterEncounter` call `DungeonBalance.PrepareRoom` once the pack is complete. `Monster.RoomFloor` records the actual floor for this encounter only. The normal generator still owns enemy levels, the early multipliers, Old God approach and deep ramps. A separate floor adjustment to HP and attack stats gives small parties relief on floors 4 to 29 and adds pressure from floor 26. The factors depend on the initial living party size until floor 30, then on depth alone. They leave rewards and defense intact.
+
+`CombatEngine.GuardFloorFor` selects a prepared dungeon encounter or the Old God context starting on floor 25. Story fights, including Noctura's betrayal, stay outside the rule. `UpdateRoundGuard` selects one armored fighter after the party acts. Defend qualifies any class. A frontline fighter qualifies at 70% HP or above. A heal before the enemy turn can restore cover. The highest Armor Power wins. A held, absent or fallen guard cannot protect the party.
+
+`ShareLinkedHit` applies cover before Empathic Link at the common direct hit step. Each armor fraction is Armor Power divided by the floor target, rounded up for the target and capped at 1 for the fraction. The target is `ceil(0.3 * floor * (floor + 10))`. The guard blocks its own fraction times `(0.50 + 0.40 * victim fraction)` of the part above 15% of the victim's maximum HP. An active enrage reduces this share by one third until dispelled. The separate Old God area attack chooses the active taunter first, then the eligible tank with the most HP regardless of party slot. A present human follower also rules out the solo Old God modifiers.
+
 ### Combat Actions
 Attack, Defend (+50% defense), Heal (potion), CastSpell, UseAbility, Backstab, Retreat (flee), PowerAttack (1.75x dmg, 15 STA, off-hand follow-up, enchant procs), PreciseStrike, Rage (Barbarian), Smite, Disarm, Taunt (single-target hard), Hide, RangedAttack, AidAlly (heal-or-mana-potion), BegForMercy, Status, UseHerb (J).
 

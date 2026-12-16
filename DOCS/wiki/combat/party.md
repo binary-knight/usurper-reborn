@@ -2,7 +2,7 @@
 title: Party and allies
 path: /wiki/en/combat/party/
 checked: 1.3.17
-sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -31,6 +31,18 @@ A dungeon party holds you and at most 4 allies. When you enter the dungeon your 
 On a dungeon floor's overview, T opens party management. A adds an NPC ally: an NPC on your team who is alive and not in prison, your spouse, or one of your lovers, while the same holds for them. C and a number add a recruited companion who is not active. Both need fewer than 4 allies in the party. R removes an ally. Royal mercenaries join by themselves while you rule.
 
 If a saved NPC cannot return, the entry notice names the ally and tells you whether they are dead, in prison or waiting for room in the party.
+
+## Covering heavy hits
+
+From floor 25, a party with at least two fighters can use cover in ordinary dungeon encounters and the seven Old God fights. A fighting beast cannot provide cover or fill the second slot. The game checks after the party acts, before the enemies strike. There is no cover during a surprise attack before your first turn.
+
+- A Warrior, Paladin, Barbarian, Tidesworn, tank companion or NPC with a tank specialization can cover the party at 70% HP or higher. Heal them before the enemy turn to restore cover immediately.
+- Any armored fighter can use **Defend** to cover the party for that round, even when hurt. The eligible fighter with the most Armor Power guards. Multiple guards do not stack.
+- A wound matters at the next check. If the guard falls, leaves or cannot act, cover stops immediately. An ally waiting behind cannot guard.
+
+Cover reduces only the part of a direct hit above 15% of the target's maximum HP. Armor Power on both fighters matters. For full protection aim for 263 each on floor 25, 900 on floor 50 and 3,300 on floor 100. At that rating a guard stops 90% of the excess. For example, a hit of 350 on someone with 1,000 maximum HP lands for 170. Empathic Link then splits the remaining hit.
+
+An enraged Old God cuts the maximum reduction to 60% of the excess until Dispel Evil clears the enrage. Bring enough damage to beat the timer. Area attacks, channels and damage over time have their own rules.
 
 ## Dungeon entry fee
 

@@ -2,7 +2,7 @@
 title: 队伍与盟友
 path: /wiki/zh/combat/party/
 checked: 1.3.16
-sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -30,6 +30,18 @@ history: 1.3.2 | 处于友情或更亲近关系的 NPC 进入地牢的费用降�
 在地牢楼层的总览中，T 打开队伍管理。A 添加一名 NPC 盟友：你队伍中活着且不在监狱的 NPC、你的配偶，或你的恋人之一，前提是他们同样符合条件。C 加编号可添加一名已招募但未出战的同伴。两者都需要队伍中盟友少于 4 名。R 移除一名盟友。你统治期间，王室佣兵会自行加入。
 
 如果存档中的 NPC 盟友无法归队，入场提示会列出其姓名，并说明是已经死亡、正在服刑，还是因为队伍已满而等候。
+
+## 掩护队友抵挡重击
+
+从第 25 层起，在普通地牢遭遇和七位旧神的战斗中，至少两名战斗者即可相互掩护。战斗宠物不能提供掩护，也不能充当第二名战斗者。判定发生在全队行动后、敌人攻击前。首次行动前遭遇突袭时没有掩护。
+
+- 战士、圣骑士、野蛮人、潮誓者、担任坦克的同伴和拥有坦克专精的 NPC 在生命值达到 70% 时可以掩护全队。在敌人行动前治疗他们，就能立即恢复掩护。
+- 任何穿着护甲的战斗者都可以用**防御**来掩护本回合的队伍，受伤时也可以。符合条件者中护甲威力最高的一人负责掩护，效果不叠加。
+- 受伤会影响下一次判定。如果掩护者倒下、离开或无法行动，掩护立即中止。留在原地等待的队友无法提供掩护。
+
+直接攻击的伤害只有超过目标生命上限 15% 的部分才会受到掩护减免。双方的护甲威力都很重要。要达到最佳效果，第 25 层建议每人达到 263，第 50 层达到 900，第 100 层达到 3,300。此时掩护者能挡下超出部分的 90%。例如，生命上限为 1,000 的目标遭到 350 点伤害的攻击时，实际受到 170 点伤害。之后共感链接再分摊剩余伤害。
+
+旧神狂怒期间，掩护最多抵挡超出部分的 60%，直到驱散邪恶解除狂怒。带上足够的输出，争取在狂怒前获胜。范围攻击、引导和持续伤害另有规则。
 
 ## 地牢入场费
 

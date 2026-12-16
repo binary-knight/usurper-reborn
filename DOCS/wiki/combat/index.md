@@ -2,7 +2,7 @@
 title: Combat basics
 path: /wiki/en/combat/
 checked: 1.3.17
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.17 | Every row of the combat status box ends with a right border.
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -56,6 +56,8 @@ A physical attack on a monster first rolls to hit, then works out its damage; cr
 When you dual wield, each swing uses the weapon in its own hand and the off-hand swing deals half damage. Abilities count the main-hand weapon in full and the off-hand weapon at half.
 
 Spells and martial abilities use their own effect definitions. Read [spells](/wiki/en/characters/spells/) and [abilities](/wiki/en/characters/abilities/) for resource costs and target behavior.
+
+From dungeon floor 25, [a party member can cover heavy hits](/wiki/en/combat/party/). Keep your tank at 70% HP or use Defend in armor before the enemies act. The combat log names your guard and shows the Armor Power target for this floor.
 
 ## The hit roll
 

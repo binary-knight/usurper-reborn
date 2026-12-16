@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace UsurperRemake.Systems
+{
+    /// <summary>
+    /// Ordinary dungeon rooms and wandering encounters only. Use the floor the party stands on
+    /// (stragglers have a lower level), after the room has its final boss, escorts and elites.
+    /// No extra random draws, and the encounter does not change when an ally falls or withdraws.
+    /// </summary>
+    internal static class DungeonBalance
+    {
+        internal const int GuardFloor = 25;
+        internal const int GuardHealthPercent = 70;
+
+        // MonsterGenerator already eases the first three floors and increases danger
+        // past 25. Blend into those curves, using the same interpolation as the generator.
+        private static readonly (int Floor, double Help)[] EarlyRelief =
+            { (3, 0), (8, 0.8), (12, 1), (24, 0.94), (30, 0) };
+        private static readonly (int Floor, double Pressure)[] PartyPressure =
+            { (25, 0), (32, 1), (50, 0.3) };
+
+        internal static (double Health, double Attack) RoomFactors(int floor, int allies)
+        {
+            double help = MonsterGenerator.RampFactor(EarlyRelief, floor);
+            var (hp, attack) = allies switch
+            {
+                <= 0 => (0.34, 0.37),
+                1 => (0.50, 0.50),
+                2 => (0.70, 0.66),
+                3 => (0.94, 0.91),
+                _ => (1.00, 1.00)
+            };
+            double pressure = MonsterGenerator.RampFactor(PartyPressure, floor);
+            return (1 - help * (1 - hp) + 0.10 * pressure, 1 - help * (1 - attack) + 0.22 * pressure);
+        }
+
+        // A heavier suit increases the share covered up to the rating for the floor.
+        internal static int ArmorTarget(int floor) => (int)Math.Ceiling(floor * (3.0 + 0.30 * floor));
+
+        private static double ArmorFraction(long armor, int floor) =>
+            Math.Clamp((double)armor / ArmorTarget(floor), 0, 1);
+
+        internal static long GuardedDamage(int floor, long damage, Character target, Character guard, bool enraged)
+        {
+            long threshold = Math.Max(1, target.MaxHP * 15 / 100);
+            if (damage <= threshold) return damage;
+            double share = ArmorFraction(guard.ArmPow, floor) * (0.50 + 0.40 * ArmorFraction(target.ArmPow, floor));
+            if (enraged) share *= 2.0 / 3;
+            return damage - (long)((damage - threshold) * share);
+        }
+
+        internal static void PrepareRoom(int floor, IList<Monster> monsters, List<Character>? teammates)
+        {
+            int allies = 0;
+            if (teammates != null)
+            {
+                lock (teammates)
+                    allies = teammates.Count(t => t != null && !t.IsPet && t.IsAlive && !t.IsDowned && !t.IsWaiting);
+            }
+            var (health, attack) = RoomFactors(floor, allies);
+            foreach (var m in monsters)
+            {
+                if (m.RoomFloor != 0) continue;
+                m.RoomFloor = floor;
+                if (health == 1 && attack == 1) continue;
+                m.HP = m.MaxHP = Math.Max(1, (long)Math.Round(m.MaxHP * health));
+                m.Strength = (long)Math.Round(m.Strength * attack);
+                m.Punch = (long)Math.Round(m.Punch * attack);
+                m.WeapPow = (long)Math.Round(m.WeapPow * attack);
+            }
+        }
+    }
+}

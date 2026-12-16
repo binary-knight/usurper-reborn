@@ -5775,6 +5775,8 @@ public class DungeonLocation : BaseLocation
             }
         }
 
+        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates);
+
         // Display what we're fighting - handle mixed encounters properly
         if (monsters.Count == 1)
         {
@@ -7885,6 +7887,7 @@ public class DungeonLocation : BaseLocation
 
         // Use new MonsterGenerator to create level-appropriate monsters
         var monsters = MonsterGenerator.GenerateMonsterGroup(currentDungeonLevel, dungeonRandom, MonsterGenerator.OldGodApproachScale(currentDungeonLevel), EncounterRules.Dungeon(currentDungeonLevel));
+        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates);
 
         var combatEngine = new CombatEngine(terminal);
 

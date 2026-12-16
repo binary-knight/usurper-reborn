@@ -2,7 +2,7 @@
 title: 战斗基础
 path: /wiki/zh/combat/
 checked: 1.3.16
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -55,6 +55,8 @@ history: 1.2.4 | 在组队战斗中，每位玩家以自己的语言读取回合
 双持时，每次挥击各使用其手中武器，副手挥击造成一半伤害。技能将主手武器按全额计算，副手武器按一半计算。
 
 法术与武技使用各自的效果定义。资源消耗与目标行为请阅读[法术](/wiki/zh/characters/spells/)与[技能](/wiki/zh/characters/abilities/)。
+
+从地牢第 25 层开始，[队友可以掩护全队抵挡重击](/wiki/zh/combat/party/)。在敌人行动前将坦克的生命保持在 70% 或以上，或穿上护甲并使用防御。战斗记录会显示掩护者的姓名和本层建议的护甲威力。
 
 ## 命中判定
 

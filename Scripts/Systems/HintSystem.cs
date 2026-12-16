@@ -25,6 +25,7 @@ namespace UsurperRemake.Systems
         public const string HINT_INVENTORY = "inventory";
         public const string HINT_SAVE_GAME = "save_game";
         public const string HINT_TEAM_COMBAT = "team_combat";
+        public const string HINT_DUNGEON_PARTY = "dungeon_party";
         public const string HINT_FIRST_PURCHASE_TAX = "first_purchase_tax";
         public const string HINT_LEVEL_MASTER = "level_master";
         public const string HINT_MANA_SPELLS = "mana_spells";
@@ -54,6 +55,7 @@ namespace UsurperRemake.Systems
             [HINT_INVENTORY] = new HintDefinition("bright_cyan"),
             [HINT_SAVE_GAME] = new HintDefinition("bright_cyan"),
             [HINT_TEAM_COMBAT] = new HintDefinition("bright_green"),
+            [HINT_DUNGEON_PARTY] = new HintDefinition("bright_cyan"),
             [HINT_FIRST_PURCHASE_TAX] = new HintDefinition("bright_cyan"),
             [HINT_LEVEL_MASTER] = new HintDefinition("bright_green"),
             [HINT_MANA_SPELLS] = new HintDefinition("bright_cyan"),

@@ -1391,6 +1391,7 @@ public partial class CombatEngine
         var result = new CombatResult
         {
             Player = player,
+            GuardFloor = GuardFloorFor(monsters, storyFight),
             Monsters = new List<Monster>(monsters), // Copy list
             // Same combat-local snapshot as currentTeammates (assigned above) so a
             // follower retreat's Remove stays consistent across both views and never
@@ -1559,6 +1560,9 @@ public partial class CombatEngine
         RollMentalFear(player, result.Teammates);
         // 1.2.0 Temple gods piece 2: Discordia's boon, a chance each foe's first action fails, per roller
         RollDiscordiaFirstActionFail(player, monsters, result.Teammates);
+
+        if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor - GameConfig.OldGodApproachFloors)
+            HintSystem.Instance.TryShowHint(HintSystem.HINT_DUNGEON_PARTY, terminal, player);
 
         // Show first combat hint for new players (1.3.9: naming only keys the combat menu shows)
         HintSystem.Instance.TryShowHintWithMessage(HintSystem.HINT_FIRST_COMBAT, FirstCombatHintKey(player), terminal, player.HintsShown);
@@ -2106,6 +2110,7 @@ public partial class CombatEngine
             // v1.1.13: a hold put on the player from here must be at least 2 to cost a turn
             _pvpTurnTakenThisRound.Add(player);
             var livingMonsters = monsters.Where(m => m.IsAlive).ToList();
+            UpdateRoundGuard(result, roundNumber);
 
             // Reset per-round hit counters for multi-hit damage reduction
             if (result.Teammates != null)
@@ -5966,8 +5971,7 @@ public partial class CombatEngine
         // does +15% damage but the player takes -20% damage. Preserves the 1v1 Aurelion
         // tension the feedback specifically loved without making it impossible.
         bool isOldGodFight = monster.FamilyName == "OldGod";
-        bool isSoloAgainstOldGod = isOldGodFight
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool isSoloAgainstOldGod = isOldGodFight && FightingAlone();
         if (isSoloAgainstOldGod)
         {
             // Old God hits harder solo...
@@ -6471,8 +6475,7 @@ public partial class CombatEngine
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
         bool isOldGodFightAbility = monster.FamilyName == "OldGod";
-        bool isSoloAgainstOldGodAbility = isOldGodFightAbility
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool isSoloAgainstOldGodAbility = isOldGodFightAbility && FightingAlone();
 
         // Apply direct damage
         if (abilityResult.DirectDamage > 0)
@@ -6824,8 +6827,7 @@ public partial class CombatEngine
         actualDamage = DifficultySystem.ApplyMonsterDamageMultiplier(actualDamage);
 
         // Old God solo adjustment (+boss damage, then the player-side reduction)
-        bool soloVsOldGod = BossContext != null
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool soloVsOldGod = BossContext != null && FightingAlone();
         if (soloVsOldGod)
         {
             actualDamage = (long)(actualDamage * (1.0 + GameConfig.OldGodSoloDamageBonus));
@@ -9034,6 +9036,16 @@ public partial class CombatEngine
     /// </summary>
     internal long ShareLinkedHit(Character victim, long damage, CombatResult? result, CombatEventKind kind)
     {
+        // All direct monster hits pass here, even without a link. Apply party cover once,
+        // before the split. Party blasts, channels and damage over time have separate rules.
+        if (result?.RoundGuard is { } guard && victim != null && PresentInParty(guard) && CanGuard(guard))
+        {
+            // Dispel Evil clears EnrageHeld on the monster. The context only remembers
+            // that the timer ran out and must not keep weakening cover after a dispel.
+            bool enraged = BossContext != null && result.Monsters.Any(m => m.IsAlive && m.EnrageHeld);
+            damage = DungeonBalance.GuardedDamage(result.GuardFloor, damage, victim, guard, enraged);
+        }
+
         var caster = victim?.EmpathicLinkCaster;
         if (victim == null || caster == null || damage < 2 || victim.EmpathicLinkRounds <= 0 || !victim.IsAlive
             || !caster.IsAlive || DetachedFollower(caster))
@@ -32395,31 +32407,11 @@ public partial class CombatEngine
         terminal.SetColor("bright_red");
         UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_unleashes", MonsterNames.Display(boss), abilityName)} ***");
 
-        // Check if anyone is taunting (tank absorbing)
-        Character? tank = null;
-        if (result.Teammates != null)
-        {
-            tank = result.Teammates.FirstOrDefault(t => t.IsAlive &&
-                boss.TauntedBy != null && boss.TauntedBy == t.DisplayName);
-        }
-        // Player could also be tanking
-        if (tank == null && boss.TauntedBy != null && boss.TauntedBy == player.DisplayName)
-            tank = player;
-        // Tank classes passively absorb AoE even without active taunt
-        if (tank == null && player.IsAlive)
-        {
-            bool isTankClass = player.Class == CharacterClass.Warrior || player.Class == CharacterClass.Paladin
-                || player.Class == CharacterClass.Barbarian || player.Class == CharacterClass.Tidesworn;
-            if (isTankClass)
-                tank = player;
-        }
-
-        double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
-
-        // Damage each party member
         var allTargets = new List<Character>();
-        if (player.IsAlive) allTargets.Add(player);
-        if (result.Teammates != null) allTargets.AddRange(result.Teammates.Where(t => t.IsAlive));
+        if (PresentInParty(player)) allTargets.Add(player);
+        if (result.Teammates != null) allTargets.AddRange(result.Teammates.Where(PresentInParty));
+        var tank = AreaGuard(boss, allTargets);
+        double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
 
         foreach (var target in allTargets)
         {
@@ -32453,7 +32445,7 @@ public partial class CombatEngine
         if (tank != null)
         {
             terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"  {Loc.Get("combat.tank_absorbs", tank.DisplayName, (int)(absorptionRate * 100))}");
+            UIHelper.WriteRow(terminal, Loc.Get("combat.tank_absorbs", tank.DisplayName, (int)(absorptionRate * 100)));
         }
         else
         {
@@ -32727,7 +32719,10 @@ public partial class CombatEngine
         BossContext.CombatRound = roundNumber;
 
         // 1. Enrage timer check
+        bool wasEnraged = bossMonster.EnrageHeld;
         CheckBossEnrage(BossContext, bossMonster, roundNumber);
+        if (!wasEnraged && bossMonster.EnrageHeld && result.GuardFloor > 0 && result.Teammates?.Any(PresentFighter) == true)
+            WriteGuardLine(result, "combat.guard_enraged");
 
         // 2. Boss channeling tick (if active)
         ProcessBossChannel(bossMonster, player, result);
@@ -34729,6 +34724,8 @@ public class CombatResult
 
     // Round tracking for balance dashboard
     public int CurrentRound { get; set; }
+    internal int GuardFloor { get; init; }
+    internal Character? RoundGuard { get; set; }
 
     // Simple outcome flags
     public bool Victory { get; set; }

@@ -2,7 +2,7 @@
 title: 首领资料
 path: /wiki/zh/monsters/bosses/
 checked: 1.3.17
-sources: Scripts/Data/WorldBossData.cs, Scripts/Systems/SpellSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Data/SecretBosses.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Core/Monster.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MiracleSystem.cs
+sources: Scripts/Data/WorldBossData.cs, Scripts/Systems/SpellSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Data/SecretBosses.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Core/Monster.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -76,13 +76,13 @@ history: 1.2.4 | 在组队战斗中，秘密首领的战吼会以每位玩家自
 
 **狂怒。** 在其狂怒回合，并在该回合的一半和四分之三处发出警告时，该神的力量翻倍（{{balance:BossEnrageDamageMultiplier}} 倍），防御提高到 {{balance:BossEnrageDefenseMultiplier}} 倍，并在战斗剩余时间内每回合额外攻击 {{balance:BossEnrageExtraAttacks}} 次。驱散邪恶会解除狂怒：其力量和防御按狂怒提升的系数回落，额外攻击结束，且那场战斗中不会再次狂怒。
 
-**范围攻击与引导。** 从第 2 回合起，在每一个回合数为其倍数时，该神会攻击队伍中的所有人，造成其范围伤害减去每个目标防御的平方根乘以 3。正在嘲讽的队友，或你所操控的战士、圣骑士、野蛮人或潮誓者，会替其他人承受这次攻击：其他人承受 40%，坦克承受 130%。引导也以同样的方式开始，并在两回合后落到所有人身上，造成其伤害减去防御的平方根乘以 3。灵巧加上敏捷一半达到 80 或以上的队友可以打断它；驱散邪恶也能结束它，并同时结束一种阶段免疫，还将该神的防御降低 20%。
+**范围攻击与引导。** 从第 2 回合起，在每一个回合数为其倍数时，该神会攻击队伍中的所有人，造成其范围伤害减去每个目标防御的平方根乘以 3。正在嘲讽旧神的战斗者受到 130% 的伤害，其他队友受到 40%。没有生效中的嘲讽时，队伍中当前生命值最高的[坦克](/wiki/zh/characters/classes/)可以在任何位置承担这个角色。如果无人能承担，所有人都承受全额伤害。引导也以同样的方式开始，并在两回合后落到所有人身上，造成其伤害减去防御的平方根乘以 3。灵巧加上敏捷一半达到 80 或以上的队友可以打断它；驱散邪恶也能结束它，并同时结束一种阶段免疫，还将该神的防御降低 20%。
 
 **腐化与末日。** 从第 2 阶段起，拥有腐化的神每回合有 30% 的几率给随机队伍成员叠加一层，第 3 阶段为 2 层，最多 {{balance:BossCorruptionMaxStacks}} 层；每层每回合都会造成伤害。末日起始于奥雷利安：在第 3 阶段，奥雷利安、泰拉沃克和曼威每回合有 15% 的几率标记一名没有末日的成员，当计数降到 0 时该成员会立即死亡（奥雷利安和泰拉沃克为 3 回合，曼威为 2 回合）。梅尔凯斯、薇洛拉、索尔格里姆和诺克图拉，包括她的背叛之战，都不使用末日。只有治疗队友（牧师、圣骑士、吟游诗人、唤潮者、深渊守望者或治疗专精）能清除它们：优先清除最接近落下的末日，否则从持有 3 层或以上的成员身上清除 3 + 其等级 / 20 层。你自己无法清除它们。
 
 **免疫。** 在第 2 阶段，诺克图拉、泰拉沃克和曼威会在 4 回合内免疫物理伤害，奥雷利安则免疫魔法伤害；曼威在第 3 阶段额外获得 4 回合的魔法免疫。被阻挡类型的伤害会被削减到 {{percent:BossPhaseImmunityResidual}}%；武器毒素每跳和中毒每跳算作物理，腐蚀之触每跳和灼热图腾脉冲算作魔法。
 
-**孤身作战。** 在没有存活的 NPC 队友或同伴时，旧神的具名技能造成的伤害提高 {{percent:OldGodSoloDamageBonus}}%，而你受到的伤害降低 {{percent:OldGodSoloPlayerDamageReduction}}%，总计为 0.92 倍。曼威自己的技能不受此影响。
+**孤身作战。** 当场上没有其他存活且参战的队友时，你才算独自战斗。在线队友、同伴和 NPC 盟友均计入人数。等待、倒下或已经离开的队友不计入。独自战斗时，旧神的直接攻击和普通技能造成的伤害提高 {{percent:OldGodSoloDamageBonus}}%，而你受到的伤害降低 {{percent:OldGodSoloPlayerDamageReduction}}%，合计约为 0.92 倍。曼威自己的特殊技能不受此影响。组队时，即使在第一次阶段转换之前，[掩护](/wiki/zh/combat/party/)也能减轻重击。
 
 **梅尔凯斯与小队伍。** 两人迎战时，梅尔凯斯的初始生命值为通常的 70%，三人时为 80%，四人时为 90%。独自挑战或五人及以上迎战时，他拥有完整的生命值。人数包括你和进入战斗的所有存活队友，留在原地等待的盟友不计入。开战后即使有人倒下，他的生命值也不会随之降低。其他旧神的生命值不随队伍人数变化。
 

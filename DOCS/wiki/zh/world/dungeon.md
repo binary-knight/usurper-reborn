@@ -2,7 +2,7 @@
 title: 地牢旅行与前哨
 path: /wiki/zh/world/dungeon/
 checked: 1.3.16
-sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -42,7 +42,7 @@ history: 1.2.3 | 地牢画面、前哨问候与传说、地图和群体广播都
 
 只有当你的等级至少为该楼层减 10（15、30、45、60、75、85 和 90 级），且已解决足够多的其他神时，旧神才会出现在其首领房间：梅尔凯斯不需要其他神，薇洛拉和索尔格里姆需要 1 位，诺克图拉 2 位，奥雷利安 3 位，泰拉沃克 4 位，曼威 6 位。在此之前，首领房间会有一名普通的楼层首领，击败它不会打开下行之路。
 
-在每个旧神楼层之前的 5 层里，普通怪物会获得 HP 和伤害，但不获得防御：距神 5 层时为 5%，然后是 10%、15%、20%，在神所在楼层的前一层为 25%。神自己的楼层及其后的楼层恢复正常。楼层首领不会以这种方式缩放。
+在每个旧神楼层之前的 5 层里，普通怪物会获得 HP 和伤害，但不获得防御：距神 5 层时为 5%，然后是 10%、15%、20%，在神所在楼层的前一层为 25%。这项加成在旧神所在楼层结束，也不适用于楼层首领。[队伍人数与地牢深度](/wiki/zh/monsters/)仍会影响普通房间和楼层首领。
 :::
 
 ## 楼层布局
@@ -96,6 +96,12 @@ history: 1.2.3 | 地牢画面、前哨问候与传说、地图和群体广播都
 每个前哨会一次讲述一段传说，每次询问都会讲新的一段，直到你听完所有内容。
 
 这些是地牢中的目的地，与城门外的[城郊聚落](/wiki/zh/world/settlement/)不同。
+
+## 为第 25 层做好准备
+
+在初期楼层，可以独自探索或仅带几名盟友。如果击败楼层首领要用掉大半药水，先检查武器和护甲，招募队友再深入。接近第 25 层时，小队伍得到的帮助会逐渐减少。
+
+挑战第一位旧神时，带上坦克、治疗和能持续输出的队友。记得更新全队的装备。从第 25 层起，[队伍掩护](/wiki/zh/combat/party/)可以减轻重击，在敌人行动前治疗坦克就有机会恢复掩护。进入战斗没有职业或人数要求。
 
 ## 首领准备
 

@@ -2,7 +2,7 @@
 title: 怪物与首领
 path: /wiki/zh/monsters/
 checked: 1.3.16
-sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs
+sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/DungeonBalance.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -45,6 +45,14 @@ history: 1.3.0 | 怪物会更合理地选择技能，五种早期怪物获得标
 ### 最初几层的怪物
 
 1 至 6 级的怪物会被削弱：它们的 HP、力量、防御、拳力和武器威力在 1 级时乘以 {{balance:Floor1MonsterStatMultiplier}}，2 级时乘以 {{balance:Floor2MonsterStatMultiplier}}，3 级时乘以 {{balance:Floor3MonsterStatMultiplier}}，4 级时乘以 {{balance:Floor4MonsterStatMultiplier}}，5 级时乘以 {{balance:Floor5MonsterStatMultiplier}}，6 级时乘以 {{balance:Floor6MonsterStatMultiplier}}。从 7 级起，它们处于全强度。
+
+### 队伍人数与地牢深度
+
+开战时会确定本场敌人的最终强度。此规则适用于房间里的普通敌人、游荡遭遇、普通楼层首领及其随从。即使遇到掉队的低等级敌人，也按所在楼层计算。调整的属性包括生命、力量、拳力和武器威力。防御、掉落和经验仍按原有规则计算。玩家等级和装备不会放大这项调整。
+
+从第 4 层起，小队伍会获得帮助。以第 12 层为例，独自行动时，敌人的生命为通常的 34%，攻击属性为 37%。两人队伍对应 50% 和 50%，三人队伍为 70% 和 66%，四人队伍为 94% 和 91%。满队时没有减免。只有实际参战且存活的队友才计入人数。战斗宠物不占队伍名额，也不会增加难度。
+
+帮助在第 12 层达到最大值，到第 24 层略有减弱，第 30 层完全消失。从第 26 层起，所有队伍遇到的敌人还会额外加强，在第 32 层达到峰值，生命提高 10%，攻击属性提高 22%。第 50 层起到第 100 层，两者分别保持在提高 3% 和 6.6%。[旧神](/wiki/zh/monsters/bosses/)另有战斗规则。
 
 ## 难度与怪物生命
 

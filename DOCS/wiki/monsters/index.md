@@ -2,7 +2,7 @@
 title: Monsters and bosses
 path: /wiki/en/monsters/
 checked: 1.3.17
-sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs
+sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/DungeonBalance.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -46,6 +46,14 @@ The deep floors from 25 are built for a full team of five: a tank, a healer and 
 ### Monsters on the first floors
 
 Monsters of level 1 to 6 are softened: their HP, Strength, Defense, punch and weapon power are multiplied by {{balance:Floor1MonsterStatMultiplier}} at level 1, {{balance:Floor2MonsterStatMultiplier}} at level 2, {{balance:Floor3MonsterStatMultiplier}} at level 3, {{balance:Floor4MonsterStatMultiplier}} at level 4, {{balance:Floor5MonsterStatMultiplier}} at level 5 and {{balance:Floor6MonsterStatMultiplier}} at level 6. From level 7 they are at full strength.
+
+### Party size and dungeon depth
+
+A room gets its final strength when the fight starts. This includes wandering encounters, ordinary floor bosses and escorts. The actual floor matters even for stragglers. The adjustment changes HP, Strength, punch and weapon power. Defense, loot and experience keep their usual rules. Your level and equipment never make this adjustment larger.
+
+Small groups get help from floor 4. On floor 12, a solo player faces 34% of the usual HP and 37% of the usual attack stats. For two fighters the figures are 50% and 50%, for three 70% and 66%, and for four 94% and 91%. A full party gets no reduction. Only living allies who join the fight count. A fighting beast takes no party slot and adds no difficulty.
+
+The help builds up to floor 12, eases slightly through floor 24 and runs out on floor 30. Starting on floor 26, packs also grow stronger for everyone. The extra strength peaks on floor 32 at 10% more HP and 22% more attack stats. By floor 50 it settles at 3% and 6.6% through floor 100. [Old Gods](/wiki/en/monsters/bosses/) have their own rules.
 
 ## Difficulty and monster HP
 
