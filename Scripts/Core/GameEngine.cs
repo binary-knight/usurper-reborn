@@ -79,6 +79,7 @@ public partial class GameEngine
     private bool _telemetryAskedThisSession = false;   // 1.2.7: the telemetry question at most once a session
     private bool _emailAskedThisSession = false;       // 1.3.4: the one-time email question at most once a session
     private string? _sleepLocationOnLogin;
+    private bool _jailedAtLogin;   // 1.3.18: in prison in the loaded save; read once where the start place is chosen
 
     /// <summary>
     /// Add a notification to be shown to the player
@@ -3195,6 +3196,7 @@ public partial class GameEngine
             // Online mode: check if a daily reset was missed while offline (7 PM ET boundary crossed)
             if (UsurperRemake.BBS.DoorMode.IsOnlineMode && dailyManager != null)
             {
+                NoteSentenceAtLogin(saveData.Player);
                 await dailyManager.CheckDailyReset();
             }
 
@@ -3346,6 +3348,9 @@ public partial class GameEngine
                 startLocation = GameLocation.MainStreet;
                 _ = SaveCurrentGame();
             }
+
+            // 1.3.18: a sentence that ran out while the player was away ends here, with the release text, in town
+            startLocation = await ReleaseIfServedAway(startLocation);
 
             // v0.60.0 Rage hook moved to top-of-method to prevent save races
             // during the cinematic. See start of method.
@@ -4881,6 +4886,7 @@ public partial class GameEngine
         await RunWorldSimCatchUp(saveData.SaveTime);
 
         // Check if daily reset is needed after loading
+        NoteSentenceAtLogin(saveData.Player);
         await dailyManager.CheckDailyReset();
 
         // Enter the game world
@@ -5547,6 +5553,8 @@ public partial class GameEngine
         // Override start location if player is in prison
         if (currentPlayer.DaysInPrison > 0)
             startLocation = GameLocation.Prison;
+        // 1.3.18: a sentence that ran out while the player was away ends here, with the release text, in town
+        startLocation = await ReleaseIfServedAway(startLocation);
 
         await locationManager.EnterLocation(startLocation, currentPlayer);
     }
@@ -5718,7 +5726,8 @@ public partial class GameEngine
             TurnCount = playerData.TurnCount,  // World simulation turn counter
             TurnsRemaining = playerData.TurnsRemaining,
             GameTimeMinutes = playerData.GameTimeMinutes > 0 ? playerData.GameTimeMinutes : GameConfig.NewGameStartHour * 60,
-            DaysInPrison = (byte)playerData.DaysInPrison,
+            DaysInPrison = (byte)Math.Clamp(playerData.DaysInPrison, 0, byte.MaxValue),
+            PrisonCountedAt = PrisonSentence.CountedAt(playerData),   // 1.3.18: after the days, whose setter notes a new sentence
             IsMurderConvict = playerData.IsMurderConvict,
             CellDoorOpen = playerData.CellDoorOpen,
             RescuedBy = playerData.RescuedBy ?? "",
@@ -7899,6 +7908,31 @@ public partial class GameEngine
         return currentPlayer;
     }
     
+    /// <summary>
+    /// 1.3.18: online, remembers that the loaded character was in prison, and for a save with no counted time works it
+    /// out again now that the court is loaded (PrisonSentence.CountedAt).
+    /// </summary>
+    private void NoteSentenceAtLogin(PlayerData saved)
+    {
+        _jailedAtLogin = UsurperRemake.BBS.DoorMode.IsOnlineMode && currentPlayer != null && currentPlayer.DaysInPrison > 0;
+        if (_jailedAtLogin && saved.PrisonCountedAt == default)
+            currentPlayer!.PrisonCountedAt = PrisonSentence.CountedAt(saved, currentPlayer.DisplayName, UsurperRemake.BBS.DoorMode.GetPlayerName());
+    }
+
+    /// <summary>
+    /// 1.3.18: the release for a sentence that ran out before the player came back, once, where the start place is
+    /// chosen, so any reset of the login counts. The player starts on Main Street (an immortal at the Pantheon and the
+    /// dead at the Temple as before).
+    /// </summary>
+    private async Task<GameLocation> ReleaseIfServedAway(GameLocation start)
+    {
+        if (!_jailedAtLogin || currentPlayer == null) return start;
+        _jailedAtLogin = false;
+        if (currentPlayer.DaysInPrison > 0) return start;
+        await PrisonLocation.ReleaseServed(currentPlayer, terminal);
+        return start is GameLocation.Pantheon or GameLocation.Temple ? start : GameLocation.MainStreet;
+    }
+
     /// <summary>
     /// Check daily limits - based on CHECK_ALLOWED from Pascal
     /// </summary>

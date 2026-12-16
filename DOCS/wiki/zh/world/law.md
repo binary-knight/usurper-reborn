@@ -2,7 +2,7 @@
 title: 罪行、监狱与法律
 path: /wiki/zh/world/law/
 checked: 1.3.16
-sources: Scripts/Locations/PrisonLocation.cs, Scripts/Systems/PrisonActivitySystem.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/PrisonWalkLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/SocialInfluenceSystem.cs, Scripts/Core/NPC.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/PrisonLocation.cs, Scripts/Systems/PrisonActivitySystem.cs, Scripts/Systems/PrisonSentence.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/PrisonWalkLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/SocialInfluenceSystem.cs, Scripts/Core/NPC.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -31,7 +31,7 @@ history: 1.2.3 | none
 当你的黑暗高于 100 时，你会被通缉。卫兵巡逻可能在主街和城堡附近拦下被通缉的角色；王冠阵营成员会被放行。巡逻提供：
 
 - **投降（S）：** 在监狱待 1 天，并处以为自己手头金币的四分之一加 50 的罚金。
-- **战斗（F）对抗卫兵队长，** 一名你等级 + 3 的战士：获胜会让你带着额外 30 黑暗获释；失败但活下来会让你获得 3 天刑期和额外 30 黑暗。
+- **战斗（F）对抗卫兵队长，** 一名你等级 + 3 的战士：获胜会让你带着额外 30 黑暗获释；失败但活下来会让你获得 3 天刑期和额外 30 黑暗；如果复活后返回神殿，则不会入狱，也不会增加黑暗。
 - **贿赂（B）：** 100 金币，如果你带得够，你就可以离开。
 - **逃跑（R）：** 逃跑成功率为 40% 加上你的敏捷值；如果被抓，2 天刑期。
 
@@ -95,8 +95,8 @@ history: 1.2.3 | none
 
 ## 出狱
 
-- **服完刑期。** 刑期结束时，你会回到主街，HP 至少提升到最大 HP 的一半，并移除最多 75 黑暗。
-- **越狱：概率。** 一次尝试的成功率为 40% + 敏捷 / 3 + 等级 / 2，保持在 30% 到 80% 之间：20 级、敏捷 30 时为 60%。成功会让你以满 HP 获释，黑暗保持不变。失败会增加一天刑期并登上新闻。你在每次每日重置时恢复 1 次尝试，最多 {{balance:MaxPrisonEscapeAttempts}} 次；谋杀犯不会恢复任何次数。
+- **服完刑期。** 在线时，每次每日重置（美国东部时间晚上 7 点）都会服完一天，无论你是否在玩，所以你离开期间刑期也会继续。如果刑期在你回来之前已经结束，你会在登录时获释。单人游戏中，每过一个游戏日服完一天。刑期结束时，你会回到主街，HP 至少提升到最大 HP 的一半，并移除最多 75 黑暗。
+- **越狱：概率。** 一次尝试的成功率为 40% + 敏捷 / 3 + 等级 / 2，保持在 30% 到 80% 之间：20 级、敏捷 30 时为 60%。成功会让你以满 HP 获释，黑暗保持不变。失败会增加一天刑期并登上新闻。你每服完一天恢复 1 次尝试，最多 {{balance:MaxPrisonEscapeAttempts}} 次；谋杀犯不会恢复任何次数。
 - **保释。** 支付统治者设定的保释金。向 NPC 统治者请愿保释会将其设为 1,000 + 500 x 你的等级 金币。这笔钱会进入王室国库。
 - **宽赦。** 向 NPC 统治者请求宽赦会以 10% + 侠义 / 50 的概率释放你，保持在 5% 到 40% 之间（侠义 600 时为 22%），你可以立刻再次请求。人类统治者会以消息形式收到你的请求。
 - **敞开的门。** 当你的牢门打开时，O 可以让你走出去；游戏中的任何行动都不会打开另一名玩家的牢门。

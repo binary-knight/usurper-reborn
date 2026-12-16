@@ -812,14 +812,15 @@ public class DailySystemManager
         if (player != null)
             CompanionSystem.Instance?.RefillAllPartyPotions(player);
 
-        // Decrement player prison sentence
-        if (player != null && player.DaysInPrison > 0)
+        // 1.3.18: the world days since the sentence was last counted are served, so days away count too
+        bool murderConvict = player?.IsMurderConvict == true;
+        int daysServed = player == null ? 0 : PrisonSentence.Serve(player, DateTime.UtcNow);
+        if (player != null && daysServed > 0)
         {
-            player.DaysInPrison--;
-            if (player.DaysInPrison == 0 && player.IsMurderConvict)
+            if (player.DaysInPrison == 0)
                 player.IsMurderConvict = false; // Sentence served
-            if (!player.IsMurderConvict)
-                player.PrisonEscapes = (byte)Math.Min(player.PrisonEscapes + 1, GameConfig.MaxPrisonEscapeAttempts);
+            if (!murderConvict)
+                player.PrisonEscapes = (byte)Math.Min(player.PrisonEscapes + daysServed, GameConfig.MaxPrisonEscapeAttempts);
             if (terminal != null)
             {
                 terminal.WriteLine(Loc.Get("daily.prison_day", player.DaysInPrison), "yellow");

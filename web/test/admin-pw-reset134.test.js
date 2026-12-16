@@ -25,6 +25,7 @@ function load() {
   const route = (name, start, end) =>
     `async function ${name}(method, url, playerUsername, playerAction, req, res) {\n${slice(src, start, end)}\n  return false;\n}`;
   const code = [
+    slice(src, "// 1.3.18: the days left of a player's prison sentence", 'function truncate(str, max) {'),
     slice(src, '// --- Account Mail (1.3.4) ---', '// --- End Account Mail ---'),
     route('detailRoute', '  // GET /api/admin/players/:username \u2014 full player detail', '  // POST /api/admin/players/:username/edit'),
     route('resetRoute', '  // POST /api/admin/players/:username/reset-password', '  // DELETE /api/admin/players/:username\n'),
@@ -76,6 +77,23 @@ test('admin detail: the address is masked, never raw, and the route names its co
   } finally { t.close(); }
   const route = slice(proxySource(), '  // GET /api/admin/players/:username \u2014 full player detail', '  // POST /api/admin/players/:username/edit');
   assert.doesNotMatch(route, /SELECT \* FROM players/);
+});
+
+test('admin detail: a sentence is shown with the days left now, not the saved days', async () => {
+  const t = load();
+  try {
+    t.withEmail();
+    const daysShown = async (player) => {
+      t.db.exec('DELETE FROM players');
+      t.db.prepare("INSERT INTO players (username, display_name, password_hash, player_data) VALUES ('holder', 'Holder', 'x', ?)").run(JSON.stringify({ player }));
+      const r = await t.run('detailRoute', 'GET', '');
+      assert.strictEqual(r.status, 200, JSON.stringify(r.data));
+      return JSON.stringify(r.data).match(/"daysInPrison":(\d+)/)[1];
+    };
+    assert.strictEqual(await daysShown({ daysInPrison: 9, prisonCountedAt: new Date().toISOString() }), '9');
+    assert.strictEqual(await daysShown({ daysInPrison: 9, prisonCountedAt: '2026-01-05T12:00:00Z' }), '0');
+    assert.strictEqual(await daysShown({ daysInPrison: 0 }), '0');
+  } finally { t.close(); }
 });
 
 test('admin detail: a database from before 1.3.4 (no address columns) still answers', async () => {

@@ -1,8 +1,9 @@
 ---
 title: Crime, prison and the law
 path: /wiki/en/world/law/
-checked: 1.3.17
-sources: Scripts/Locations/PrisonLocation.cs, Scripts/Systems/PrisonActivitySystem.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/PrisonWalkLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/SocialInfluenceSystem.cs, Scripts/Core/NPC.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
+checked: 1.3.18
+sources: Scripts/Locations/PrisonLocation.cs, Scripts/Systems/PrisonActivitySystem.cs, Scripts/Systems/PrisonSentence.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/PrisonWalkLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/SocialInfluenceSystem.cs, Scripts/Core/NPC.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
+history: 1.3.18 | An online sentence goes on at each daily reset while you are away, and after a lost fight with a guard captain, a revival at the Temple means no arrest.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -32,7 +33,7 @@ Crime has consequences in town. Theft and murder can be taboos for your god, and
 You are wanted when your Darkness is above 100. A guard patrol can stop a wanted character on Main Street and near the Castle; a Crown faction member is let pass. The patrol offers:
 
 - **Surrender (S):** 1 day in prison and a fine of a quarter of your gold on hand plus 50.
-- **Fight (F) the guard captain,** a warrior of your level + 3: win and you go free with 30 more Darkness; lose and survive and you get 3 days and 30 more Darkness.
+- **Fight (F) the guard captain,** a warrior of your level + 3: win and you go free with 30 more Darkness; lose and survive and you get 3 days and 30 more Darkness, but a revival that takes you to the Temple means no prison and no extra Darkness.
 - **Bribe (B):** 100 gold, if you carry it, and you go free.
 - **Run (R):** you get away with a chance of 40 + your Dexterity percent; if caught, 2 days.
 
@@ -96,8 +97,8 @@ You can do 3 activities a day. Each one but Shadow Boxing raises an attribute by
 
 ## Getting out of prison
 
-- **Serve the sentence.** When it ends you return to Main Street with your HP raised to at least half your maximum and up to 75 Darkness removed.
-- **Escape: chance to escape prison.** An attempt succeeds at 40 + Dexterity / 3 + level / 2 percent, held between 30 and 80 percent: 60 percent with Dexterity 30 at level 20. A success frees you with full HP and leaves your Darkness as it was. A failure adds a day and makes the news. You regain 1 attempt at each daily reset, up to {{balance:MaxPrisonEscapeAttempts}}; a murder convict regains none.
+- **Serve the sentence.** Online a day is served at each daily reset, 7 PM Eastern, whether you play or not, so a sentence goes on while you are away. If it ended before you came back, you are released when you log in. In single-player a day is served with each game day. When it ends you return to Main Street with your HP raised to at least half your maximum and up to 75 Darkness removed.
+- **Escape: chance to escape prison.** An attempt succeeds at 40 + Dexterity / 3 + level / 2 percent, held between 30 and 80 percent: 60 percent with Dexterity 30 at level 20. A success frees you with full HP and leaves your Darkness as it was. A failure adds a day and makes the news. You regain 1 attempt for each day served, up to {{balance:MaxPrisonEscapeAttempts}}; a murder convict regains none.
 - **Bail.** Pay the bail set by the ruler. Petitioning an NPC ruler for bail sets it at 1,000 + 500 x your level gold. The money goes to the royal treasury.
 - **Clemency.** A plea to an NPC ruler frees you at 10 + Chivalry / 50 percent, held between 5 and 40 percent (22 percent at 600 Chivalry), and you can plead again at once. A human ruler receives your request as a message.
 - **An open door.** O lets you walk out when your cell door is open; no action in the game opens another player's cell door.

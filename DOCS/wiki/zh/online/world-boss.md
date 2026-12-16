@@ -23,7 +23,7 @@ history: 1.3.2 | 你对世界首领的攻击会按你的完整暴击几率掷骰
 
 ## 世界首领在哪里
 
-从主街按 7 前往世界首领；它位于经典菜单的在线一行。使用分区布局时，用 O 打开在线分区，然后按 B。你需要达到 {{balance:WorldBossMinLevel}} 级才能加入。你不在时首领被击杀所产生的奖励，会在你下次打开它时发放。
+从主街按 7 前往世界首领；它位于经典菜单的在线一行。使用分区布局时，用 O 打开在线分区，然后按 B。你需要达到 {{balance:WorldBossMinLevel}} 级才能加入。你不在时首领被击杀所产生的奖励，会在你下次登录或打开它时发放。
 
 ## 世界首领何时出现
 
@@ -39,7 +39,7 @@ history: 1.3.2 | 你对世界首领的攻击会按你的完整暴击几率掷骰
 
 ## 世界首领战斗如何进行
 
-一次访问最多持续 {{balance:WorldBossMaxRoundsPerSession}} 个回合，随后你休息，游戏会保存。撤退或休息后，你可以在 {{balance:WorldBossRetreatCooldownSeconds}} 秒后回来；倒下后则需 {{balance:WorldBossFallCooldownSeconds}} 秒。
+一次访问最多持续 {{balance:WorldBossMaxRoundsPerSession}} 个回合，随后你休息，游戏会保存。撤退或休息后，你可以在 {{balance:WorldBossRetreatCooldownSeconds}} 秒后回来；倒下后则需 {{balance:WorldBossFallCooldownSeconds}} 秒。如果在你选择行动时首领倒下或其窗口结束，这次访问就会结束，且该行动不会消耗。
 
 ### 世界首领伤害上限
 
@@ -65,7 +65,7 @@ history: 1.3.2 | 你对世界首领的攻击会按你的完整暴击几率掷骰
 
 一次击杀会为每位符合条件的玩家支付 450 x 等级^1.5 x (0.25 + 0.75 x 得分) 的经验，以及 150 x 等级^1.5 乘以相同系数的金币，两者都再乘以协力加成：每多一名其他符合条件的玩家，增加 {{percent:WorldBossTogetherBonusPerAlly}}%，最多为 {{balance:WorldBossTogetherBonusCap}} 倍。经验上限为你升到下一级所需经验的一半。符合条件的玩家还会获得 {{balance:WorldBossFameQualified}} 点声望和一件物品：得分低于 0.25 为普通，0.25 起为精良，0.5 起为稀有，0.75 起为史诗。史诗或更高品质的世界首领护甲物品（不是武器）带有泰坦之志：穿戴者最大 HP 增加 5%，同伴或盟友也算，无论穿戴多少件带有该效果的物品都只生效一次。伤害最高的玩家额外获得 {{balance:WorldBossFameMvpExtra}} 点声望，并且当有 {{balance:WorldBossMvpLegendaryMinHumans}} 名或更多玩家符合条件时，还会获得一件传说物品。一次击杀还会开启天下同庆，怪物战斗经验增加 10%，直到下一次每日重置；在此之前的第二次击杀不会增加另一场（参见[世界事件](/wiki/zh/online/events/)）。
 
-首领存活的夜晚，会向与它战斗过的人支付当晚击杀经验和金币的 {{percent:WorldBossWithdrawalPayFraction}}%。
+首领存活的夜晚，会向当晚伤害达到合格得分的每位玩家支付 5 点声望，以及当晚击杀经验和金币的 {{percent:WorldBossWithdrawalPayFraction}}%。
 
 单人独自一人的报酬，按等级列出：
 

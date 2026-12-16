@@ -231,7 +231,8 @@ public static class GangWarAbsent
             return (null, true);
         }
         if (save?.Player == null) return (null, true);
-        if (save.Player.DaysInPrison > 0) return (null, false);   // in prison: neither fights nor counts
+        // in prison, by the days left now and not the days saved: neither fights nor counts
+        if (PrisonSentence.DaysLeft(save.Player, DateTime.UtcNow, key, member.DisplayName) > 0) return (null, false);
         if (shielded || atHome || save.Player.SafeHouseResting) return (null, true);
 
         if (!TryHold(key)) return (null, true);   // already in another war

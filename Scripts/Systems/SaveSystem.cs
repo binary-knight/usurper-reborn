@@ -625,6 +625,7 @@ namespace UsurperRemake.Systems
                 TurnsRemaining = player.TurnsRemaining,
                 GameTimeMinutes = player.GameTimeMinutes,
                 DaysInPrison = player.DaysInPrison,
+                PrisonCountedAt = player.PrisonCountedAt,
                 IsMurderConvict = player.IsMurderConvict,
                 CellDoorOpen = player.CellDoorOpen,
                 RescuedBy = player.RescuedBy ?? "",

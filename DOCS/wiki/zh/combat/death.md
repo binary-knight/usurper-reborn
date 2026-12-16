@@ -44,11 +44,11 @@ history: 1.3.2 | none
 
 ### 神圣恩宠
 
-信仰会成员在 0 阶时有 {{percent:DivineFavorBaseChance}}% 的几率，在最高阶时提升至 {{percent:DivineFavorMaxChance}}%，以最大生命的十分之一在死亡中存活，每场战斗一次。
+信仰会成员在 0 阶时有 {{percent:DivineFavorBaseChance}}% 的几率，在最高阶时提升至 {{percent:DivineFavorMaxChance}}%，以最大生命的十分之一在死亡中存活，每场战斗一次。战斗随即结束，但不算获胜：仍站着的敌人依然存在，你也得不到任何奖励。
 
 ## 死亡的代价
 
-怪物战斗中每一次真正的死亡都会消耗 {{balance:MentalDeathLoss}} 点精神，并最多消耗 3 点声望。之后则取决于模式。
+怪物战斗中每一次真正的死亡都会消耗 {{balance:MentalDeathLoss}} 点精神，并最多消耗 3 点声望（作为组队追随者倒下时为 1 点）。之后则取决于模式。
 
 ## 单人游戏中的复活：死亡菜单
 

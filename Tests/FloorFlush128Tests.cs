@@ -454,6 +454,35 @@ public class FloorFlush128Tests : IDisposable
         RoomStillCleared(await ReadBack("flushcount"), "flushcount", room.Id);
     }
 
+    /// <summary>1.3.18: a Divine Favor rescue with the monsters alive is not a win: nothing is cleared, counted or paid.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ADivineFavorRescue_LeavesTheRoomAndItsBoss_AsTheyWere(bool bossRoom)
+    {
+        using var faith = new DivineFavor1318Tests.CertainFavor();
+        var hero = DivineFavor1318Tests.Doomed("flushfavor");
+        var (dungeon, room, _) = RoomFight(hero);
+        var floor = CurrentFloor(dungeon);
+        if (bossRoom)
+        {
+            room = floor.Rooms.First(r => r.IsBossRoom);
+            room.IsExplored = true;
+            floor.CurrentRoomId = room.Id;
+        }
+        int killed = floor.MonstersKilled;
+
+        await Fight(dungeon, room);
+
+        hero.HP.Should().BeGreaterThan(0);
+        hero.DivineFavorTriggeredThisCombat.Should().BeTrue("the rescue ended the fight");
+        room.IsCleared.Should().BeFalse();
+        floor.BossDefeated.Should().BeFalse();
+        hero.DungeonFloorStates[Floor].BossDefeated.Should().BeFalse();
+        floor.MonstersKilled.Should().Be(killed);
+        (hero.Experience, hero.Gold).Should().Be((0L, 0L), "no reward and no boss bonus");
+    }
+
     [Fact]
     public async Task SingleFloor1318_LastFightIsInTheVictorySaveBeforeLeaving()
     {

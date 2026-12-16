@@ -1,8 +1,9 @@
 ---
 title: Equipment and economy
 path: /wiki/en/items/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Data/EquipmentData.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs
+history: 1.3.18 | A cursed item you wear stays in its slot when a swap would replace it.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -66,7 +67,7 @@ The rarity of a drop depends on the monster's level L, with f = L / 100 and at m
 
 ## Cursed items
 
-A cursed weapon drop has 25 percent more attack and half the value. It also loses a penalty of 5 or a tenth of its attack, whichever is more: half of it off Strength, a third off Dexterity, a third off Wisdom and half off Constitution. Cursed armor works the same way with 25 percent more armor and a penalty of 5. A cursed item cannot be sold or enchanted. The Magic Shop can lift the curse and keep the item, and the Healer destroys it; see [shops](/wiki/en/items/shops/).
+A cursed weapon drop has 25 percent more attack and half the value. It also loses a penalty of 5 or a tenth of its attack, whichever is more: half of it off Strength, a third off Dexterity, a third off Wisdom and half off Constitution. Cursed armor works the same way with 25 percent more armor and a penalty of 5. A cursed item cannot be sold or enchanted. While you wear it, you cannot take it off or swap it for another item. The Magic Shop can lift the curse and keep the item, and the Healer destroys it; see [shops](/wiki/en/items/shops/).
 
 ## Identification
 

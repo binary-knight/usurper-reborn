@@ -1,8 +1,9 @@
 ---
 title: Dungeon features and random events
 path: /wiki/en/world/dungeon-features/
-checked: 1.3.17
+checked: 1.3.18
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/FeatureInteractionSystem.cs, Scripts/Systems/DiscoverySystem.cs, Scripts/Data/DiscoveryData.cs, Scripts/Systems/PuzzleSystem.cs, Scripts/Data/RiddleDatabase.cs, Scripts/Core/GameConfig.cs
+history: 1.3.18 | A feature you used stays used through floor changes, trips to town and reconnects until the floor respawns, the gambling ghost names the lowest and highest bet and the 200 gold it takes to play, the drowned lamplighter's pay is a choice, and group followers read a feature's lore and a symbol puzzle's inscriptions.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
