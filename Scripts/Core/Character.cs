@@ -2668,7 +2668,19 @@ public class Character
     public long RoyTaxPaid { get; set; }            // royal taxes paid
     public byte Wrestlings { get; set; }            // wrestling matches left
     public byte DrinksLeft { get; set; }            // drinks left today
-    public byte DaysInPrison { get; set; }          // days left in prison
+    /// <summary>Days left in prison. 1.3.18: a new sentence (from 0) notes when it began, in PrisonCountedAt.</summary>
+    public byte DaysInPrison
+    {
+        get => _daysInPrison;
+        set
+        {
+            if (_daysInPrison == 0 && value > 0) PrisonCountedAt = DateTime.UtcNow;
+            _daysInPrison = value;
+        }
+    }
+    private byte _daysInPrison;
+    /// <summary>1.3.18: when DaysInPrison was last right (UTC); online the world days since then are served (PrisonSentence).</summary>
+    public DateTime PrisonCountedAt { get; set; }
     public bool IsMurderConvict { get; set; }         // maximum security — no escape, no bail, no rescue
     public bool CellDoorOpen { get; set; }            // has someone unlocked the cell door (rescued)?
     public string RescuedBy { get; set; } = "";       // name of the rescuer

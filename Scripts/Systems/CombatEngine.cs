@@ -2435,6 +2435,8 @@ public partial class CombatEngine
                         terminal.WriteLine("");
                         await Pacing.Wait(GetCombatDelay(2000));
                         divineSaved = true;
+                        // 1.3.18: a monster still lives, so the fight ends as an escape; unset, the outcome reads as a victory
+                        result.Outcome = CombatOutcome.PlayerEscaped;
                         // 1.2.8: the fight's row, at the HP the favor left (a monster is alive in this branch)
                         TakeRescueHp(result);
                         WriteFightRow(result, "fled");

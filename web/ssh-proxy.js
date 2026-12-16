@@ -3851,7 +3851,7 @@ async function handleAdminRequest(req, res) {
           alignment: p.alignment || 'Neutral',
           chivalry: p.chivalry || 0, darkness: p.darkness || 0,
           isKing: p.isKing || false, kingName: p.kingName || null,
-          daysInPrison: p.daysInPrison || 0,
+          daysInPrison: prisonDaysLeft(p, new Date()),
           murderWeight: p.murderWeight || 0,
           teamName: p.teamName || null,
           faction: FACTION_NAMES[String(p.faction)] || FACTION_NAMES['-1'],
@@ -3954,6 +3954,8 @@ async function handleAdminRequest(req, res) {
           obj[parts[parts.length - 1]] = value;
         }
       }
+      // 1.3.18: a sentence set here counts from now (the game's PrisonSentence)
+      if ('player.daysInPrison' in body.changes) data.player.prisonCountedAt = new Date().toISOString();
 
       dbWrite.prepare("UPDATE players SET player_data = ? WHERE LOWER(username) = LOWER(?)").run(JSON.stringify(data), playerUsername);
 
@@ -5404,6 +5406,25 @@ function formatUptime(startDate) {
   if (days > 0) return `${days}d ${hours}h ${mins}m`;
   if (hours > 0) return `${hours}h ${mins}m`;
   return `${mins}m`;
+}
+
+// 1.3.18: the days left of a player's prison sentence, as the game counts them (PrisonSentence.DaysLeft): the saved
+// days less the 7 PM Eastern boundaries since they were last right. A save from before 1.3.18 counts from the last
+// daily reset; the game also reads the court's record there, so for a player a ruler jailed while away this page can
+// show fewer days than the game until that player logs in.
+const EASTERN_HOUR = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23',
+  year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric' });
+function worldDay(date) {
+  const part = {};
+  for (const { type, value } of EASTERN_HOUR.formatToParts(date)) part[type] = Number(value);
+  return Math.floor(Date.UTC(part.year, part.month - 1, part.day) / 86400000) - (part.hour < 19 ? 1 : 0);
+}
+function prisonDaysLeft(player, now) {
+  const saved = Number(player.daysInPrison) || 0;
+  const known = (v) => { const d = new Date(v || 0); return d.getUTCFullYear() > 2000 ? d : null; };
+  const countedAt = known(player.prisonCountedAt) || known(player.lastDailyResetBoundary);
+  if (saved <= 0 || !countedAt) return Math.max(0, saved);
+  return Math.max(0, saved - Math.max(0, worldDay(now) - worldDay(countedAt)));
 }
 
 function truncate(str, max) {

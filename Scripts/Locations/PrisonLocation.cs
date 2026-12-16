@@ -70,6 +70,30 @@ public partial class PrisonLocation : BaseLocation
         await ShowPrisonInterface(player);
     }
 
+    /// <summary>
+    /// The release of a player whose sentence is served: the guards' words, the cell and rescue fields cleared, HP of at
+    /// least half the maximum and up to 75 Darkness off. 1.3.18: the login gives it too, when the days ran out away.
+    /// </summary>
+    internal static async Task ReleaseServed(Character player, TerminalEmulator terminal)
+    {
+        await terminal.WriteLineAsync();
+        await terminal.WriteColorLineAsync(Loc.Get("prison.guards_open"), TerminalEmulator.ColorGreen);
+        await terminal.WriteLineAsync(Loc.Get("prison.sentence_served"));
+        await terminal.WriteColorLineAsync(Loc.Get("prison.you_are_free"), TerminalEmulator.ColorGreen);
+        player.CellDoorOpen = false;
+        player.RescuedBy = "";
+        player.HP = Math.Max(player.HP, player.MaxHP / 2); // Restore some health
+
+        // Reduce Darkness for serving time, which prevents an arrest loop
+        long darknessReduction = Math.Min(player.Darkness, 75);
+        if (darknessReduction > 0)
+        {
+            player.Darkness -= darknessReduction;
+            await terminal.WriteColorLineAsync(Loc.Get("prison.darkness_reduced", darknessReduction), "bright_green");
+        }
+        await Pacing.Wait(1500);
+    }
+
     private async Task ShowPrisonInterface(Character player)
     {
         char choice = '?';
@@ -77,25 +101,14 @@ public partial class PrisonLocation : BaseLocation
 
         while (!exitPrison)
         {
+            // 1.3.18: this loop does not pass BaseLocation's periodic update, so a day that turned online is counted here
+            if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+                await DailySystemManager.Instance.CheckDailyReset();
+
             // Check if sentence is served (days ran out)
             if (player.DaysInPrison <= 0)
             {
-                await terminal.WriteLineAsync();
-                await terminal.WriteColorLineAsync(Loc.Get("prison.guards_open"), TerminalEmulator.ColorGreen);
-                await terminal.WriteLineAsync(Loc.Get("prison.sentence_served"));
-                await terminal.WriteColorLineAsync(Loc.Get("prison.you_are_free"), TerminalEmulator.ColorGreen);
-                player.CellDoorOpen = false;
-                player.RescuedBy = "";
-                player.HP = Math.Max(player.HP, player.MaxHP / 2); // Restore some health
-
-                // Reduce Darkness for serving time — prevents arrest loop
-                long darknessReduction = Math.Min(player.Darkness, 75);
-                if (darknessReduction > 0)
-                {
-                    player.Darkness -= darknessReduction;
-                    await terminal.WriteColorLineAsync(Loc.Get("prison.darkness_reduced", darknessReduction), "bright_green");
-                }
-                await Pacing.Wait(1500);
+                await ReleaseServed(player, terminal);
                 throw new LocationExitException(GameLocation.MainStreet);
             }
 

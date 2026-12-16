@@ -55,8 +55,8 @@ public class Bump1318Tests
         Regex.Matches(notes, "(?m)^### (.+)$").Select(m => m.Groups[1].Value).Should().Equal(Groups);
         notes.Should().NotContain("Known issues").And.NotContain("Known Issues");
         string[] bullets = Bullets(notes);
-        bullets.Length.Should().Be(93);
-        foreach (string b in bullets) b.Should().MatchRegex(@" \(#28[1-5]\)$", "each change names its pull request");
+        bullets.Length.Should().Be(95);
+        foreach (string b in bullets) b.Should().MatchRegex(@" \(#28[1-57-9]\)$", "each change names its pull request");
         foreach (string b in bullets) ChangeLine.IsMatch(b).Should().BeTrue(b);
         bullets.Distinct().Count().Should().Be(bullets.Length);
         notes.Split('\n').Where(l => l.Length > 0).Skip(2).Should().OnlyContain(l =>
@@ -93,7 +93,7 @@ public class Bump1318Tests
         string[] lines = readme.Split('\n');
         int bullet = Array.FindIndex(lines, l => l.StartsWith("- **v1.3.18:**", StringComparison.Ordinal));
         bullet.Should().BeGreaterThan(0);
-        lines[bullet].Should().Be("- **v1.3.18:** 93 changes; the Changelist is in " + NotesPath);
+        lines[bullet].Should().Be("- **v1.3.18:** 95 changes; the Changelist is in " + NotesPath);
         lines[bullet + 1].Should().StartWith("- **v1.3.17:** 9 changes;", "the newest bullet comes first");
     }
 
