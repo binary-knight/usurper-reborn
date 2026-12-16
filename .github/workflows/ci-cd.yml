@@ -26,18 +26,12 @@ env:
 permissions:
   contents: read
 
-# ═══════════════════════════════════════════════════════════════════
-# Job dependency graph (web-test, the web/ node tests, also gates build and deploy-server):
-#
-#   test ──┬── build (matrix: 6 platforms) ──┬── smoke-test (matrix: 4 platforms)
-#          │                                  ├── bundle-desktop (WezTerm, release only)
-#          │                                  ├── deploy-server (release or manual)
-#          │                                  │
-#          └── build-steam    (matrix: 4, rel) ──┤
-#                                                │
-#                                       attach-to-release (release only)
-#                                       steam-package (release only) ── steam-upload
-# ═══════════════════════════════════════════════════════════════════
+# Run the platform builds alongside .NET. The web checks still gate the matrix.
+# Test verifies all .NET results before anything can be deployed or published.
+# Only a newer revision of the same PR may cancel an in-progress run.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
 
@@ -113,36 +107,92 @@ jobs:
         working-directory: web
         run: npm test
 
-  # ─── TEST ────────────────────────────────────────────────────────
-  test:
-    name: Test
+  # Compile once, check editorial rules first, then run the same assembly on three runners.
+  prepare-tests:
+    name: Build tests and check release text
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-
       - uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj') }}
           restore-keys: ${{ runner.os }}-nuget-
-
+      - name: Check CI tooling
+        run: python3 -m unittest discover -s tools/ci
       - name: Build
         run: dotnet build Tests/Tests.csproj -c Release
+      - name: Discover all cases and run editorial checks
+        run: python3 tools/ci/test_groups.py editorial "$RUNNER_TEMP/cases"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-cases-editorial
+          overwrite: true
+          path: ${{ runner.temp }}/cases/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-test-assembly
+          path: Tests/bin/Release/net8.0/
+          overwrite: true
+          if-no-files-found: error
+          retention-days: 3
 
+  test-group:
+    name: Test group ${{ matrix.group }}
+    needs: [prepare-tests]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [a, b, rest]
+    steps:
+      # Some tests inspect the source and data in their own checkout.
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: ci-test-assembly
+          path: Tests/bin/Release/net8.0/
       - name: Run tests
-        run: dotnet test Tests/Tests.csproj -c Release --no-build --verbosity normal --logger "console;verbosity=detailed"
+        run: python3 tools/ci/test_groups.py "${{ matrix.group }}" "$RUNNER_TEMP/cases"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ci-cases-${{ matrix.group }}
+          overwrite: true
+          path: ${{ runner.temp }}/cases/
+          if-no-files-found: error
+
+  # Keep the required check named Test. A missing group must fail it, even if the
+  # dependent job would otherwise be skipped after a failed build or test run.
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: [prepare-tests, test-group]
+    if: ${{ always() }}
+    steps:
+      - name: Require all test jobs
+        if: needs.prepare-tests.result != 'success' || needs.test-group.result != 'success'
+        run: exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ci-cases-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/cases
+      - name: Verify every discovered case ran once
+        run: python3 tools/ci/test_groups.py verify "$RUNNER_TEMP/cases"
 
   # ─── BUILD (6 platforms, parallel matrix) ────────────────────────
   build:
     name: Build ${{ matrix.name }}
     runs-on: ubuntu-latest
-    needs: [test, web-test]
+    needs: [web-test]
     strategy:
       fail-fast: false
       matrix:
@@ -709,7 +759,7 @@ jobs:
   attach-to-release:
     name: Attach Builds to Release
     runs-on: ubuntu-latest
-    needs: [build, bundle-desktop, smoke-test]
+    needs: [test, web-test, wiki, build, bundle-desktop, smoke-test]
     if: github.event_name == 'release'
     permissions:
       contents: write
@@ -762,7 +812,7 @@ jobs:
           ls -lh UsurperReborn-${TAG}-*
 
       - name: Upload release assets
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           files: |
             UsurperReborn-${{ github.ref_name }}-Windows-x64.zip
@@ -781,7 +831,7 @@ jobs:
   steam-upload:
     name: Upload to Steam
     runs-on: ubuntu-latest
-    needs: [steam-package]
+    needs: [test, web-test, wiki, smoke-test, steam-package]
     if: github.event_name == 'release'
     steps:
       - name: Download Steam artifacts
@@ -823,7 +873,7 @@ jobs:
   deploy-server:
     name: Deploy to Server
     runs-on: ubuntu-latest
-    needs: [build, smoke-test, wiki, web-test]
+    needs: [test, build, smoke-test, wiki, web-test]
     if: >-
       (github.event_name == 'release') ||
       (github.event_name == 'workflow_dispatch' && (inputs.deploy_server == true || inputs.deploy_server == 'true'))
