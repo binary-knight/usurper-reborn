@@ -6333,7 +6333,7 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
-        /// Atomically set DaysInPrison on a player's save data.
+        /// Atomically set DaysInPrison on a player's save data, with the time it counts from (1.3.18; none when freed).
         /// Used when the king imprisons another player via Royal Orders.
         /// </summary>
         public async Task ImprisonPlayer(string username, int days)
@@ -6347,13 +6347,16 @@ namespace UsurperRemake.Systems
                     SET player_data = json_set(
                         player_data,
                         '$.player.daysInPrison',
-                        @days
+                        @days,
+                        '$.player.prisonCountedAt',
+                        @countedAt
                     )
                     WHERE (LOWER(username) = LOWER(@username) OR LOWER(display_name) = LOWER(@username))
                     AND player_data != '{}' AND LENGTH(player_data) > 2;
                 ";
                 cmd.Parameters.AddWithValue("@username", username);
                 cmd.Parameters.AddWithValue("@days", days);
+                cmd.Parameters.AddWithValue("@countedAt", (days > 0 ? DateTime.UtcNow : default).ToString("o"));
                 await Task.Run(() => cmd.ExecuteNonQuery());
             }
             catch (Exception ex)
