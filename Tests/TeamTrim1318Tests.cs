@@ -181,7 +181,9 @@ public class TeamTrim1318Tests
             string line = Loc.Get("worldsim.news_team_over_cap", 4, "Trim Tick", GameConfig.MaxTeamMembers);
             line.Should().NotBe("worldsim.news_team_over_cap");
             news.Count(s => s.Contains(line)).Should().Be(1, "one line for the team, not one for each member");
-            news.Should().NotContain(s => s.Contains("Trim Fits"));
+            // the same tick may roll a team war, whose news names both teams; only a trim line would be wrong here
+            foreach (int left in Enumerable.Range(1, fits.Count))
+                news.Should().NotContain(s => s.Contains(Loc.Get("worldsim.news_team_over_cap", left, "Trim Fits", GameConfig.MaxTeamMembers)));
         }
         finally
         {

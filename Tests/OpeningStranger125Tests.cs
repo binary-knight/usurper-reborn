@@ -244,7 +244,7 @@ public class OpeningStranger125Tests
         call.Should().BeLessThan(loop.IndexOf("await CheckNarrativeEncounters();", StringComparison.Ordinal));
         call.Should().BeLessThan(loop.IndexOf("while (!exitLocation", StringComparison.Ordinal), "before the location menu");
         loop.Should().Contain("otherSceneShown: entryEncounterShown");
-        loop.Should().Contain("if (!openingShown)");
+        loop.Should().Contain("if (!underArrest && !openingShown)");   // 1.3.19: nor for a player under arrest
     }
 
     // ---------- seen at the end, rewards once ----------

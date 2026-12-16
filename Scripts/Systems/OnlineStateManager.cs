@@ -1150,7 +1150,7 @@ namespace UsurperRemake.Systems
                         local = CourtData(king);
                     }
                     if (!change(local)) return false;
-                    lock (RoyalCourtVersionLock) ApplyCourtToKing(local, exact: true);
+                    lock (RoyalCourtVersionLock) ApplyCourtToKing(local);
                     carriedStored = true;
                     return true;
                 }
@@ -1184,7 +1184,7 @@ namespace UsurperRemake.Systems
                         {
                             if (_royalCourtVersion == null || _royalCourtVersion <= version)
                             {
-                                ApplyCourtToKing(court, exact: true);
+                                ApplyCourtToKing(court);
                                 global::CastleLocation.RoyalCourtLoadedFromShared = true;
                                 _royalCourtVersion = version + 1;
                             }
@@ -1351,7 +1351,7 @@ namespace UsurperRemake.Systems
                 Sex = (CharacterSex)court.KingSex,
                 IsActive = true
             };
-            ApplyCourtTo(king, court, exact: true, history: true);
+            ApplyCourtTo(king, court, history: true);
             global::CastleLocation.SetKing(king);
         }
 
@@ -1485,19 +1485,19 @@ namespace UsurperRemake.Systems
                 _royalCourtVersion = version;
                 if (global::CastleLocation.ApplySharedThroneVacancy(royalCourt)) return true;   // v1.1.11
                 if (string.IsNullOrEmpty(royalCourt.KingName)) return false;
-                ApplyCourtToKing(royalCourt, exact: false);
+                ApplyCourtToKing(royalCourt);
                 return false;
             }
         }
 
         /// <summary>
         /// v1.1.13: the stored form of a court applied to the in-memory king (a new King when the name differs).
-        /// exact: every record is replaced, empty lists too, so the in-memory court is the written copy; a load
-        /// (not exact) keeps the in-memory lists an older record left empty, as before. Fields the record does
-        /// not hold (recruitment and joining dates, the day's tax takings) are kept by name. Call under
-        /// RoyalCourtVersionLock.
+        /// Every record is replaced, empty lists too, so the in-memory court is the stored copy. 1.3.19: a load as well
+        /// as a write (it used to keep the in-memory lists a record left empty, so a freed prisoner could come back).
+        /// Fields the record does not hold (recruitment and joining dates, the day's tax takings) are kept by name.
+        /// Call under RoyalCourtVersionLock.
         /// </summary>
-        private static void ApplyCourtToKing(RoyalCourtSaveData royalCourt, bool exact)
+        private static void ApplyCourtToKing(RoyalCourtSaveData royalCourt)
         {
             var king = global::CastleLocation.GetCurrentKing();
             if (king == null || king.Name != royalCourt.KingName)
@@ -1513,7 +1513,7 @@ namespace UsurperRemake.Systems
                 };
                 global::CastleLocation.SetKing(king);
             }
-            ApplyCourtTo(king, royalCourt, exact, history: true);
+            ApplyCourtTo(king, royalCourt, history: true);
         }
 
         /// <summary>v1.1.13: a King made from a court record, apart from the in-memory court (a court change's working copy).</summary>
@@ -1526,12 +1526,16 @@ namespace UsurperRemake.Systems
                 Sex = (CharacterSex)royalCourt.KingSex,
                 IsActive = true
             };
-            ApplyCourtTo(king, royalCourt, exact: true, history: false);
+            ApplyCourtTo(king, royalCourt, history: false);
             return king;
         }
 
-        private static void ApplyCourtTo(King king, RoyalCourtSaveData royalCourt, bool exact, bool history)
+        private static void ApplyCourtTo(King king, RoyalCourtSaveData royalCourt, bool history)
         {
+            // 1.3.19: the ruler's AI and sex too, when the name is the same; the record's defaults (1 and 0) are no mark
+            if ((CharacterAI)royalCourt.KingAI is CharacterAI.Human or CharacterAI.Computer) king.AI = (CharacterAI)royalCourt.KingAI;
+            if ((CharacterSex)royalCourt.KingSex is CharacterSex.Male or CharacterSex.Female) king.Sex = (CharacterSex)royalCourt.KingSex;
+
             king.Treasury = royalCourt.Treasury;
             king.TaxRate = royalCourt.TaxRate;
             king.TotalReign = royalCourt.TotalReign;
@@ -1604,7 +1608,7 @@ namespace UsurperRemake.Systems
             }
 
             // Restore guards
-            if (royalCourt.Guards != null && (exact || royalCourt.Guards.Count > 0))
+            if (royalCourt.Guards != null)
             {
                 var recruited = (king.Guards ?? new List<RoyalGuard>()).GroupBy(g => g.Name).ToDictionary(g => g.Key, g => g.First().RecruitmentDate);
                 king.Guards = royalCourt.Guards.Select(g => new RoyalGuard
@@ -1620,7 +1624,7 @@ namespace UsurperRemake.Systems
             }
 
             // Restore monster guards
-            if (royalCourt.MonsterGuards != null && (exact || royalCourt.MonsterGuards.Count > 0))
+            if (royalCourt.MonsterGuards != null)
             {
                 var acquired = (king.MonsterGuards ?? new List<MonsterGuard>()).GroupBy(m => m.Name).ToDictionary(g => g.Key, g => g.First().AcquiredDate);
                 king.MonsterGuards = royalCourt.MonsterGuards.Select(m => new MonsterGuard
@@ -1641,7 +1645,7 @@ namespace UsurperRemake.Systems
             }
 
             // Phase 2 - restore previously unserialized fields
-            if (royalCourt.Prisoners != null && (exact || royalCourt.Prisoners.Count > 0))
+            if (royalCourt.Prisoners != null)
             {
                 king.Prisoners = royalCourt.Prisoners.GroupBy(p => p.CharacterName).Select(g => g.Last()).ToDictionary(
                     p => p.CharacterName,
@@ -1656,7 +1660,7 @@ namespace UsurperRemake.Systems
                     });
             }
 
-            if (royalCourt.Orphans != null && (exact || royalCourt.Orphans.Count > 0))
+            if (royalCourt.Orphans != null)
             {
                 king.Orphans = royalCourt.Orphans.Select(o => new RoyalOrphan
                 {
@@ -1683,11 +1687,10 @@ namespace UsurperRemake.Systems
             if (royalCourt.EstablishmentStatus != null && royalCourt.EstablishmentStatus.Count > 0)
                 king.EstablishmentStatus = new Dictionary<string, bool>(royalCourt.EstablishmentStatus);
 
-            if (exact || !string.IsNullOrEmpty(royalCourt.LastProclamation))
-                king.LastProclamation = royalCourt.LastProclamation ?? "";
+            king.LastProclamation = royalCourt.LastProclamation ?? "";
 
             king.LastProclamationDate = CourtDate(royalCourt.LastProclamationDate, roundtrip: false)
-                ?? (exact ? DateTime.MinValue : king.LastProclamationDate);
+                ?? DateTime.MinValue;
         }
 
         /// <summary>v1.1.13: a date as a court record stores it (null: absent or unreadable).</summary>
