@@ -9304,7 +9304,8 @@ public class DungeonLocation : BaseLocation
                 return;
             }
 
-            if (currentPlayer.HP > 0)
+            // 1.3.18: her thanks are for a won fight, not for leaving it alive
+            if (currentPlayer.HP > 0 && combatResult.Outcome == CombatOutcome.Victory)
             {
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("dungeon.damsel_thanks"), "cyan");
