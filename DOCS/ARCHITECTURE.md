@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.18; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, .github/workflows/ci-cd.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.18; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
 > A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.18. Section
@@ -1734,17 +1734,30 @@ Discord bot env vars: `DISCORD_BOT_TOKEN`, `DISCORD_GOSSIP_CHANNEL_ID`, optional
 
 ## 39. CI/CD Pipeline
 
-**File**: `.github/workflows/ci-cd.yml`
+### Pull requests and pushes
 
-### Jobs
-The workflow's jobs are now `wiki`, `web-test`, `test`, `build`, `smoke-test`, `build-steam`, `bundle-desktop`, `steam-package`, `attach-to-release`, `steam-upload` and `deploy-server`; the list below is the older outline.
+`.github/workflows/ci-cd.yml` runs on pull requests, pushes to `main` and `develop`, published releases and manual dispatches. A newer revision cancels only the earlier run of the same pull request.
 
-1. **Test** -- build + unit tests (`Tests/Tests.csproj`)
-2. **Build** -- publish 6 platforms (Windows x64/x86, Linux x64/ARM64, macOS Intel/Apple Silicon)
-3. **Build-desktop** (v0.48.0+) -- bundle WezTerm + fonts + Play.bat / play.sh -> 3 desktop artifacts
-4. **Smoke Tests** -- `--help` on target platforms
-5. **Release** -- attach 9 artifacts to GitHub release (6 plain + 3 desktop)
-6. **Steam** -- build with `STEAM_BUILD` flag, extract Steamworks native libraries, bundle WezTerm + fonts + launchers
+- `prepare-tests` builds `Tests/Tests.csproj` in Release once. It discovers the cases and checks release text and spelling before uploading the assembly. Three `test-group` runners each check out the sources, download that assembly and run a disjoint VSTest filter. Each runner has its own game singletons.
+- Each VSTest process gets a private temporary directory on `/dev/shm` if at least 1 GiB is free and the directory is writable. Otherwise it uses the default temporary storage. SQLite tests still exercise real database files and locks.
+- The required `Test` job compares test IDs and the count of every discovered display name across all four result files. Missing, failed, skipped or duplicate cases fail the check. If a group fails, inspect its job log and rerun the failed jobs. An expired assembly requires a fresh run.
+- `web-test` gates the six platform builds. They can run alongside .NET. The smoke jobs run the Windows, Linux and both macOS executables. The wiki job builds and validates the site in parallel.
+
+For local work, `dotnet test Tests/Tests.csproj -c Release` still runs the entire suite. To rebalance CI, use the recorded case durations in Actions and move whole classes between the selections in `tools/ci/test_groups.py`. New classes run in the remainder unless they match a selection. Keep `SharedGameSingletons` serialized within each process. Run `python3 -m unittest discover -s tools/ci` for the workflow helper tests.
+
+### Releases and deployment
+
+On publication the plan looks for a successful CI push to `main` in this repository at the exact release commit. It can wait up to 12 minutes for an ongoing push. Only a first-attempt success with a successful `Test` job and a single unexpired Linux x64 build with a digest qualifies. If there is no match, the full test suite and all six builds run. Manual deployments always take that full path.
+
+For a match, CI downloads the Linux artifact by run ID and artifact ID, checks its digest and version, and reuses the main test result. Failed verification blocks publication. Release tags must match `GameConfig.Version`. The other five platforms still build for the release, so the macOS bundles carry the release version. CI runs fresh smoke, web and strict wiki checks. The desktop job bundles WezTerm for Windows x64, Linux x64 and macOS Intel.
+
+The server job requires all checks and production approval on a release or an explicit manual deploy. It takes the Linux x64 build and checked wiki from the current run. The production concurrency lock prevents overlapping deployments. Check the **Deploy to Server** job for completion.
+
+### Steam publishing
+
+`.github/workflows/steam.yml` starts separately on publication. It builds the four Steam targets and prepares depots in parallel with the main workflow. Upload requires the successful **Release checks** job for the same repository, release ID, tag and commit, including tests, web, wiki, platform builds, smoke tests and desktop bundles. It can proceed independently of server approval.
+
+If the checks have failed or are still unavailable after 25 minutes, the upload stays blocked. Once CI passes, rerun the failed jobs in **Publish to Steam** for that release. An upload retry uses the package from that workflow run and cannot restart a server deployment.
 
 ### Build Command
 ```bash

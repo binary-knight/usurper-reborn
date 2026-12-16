@@ -58,7 +58,7 @@ namespace UsurperRemake.Systems
                 {
                     // Input check failed, just continue with the delay
                 }
-                await Task.Delay(checkInterval);
+                await Pacing.Wait(checkInterval);
                 elapsed += checkInterval;
             }
         }
