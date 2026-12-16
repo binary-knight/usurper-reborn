@@ -80,6 +80,7 @@ nul
 tools/*
 !tools/promptfoo/
 !tools/wiki-build/
+!tools/ci/
 !tools/class-portraits/
 DOCS/FEEDBACK_PLAN_0.56.0.md
 AGENTS.md

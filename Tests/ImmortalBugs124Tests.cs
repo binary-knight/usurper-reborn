@@ -339,7 +339,7 @@ public class ImmortalBugs124Tests : IDisposable
             var output = new MemoryStream();
             typeof(GameEngine).GetField("terminal", NP)!.SetValue(engine, new TerminalEmulator(new LineStream(new[] { "Q", "1", "1", "" }), output));
             try { await engine.BeginNewLifeAsync(key); }
-            catch (Exception) { /* the scripted input ends during the opening story, after the first save */ }
+            catch (ConnectionClosedException) { /* end of the scripted input after the first save */ }
 
             engine.CurrentPlayer.Should().NotBeSameAs(god, "a new character was created");
             engine.CurrentPlayer!.IsImmortal.Should().BeFalse();
