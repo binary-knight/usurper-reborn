@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.Utils;
+using UsurperRemake.Server;
 using UsurperRemake.Systems;
 using UsurperRemake.UI;
 
@@ -337,6 +338,10 @@ namespace UsurperRemake.Systems
 
             switch (condition.Type)
             {
+                case ConditionType.KnowsMaelkethRecordAndDream:
+                    return story?.HasStoryFlag(StoryProgressionSystem.MaelkethBattleRecord) == true
+                        && DreamSystem.Instance?.ExperiencedDreams.Contains("dream_maelketh_before") == true;
+
                 case ConditionType.HasStoryFlag:
                     return story.HasStoryFlag(condition.StringValue ?? "");
 
@@ -849,7 +854,26 @@ namespace UsurperRemake.Systems
             // Only this run's greeting changes. The shared root and its choices stay intact.
             string text = openingText != null && node == dialogueTrees[node.TreeId].RootNode
                 ? openingText : Loc.Get(NodeTextKey(node.TreeId, node.Id));
+            if (node.Id == "maelketh_peace" && ShareMaelkethGlance())
+                text = Loc.Get("old_god.maelketh_glance") + "\n\n" + text;
             return text.Replace("\r\n", "\n").Split('\n');
+        }
+
+        // Only the glance is public. A follower learns nothing of the leader's dream or answer.
+        private static bool ShareMaelkethGlance()
+        {
+            var ctx = SessionContext.Current;
+            if (ctx?.Story?.HasStoryFlag(StoryProgressionSystem.MaelkethBattleRecord) != true) return false;
+            var groups = GroupSystem.Instance;
+            var group = groups?.GetGroupFor(ctx.Username);
+            if (group?.IsInDungeon != true || !group.IsLeader(ctx.Username)) return false;
+            bool witnessed = false;
+            groups!.BroadcastToAllGroupSessionsLocalized(group, lang =>
+            {
+                witnessed = true;
+                return Loc.GetIn(lang, "old_god.maelketh_glance");
+            }, excludeUsername: ctx.Username, inDungeonOnly: true);
+            return witnessed;
         }
 
         /// <summary>The choice's text in the reader's language.</summary>
@@ -1127,6 +1151,12 @@ namespace UsurperRemake.Systems
                         Id = "choice_3",
                         NextNodeId = "maelketh_teach",
                         Tone = DialogueTone.Humble
+                    },
+                    new()
+                    {
+                        Id = "choice_4",
+                        NextNodeId = "maelketh_names",
+                        Condition = new DialogueCondition { Type = ConditionType.KnowsMaelkethRecordAndDream }
                     }
                 }
             };
@@ -1144,6 +1174,16 @@ namespace UsurperRemake.Systems
                 }
             };
             tree.AllNodes[fight.Id] = fight;
+
+            tree.AllNodes["maelketh_names"] = new DialogueNode
+            {
+                Id = "maelketh_names",
+                Speaker = "Maelketh",
+                Choices = new List<DialogueChoice>
+                {
+                    new() { Id = "choice_1", NextNodeId = "maelketh_peace", Tone = DialogueTone.Friendly }
+                }
+            };
 
             var peace = new DialogueNode
             {
@@ -2290,6 +2330,7 @@ namespace UsurperRemake.Systems
         StrangerReceptivityAbove,  // IntValue = threshold (-100 to 100)
         StrangerReceptivityBelow,  // IntValue = threshold (-100 to 100)
         StrangerEncountersAbove,   // IntValue = encounter count
+        KnowsMaelkethRecordAndDream,
         StrangerKnowsTruth         // Player knows Stranger is Noctura
     }
 

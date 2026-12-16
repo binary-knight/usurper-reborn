@@ -22,6 +22,7 @@ internal static class DungeonRecovery
         long stamina = player.CurrentCombatStamina;
         player.Mana = Math.Min(player.MaxMana, mana + Amount(player.MaxMana));
         player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, stamina + Amount(player.MaxCombatStamina));
+        if (player.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(player);
         return (hp, Math.Max(0, player.Mana - mana), Math.Max(0, player.CurrentCombatStamina - stamina));
     }
 }

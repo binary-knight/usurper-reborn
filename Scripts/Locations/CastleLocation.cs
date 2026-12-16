@@ -7082,7 +7082,6 @@ public class CastleLocation : BaseLocation
                 terminal.WriteLine("");
 
                 // Generate a special royal quest with better rewards
-                var random = Random.Shared;
                 int difficulty = Math.Min(4, 1 + currentPlayer.Level / 15);
                 long goldReward = (500 + random.Next(500)) * currentPlayer.Level * (difficulty + 1);
                 long xpReward = (100 + random.Next(100)) * currentPlayer.Level * (difficulty + 1);
@@ -7090,12 +7089,22 @@ public class CastleLocation : BaseLocation
                 // v1.2.5: the English description goes to QuestSystem (it matches words in it); it is shown keyed
                 int questType = random.Next(RoyalQuestTypes.Length);
                 string questDesc = RoyalQuestTypes[questType];
+                var quest = QuestSystem.BuildRoyalAudienceOffer(currentPlayer, currentKing.Name, difficulty, questDesc);
+                if (quest == null)
+                {
+                    terminal.WriteLine(Loc.Get("quest_hall.no_quests_available"), "gray");
+                    await terminal.PressAnyKey();
+                    return;
+                }
+                bool clearFloor = quest.QuestTarget == QuestTarget.ClearFloor;
 
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("castle.quest_task_worthy"));
                 terminal.WriteLine("");
                 terminal.SetColor("white");
-                terminal.WriteLine(Loc.Get("castle.quest_desc", Loc.Get($"castle.quest_type_{questType}")));
+                terminal.WriteLine(clearFloor
+                    ? Loc.Get("castle.quest_desc", quest.Objectives[0].GetDisplayDescription())
+                    : Loc.Get("castle.quest_desc", Loc.Get($"castle.quest_type_{questType}")));
                 terminal.WriteLine(Loc.Get("castle.quest_difficulty", new string('*', difficulty + 1)));
                 // 1.3.2: the offer shows what is paid: the advance now and the gold at completion (level x 1,000)
                 long advanceGold = goldReward / 4;
@@ -7111,14 +7120,7 @@ public class CastleLocation : BaseLocation
                 // v1.1.15: yesno-convert-a, strict (Y/N)
                 if (await terminal.AskYesNoAsync(""))
                 {
-                    // Create the actual quest in the QuestSystem
-                    var quest = QuestSystem.CreateRoyalAudienceQuest(
-                        currentPlayer,
-                        currentKing.Name,
-                        difficulty,
-                        goldReward,
-                        xpReward,
-                        questDesc);
+                    QuestSystem.AcceptRoyalAudienceQuest(currentPlayer, quest);
 
                     // Give advance payment (as shown in the offer)
                     currentPlayer.Gold += advanceGold;
@@ -7139,7 +7141,8 @@ public class CastleLocation : BaseLocation
                     {
                         terminal.WriteLine("");
                         terminal.SetColor("cyan");
-                        terminal.WriteLine(Loc.Get("castle.quest_objective", Loc.Get($"castle.quest_type_{questType}")));   // the objective holds the English description
+                        terminal.WriteLine(Loc.Get("castle.quest_objective", clearFloor
+                            ? quest.Objectives[0].GetDisplayDescription() : Loc.Get($"castle.quest_type_{questType}")));
                         if (quest.Objectives[0].RequiredProgress > 1)
                         {
                             // 1.3.10: a monster quest counts any monster (its objective names no target); the named

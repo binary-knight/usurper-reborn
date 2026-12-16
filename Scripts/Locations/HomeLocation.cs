@@ -783,26 +783,7 @@ public class HomeLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         await terminal.WaitForKey();
@@ -819,6 +800,7 @@ public class HomeLocation : BaseLocation
         currentPlayer.OnRest();   // 1.2.0: a rest ends the rest buffs
         currentPlayer.HP = currentPlayer.MaxHP;
         currentPlayer.Mana = currentPlayer.MaxMana;
+        CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
         var backend = SaveSystem.Instance.Backend as UsurperRemake.Systems.SqlSaveBackend;
         if (backend != null)
@@ -830,6 +812,9 @@ public class HomeLocation : BaseLocation
         // v1.1.15: sleeping at home eases the mind once a day (HomeSleep); later sleeps still rest the body.
         int mentalBeforeSleep = currentPlayer.Mental;
         MentalUi.ReportGain(terminal, currentPlayer, mentalBeforeSleep, MentalSystem.TryDailyGain(currentPlayer, MentalDailySource.HomeSleep, GameConfig.MentalHomeSleepGain));
+
+        // A standalone online session has no PlayerSession disconnect save.
+        if (!DoorMode.IsMudServerMode) await GameEngine.Instance.SaveCurrentGame();
 
         terminal.SetColor("gray");
         terminal.WriteLine($"\n  {Loc.Get("home.sleep_reinforced")}");
@@ -924,26 +909,7 @@ public class HomeLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         // v1.1.15: a night's sleep at home eases the mind; the night then runs the daily reset.
@@ -1461,9 +1427,10 @@ public class HomeLocation : BaseLocation
         }
 
         terminal.WriteLine(Loc.Get("home.equip_select_item"), "cyan");
-        for (int i = 0; i < currentPlayer.Inventory.Count; i++)
+        var offered = currentPlayer.Inventory.ToArray();
+        for (int i = 0; i < offered.Length; i++)
         {
-            var item = currentPlayer.Inventory[i];
+            var item = offered[i];
             terminal.Write($"  {i + 1}. ");
             terminal.SetColor("bright_yellow");
             terminal.WriteLine(item.GetDisplayName());
@@ -1471,20 +1438,19 @@ public class HomeLocation : BaseLocation
         terminal.SetColor("white");
 
         var input = await terminal.GetInput(Loc.Get("ui.choice"));
-        if (int.TryParse(input, out int idx) && idx > 0 && idx <= currentPlayer.Inventory.Count)
+        if (int.TryParse(input, out int idx) && idx > 0 && idx <= offered.Length)
         {
-            var item = currentPlayer.Inventory[idx - 1];
-
-            // Check if this is an equippable item (weapon, armor, etc.)
-            if (IsEquippableItem(item))
-            {
-                await EquipItemProper(item, idx - 1);
-            }
+            var item = offered[idx - 1];
+            int index = currentPlayer.Inventory.IndexOf(item);
+            if (index < 0)
+                terminal.WriteLine(Loc.Get("inventory.invalid_item"), "red");
+            else if (InventorySystem.InferSlotFromItem(item) != EquipmentSlot.None)
+                await EquipItemProper(item);
             else
             {
                 // Non-equippable items (potions, food, etc.) - just apply effects
                 item.ApplyEffects(currentPlayer);
-                currentPlayer.Inventory.RemoveAt(idx - 1);
+                currentPlayer.Inventory.RemoveAt(index);
                 currentPlayer.RecalculateStats();
                 terminal.WriteLine(Loc.Get("home.equip_used", item.GetDisplayName()), "bright_green");
             }
@@ -1496,95 +1462,12 @@ public class HomeLocation : BaseLocation
         await terminal.WaitForKey();
     }
 
-    /// <summary>
-    /// Check if an item is equippable (weapon, armor, shield, etc.)
-    /// </summary>
-    private bool IsEquippableItem(ModelItem item)
+    private async Task EquipItemProper(ModelItem item)
     {
-        return item.Type switch
-        {
-            ObjType.Weapon => true,
-            ObjType.Shield => true,
-            ObjType.Body => true,
-            ObjType.Head => true,
-            ObjType.Arms => true,
-            ObjType.Hands => true,
-            ObjType.Legs => true,
-            ObjType.Feet => true,
-            ObjType.Waist => true,
-            ObjType.Neck => true,
-            ObjType.Face => true,
-            ObjType.Fingers => true,
-            ObjType.Magic => (int)item.MagicType == 5 || (int)item.MagicType == 9 || (int)item.MagicType == 10, // Ring, Belt, Amulet
-            _ => false
-        };
-    }
+        var equipment = InventorySystem.PreviewEquipment(item);
 
-    /// <summary>
-    /// Properly equip an item using the Equipment system with slot selection
-    /// </summary>
-    private async Task EquipItemProper(ModelItem item, int inventoryIndex)
-    {
-        // Determine which slot this item goes in
-        EquipmentSlot targetSlot = item.Type switch
-        {
-            ObjType.Weapon => EquipmentSlot.MainHand,
-            ObjType.Shield => EquipmentSlot.OffHand,
-            ObjType.Body => EquipmentSlot.Body,
-            ObjType.Head => EquipmentSlot.Head,
-            ObjType.Arms => EquipmentSlot.Arms,
-            ObjType.Hands => EquipmentSlot.Hands,
-            ObjType.Legs => EquipmentSlot.Legs,
-            ObjType.Feet => EquipmentSlot.Feet,
-            ObjType.Waist => EquipmentSlot.Waist,
-            ObjType.Neck => EquipmentSlot.Neck,
-            ObjType.Face => EquipmentSlot.Face,
-            ObjType.Fingers => EquipmentSlot.LFinger,
-            ObjType.Abody => EquipmentSlot.Cloak,
-            ObjType.Magic => (int)item.MagicType switch
-            {
-                5 => EquipmentSlot.LFinger,  // Ring
-                9 => EquipmentSlot.Waist,    // Belt
-                10 => EquipmentSlot.Neck,    // Amulet
-                _ => EquipmentSlot.MainHand
-            },
-            _ => EquipmentSlot.MainHand
-        };
-
-        // Determine handedness for weapons (default to None for non-weapons like armor)
-        WeaponHandedness handedness = WeaponHandedness.None;
-        if (item.Type == ObjType.Weapon)
-        {
-            // Check if it's a two-handed weapon based on name or attack power
-            string nameLower = item.Name.ToLower();
-            if (nameLower.Contains("two-hand") || nameLower.Contains("2h") ||
-                nameLower.Contains("greatsword") || nameLower.Contains("greataxe") ||
-                nameLower.Contains("halberd") || nameLower.Contains("pike") ||
-                nameLower.Contains("longbow") || nameLower.Contains("crossbow") ||
-                nameLower.Contains("staff") || nameLower.Contains("quarterstaff"))
-            {
-                handedness = WeaponHandedness.TwoHanded;
-            }
-            else
-            {
-                handedness = WeaponHandedness.OneHanded;
-            }
-        }
-        else if (item.Type == ObjType.Shield)
-        {
-            handedness = WeaponHandedness.OffHandOnly;
-        }
-
-        // Convert Item to Equipment
-        var weaponType = item.Type == ObjType.Weapon ? ShopItemGenerator.InferWeaponType(item.Name) : WeaponType.None;
-        // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
-        var equipment = Character.BuildEquipmentFromItem(item, targetSlot, handedness, weaponType);
-
-        // Register in database to get an ID
-        EquipmentDatabase.RegisterDynamic(equipment);
-
-        // For rings, ask which finger
-        if (targetSlot == EquipmentSlot.LFinger)
+        EquipmentSlot? finalSlot = null;
+        if (equipment.Slot == EquipmentSlot.LFinger)
         {
             terminal.WriteLine("");
             terminal.SetColor("cyan");
@@ -1595,21 +1478,19 @@ public class HomeLocation : BaseLocation
             terminal.WriteLine(Loc.Get("home.equip_cancel_option"));
             terminal.Write(Loc.Get("ui.choice"));
             var fingerChoice = await terminal.GetInput("");
-            if (fingerChoice.ToUpper() == "R")
+            finalSlot = fingerChoice.Trim().ToUpperInvariant() switch
             {
-                targetSlot = EquipmentSlot.RFinger;
-                equipment.Slot = EquipmentSlot.RFinger;
-            }
-            else if (fingerChoice.ToUpper() != "L")
+                "R" => EquipmentSlot.RFinger,
+                "L" => EquipmentSlot.LFinger,
+                _ => null
+            };
+            if (finalSlot == null)
             {
                 terminal.WriteLine(Loc.Get("ui.cancelled"), "gray");
                 return;
             }
         }
-
-        // For one-handed weapons, ask which slot to use
-        EquipmentSlot? finalSlot = null;
-        if (Character.RequiresSlotSelection(equipment))
+        else if (Character.RequiresSlotSelection(equipment))
         {
             finalSlot = await PromptForWeaponSlotHome();
             if (finalSlot == null)
@@ -1620,12 +1501,8 @@ public class HomeLocation : BaseLocation
         }
 
         // Equip the item
-        if (currentPlayer.EquipItem(equipment, finalSlot, out string message))
+        if (InventorySystem.TryEquipFromPack(currentPlayer, item, equipment, finalSlot, out string message))
         {
-            // Remove from inventory
-            currentPlayer.Inventory.RemoveAt(inventoryIndex);
-            currentPlayer.RecalculateStats();
-
             terminal.SetColor("bright_green");
             terminal.WriteLine(Loc.Get("home.equip_equipped", item.GetDisplayName()));
             if (!string.IsNullOrEmpty(message))
@@ -4959,11 +4836,8 @@ public class HomeLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("home.cannot_use_item", target.DisplayName, equipReason));
                 await Pacing.Wait(2000);
                 continue;
             }
@@ -4984,8 +4858,7 @@ public class HomeLocation : BaseLocation
             var targetInventoryBefore = target.Inventory.Count;
 
             // Equip to target - EquipItem adds displaced items to target's inventory
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {

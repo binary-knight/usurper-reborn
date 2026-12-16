@@ -30,6 +30,8 @@ The main story runs alongside ordinary adventuring. You can play at your own pac
 
 Your character wakes with no memory and finds a letter written by a past self. It speaks of seals hidden below the town and warns you to trust no one. From level 3, a stranger may approach you as you enter a place in town, once per character, and the answer you give matters later. As you gain levels, townsfolk such as a Temple priest and a veteran at the Inn give further hints about where to look.
 
+The Stranger can also find you deep in the dungeon. In the last lesson, you can use the Stranger's name if you've learned it.
+
 ## Seals and artifacts
 
 The story has two sets of objects to gather:
@@ -42,6 +44,8 @@ The Old Gods are ancient bosses deep in the dungeon. Each encounter needs a mini
 ## The Awakening
 
 The Awakening measures what your character comes to understand. It rises through stages from loss, mercy and wonder: companions, sparing a beaten foe, dreams, visions, discoveries, Wave Fragments and the songs of the Old Gods. Each of the seven stages brings a lasting boon: 3 Wisdom at stage 1, then more mana, experience, HP, damage and less damage taken, all listed under [Awakening boons](/wiki/en/characters/stats/#awakening-boons). Your Ocean Journal is under Progress. From Main Street press P for Progress. With the district layout, open the Status district with S, then press P. The last stage has its own condition, which the journal describes.
+
+The journal lists fragments in story order. Enter a found fragment's number to read it again. A gap marks a missing fragment. The journal names the first companion to join and the first one lost when those names are known.
 
 ## Endings: how to get each ending
 
@@ -62,7 +66,7 @@ A god killed or saved leaves 2 of its crafting material, and each of the first s
 
 **How the answers change the fight.** An answer can change your damage, the god's damage and the god's defense. After a flight or a loss, the next attempt uses the answer given in that attempt. Your damage changes the god's HP instead: 25 percent more damage means the god has 1 / 1.25 of its HP, so Maelketh's 49,500, alone or with five or more fighters, becomes 39,600. The god's damage is its own factor divided by your defense factor, never more than {{balance:OldGodDialogueBossDamageCap}} times, and it also scales the god's area attacks, channels and corruption.
 
-- **Maelketh:** challenging him gives you 25 percent more damage, 15 percent less defense, 10 points more critical hit chance and bloodlust. Asking him to teach you gives 20 percent more defense, his damage x0.85 and a dodge of his first attack. The answer of peace changes nothing.
+- **Maelketh:** challenging him gives you 25 percent more damage, 15 percent less defense, 10 points more critical hit chance and bloodlust. Asking him to teach you gives 20 percent more defense, his damage x0.85 and a dodge of his first attack. An offer of peace draws his first strike and gives the same fury as a challenge. If you have seen The Blade Before and read the battle record of the Broken Blade, you can ask about the people he tried to save. Asking him to lower his blade leads to the same offer of peace. Silence grants neither stance.
 - **Veloura:** hostility gives you 15 percent more damage and her damage x1.10. Empathy weakens her (Strength x0.85) and sets her damage x0.80; a mercy kill weakens her and sets her defense x0.70. Mira in your party multiplies her damage by 0.9 more.
 - **Thorgrim:** defiance gives you 10 percent more damage and his damage x1.15 (held to x1.10). The Right of Challenge gives 15 percent more defense plus 20. The paradox confuses him for the whole fight, with his damage x0.75 and defense x0.85.
 - **Noctura:** the teaching fight sets her damage x0.5 and defense x0.7 and gives you 15 percent more damage. If the Stranger found you unwilling (receptivity below 0) or she is enraged: her damage x1.25 (held to x1.10) and 2 points less critical hit chance. Receptivity 25 or more: her damage x0.7, her defense x0.85 and 10 percent more damage for you. Otherwise 10 percent more damage for you and 2 points less critical hit chance.

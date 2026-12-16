@@ -70,6 +70,8 @@ At the Level Master, H (help a team member) gives an active companion, an NPC on
 
 Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon sees the amount including that bonus.
 
+The same allies share the gold from a floor boss bonus, a floor clear or a treasure chest. Without a living grouped player present, you keep that gold. Only living party members who came with you count toward the level gap for these rewards and room discoveries. Story companions still earn their usual experience.
+
 ## Ally stances
 
 Each ally that takes orders has a stance: Balanced (the default), Aggressive or Cautious. Set it for a companion at the Inn with P, then T, or for any ally in a dungeon room with Y (party), then T. Grouped players, player echoes and royal mercenaries take no orders and always act Balanced. The thresholds are shares of the ally's own maximum HP:
@@ -94,11 +96,13 @@ It rejoins when you walk into its room, with a line, or when you call it back wi
 
 The victory summary lists the healing potions each ally used, including any borrowed from your belt. If the ally drank mana potions, it shows a separate count for those.
 
-A rest at Home, a night at the Inn and the daily reset refill the potions of your active companions and of every NPC on your team or in your dungeon party, and the rest at Home and the night at the Inn also heal all of them to full. An NPC ally that casts spells is filled to 2 healing potions plus half its level, any other to 5 plus half its level, never above 5 plus its level; a caster also gets 3 mana potions plus a third of its level, never above 3 plus half its level. A refill never lowers what an NPC ally already carries. Companion potions are on [companions and beasts](/wiki/en/combat/companions/#companion-potions-and-rest).
+Resting at Home (E) or spending the night at the Inn in single-player fully heals your active companions and every NPC on your team or in your dungeon party. Both also refill their potions, as does the daily reset. When you sleep online at Home or in a rented room, you and your active companions recover full HP and mana. NPC allies and potion stocks stay as they were. An NPC ally that casts spells is filled to 2 healing potions plus half its level, any other to 5 plus half its level, never above 5 plus its level; a caster also gets 3 mana potions plus a third of its level, never above 3 plus half its level. A refill never lowers what an NPC ally already carries. Companion potions are on [companions and beasts](/wiki/en/combat/companions/#companion-potions-and-rest).
 
 ## Party gear
 
 When several pieces of gear drop in an online fight, the leader and the other living players take turns getting the first offer. If someone leaves while deciding, the next player in line still gets their turn.
+
+The recipient list skips fighting beasts, royal bodyguards and player echoes. These allies cannot keep equipment.
 
 NPCs in your party keep the gear you give them. The world does not re-gear or sell from an NPC on your team, an NPC in your dungeon party, your spouse or your lovers: only your own actions change their gear. NPCs on your team or in your dungeon party also stay out of the town's errands; your spouse and lovers still go about town and come home to you, but never to buy gear. Other NPCs do not attack an NPC on your team or in your dungeon party; a spouse or lover who is not in your dungeon party can still be attacked in town. Online, this covers your team, and your dungeon party while it is in the dungeon. NPCs outside a party shop for gear their class can use and replace a piece only with one that is stronger and worth more; the piece they replace goes to their stock for sale.
 

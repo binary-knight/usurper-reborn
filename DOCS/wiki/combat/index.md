@@ -49,7 +49,7 @@ When a fight starts as an ambush, each monster rolls its level x 3 plus a twenty
 
 ## Damage and defense
 
-After a boss fight the summary counts hits against all enemies in the encounter. It separates your damage from your allies’ damage. Both numbers include any damage beyond the last HP of a defeated enemy. The share line uses the same total.
+After a boss fight the summary counts hits against all enemies in the encounter. It separates your damage from your allies’ damage. Both numbers include any damage beyond the last HP of a defeated enemy. The share line uses the same total and labels it as including overkill.
 
 A physical attack on a monster first rolls to hit, then works out its damage; criticals have additional rules and bonuses. Defense, armor, blocks and dodges protect in different ways. A miss is not necessarily evidence that your weapon has too little power.
 
@@ -244,18 +244,19 @@ At the end of each round every living member of the party regenerates combat sta
 - **Mana Regen gear:** its summed value is tenths of a percent of the member's maximum mana, restored every round (a value of 10 on 600 mana is 6), on top of Wisdom and not limited to 15 or to spell classes.
 - **HP Regen gear:** its summed value is tenths of a percent of the member's maximum HP, restored every round (1.7 percent for a value of 17). Each of the two is at least 1 when the member has any and at most 10 percent of the maximum a round, however many items carry it.
 
-Only you, the fight's leader, also get these:
+At the start of each round, living players recover HP from their own race, shrine and alignment, whether leading or following.
 
 - **Troll:** 2 percent of maximum HP a round, at least 3.
 - **Terravok shrine attunement:** 5 HP a round.
 - **Alignment:** Good 2 percent and Holy 4 percent of maximum HP a round.
-- **Tidesworn:** 3 percent of maximum HP a round, 5 percent below half HP.
+
+A **Tidesworn** fighting solo or leading a group also recovers 3 percent of maximum HP at round end, or 5 percent below half HP.
 
 The Regenerating status heals 1 to 6 HP a round for whoever has it; the Tidesworn's Living Waters makes it heal 20 a round for its 3 rounds. There is no other HP regeneration in a fight.
 
 ### Mana outside a fight
 
-Mana does not come back over time, except 5 percent of maximum mana per game hour with the Tidepool Sprite as active pet in single-player. A dungeon camp restores a quarter of maximum mana, a sanctuary a third, and a table rest at the Inn half of the mana you are missing. In single-player a night's sleep at the Inn or at Home restores all of it. A heavy Blood Price lowers what camp, the Inn and Home restore. The Healer refills your mana to full at no charge. See [rest](/wiki/en/world/rest/).
+Mana does not come back over time, except 5 percent of maximum mana per game hour with the Tidepool Sprite as active pet in single-player. A dungeon camp restores a quarter of maximum mana, a sanctuary a third, and a table rest at the Inn half of the mana you are missing. In single-player a night's sleep at the Inn or at Home restores all of it. A heavy Blood Price lowers what camp, the Inn and Home restore. Online sleep in a rented room or at Home with a Reinforced Door also refills your active companions' mana. The Healer refills your mana to full at no charge. See [rest](/wiki/en/world/rest/).
 
 ## Difficulty and combat
 

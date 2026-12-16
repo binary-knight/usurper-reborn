@@ -85,11 +85,104 @@ public partial class CA140Carries
     }
 
     [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task AdminLogin1318_ConsoleEditSurvivesTheNextCharacterSave(bool alternate, bool inGame)
+    {
+        using var quests = new QuestListScope();
+        using var ctx = HistoryLogin(true)!;
+        string key = alternate ? SqlSaveBackend.GetAltKey(PlayerName) : PlayerName;
+        using var session = AdminTarget(ctx, key, key);
+        session.IsInGame = inGame;
+        var priorServer = MudServer.Instance;
+        try
+        {
+            await TeamCornerRig.Online(async (db, _) =>
+            {
+                var server = new MudServer(0, ":memory:");
+                server.ActiveSessions[PlayerName] = session;
+                var save = SaveWithSettings();
+                save.Player.Name1 = key;
+                save.Player.Name2 = "Alias";
+                save.Player.Gold = 17;
+                save.Player.AutoEquipDisabled = true;
+                Assert.True(await db.WriteGameData(key, save));
+                var loaded = (await db.ReadGameData(key))!;
+                var hero = (Character)typeof(GameEngine).GetMethod("RestorePlayerFromSaveData", INP)!
+                    .Invoke(ctx.Engine, new object[] { loaded.Player })!;
+                ctx.Player = ctx.Engine.CurrentPlayer = hero;
+                SaveSystem.Instance.RestoreStorySystems(loaded.StorySystems);
+                Assert.Equal(17, hero.Gold);
+
+                using var input = new LineStream(new[] { "3", "250", "S", "" });
+                var term = new TerminalEmulator(input, new MemoryStream());
+                await new OnlineAdminConsole(term, db).EditPlayer(key.ToUpperInvariant());
+                Assert.Equal(250, (await db.ReadGameData(key))!.Player.Gold);
+                Assert.Equal(250, hero.Gold);
+                Assert.Equal(inGame, session.IsInGame);
+                session.IsInGame = true;
+                Assert.True(await SaveSystem.Instance.SaveGame(key, hero));
+                var next = (await db.ReadGameData(key))!.Player;
+                Assert.Equal(250, next.Gold);
+                Assert.Equal(key, next.Name1);
+            });
+        }
+        finally { typeof(MudServer).GetField("_instance", SNP)!.SetValue(null, priorServer); }
+    }
+
+    [Fact]
+    public void AdminLogin1318_EditsStayAppliedWhenTheEarlierStorySnapshotArrives()
+    {
+        using var ctx = HistoryLogin(true)!;
+        using var session = AdminTarget(ctx, PlayerName, PlayerName);
+        session.IsInGame = false;
+        var earlier = SaveWithSettings();
+        earlier.Player.HP = 199;
+        earlier.Player.Mana = 81;
+        var hero = ctx.Engine.CurrentPlayer!;
+        var edit = SaveWithSettings();
+        edit.Player.Gold = 250;
+        edit.Player.HP = edit.Player.MaxHP = 175;
+        edit.Player.Mana = edit.Player.MaxMana = 72;
+        var changes = new OnlineAdminConsole.StoryEdits();
+        var companion = edit.StorySystems.Companions.Single(c => c.Id == (int)CompanionId.Aldric);
+        changes.ChangeCompanion(edit, companion, Edit.Kill);
+        int god = (int)OldGodType.Maelketh;
+        changes.Gods.Add(god);
+        edit.StorySystems.OldGodStates[god] = (int)GodStatus.Defeated;
+
+        ctx.Engine.SetPlayerRestoreSource(earlier.Player);
+        Assert.True(OnlineAdminConsole.ApplyEditsToLiveSession(session, PlayerName, edit, changes, playerEdited: true));
+        Assert.Equal(250, hero.Gold);
+        Assert.True(ctx.Companions.GetCompanion(CompanionId.Aldric)!.IsDead);
+        Assert.True(ctx.Story.IsGodResolved(OldGodType.Maelketh));
+        hero.Gold += 5;
+        SaveSystem.Instance.RestoreStorySystems(earlier.StorySystems);
+        ctx.Engine.FinishPlayerRestore();
+        Assert.Equal((175L, 72L), (earlier.Player.HP, earlier.Player.Mana));
+        Assert.Equal(255, hero.Gold);
+        var next = SaveSystem.Instance.SerializeStorySystemsPublic();
+        Assert.True(next.Companions.Single(c => c.Id == companion.Id).IsDead);
+        Assert.Equal(companion.Id, Assert.Single(next.FallenCompanions).CompanionId);
+        Assert.Equal((int)GodStatus.Defeated, next.OldGodStates[god]);
+
+        // The restore consumes the pending edits exactly once.
+        SaveSystem.Instance.RestoreStorySystems(earlier.StorySystems);
+        ctx.Engine.FinishPlayerRestore();
+        Assert.False(ctx.Companions.GetCompanion(CompanionId.Aldric)!.IsDead);
+        Assert.False(ctx.Story.IsGodResolved(OldGodType.Maelketh));
+    }
+
+    [Theory]
     [InlineData(true, true, false, true)]
     [InlineData(true, false, false, true)]
     [InlineData(false, true, false, true)]
     [InlineData(false, false, true, true)]
-    [InlineData(false, false, false, false)]
+    [InlineData(true, true, false, false)]
+    [InlineData(true, false, false, false)]
+    [InlineData(false, true, false, false)]
+    [InlineData(false, false, true, false)]
     public void AdminStory1318Tests_SkipOtherSlotsAndSelectionScreens(bool selectedAlt, bool loadedAlt, bool empty, bool inGame)
     {
         using var ctx = HistoryLogin(true)!;

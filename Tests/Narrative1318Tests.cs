@@ -26,7 +26,7 @@ public partial class Narrative1318Tests : IDisposable
     private readonly (FieldInfo Field, object? Value)[] previous = new[]
     {
         typeof(CompanionSystem), typeof(StoryProgressionSystem), typeof(GriefSystem),
-        typeof(OceanPhilosophySystem), typeof(StrangerEncounterSystem), typeof(BetrayalSystem)
+        typeof(OceanPhilosophySystem), typeof(StrangerEncounterSystem), typeof(BetrayalSystem), typeof(DreamSystem)
     }.Select(t => t.GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!)
         .Select(f => (f, f.GetValue(null))).ToArray();
     private readonly CompanionSystem companions;

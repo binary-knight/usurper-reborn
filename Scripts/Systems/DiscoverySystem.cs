@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using UsurperRemake.UI;
 
 namespace UsurperRemake.Systems
 {
@@ -14,6 +15,9 @@ namespace UsurperRemake.Systems
     /// </summary>
     public class DiscoverySystem
     {
+        internal const string SilentWord = "reflection_silent_word";
+        internal const string OverseersLedger = "read_overseers_ledger";
+
         private static DiscoverySystem _instance;
         public static DiscoverySystem Instance => _instance ??= new DiscoverySystem();
         private readonly Random random = Random.Shared;
@@ -63,7 +67,7 @@ namespace UsurperRemake.Systems
         }
 
         public async Task<FeatureOutcome> RunDiscovery(DiscoveryDefinition def, Character player, int floor,
-            TerminalEmulator terminal, List<Character> teammates = null)
+            TerminalEmulator terminal, List<Character> teammates = null, string? roomId = null)
         {
             var outcome = new FeatureOutcome { Success = true };
             if (def == null || player == null || terminal == null) return outcome;
@@ -74,19 +78,21 @@ namespace UsurperRemake.Systems
             terminal.WriteLine("");
             terminal.SetColor("cyan");
             foreach (var line in ResolveArray(def.Id, "intro", o.Intro))
-                terminal.WriteLine("  " + line);
+                UIHelper.WriteRow(terminal, "  " + line);
             terminal.WriteLine("");
 
             switch (o.Kind)
             {
                 case DiscoveryKind.Narrative:
+                    if (def.Id == "sew_overseers_ledger")
+                        StoryProgressionSystem.Instance?.SetStoryFlag(OverseersLedger, true);
                     await ApplyEffects(def.Id, o.Effects, player, floor, terminal, outcome, teammates);
                     break;
                 case DiscoveryKind.Choice:
                     await RunChoice(def, player, floor, terminal, outcome, teammates);
                     break;
                 case DiscoveryKind.SkillTest:
-                    await RunSkillTest(def, player, floor, terminal, outcome, teammates);
+                    await RunSkillTest(def, player, floor, terminal, outcome, teammates, roomId);
                     break;
                 case DiscoveryKind.Risk:
                     await RunRisk(def, player, floor, terminal, outcome, teammates);
@@ -113,9 +119,23 @@ namespace UsurperRemake.Systems
                 terminal.SetColor(choices[i].IsWalkAway ? "gray" : "bright_white");
                 terminal.WriteLine(Resolve(def.Id, $"choice{i + 1}.label", choices[i].Label));
             }
+            // Keep the first three answers stable. Only the dream that actually
+            // says "Come home" gives this player a word to try at a later pool.
+            bool canAnswer = def.Id == "cav_underground_pool" &&
+                StoryProgressionSystem.Instance?.HasStoryFlag(SilentWord) == true &&
+                AmnesiaSystem.Instance?.ExperiencedDreams.Contains(DreamSequence.Drowning) == true;
+            if (canAnswer)
+                UIHelper.WriteRow(terminal, $"  [{choices.Count + 1}] {Loc.Get("discovery.pool_home")}", "bright_white");
             terminal.WriteLine("");
             var input = await terminal.GetInput(Loc.Get("ui.choice"));
-            if (!int.TryParse(input, out int idx) || idx < 1 || idx > choices.Count)
+            int.TryParse(input, out int idx);
+            if (canAnswer && idx == choices.Count + 1)
+            {
+                outcome.ChoiceMade = true;
+                UIHelper.WriteRow(terminal, "  " + Loc.Get("discovery.pool_shakes_head"), "cyan");
+                return;
+            }
+            if (idx < 1 || idx > choices.Count)
             {
                 // Treat invalid / empty as walking away.
                 terminal.SetColor("gray");
@@ -127,14 +147,23 @@ namespace UsurperRemake.Systems
             outcome.ChoiceMade = true;
             terminal.WriteLine("");
             terminal.SetColor("white");
+            if (def.Id == "cav_cycle_mural" && idx == 1)
+            {
+                if (DreamSystem.Instance?.ExperiencedDreams.Contains("dream_old_road") == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.mural_traveler"));
+                StoryProgressionSystem.Instance?.SetStoryFlag("mural_traced_wheel", true);
+                terminal.SetColor("white");
+            }
             foreach (var line in ResolveArray(def.Id, $"choice{idx}.result", chosen.ResultLines))
-                terminal.WriteLine("  " + line);
+                UIHelper.WriteRow(terminal, "  " + line);
+            if (def.Id == "cav_underground_pool" && idx == 2)
+                StoryProgressionSystem.Instance?.SetStoryFlag(SilentWord, true);
             if (!chosen.IsWalkAway)
                 await ApplyEffects(def.Id, chosen.Effects, player, floor, terminal, outcome, teammates);
         }
 
         private async Task RunSkillTest(DiscoveryDefinition def, Character player, int floor,
-            TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates)
+            TerminalEmulator terminal, FeatureOutcome outcome, List<Character> teammates, string? roomId)
         {
             var o = def.Root;
             terminal.SetColor("yellow");
@@ -160,19 +189,35 @@ namespace UsurperRemake.Systems
             terminal.WriteLine("  " + Loc.Get("discovery.roll_result", o.TestStat, roll, statBonus, total, dc));
             terminal.WriteLine("");
 
+            // The note belongs to this crystal. Refusing a test leaves the memory alone.
+            if (def.Id == "cav_singing_crystal" && !string.IsNullOrEmpty(roomId))
+            {
+                string ache = $"crystal_ache_{floor}_{roomId}";
+                var story = StoryProgressionSystem.Instance;
+                if (total >= dc && story?.HasStoryFlag(ache) == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.crystal_ache"));
+                story?.SetStoryFlag(ache, total < dc);
+            }
+
             if (total >= dc)
             {
+                if (def.Id == "cav_singing_crystal" && StoryProgressionSystem.Instance?.HasStoryFlag(SilentWord) == true)
+                    Msg(terminal, "cyan", Loc.Get("discovery.crystal_reflection"));
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "test.success", o.SuccessLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.SuccessEffects, player, floor, terminal, outcome, teammates);
             }
             else
             {
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "test.fail", o.FailLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
+                if (def.Id == "cav_singing_crystal" && player.IsAlive &&
+                    teammates?.Any(t => t.IsCompanion && t.CompanionId == CompanionId.Melodia && t.IsAlive) == true &&
+                    CompanionSystem.Instance.GetCompanion(CompanionId.Melodia) is { IsDead: false, PersonalQuestBeat: >= 1 })
+                    UIHelper.WriteRow(terminal, Loc.Get("discovery.tales_crystal"), "cyan");
                 outcome.Success = false;
             }
         }
@@ -213,7 +258,10 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "risk.fail", o.FailLines))
                     terminal.WriteLine("  " + line);
+                long before = player.HP;
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
+                if (def.Id == "cav_blind_fish_shoal" && player.HP < before)
+                    StoryProgressionSystem.Instance?.SetStoryFlag("cav_fish_bite", true);
                 outcome.Success = false;
             }
         }
@@ -329,9 +377,8 @@ namespace UsurperRemake.Systems
                     Msg(terminal, "bright_magenta", Loc.Get("discovery.effect.permstat", e.A, LocStatName(e.Arg)));
                     break;
                 case DiscEffectType.Alignment:
-                    AlignmentSystem.Instance.ChangeAlignment(player, e.A, e.Good, "Dungeon discovery");
-                    Msg(terminal, e.Good ? "bright_white" : "dark_red",
-                        Loc.Get(e.Good ? "discovery.effect.align_light" : "discovery.effect.align_dark", e.A));
+                    AlignmentSystem.Instance.ChangeAndReport(player, e.A, e.Good, "Dungeon discovery", terminal,
+                        e.Good ? "bright_white" : "dark_red", e.Good ? "discovery.effect.align_light" : "discovery.effect.align_dark");
                     break;
                 case DiscEffectType.Status:
                     if (Enum.TryParse<StatusEffect>(e.Arg, true, out var status))
@@ -381,7 +428,8 @@ namespace UsurperRemake.Systems
                 }
                 case DiscEffectType.Memory:
                     outcome.MemoryTriggered = true;
-                    Msg(terminal, "magenta", Loc.Get("discovery.effect.memory"));
+                    if (discoveryId != "cav_handprint_seam")
+                        Msg(terminal, "magenta", Loc.Get("discovery.effect.memory"));
                     break;
                 case DiscEffectType.Loot:
                     GrantLoot(player, floor, terminal, outcome);

@@ -3350,11 +3350,8 @@ public class TeamCornerLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("team.cannot_use_item", target.DisplayName, equipReason));
                 await Pacing.Wait(2000);
                 continue;
             }
@@ -3376,8 +3373,7 @@ public class TeamCornerLocation : BaseLocation
             var targetInventoryBefore = target.Inventory.Count;
 
             // Equip to target - EquipItem adds displaced items to target's inventory
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {

@@ -78,6 +78,9 @@ public class FollowerInventory135Tests
             // The registry is shared by every test in the process and other tests measure its longest name (a curse
             // removal row, the Magic Shop rows): the registered copy leaves under its template's name (at most 25).
             eq.Name = equipped.Family;
+            // A successful backpack equip now registers its own copy as well.
+            var worn = player.GetEquipment(EquipmentSlot.MainHand);
+            if (worn != null && worn.Id > id) worn.Name = worn.Family;
         }
     }
 
@@ -142,16 +145,19 @@ public class FollowerInventory135Tests
         daggerShown.Should().NotBe(dagger.Name).And.Contain(Loc.GetIn(lang, "item.fine_dagger").Split(' ')[0]);
         if (lang == "es") shown.Length.Should().BeGreaterThan(MaxWidth - 20, "the Spanish name runs past the equipped row");
 
-        // Another world boss drop nobody has registered (it cannot be equipped from the bag), and the rolled name on a
-        // drop too strong for the follower.
+        // A wearable item needs no earlier registration. A nonwearable one with the same
+        // long name still gets the full refusal, as does a weapon above the player's strength.
         var unknown = Loot("Abyssal Forest Guardian Armor of the Salamander", RolledFamily);
         EquipmentDatabase.GetByName(unknown.Name).Should().BeNull("the drop is not in the registry");
+        var invalid = Loot(unknown.Name, RolledFamily);
+        invalid.Type = ObjType.Drink;
         var strong = Loot(RolledName, RolledFamily);
         strong.StrengthNeeded = 100_000;
-        // Unequip the weapon, then pick backpack items 2 and 3.
-        string text = await Render(lang, rolled, "U\n1\n2\n3\n\n", dagger, unknown, strong);
+        // After item 2 equips, the drink and strong weapon slide to 2 and 3.
+        string text = await Render(lang, rolled, "U\n1\n2\n2\n3\n\n", dagger, unknown, invalid, strong);
         MessageShown(text, "  " + Loc.GetIn(lang, "dungeon.follower_unequipped", shown));
-        MessageShown(text, "  " + Loc.GetIn(lang, "dungeon.follower_cannot_be_equipped", ItemNames.DisplayIn(lang, unknown)));
+        MessageShown(text, Loc.GetIn(lang, "dungeon.equipped_item_self", ItemNames.DisplayIn(lang, unknown)));
+        MessageShown(text, "  " + Loc.GetIn(lang, "dungeon.follower_cannot_be_equipped", ItemNames.DisplayIn(lang, invalid)));
         MessageShown(text, Loc.GetIn(lang, "dungeon.cannot_equip_item", shown));
         text.Should().NotContain(RolledName).And.NotContain(dagger.Name);
         text.Should().Contain(Loc.GetIn(lang, "item.forest_guardian_armor"));
@@ -177,7 +183,7 @@ public class FollowerInventory135Tests
             .OrderByDescending(x => x.shown.Length).ThenBy(x => x.stored, StringComparer.Ordinal).First();
         if (lang != "en") shown.Should().NotBe(stored);
 
-        // Ten copies in the bag; unequip the weapon, then equip the tenth, which the registry finds by its name.
+        // Ten copies in the bag; unequip the weapon, then equip the tenth by its number.
         var bag = Enumerable.Range(0, 10).Select(_ => Loot(stored, family)).ToArray();
         string text = await Render(lang, Loot(stored, family), "U\n1\n10\n\n", bag);
         ListRowsShow(text.Substring(0, text.IndexOf("  > ", StringComparison.Ordinal)), "    10. ", shown);

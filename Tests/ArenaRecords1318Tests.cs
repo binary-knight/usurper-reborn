@@ -56,10 +56,10 @@ public sealed class ArenaRecords1318Tests : IDisposable
         foreach (string file in new[] { path, path + "-wal", path + "-shm" }) File.Delete(file);
     }
 
-    private async Task<string> Screen(string method)
+    private async Task<string> Screen(string method, params string[] answers)
     {
         using var output = new MemoryStream();
-        var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 20)), output);
+        var term = new TerminalEmulator(new LineStream(answers.Concat(Enumerable.Repeat("", 20))), output);
         var arena = new ArenaLocation();
         typeof(BaseLocation).GetField("terminal", F)!.SetValue(arena, term);
         typeof(BaseLocation).GetField("currentPlayer", F)!.SetValue(arena, hero);
@@ -67,6 +67,43 @@ public sealed class ArenaRecords1318Tests : IDisposable
         await (Task)type.GetMethod(method, F)!.Invoke(arena, null)!;
         term.StreamWriterInternal!.Flush();
         return Regex.Replace(Encoding.UTF8.GetString(output.ToArray()), "\u001b\\[[0-9;?]*[A-Za-z]", "").Replace("\r", "");
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    [InlineData("fr")]
+    [InlineData("es")]
+    [InlineData("it")]
+    [InlineData("zh")]
+    public async Task BeforeAttack_ExplainsOfflineCopyHpWithoutRevealingWorship(string lang)
+    {
+        GameConfig.Language = lang;
+        online.SetValue(null, true);
+        using (var c = new SqliteConnection($"Data Source={path};Pooling=false"))
+        {
+            c.Open();
+            using var cmd = c.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO players (username, display_name, player_data)
+                VALUES ('rival', 'Rival', '{"player":{"level":14,"hp":90,"maxHP":100}}');
+                """;
+            cmd.ExecuteNonQuery();
+        }
+
+        string text = await Screen("ChooseOpponent", "1", "N");
+        string rule = Loc.Get("arena.copy_hp");
+        rule.Should().NotBe("arena.copy_hp").And.NotBeNullOrWhiteSpace();
+        UIHelper.VisibleLength("  " + rule).Should().BeLessThanOrEqualTo(79);
+        int next = 0;
+        foreach (var phrase in new[] { "Rival", rule, Loc.Get("arena.warning_damage"),
+            Loc.Get("arena.confirm_prompt").Trim(), Loc.Get("arena.step_back") })
+        {
+            int index = text.IndexOf(phrase, next, StringComparison.Ordinal);
+            Assert.True(index >= next, text);
+            next = index + phrase.Length;
+        }
+        db.GetPvPAttacksToday(Key).Should().Be(0);
     }
 
     private Task Fight(string attacker, string defender, string winner, long gold = 0) =>

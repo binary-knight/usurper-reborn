@@ -1249,7 +1249,8 @@ namespace UsurperRemake.Systems
                         LoreCollected = roomState.LoreCollected,
                         InsightGranted = roomState.InsightGranted,
                         MemoryTriggered = roomState.MemoryTriggered,
-                        SecretBossDefeated = roomState.SecretBossDefeated
+                        SecretBossDefeated = roomState.SecretBossDefeated,
+                        ExaminedFeatures = roomState.ExaminedFeatures?.ToList()
                     });
                 }
 
@@ -2031,6 +2032,8 @@ namespace UsurperRemake.Systems
                 var ocean = OceanPhilosophySystem.Instance;
                 data.AwakeningLevel = ocean.AwakeningLevel;
                 data.CollectedFragments = ocean.CollectedFragments.Select(f => (int)f).ToList();
+                data.FirstRecruit = ocean.FirstRecruit;
+                data.FirstLoss = ocean.FirstLoss;
                 data.ExperiencedMoments = ocean.ExperiencedMoments.Select(m => (int)m).ToList();
                 data.OceanInsightIds = ocean.InsightIds.ToList(); // v1.1.12
             }
@@ -2179,6 +2182,8 @@ namespace UsurperRemake.Systems
                     DeathType = c.DeathType,
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
+                    CurrentHP = c.CurrentHP,
+                    CurrentMana = c.CurrentMana,
                     // Level and experience
                     Level = c.Level,
                     Experience = c.Experience,
@@ -2607,6 +2612,8 @@ namespace UsurperRemake.Systems
                     DeathType = c.DeathType,
                     HealingPotions = c.HealingPotions,
                     ManaPotions = c.ManaPotions,
+                    CurrentHP = c.CurrentHP,
+                    CurrentMana = c.CurrentMana,
                     // Level and experience
                     Level = c.Level,
                     Experience = c.Experience,
@@ -2662,7 +2669,7 @@ namespace UsurperRemake.Systems
                     data.CollectedFragments.Select(f => (WaveFragment)f),
                     data.ExperiencedMoments.Select(m => (AwakeningMoment)m),
                     data.OceanInsightIds,
-                    data.AwakeningLevel);
+                    data.AwakeningLevel, data.FirstRecruit, data.FirstLoss);
             }
             catch (Exception ex) { DebugLogger.Instance.Log(DebugLogger.LogLevel.Debug, "LOAD", $"System not available: {ex.Message}"); }
 

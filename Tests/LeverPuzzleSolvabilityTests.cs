@@ -16,6 +16,7 @@ namespace UsurperRemake.Tests
     /// handler uses. If a player who reads every hint correctly still cannot
     /// solve it, that is a bug in the puzzle, not the player.
     /// </summary>
+    [Collection("SharedGameSingletons")]
     public class LeverPuzzleSolvabilityTests
     {
         static LeverPuzzleSolvabilityTests() => Loc.Initialize();

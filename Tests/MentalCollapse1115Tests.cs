@@ -196,9 +196,16 @@ public class MentalCollapse1115Tests
         var join = MentalBands1115Tests.Method(follow, "EnterAsGroupFollower");
         At(join, "throw new LocationExitException(GameLocation.Healer);").Should().BeGreaterThan(At(join, "if (player.PendingMentalRescue)"));
         var loop = MentalBands1115Tests.Method(follow, "GroupFollowerLoop");
-        System.Text.RegularExpressions.Regex.Matches(loop, @"if \(player\.PendingGroupDeath != null \|\| player\.PendingMentalRescue\) break;")
-            .Count.Should().Be(2, "both reads leave the loop on a rescue, as on a death");
-        loop.Should().NotContain("if (player.PendingGroupDeath != null) break;");
+        // The same predicate protects the first prompt, an outstanding read and a nested menu.
+        At(loop, "player.PendingGroupDeath == null && !player.PendingMentalRescue")
+            .Should().BeGreaterThan(At(loop, "bool Following() =>"));
+        int read = At(loop, "input = await term.GetInput(");
+        read.Should().BeGreaterThan(At(loop, "while (Following())"));
+        int guard = At(loop, "if (!Following()) break;");
+        guard.Should().BeGreaterThan(read).And.BeLessThan(At(loop, "ForwardReply(trimmed)"));
+        loop.LastIndexOf("if (!Following()) break;", StringComparison.Ordinal)
+            .Should().BeGreaterThan(At(loop, "await ShowFollowerInventory("))
+            .And.BeLessThan(At(loop, "ForwardReply(reply.Trim())"));
     }
 
     [Fact]

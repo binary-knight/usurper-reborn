@@ -2,7 +2,7 @@
 title: 竞技场
 path: /wiki/zh/online/arena/
 checked: 1.3.16
-sources: Scripts/Locations/ArenaLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+sources: Scripts/Locations/ArenaLocation.cs, Scripts/Systems/PlayerCharacterLoader.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -34,7 +34,7 @@ history: 1.2.3 | none
 
 ## 战斗如何进行
 
-竞技场战斗是异步的。你与另一名玩家已保存角色的 AI 控制副本战斗，该副本以满 HP 开始。战斗结束后，你自己受到的伤害仍然保留，所以请先治疗。
+竞技场战斗是异步的。你面对的是由 AI 控制的离线玩家角色副本。副本的初始生命值取存档中的生命上限，但不会超过副本重新计算后的上限。存档中的伤势不会带入战斗。泰兰信徒主动挑战时仍享受提高生命上限的神殿恩赐。离线防守时，副本不享受神殿恩赐，所以生命上限可能更低。战斗结束后，你自己受到的伤害仍然保留，所以请先治疗。
 
 按 A 攻击。目标列表会排除：
 

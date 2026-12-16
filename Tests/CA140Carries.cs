@@ -60,6 +60,11 @@ public partial class CA140Carries : IDisposable
     {
         Directory.CreateDirectory(_dir);
         _old = Swapped.Concat(SessionTouched).Select(t => t.GetField("_fallbackInstance", SNP)!).Select(f => (f, f.GetValue(null))).ToList();
+        // An online Inn rest reads the roster, which caches a snapshot across sessions.
+        // Keep that roster private to the test just like the story systems.
+        var roster = typeof(NPCSpawnSystem).GetField("instance", SNP)!;
+        _old.Add((roster, roster.GetValue(null)));
+        roster.SetValue(null, new NPCSpawnSystem());
         _oldMeme = MemeField.GetValue(null);
         _oldGods = GodsField.GetValue(null);
         _oldSession = SessionContext.Current;

@@ -257,8 +257,17 @@ namespace UsurperRemake.Systems
 
             await Pacing.Wait(1000);
 
-            terminal.WriteLine(Loc.Get("opening.veteran_dangerous"), "white");
-            terminal.WriteLine(Loc.Get("opening.veteran_do_it_soon"), "white");
+            if (godName == "Maelketh" && StoryProgressionSystem.Instance.OldGodStates
+                .TryGetValue(OldGodType.Maelketh, out var state) && state.HasBeenEncountered)
+            {
+                UIHelper.WriteRow(terminal, Loc.Get("opening.tales_awake"), "white");
+                UIHelper.WriteRow(terminal, Loc.Get("opening.tales_tankard"), "gray");
+            }
+            else
+            {
+                terminal.WriteLine(Loc.Get("opening.veteran_dangerous"), "white");
+                terminal.WriteLine(Loc.Get("opening.veteran_do_it_soon"), "white");
+            }
             terminal.WriteLine("");
 
             await terminal.PressAnyKey();

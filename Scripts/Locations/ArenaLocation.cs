@@ -265,6 +265,7 @@ public class ArenaLocation : BaseLocation
         terminal.SetColor("bright_red");
         terminal.WriteLine($"  {Loc.Get("arena.confirm_attack", target.DisplayName, target.Level, GetClassName(target.ClassId))}");
         terminal.SetColor("yellow");
+        terminal.WriteLine($"  {Loc.Get("arena.copy_hp")}");
         terminal.WriteLine($"  {Loc.Get("arena.warning_damage")}");
         terminal.WriteLine($"  {Loc.Get("arena.gold_steal_rule", GameConfig.PvPGoldStealPercent * 100)}");
         terminal.WriteLine("");

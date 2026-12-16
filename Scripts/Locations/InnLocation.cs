@@ -2447,26 +2447,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
             await terminal.PressAnyKey();
         }
         else
@@ -2552,26 +2533,7 @@ public class InnLocation : BaseLocation
             terminal.WriteLine("");
             await Pacing.Wait(1500);
 
-            terminal.SetColor("bright_magenta");
-            terminal.WriteLine($"=== {dream.LocTitle()} ===");
-            terminal.WriteLine("");
-
-            terminal.SetColor("magenta");
-            foreach (var line in dream.LocContentLines())
-            {
-                terminal.WriteLine($"  {line}");
-                await Pacing.Wait(1200);
-            }
-
-            if (!string.IsNullOrEmpty(dream.PhilosophicalHint))
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("dark_cyan");
-                terminal.WriteLine($"  ({dream.LocHintText()})");
-            }
-
-            terminal.WriteLine("");
-            DreamSystem.Instance.ExperienceDream(dream.Id);
+            await ShowRestDream(dream);
         }
 
         // v1.1.15: a night's sleep eases the mind (no daily flag beyond the sleep itself).
@@ -2943,7 +2905,8 @@ public class InnLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("inn.companion_shares_story", companion.Name));
                 terminal.WriteLine("");
                 terminal.SetColor("white");
-                UIHelper.WriteWrapped(terminal, $"\"{companion.LocDialogueHint(1)}\"");   // v1.2.5: fits 79 columns
+                string story = companion.Id == CompanionId.Vex ? Loc.Get("inn.tales_vex_apple") : companion.LocDialogueHint(1);
+                UIHelper.WriteWrapped(terminal, $"\"{story}\"");
                 if (!string.IsNullOrEmpty(companion.PersonalQuestDescription))
                 {
                     terminal.WriteLine("");
@@ -3355,6 +3318,17 @@ public class InnLocation : BaseLocation
 
         bool sr = GameConfig.ScreenReaderMode;
 
+        bool sitWithMira = companion.Id == CompanionId.Mira;
+        if (sitWithMira)
+            terminal.WriteLine($"  {(sr ? "S." : "[S]")} {Loc.Get("inn.tales_mira_sit")}", "cyan");
+
+        if (companion.Id == CompanionId.Vex)
+            terminal.WriteLine($"  {(sr ? "S." : "[S]")} {Loc.Get("inn.memory_vex_sit")}", "cyan");
+
+        bool shareDream = sitWithMira && DreamSystem.Instance?.ExperiencedDreams.Contains("dream_with_mira") == true;
+        if (shareDream)
+            terminal.WriteLine($"  {(sr ? "D." : "[D]")} {Loc.Get("inn.tales_mira_dream")}", "cyan");
+
         // Show personal quest option if available
         if (!companion.PersonalQuestStarted && companion.LoyaltyLevel >= 50)
         {
@@ -3421,6 +3395,20 @@ public class InnLocation : BaseLocation
 
         switch (choice.ToUpper())
         {
+            case "S" when companion.Id == CompanionId.Vex:
+                await VexAtTheWindow();
+                break;
+            case "D" when shareDream:
+                terminal.WriteLine("");
+                UIHelper.WriteRow(terminal, Loc.Get("inn.tales_mira_bandage"), "cyan");
+                UIHelper.WriteRow(terminal, Loc.Get("inn.memory_mira_question"), "white");
+                await terminal.PressAnyKey();
+                break;
+            case "S" when sitWithMira:
+                terminal.WriteLine("");
+                UIHelper.WriteRow(terminal, MiraAtTheTable(companion), "cyan");
+                await terminal.PressAnyKey();
+                break;
             case "Q":
                 await HandlePersonalQuestInteraction(companion);
                 break;
@@ -3441,6 +3429,37 @@ public class InnLocation : BaseLocation
                 await ManageCompanionAbilities(companion);
                 break;
         }
+    }
+
+    private async Task VexAtTheWindow()
+    {
+        bool remembers = DreamSystem.Instance?.ExperiencedDreams.Contains("dream_with_vex") == true;
+        terminal.WriteLine("");
+        UIHelper.WriteRow(terminal, Loc.Get("inn.memory_vex_roof"), "cyan");
+        void Option(string key, string label) =>
+            UIHelper.WriteRow(terminal, $"  {(IsScreenReader ? key + "." : $"[{key}]")} {Loc.Get(label)}", "white");
+        Option("1", "inn.memory_vex_yes");
+        if (remembers) Option("2", "inn.memory_vex_edge");
+        Option("0", "inn.memory_vex_no");
+        string? reply = (await terminal.GetInput(Loc.Get("ui.choice")))?.Trim() switch
+        {
+            "1" => "inn.memory_vex_seat",
+            "2" when remembers => "inn.memory_vex_already",
+            "0" => "inn.memory_vex_ladder",
+            _ => null
+        };
+        if (reply == null) return;
+        UIHelper.WriteRow(terminal, Loc.Get(reply), "cyan");
+        await terminal.PressAnyKey();
+    }
+
+    private static string MiraAtTheTable(Companion mira)
+    {
+        // The memorial survives after grief ends. A buckler by itself has no known owner.
+        if (mira.History.Any(e => e.Description == "cbeat.mira1.c3") &&
+            CompanionSystem.Instance.GetFallenCompanions().Any(f => f.Companion.Id == CompanionId.Aldric && f.Companion.IsDead))
+            return Loc.Get("inn.tales_mira_empty_chair");
+        return Loc.Get("inn.tales_mira_quiet");
     }
 
     /// <summary>
@@ -3468,7 +3487,8 @@ public class InnLocation : BaseLocation
             {
                 CompanionId.Lyris => Loc.Get("inn.companion_mid_lyris"),
                 CompanionId.Aldric => Loc.Get("inn.companion_mid_aldric"),
-                CompanionId.Mira => Loc.Get("inn.companion_mid_mira"),
+                CompanionId.Mira => companion.History.Any(e => e.Description == "cbeat.mira1.c1")
+                    ? Loc.Get("inn.tales_mira_hands") : Loc.Get("inn.companion_mid_mira"),
                 CompanionId.Vex => Loc.Get("inn.companion_mid_vex"),
                 CompanionId.Melodia => Loc.Get("inn.companion_mid_melodia"),
                 _ => Loc.Get("inn.companion_mid_default")
@@ -3656,21 +3676,19 @@ public class InnLocation : BaseLocation
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("inn.gift_options"));
         terminal.WriteLine("");
-        terminal.SetColor("bright_yellow");
-        terminal.Write("  [1]");
-        terminal.SetColor("white");
-        terminal.WriteLine($" {Loc.Get("inn.gift_simple")}");
-        terminal.SetColor("bright_yellow");
-        terminal.Write("  [2]");
-        terminal.SetColor("white");
-        terminal.WriteLine($" {Loc.Get("inn.gift_fine")}");
-
-        if (currentPlayer.Gold >= 500)
+        var gifts = new[]
         {
-            terminal.SetColor("bright_yellow");
-            terminal.Write("  [3]");
-            terminal.SetColor("white");
-            terminal.WriteLine($" {Loc.Get("inn.gift_rare")}");
+            (Cost: 50, Loyalty: 3, Label: "inn.gift_simple", Item: "inn.gift_trinket"),
+            (Cost: 200, Loyalty: 8, Label: "inn.gift_fine", Item: "inn.gift_jewelry"),
+            (Cost: 500, Loyalty: 15, Label: "inn.gift_rare", Item: "inn.gift_artifact")
+        };
+        for (int i = 0; i < gifts.Length; i++)
+        {
+            var gift = gifts[i];
+            if (i == 2 && currentPlayer.Gold < gift.Cost) continue;
+            int gain = CompanionSystem.LoyaltyAfter(companion, gift.Loyalty) - companion.LoyaltyLevel;
+            terminal.Write($"  [{i + 1}]", "bright_yellow");
+            terminal.WriteLine($" {Loc.Get(gift.Label, gift.Cost, gain)}", "white");
         }
 
         terminal.SetColor("bright_yellow");
@@ -3681,39 +3699,16 @@ public class InnLocation : BaseLocation
 
         var choice = await terminal.GetInput(Loc.Get("inn.choose"));
 
-        int cost = 0;
-        int loyaltyGain = 0;
-        string giftDesc = "";
-
-        switch (choice)
+        int index = choice switch { "1" => 0, "2" => 1, "3" => 2, _ => -1 };
+        if (index >= 0 && currentPlayer.Gold >= gifts[index].Cost)
         {
-            case "1":
-                cost = 50;
-                loyaltyGain = 3;
-                giftDesc = Loc.Get("inn.gift_trinket");
-                break;
-            case "2":
-                if (currentPlayer.Gold >= 200)
-                {
-                    cost = 200;
-                    loyaltyGain = 8;
-                    giftDesc = Loc.Get("inn.gift_jewelry");
-                }
-                break;
-            case "3":
-                if (currentPlayer.Gold >= 500)
-                {
-                    cost = 500;
-                    loyaltyGain = 15;
-                    giftDesc = Loc.Get("inn.gift_artifact");
-                }
-                break;
-        }
-
-        if (cost > 0 && currentPlayer.Gold >= cost)
-        {
-            currentPlayer.Gold -= cost;
-            CompanionSystem.Instance.ModifyLoyalty(companion.Id, loyaltyGain, $"Received gift: {giftDesc}");
+            var gift = gifts[index];
+            string giftDesc = Loc.Get(gift.Item);
+            currentPlayer.Gold -= gift.Cost;
+            int before = companion.LoyaltyLevel;
+            CompanionSystem.Instance.ModifyLoyalty(companion.Id, gift.Loyalty,
+                Loc.GetIn("en", "inn.gift_history", Loc.GetIn("en", gift.Item)));
+            int loyaltyGain = companion.LoyaltyLevel - before;
 
             terminal.SetColor("bright_green");
             terminal.WriteLine("");
@@ -3778,7 +3773,7 @@ public class InnLocation : BaseLocation
         wrapper.IsCompanion = true;
         wrapper.CompanionId = companion.Id;
         wrapper.HP = Math.Min(wrapper.MaxHP, CompanionSystem.Instance.GetCompanionHP(companion.Id));
-        wrapper.Mana = wrapper.MaxMana;
+        wrapper.Mana = companion.ManaFor(wrapper.MaxMana);
 
         return wrapper;
     }
@@ -3825,7 +3820,11 @@ public class InnLocation : BaseLocation
 
             // Swapping gear may temporarily clamp the wrapper's HP while the old item is off.
             if (target.CompanionId is CompanionId id)
+            {
                 target.HP = Math.Min(target.MaxHP, CompanionSystem.Instance.GetCompanionHP(id));
+                if (CompanionSystem.Instance.GetCompanion(id) is Companion companion)
+                    target.Mana = companion.ManaFor(target.MaxMana);
+            }
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("inn.npc_stat_line", target.Level, target.ClassName, target.Race));
             terminal.WriteLine(Loc.Get("inn.npc_hp_mp_line", target.HP, target.MaxHP, target.Mana, target.MaxMana));
@@ -4103,11 +4102,8 @@ public class InnLocation : BaseLocation
                 continue;
             }
 
-            // Check if target can equip
-            if (!selectedItem.CanEquip(target, out string equipReason))
+            if (!CanGiveGear(target, selectedItem, selectedSlot.Value, wasEquipped))
             {
-                terminal.SetColor("red");
-                terminal.WriteLine(Loc.Get("inn.cannot_use", target.DisplayName, equipReason));
                 await Pacing.Wait(2000);
                 continue;
             }
@@ -4128,8 +4124,7 @@ public class InnLocation : BaseLocation
             var targetInventoryBefore = target.Inventory.Count;
 
             // Equip to target - EquipItem adds displaced items to target's inventory
-            var result = target.EquipItem(selectedItem, targetSlot, out string message);
-            target.RecalculateStats();
+            var result = target.EquipAndRecalculate(selectedItem, targetSlot, out string message);
 
             if (result)
             {
@@ -5673,6 +5668,7 @@ public class InnLocation : BaseLocation
         // Restore HP/Mana
         currentPlayer.HP = currentPlayer.MaxHP;
         currentPlayer.Mana = currentPlayer.MaxMana;
+        CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
         if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
         {

@@ -350,7 +350,8 @@ public class GroupSystem
     /// group member reads it in their own language. Same filters and screen reader handling.
     /// </summary>
     public void BroadcastToAllGroupSessionsLocalized(DungeonGroup group, Func<string, string> buildMessage,
-        string? excludeUsername = null, bool inDungeonOnly = false, string? alsoExcludeUsername = null)
+        string? excludeUsername = null, bool inDungeonOnly = false, string? alsoExcludeUsername = null,
+        Action<SessionContext>? onDelivery = null)
     {
         List<string> members;
         lock (group.MemberUsernames)
@@ -369,9 +370,11 @@ public class GroupSystem
             if (session == null) continue;
             if (inDungeonOnly && !IsInDungeonGroupSession(member, group, session)) continue;
 
-            string message = buildMessage(session.Context?.Language ?? "en");
+            var recipient = session.Context;
+            string message = buildMessage(recipient?.Language ?? "en");
             var msg = session.ScreenReaderMode ? SanitizeBroadcastForSR(message) : message;
             session.EnqueueMessage(msg);
+            if (recipient != null) onDelivery?.Invoke(recipient);
         }
     }
 

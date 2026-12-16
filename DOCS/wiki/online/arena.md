@@ -2,7 +2,7 @@
 title: The Arena
 path: /wiki/en/online/arena/
 checked: 1.3.17
-sources: Scripts/Locations/ArenaLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+sources: Scripts/Locations/ArenaLocation.cs, Scripts/Systems/PlayerCharacterLoader.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -35,7 +35,7 @@ From Main Street press 6 for the Arena; it is on the online row of the classic m
 
 ## How a fight works
 
-Arena fights are asynchronous. You fight an AI-controlled copy of another player's saved character, and that copy starts at full HP. Your own damage stays with you after the fight, so heal first.
+Arena fights are asynchronous. You fight an AI-controlled copy of an offline player's saved character. The copy starts with the saved maximum HP, capped at its own recalculated maximum. Injuries from the save do not carry over. A follower of Terran keeps the Temple boon to maximum HP when attacking. The offline copy fights without Temple boons, so its maximum HP can be lower. Your own damage stays with you after the fight, so heal first.
 
 Press A to attack. The list of targets leaves out:
 

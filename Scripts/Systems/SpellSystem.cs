@@ -38,10 +38,11 @@ public static class SpellSystem
         public string CastLine { get; set; } = "";           // the incantation line (and the critical tag), without the effect
         public bool CooldownBlocked { get; set; }            // the spell was still recovering; nothing was cast
 
-        // Preserve the complete spell result for other readers. On a pure heal, combat
-        // reports each recipient and the actual HP gain after bonuses and the cap.
-        internal string BeforeApplication => Success && Healing > 0 && Damage == 0 && ProtectionBonus == 0
-            && string.IsNullOrEmpty(SpecialEffect) && CastLine.Length > 0 ? CastLine : Message;
+        // Keep the complete result for other readers. Combat resolves the
+        // target's immunity, armour and HP limits after the incantation.
+        internal string BeforeApplication => Success && CastLine.Length > 0
+            && (SpecialEffect == "turn_undead" || (Healing > 0 && Damage == 0
+                && ProtectionBonus == 0 && string.IsNullOrEmpty(SpecialEffect))) ? CastLine : Message;
     }
     
     /// <summary>
@@ -591,6 +592,12 @@ public static class SpellSystem
         return new List<SpellInfo>();
     }
 
+    // Applies only to the proficiency fumble and spell check. The caster
+    // must still meet equipment, mana, level and cooldown requirements.
+    internal static bool IgnoresFailureRoll(SpellInfo spell) =>
+        spell.SpellType == "Heal" || spell.Name is "Deluge of Sanctity" or "Steal Life"
+            or "Prison Siphon" or "Devour Essence" or "Consume the Fallen" or "Cycle Rewind";
+
     /// <summary>
     /// 1.3.2: whether this spell restores hit points when cast as a heal. A spell is typed "Heal"
     /// for other reasons too (it never fails its roll, it may be aimed at an ally), so the type
@@ -725,17 +732,7 @@ public static class SpellSystem
         // Spells don't auto-fail on natural 1 (unlike melee attacks) — only the flat fumble
         // chance from inexperience and failing to beat the DC cause failure. This follows
         // D&D 5e rules where nat 1/20 only apply to attack rolls, not ability checks.
-        // v0.56.0: Healing spells never fizzle — dying because a heal fizzled is strictly bad UX.
-        // Also protect hybrid attack+heal spells where players rely on the healing component
-        // (e.g. Deluge of Sanctity is SpellType=Attack but heals self 100 HP).
-        bool isHealSpell = spellInfo.SpellType == "Heal"
-                        || spellInfo.Name == "Deluge of Sanctity"  // hybrid AoE damage + self-heal
-                        || spellInfo.Name == "Steal Life"           // Sage lifesteal — half-damage heal intent
-                        || spellInfo.Name == "Prison Siphon"        // Abysswarden lifesteal — reliable heal intent
-                        || spellInfo.Name == "Devour Essence"        // Abysswarden lifesteal
-                        || spellInfo.Name == "Consume the Fallen"    // Voidreaver %MaxHP heal
-                        || spellInfo.Name == "Cycle Rewind";         // Cyclebreaker restore
-        bool spellFailed = !isHealSpell && (
+        bool spellFailed = !IgnoresFailureRoll(spellInfo) && (
                            (rollResult.IsCriticalFailure && rollResult.NaturalRoll == 0) || // Flat fumble from inexperience
                            (!rollResult.Success && !rollResult.IsCriticalSuccess));           // Didn't beat DC (nat 1 with high mod can still succeed)
         if (spellFailed)

@@ -79,6 +79,72 @@ public class BossDamage1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("en", "(includes overkill)")]
+    [InlineData("hu", "(túlsebzéssel együtt)")]
+    [InlineData("es", "(incluye el daño excedente)")]
+    [InlineData("fr", "(excédent de dégâts inclus)")]
+    [InlineData("it", "(danni in eccesso inclusi)")]
+    [InlineData("zh", "（含溢出伤害）")]
+    public async Task Share_TheCopiedLineIdentifiesOverkillWithoutTheRestOfTheScreen(string lang, string scope)
+    {
+        GameConfig.Language = lang;
+        foreach (int allies in new[] { 0, 1 })
+        {
+            var fight = Fight(allies, 1);
+            fight.Tally.OnEvent(new(CombatSide.Player, CombatSide.Monster, 2800, CombatEventKind.Basic));
+            fight.Tally.OnFightEnd(500);
+            var line = (await Render(fight)).Split('\n').Single(s => s.Contains("#UsurperReborn"));
+            line.Should().Contain(2800.ToString("N0")).And.Contain(scope);
+        }
+    }
+
+    [Fact]
+    public async Task HitEvents_CreditArmourAdjustedBlowSmiteReflectionAndFinalAllyBlowOnce()
+    {
+        // Drive the damage helpers that generate the events, without inserting
+        // any events directly. The last blow has 5 HP left to remove.
+        GameConfig.Language = "en";
+        var fight = Fight(1, 2);
+        var ally = fight.Teammates.Single();
+        ally.EquippedItems[EquipmentSlot.Body] = EquipmentDatabase.RegisterDynamic(
+            new Equipment { Name = "Thorn Coat", Slot = EquipmentSlot.Body, Thorns = 25 });
+        var hero = fight.Player;
+        hero.Chivalry = 1000;
+        hero.Darkness = 0;
+        hero.HP = hero.MaxHP = 600;
+        hero.CombatSpeed = CombatSpeed.Instant;
+        var target = fight.Monster;
+        target.IsActive = true;
+        target.HP = target.MaxHP = 125;
+        target.MonsterClass = MonsterClass.Undead;
+        target.ArmPow = 20;
+        var engine = new CombatEngine(new TerminalEmulator(Stream.Null, Stream.Null));
+        const BindingFlags hidden = BindingFlags.NonPublic | BindingFlags.Instance;
+        typeof(CombatEngine).GetField("currentPlayer", hidden)!.SetValue(engine, hero);
+        object? Call(string method, params object[] args) =>
+            typeof(CombatEngine).GetMethod(method, hidden)!.Invoke(engine, args);
+        Call("BeginFightEvents", fight);
+        Call("StartFightEvents", hero, new List<Monster> { target }, fight.Teammates, false);
+        var hit = await (Task<long>)Call("ApplySingleMonsterDamageDealt", target, 120L, fight, "attack", hero, false, true)!;
+        hit.Should().Be(100);
+        Call("ApplyPlayerSwingOnHitEffects", hero, target, hit, false, fight);
+        target.HP.Should().Be(15);
+        fight.Tally.DmgByPlayer.Should().Be(110);
+        Call("ApplyCompanionEquipmentThorns", target, ally, 40L, fight);
+        target.HP.Should().Be(5);
+        fight.Tally.DmgByTeam.Should().Be(10);
+        var finish = await (Task<long>)Call("ApplySingleMonsterDamageDealt", target, 65L, fight, "attack", ally, false, true)!;
+        finish.Should().Be(5);
+        Call("EndFightEvents", hero);
+        fight.Tally.DmgByTeam.Should().Be(55);
+        target.HP.Should().Be(0);
+        var text = await Render(fight);
+        text.Should().Contain(Loc.Get("combat.boss_damage_sources", "110", "55"));
+        text.Should().Contain(Loc.Get("combat.boss_summary_rounds_many", 2, "165"));
+        text.Split('\n').Single(s => s.Contains("#UsurperReborn")).Should().Contain("165");
+    }
+
+    [Theory]
     [InlineData(0)]
     [InlineData(1)]
     public async Task Singular_AOneRoundWinHasNoFalsePlurals(int allies)
