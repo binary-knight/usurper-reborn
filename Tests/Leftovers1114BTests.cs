@@ -230,8 +230,9 @@ public class TeamJoinSlotClaim1114Tests
     public async Task ASecondJoin_BeforeTheFirstJoinersSaveLands_IsRefused()
     {
         // the first join's full save has not landed (in a test it never does); the claim wrote the team already
-        var npc = TeamCornerRig.Npc("tc_t1_npc", "Crowd Npc", "Crowded");
-        NPCSpawnSystem.Instance.ActiveNPCs.Add(npc);
+        // 1.3.18: the NPCs fill the slots the four players leave of the cap (was one NPC of five)
+        var npcs = Enumerable.Range(1, GameConfig.MaxTeamMembers - 4).Select(i => TeamCornerRig.Npc($"tc_t1_npc{i}", $"Crowd Npc {i}", "Crowded")).ToList();
+        NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         NPCSpawnSystem.Instance.InvalidateSnapshot();
         var saved = UsurperRemake.Server.SessionContext.Current;
         try
@@ -256,16 +257,16 @@ public class TeamJoinSlotClaim1114Tests
                 first.Team.Should().Be("Crowded");
                 firstShown.Should().Contain(Loc.Get("team.joined_team", "Crowded"));
                 var (second, secondShown) = await Join("secondj");
-                secondShown.Should().Contain(Loc.Get("team.join_team_full", "Crowded", 5));
+                secondShown.Should().Contain(Loc.Get("team.join_team_full", "Crowded", GameConfig.MaxTeamMembers));
                 second.Team.Should().BeEmpty();
-                Members(path, "Crowded").Should().Be(4, "three players and the first joiner, with the NPC five");
+                Members(path, "Crowded").Should().Be(4, "three players and the first joiner, with the NPCs the cap");
                 WorldSimulator.UnregisterPlayerTeam("Crowded");
             });
         }
         finally
         {
             UsurperRemake.Server.SessionContext.Current = saved;
-            NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
+            foreach (var npc in npcs) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
         }
     }
 }

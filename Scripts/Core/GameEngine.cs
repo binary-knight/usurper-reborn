@@ -4226,6 +4226,11 @@ public partial class GameEngine
                         terminal.SetColor("bright_green");
                         terminal.WriteLine(Loc.Get("engine.guards_repelled", attacker));
                     }
+                    else if (result == GangWarAbsent.SleepResultGangWar)
+                    {
+                        // 1.3.18: killed in a gang war while away (GangWarAbsent.WriteBack); attacker is the war's leader
+                        WriteRows(Loc.Get("engine.gang_war_fell", attacker, entry["killer"]?.GetValue<string>() ?? attacker), "bright_red");
+                    }
                 }
 
                 // Death state
@@ -4234,8 +4239,9 @@ public partial class GameEngine
                     terminal.WriteLine("");
                     terminal.SetColor("bright_red");
                     terminal.WriteLine("  ================================================");
-                    terminal.WriteLine(Loc.Get("engine.killed_sleeping"));
-                    terminal.WriteLine(Loc.Get("engine.wake_temple"));
+                    var (killedKey, wakeKey) = SleepDeathKeys(attackLog);   // 1.3.18: a gang war death is told as the war
+                    terminal.WriteLine(Loc.Get(killedKey));
+                    terminal.WriteLine(Loc.Get(wakeKey));
                     terminal.WriteLine("  ================================================");
 
                     // Apply death state — respawn with reduced HP
@@ -8997,6 +9003,18 @@ public partial class GameEngine
                     fights.Add(new JsonObject { ["guard"] = line.Substring(5, line.Length - 5 - tail.Length), ["result"] = outcome });
         }
         return fights.Count > 0 ? fights : null;
+    }
+
+    /// <summary>
+    /// 1.3.18: the death lines of a sleep report. A death in a gang war (GangWarAbsent's entry, nothing taken) is told as
+    /// the war; any other, or one with an Inn or world killing that robbed the sleeper too, keeps the Inn's lines.
+    /// </summary>
+    internal static (string Killed, string Wake) SleepDeathKeys(IEnumerable<JsonNode> attackLog)
+    {
+        var results = attackLog.Select(SleepResult).ToList();
+        return results.Contains(GangWarAbsent.SleepResultGangWar) && !results.Contains("attacker_won")
+            ? ("engine.killed_gang_war", "engine.wake_temple_war")
+            : ("engine.killed_sleeping", "engine.wake_temple");
     }
 
     internal static string SleepAttackerName(JsonNode entry) =>

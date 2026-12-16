@@ -519,7 +519,7 @@ public class WorldInitializerSystem
                 .Where(n => n.Team == npc.Team && n.IsAlive)
                 .ToList();
 
-            if (teamMembers.Count < 5)
+            if (teamMembers.Count < GameConfig.MaxTeamMembers)
             {
                 // Try to recruit
                 var candidate = NPCSpawnSystem.Instance.ActiveNPCs

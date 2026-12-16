@@ -38,7 +38,7 @@ public class WorldSimulator
     private List<NPC> npcs => UsurperRemake.Systems.NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>();
 
     private const float SIMULATION_INTERVAL = 30.0f; // seconds between simulation steps (reduced for faster respawns)
-    private const int MAX_TEAM_SIZE = 5; // Maximum members per team (from Pascal)
+    private const int MAX_TEAM_SIZE = GameConfig.MaxTeamMembers; // Maximum members per team (1.3.18: the one cap)
     private const int NPC_RESPAWN_TICKS = 20; // Respawn dead NPCs after 20 simulation ticks (~10 min)
 
     // Track dead NPCs for respawn
@@ -977,7 +977,7 @@ public class WorldSimulator
     /// (CombatEngine.HandleNpcTeammateDeath); every world simulator site leaves it false, and there the ward
     /// refuses a permanent death for an NPC on a player's team (RollPermadeathUnderWard).</param>
     /// <returns>True if the death was permanent</returns>
-    public bool MarkNPCDead(NPC npc, float basePermadeathChance, string killerName, string location, bool atPlayersSide = false)
+    public bool MarkNPCDead(NPC npc, float basePermadeathChance, string killerName, string location, bool atPlayersSide = false, bool writeDeathNews = true)
     {
         if (npc == null) return false;
 
@@ -1089,7 +1089,8 @@ public class WorldSimulator
         else
         {
             QueueNPCForRespawn(npc.Id ?? npc.Name);
-            NewsSystem.Instance.WriteDeathNews(npc.Name, killerName, location);
+            // 1.3.18: a caller that has written the death line already (a gang war kill the PvP fight reported) passes false
+            if (writeDeathNews) NewsSystem.Instance.WriteDeathNews(npc.Name, killerName, location);
         }
 
         // v0.64.1 audit fix: the spouse-death notification fires ONLY inside
@@ -7312,6 +7313,9 @@ public class WorldSimulator
     /// </summary>
     private void ProcessTeamDynamics()
     {
+        // 1.3.18: a team over the cap loses NPC members first
+        TrimOverCapTeams();
+
         // Check for team betrayals (members leaving)
         CheckTeamBetrayals();
 
@@ -7320,6 +7324,96 @@ public class WorldSimulator
 
         // Update turf control
         UpdateTurfControl();
+    }
+
+    /// <summary>
+    /// 1.3.18: the world sim's trim of teams over the cap (GameConfig.MaxTeamMembers), on its periodic tick. Runs
+    /// under the team membership gate, so no join or hire counts the slots while members leave; if the gate is held,
+    /// the trim waits for the next tick. One news line for each team trimmed.
+    /// </summary>
+    private void TrimOverCapTeams()
+    {
+        if (!TeamCornerLocation.TeamMembershipGate.Wait(0)) return;
+        try
+        {
+            foreach (var (team, leavers) in TrimOverCapTeams(npcs, PlayerMembersOf, random))
+            {
+                if (leavers.Count > 0) _trimSaveRequested = true;
+                NewsSystem.Instance?.Newsy(true, Loc.Get("worldsim.news_team_over_cap", leavers.Count, team, GameConfig.MaxTeamMembers));
+            }
+        }
+        finally { TeamCornerLocation.TeamMembershipGate.Release(); }
+    }
+
+    /// <summary>
+    /// 1.3.18: set when the trim moved members out of a team. WorldSimService takes it in the same tick and runs its
+    /// periodic world state save then, so a login before the next periodic save loads the trimmed roster and not
+    /// the old one (which the next tick would trim again, with a new draw and a second news line).
+    /// </summary>
+    private bool _trimSaveRequested;
+
+    /// <summary>1.3.18: whether a trim asked for the world state save since the last call; the request is cleared.</summary>
+    internal bool TakeTrimSaveRequest()
+    {
+        bool requested = _trimSaveRequested;
+        _trimSaveRequested = false;
+        return requested;
+    }
+
+    /// <summary>
+    /// 1.3.18: the player members of a team, for the trim. Online, a team the store lists as a player team is read
+    /// from the saves (null when the read fails, and the team is left alone that tick); an NPC team has none. Offline,
+    /// the one player, when on the team.
+    /// </summary>
+    private static int? PlayerMembersOf(string team)
+    {
+        if (SaveSystem.Instance?.Backend is SqlSaveBackend backend)
+            return IsPlayerTeam(team) ? backend.TryCountPlayerTeamMembers(team) : 0;
+        var player = GameEngine.InstanceIfAny?.CurrentPlayer;
+        return player != null && player.Team == team ? 1 : 0;
+    }
+
+    /// <summary>
+    /// 1.3.18: every team whose slots (TeamCornerLocation.CountTeamSlots: its NPCs that can still come back, the dead
+    /// included, plus its players) are over the cap loses NPC members at random until its slots are at the cap.
+    /// Players never leave, and a team at or under the cap is not touched (nothing is drawn for it). A leaver's
+    /// Team, TeamPW, TeamRec and CTurf are cleared and its name leaves the team record. Turf: the members who stay
+    /// keep their CTurf, so a team that still has members keeps the town. playerMembers gives a team's player
+    /// members, or null when they cannot be counted (the team is skipped). Returns each trimmed team with its leavers.
+    /// </summary>
+    internal static List<(string Team, List<NPC> Leavers)> TrimOverCapTeams(IEnumerable<NPC> roster, Func<string, int?> playerMembers, Random rng)
+    {
+        var trimmed = new List<(string Team, List<NPC> Leavers)>();
+        var teams = roster
+            .Where(n => !string.IsNullOrEmpty(n.Team) && !n.IsPermaDead && !n.IsAgedDeath)
+            .GroupBy(n => n.Team, StringComparer.Ordinal)
+            .ToList();
+        foreach (var team in teams)
+        {
+            int? players = playerMembers(team.Key);
+            if (players == null) continue;
+            int over = team.Count() + players.Value - GameConfig.MaxTeamMembers;
+            if (over <= 0) continue;
+            var pool = team.ToList();
+            var leavers = new List<NPC>();
+            while (leavers.Count < over && pool.Count > 0)
+            {
+                int pick = rng.Next(pool.Count);
+                leavers.Add(pool[pick]);
+                pool.RemoveAt(pick);
+            }
+            var record = WorldInitializerSystem.Instance.ActiveTeams.FirstOrDefault(t => t.Name == team.Key);
+            foreach (var leaver in leavers)
+            {
+                leaver.Team = "";
+                leaver.TeamPW = "";
+                leaver.TeamRec = 0;
+                leaver.CTurf = false;
+                record?.MemberNames.Remove(leaver.Name);
+            }
+            trimmed.Add((team.Key, leavers));
+        }
+        return trimmed;
     }
 
     /// <summary>

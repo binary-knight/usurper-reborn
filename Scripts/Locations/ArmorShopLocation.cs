@@ -1341,10 +1341,21 @@ public class ArmorShopLocation : BaseLocation
             className: player.ClassName, raceName: player.Race.ToString(),
             playerName: player.DisplayName);
 
-        var menu = new List<ElectronBridge.MenuItemData>
+        ElectronBridge.EmitMenu(ElectronMenu());
+
+        EmitNPCsInLocationToElectron();
+    }
+
+    /// <summary>
+    /// The Electron and GMCP menu of the shop. 1.3.18: keys 1 and 2 follow ArmorSlots, as the terminal menu does
+    /// (1 Head, 2 Body); before, their labels and icons were the other way round.
+    /// </summary>
+    internal static List<ElectronBridge.MenuItemData> ElectronMenu()
+    {
+        return new List<ElectronBridge.MenuItemData>
         {
-            new() { Key = "1", Label = Loc.Get("armor_shop.electron_body"), Category = "browse", Icon = "armor-body" },
-            new() { Key = "2", Label = Loc.Get("ui.head"), Category = "browse", Icon = "armor-head" },
+            new() { Key = "1", Label = Loc.Get("ui.head"), Category = "browse", Icon = "armor-head" },
+            new() { Key = "2", Label = Loc.Get("armor_shop.electron_body"), Category = "browse", Icon = "armor-body" },
             new() { Key = "3", Label = Loc.Get("ui.arms"), Category = "browse", Icon = "armor-arms" },
             new() { Key = "4", Label = Loc.Get("ui.hands"), Category = "browse", Icon = "armor-hands" },
             new() { Key = "5", Label = Loc.Get("ui.legs"), Category = "browse", Icon = "armor-legs" },
@@ -1356,8 +1367,5 @@ public class ArmorShopLocation : BaseLocation
             new() { Key = "A", Label = Loc.Get("armor_shop.electron_auto_buy"), Category = "service", Icon = "auto-buy" },
             new() { Key = "R", Label = Loc.Get("ui.return"), Category = "navigate", Icon = "back" },
         };
-        ElectronBridge.EmitMenu(menu);
-
-        EmitNPCsInLocationToElectron();
     }
 }

@@ -424,7 +424,7 @@ module.exports = [
   ["D71","can i give xp to a companion","/wiki/en/combat/party/","gives an active companion, an NPC on your team or your spouse up to half of your own experience","miss: combat/companions/ ranks first"],
   ["D72","what do teammate stances do","/wiki/en/combat/party/","Each ally that takes orders has a stance: Balanced (the default), Aggressive or Cautious","first"],
   ["D73","can i set a stance for a mercenary","/wiki/en/combat/party/","royal mercenaries take no orders and always act Balanced","first"],
-  ["D74","how many members in a team","/wiki/en/online/teams/","A team holds at most 5 members, you included","miss: fact outside the excerpt"],
+  ["D74","how many members in a team","/wiki/en/online/teams/","A team holds at most 10 members, you included","miss: fact outside the excerpt"],
   ["D75","how much to create a team","/wiki/en/online/teams/","Creating a team at Team Corner costs 500 gold per level of yours","first"],
   ["D76","how much to hire an npc","/wiki/en/combat/party/","At Team Corner, N hires an NPC who is not on a team onto your own team","miss: fact outside the excerpt"],
   ["D77","hire price formula","/wiki/en/combat/party/","The per-level part is the lower of 2000 gold per level and 80 gold times the level squared","first"],

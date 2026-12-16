@@ -2,7 +2,7 @@
 title: 锚点大道的挑战
 path: /wiki/zh/world/anchor-road/
 checked: 1.3.16
-sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -86,6 +86,14 @@ history: 1.2.3 | none
 {{table:merc-contracts}}
 
 完成一份契约会增加 15 点（1 阶）或 20 点（2 阶）对应派系声望，每个派系每天最多获得 {{balance:MaxDailyMercStandingGain}} 点。信仰会契约还会使你向侠义移动 3 点，暗影契约则使你向黑暗移动 3 点。已完成契约的数量会延续到[新游戏+](/wiki/zh/characters/new-game-plus/)。
+
+## 帮派战争的战斗轮次
+
+一场帮派战争消耗你一次团队战次数。你这一方是你和最多 9 名活着的本队 NPC 成员，最强者优先；对方是其最多 10 名活着的成员，最弱者优先。若控制城镇的对手队伍已没有活着的成员，它会不战而交出城镇。开战前先选择 F（或回车）快速，或 D 详细：快速只显示每轮的结果，详细会显示你未亲自参与的每场对决中的每一击。
+
+战争以战斗轮次进行。每一轮你迎战第一个活着的敌人，每名活着的队友依次迎战下一个活着的敌人；多出的人等待下一轮。你自己的对决是一场普通战斗。其他对决由游戏打到一方死亡：一击的伤害取攻击者等级 x 3 与其力量 + 武器威力 - 目标防御中的较大者，再加上少许；60 次交锋后，剩余生命比例较小的一方倒下。每一轮结束时会显示结果（谁倒下、用了多少回合）以及幸存者剩余的生命。NPC 以满生命开始，轮次之间没有人恢复，倒下的 NPC 会像任何团队战争中一样死亡（可能永久死亡，等级减免前为 2%）。
+
+若你死亡或逃跑，进攻会立即中止并告负，即使仍有队友站着。若你的队友全部倒下而你仍站着，战争会继续。所有敌人死亡时你获胜。你方每杀死一名敌人，可获得其等级 x 50 金币和其等级 x 25 经验，全部归你，另加你自己的战斗所得；战败时获得一半。击败控制城镇的队伍后，你的队伍将获得城镇。
 
 ## 城镇控制
 

@@ -2,7 +2,7 @@
 title: Teams and guilds
 path: /wiki/en/online/teams/
 checked: 1.3.17
-sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs
+sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/WorldSimulator.cs
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -38,7 +38,7 @@ The ranks are Leader, Officer and Member. The Leader and Officers can take gold 
 
 ## Team size
 
-A team holds at most 5 members, you included. Players on the team count, and so does a dead NPC member until you remove it, unless it can never come back.
+A team holds at most 10 members, you included. Players on the team count, and so does a dead NPC member until you remove it, unless it can never come back. A team with more members than that loses NPC members at random until it fits; its players stay, and so does its hold on the town.
 
 ## Creating a team
 

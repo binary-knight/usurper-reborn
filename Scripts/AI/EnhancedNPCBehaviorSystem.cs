@@ -18,7 +18,7 @@ public class EnhancedNPCBehaviorSystem
     // Pascal constants from NPCMAINT.PAS
     private const int MaxNPCTeams = 60;          // Pascal maxnr
     private const int MaxObjects = 400;          // Pascal mux
-    private const int GlobalMaxTeamMembers = 5;  // Pascal global_maxteammembers
+    private const int GlobalMaxTeamMembers = GameConfig.MaxTeamMembers;  // Pascal global_maxteammembers (1.3.18: the one cap)
     
     // NPC maintenance tracking
     private Dictionary<string, NPCMaintenanceData> npcMaintenanceData = new();

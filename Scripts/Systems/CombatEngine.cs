@@ -870,6 +870,13 @@ public partial class CombatEngine
     // beaten NPC is not reported as killed (review)
     private bool _pvpLethal = true;
 
+    /// <summary>
+    /// 1.3.18: the place a PvP fight's death line names for the opponent killed, when set: the gang war's engine sets
+    /// it to Anchor Road (GangWar.Place), as its other deaths read. Unset, the line names the opponent's own
+    /// location, as before.
+    /// </summary>
+    internal string? PvpDeathNewsPlace { get; init; }
+
     public async Task<CombatResult> PlayerVsPlayer(Character attacker, Character defender, bool allowSurrender = true, bool lethal = true)
     {
         _pvpLethal = lethal;
@@ -29345,7 +29352,7 @@ public partial class CombatEngine
                 WorldSnapshotCounters.CountNpcDeath(slainNpc);
 
             // Generate death news for the realm
-            string location = result.Opponent?.CurrentLocation ?? "battle";
+            string location = PvpDeathNewsPlace ?? result.Opponent?.CurrentLocation ?? "battle";
             NewsSystem.Instance?.WriteDeathNews(result.Opponent?.DisplayName ?? "Unknown", result.Player.DisplayName, location);
 
             // === REWARD CALCULATION FOR KILLING NPCs ===

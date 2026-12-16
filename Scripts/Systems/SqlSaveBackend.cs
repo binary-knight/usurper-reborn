@@ -7237,50 +7237,60 @@ namespace UsurperRemake.Systems
     /// </summary>
     public async Task<List<PlayerSummary>> GetPlayerTeamMembers(string teamName, string? excludeDisplayName = null)
     {
-        var members = new List<PlayerSummary>();
         try
         {
-            using var connection = OpenConnection();
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = @"
-                SELECT p.display_name,
-                       CAST(json_extract(p.player_data, '$.player.level') AS INTEGER) as level,
-                       CAST(json_extract(p.player_data, '$.player.class') AS INTEGER) as class_id,
-                       CAST(json_extract(p.player_data, '$.player.experience') AS INTEGER) as xp,
-                       p.last_login,
-                       CASE WHEN op.username IS NOT NULL THEN 1 ELSE 0 END as is_online,
-                       p.username
-                FROM players p
-                LEFT JOIN online_players op ON LOWER(p.username) = LOWER(op.username)
-                    AND op.last_heartbeat > datetime('now', '-120 seconds')
-                -- v1.1.10: one malformed save blob made json_extract throw for every team (Codex review)
-                WHERE (CASE WHEN json_valid(p.player_data) THEN json_extract(p.player_data, '$.player.team') END) = @teamName
-                AND p.player_data != '{}' AND LENGTH(p.player_data) > 2
-                AND p.is_banned = 0
-                AND p.username NOT LIKE 'emergency_%'
-                ORDER BY level DESC;
-            ";
-            cmd.Parameters.AddWithValue("@teamName", teamName);
-            using var reader = await Task.Run(() => cmd.ExecuteReader());
-            while (reader.Read())
-            {
-                var name = reader.GetString(0);
-                if (excludeDisplayName != null && name.Equals(excludeDisplayName, StringComparison.OrdinalIgnoreCase))
-                    continue;
-                members.Add(new PlayerSummary
-                {
-                    Username = reader.GetString(6), // v1.1.1: team wars load saves by username
-                    DisplayName = name,
-                    Level = reader.IsDBNull(1) ? 1 : reader.GetInt32(1),
-                    ClassId = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
-                    Experience = reader.IsDBNull(3) ? 0 : reader.GetInt64(3),
-                    IsOnline = reader.GetInt32(5) != 0
-                });
-            }
+            return await ReadPlayerTeamMembers(teamName, excludeDisplayName);
         }
         catch (Exception ex)
         {
             DebugLogger.Instance.LogError("SQL", $"Failed to get player team members for '{teamName}': {ex.Message}");
+            return new List<PlayerSummary>();
+        }
+    }
+
+    /// <summary>
+    /// 1.3.18: the same read as GetPlayerTeamMembers, but a failure throws instead of giving an empty list, so
+    /// the gang war can tell a team with no player members from a read that failed (and refuse the war).
+    /// </summary>
+    public async Task<List<PlayerSummary>> ReadPlayerTeamMembers(string teamName, string? excludeDisplayName = null)
+    {
+        var members = new List<PlayerSummary>();
+        using var connection = OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = @"
+            SELECT p.display_name,
+                   CAST(json_extract(p.player_data, '$.player.level') AS INTEGER) as level,
+                   CAST(json_extract(p.player_data, '$.player.class') AS INTEGER) as class_id,
+                   CAST(json_extract(p.player_data, '$.player.experience') AS INTEGER) as xp,
+                   p.last_login,
+                   CASE WHEN op.username IS NOT NULL THEN 1 ELSE 0 END as is_online,
+                   p.username
+            FROM players p
+            LEFT JOIN online_players op ON LOWER(p.username) = LOWER(op.username)
+                AND op.last_heartbeat > datetime('now', '-120 seconds')
+            -- v1.1.10: one malformed save blob made json_extract throw for every team (Codex review)
+            WHERE (CASE WHEN json_valid(p.player_data) THEN json_extract(p.player_data, '$.player.team') END) = @teamName
+            AND p.player_data != '{}' AND LENGTH(p.player_data) > 2
+            AND p.is_banned = 0
+            AND p.username NOT LIKE 'emergency_%'
+            ORDER BY level DESC;
+        ";
+        cmd.Parameters.AddWithValue("@teamName", teamName);
+        using var reader = await Task.Run(() => cmd.ExecuteReader());
+        while (reader.Read())
+        {
+            var name = reader.GetString(0);
+            if (excludeDisplayName != null && name.Equals(excludeDisplayName, StringComparison.OrdinalIgnoreCase))
+                continue;
+            members.Add(new PlayerSummary
+            {
+                Username = reader.GetString(6), // v1.1.1: team wars load saves by username
+                DisplayName = name,
+                Level = reader.IsDBNull(1) ? 1 : reader.GetInt32(1),
+                ClassId = reader.IsDBNull(2) ? 0 : reader.GetInt32(2),
+                Experience = reader.IsDBNull(3) ? 0 : reader.GetInt64(3),
+                IsOnline = reader.GetInt32(5) != 0
+            });
         }
         return members;
     }
@@ -7385,7 +7395,13 @@ namespace UsurperRemake.Systems
     /// joining a team on its own (TeamCornerLocation.TryNpcJoin), which runs on the world sim's thread.
     /// On a failed read, MaxTeamMembers, so the NPC does not join.
     /// </summary>
-    public int CountPlayerTeamMembers(string teamName)
+    public int CountPlayerTeamMembers(string teamName) => TryCountPlayerTeamMembers(teamName) ?? GameConfig.MaxTeamMembers;
+
+    /// <summary>
+    /// 1.3.18: CountPlayerTeamMembers that says when the read failed (null), for the world sim's trim of a team over
+    /// the cap (WorldSimulator.TrimOverCapTeams), which must not read a failure as a full team.
+    /// </summary>
+    public int? TryCountPlayerTeamMembers(string teamName)
     {
         try
         {
@@ -7402,7 +7418,7 @@ namespace UsurperRemake.Systems
         catch (Exception ex)
         {
             DebugLogger.Instance.LogError("SQL", $"Failed to count the player members of '{teamName}': {ex.Message}");
-            return GameConfig.MaxTeamMembers;
+            return null;
         }
     }
 

@@ -14,13 +14,14 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 /// <summary>
-/// v1.1.14: every path that adds a member to a team keeps the five-slot limit: the street gang join, the
+/// v1.1.14: every path that adds a member to a team keeps the slot limit (1.3.18: GameConfig.MaxTeamMembers): the street gang join, the
 /// Team Corner hire, and an NPC joining a team on its own (world sim, world creation, gang maintenance).
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class TeamSlots1114Tests
 {
     private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
+    private const int Cap = GameConfig.MaxTeamMembers;   // 1.3.18: the counts below follow the cap (was five)
 
     private static List<NPC> Crew(string prefix, string team, int n, int dead = 0) =>
         Enumerable.Range(1, n).Select(i => TeamCornerRig.Npc($"{prefix}_{i}", $"{prefix} Member {i}", team, dead: i > n - dead)).ToList();
@@ -54,12 +55,12 @@ public class TeamSlots1114Tests
     [Fact]
     public async Task StreetGang_AFullTeam_IsRefused_ThoughItsFoundingRecordShowsRoom()
     {
-        // four living members and a dead one who holds a slot; the founding record lists two
-        await WithNpcs(Crew("tsl_full", "Alley Cats", 5, dead: 1), async () =>
+        // the cap less one living members and a dead one who holds a slot; the founding record lists two
+        await WithNpcs(Crew("tsl_full", "Alley Cats", Cap, dead: 1), async () =>
         {
             var hero = TeamCornerRig.Hero(name: "Street Joiner");
             var (shown, _) = await StreetGang(hero, "Alley Cats", "J", "", "", "");
-            shown.Should().Contain(Loc.Get("team.join_team_full", "Alley Cats", 5));
+            shown.Should().Contain(Loc.Get("team.join_team_full", "Alley Cats", Cap));
             hero.Team.Should().BeEmpty();
         });
     }
@@ -67,7 +68,7 @@ public class TeamSlots1114Tests
     [Fact]
     public async Task StreetGang_AFreeSlot_Joins()
     {
-        await WithNpcs(Crew("tsl_room", "Alley Cats", 4), async () =>
+        await WithNpcs(Crew("tsl_room", "Alley Cats", Cap - 1), async () =>
         {
             var hero = TeamCornerRig.Hero(name: "Street Joiner");
             var (shown, _) = await StreetGang(hero, "Alley Cats", "J", "", "", "");
@@ -96,7 +97,7 @@ public class TeamSlots1114Tests
         var saved = UsurperRemake.Server.SessionContext.Current;
         try
         {
-            await WithNpcs(Crew("tsl_onl", "Alley Cats", 3), async () =>
+            await WithNpcs(Crew("tsl_onl", "Alley Cats", Cap - 2), async () =>
             {
                 NPCSpawnSystem.Instance.InvalidateSnapshot();
                 await TeamCornerRig.Online(async (db, path) =>
@@ -112,7 +113,7 @@ public class TeamSlots1114Tests
                         await StreetGang(hero, "Alley Cats", "J", "", "", "");
                         return hero;
                     }
-                    (await Join("streeta")).Team.Should().Be("Alley Cats", "three NPCs and one player leave a slot");
+                    (await Join("streeta")).Team.Should().Be("Alley Cats", "the cap less two NPCs and one player leave a slot");
                     Convert.ToString(TeamCornerRig.Scalar(path, "SELECT json_extract(player_data, '$.player.team') FROM players WHERE username = 'streeta';"))
                         .Should().Be("Alley Cats", "the claim writes the membership into the save");
                     (await Join("streetb")).Team.Should().BeEmpty("the first joiner took the last slot, before any full save");
@@ -126,7 +127,7 @@ public class TeamSlots1114Tests
     [Fact]
     public async Task Hire_WaitsForTheGate_AndCountsAgainUnderIt()
     {
-        var crew = Crew("tsl_hire", "Hire Hall", 3);
+        var crew = Crew("tsl_hire", "Hire Hall", Cap - 2);
         var recruit = TeamCornerRig.Npc("tsl_hire_new", "Free Sword", "");
         recruit.TeamPW = "";
         var late = TeamCornerRig.Npc("tsl_hire_late", "Late Sword", "Hire Hall");
@@ -141,17 +142,17 @@ public class TeamSlots1114Tests
             try
             {
                 hire = (Task)mi.Invoke(rig.Loc, new object[] { recruit, TeamSystem.RecruitmentBand.Neutral, 1.0, 100L })!;
-                // the hire passes its early check (four of five) and stops at the gate
+                // the hire passes its early check (the cap less one) and stops at the gate
                 for (int i = 0; i < 100 && !hire.IsCompleted; i++) await Task.Delay(20);
                 hire.IsCompleted.Should().BeFalse("the hire waits for the gate; transcript: " + rig.Shown());
-                // a fifth member joins while the hire waits
+                // a last member joins while the hire waits
                 NPCSpawnSystem.Instance.ActiveNPCs.Add(late);
             }
             finally { TeamCornerLocation.TeamMembershipGate.Release(); }
             try
             {
                 await hire;
-                rig.Shown().Should().Contain(Loc.Get("team.team_full", 5));
+                rig.Shown().Should().Contain(Loc.Get("team.team_full", Cap));
                 recruit.Team.Should().BeEmpty("the team filled while the hire waited");
                 hero.Gold.Should().Be(1_000_000, "no fee for a hire that did not happen");
             }
@@ -162,12 +163,12 @@ public class TeamSlots1114Tests
     [Fact]
     public void NpcJoin_TheDeadHoldTheirSlots()
     {
-        var npcs = Crew("tsl_dead", "Bone Club", 5, dead: 2);
+        var npcs = Crew("tsl_dead", "Bone Club", Cap, dead: 2);
         var joiner = TeamCornerRig.Npc("tsl_dead_j", "Joiner", "");
         npcs.Add(joiner);
-        TeamCornerLocation.TryNpcJoin(npcs, "Bone Club", () => joiner.Team = "Bone Club").Should().BeFalse("three alive and two dead fill five slots");
+        TeamCornerLocation.TryNpcJoin(npcs, "Bone Club", () => joiner.Team = "Bone Club").Should().BeFalse("the living and two dead fill every slot");
         joiner.Team.Should().BeEmpty();
-        npcs.RemoveAt(4);
+        npcs.RemoveAt(Cap - 1);
         TeamCornerLocation.TryNpcJoin(npcs, "Bone Club", () => joiner.Team = "Bone Club").Should().BeTrue();
         joiner.Team.Should().Be("Bone Club");
     }
@@ -190,13 +191,13 @@ public class TeamSlots1114Tests
     [Fact]
     public async Task NpcJoin_Online_CountsThePlayerMembersInTheSaves()
     {
-        var npcs = Crew("tsl_db", "Mixed Hall", 3);
+        var npcs = Crew("tsl_db", "Mixed Hall", Cap - 2);
         await TeamCornerRig.Online(async (db, path) =>
         {
             TeamCornerRig.PlayerRow(path, "mixa", "Mixed Hall");
             TeamCornerRig.PlayerRow(path, "mixb", "Mixed Hall");
             db.CountPlayerTeamMembers("Mixed Hall").Should().Be(2);
-            TeamCornerLocation.TryNpcJoin(npcs, "Mixed Hall", () => { }).Should().BeFalse("three NPCs and two players fill five slots");
+            TeamCornerLocation.TryNpcJoin(npcs, "Mixed Hall", () => { }).Should().BeFalse("the NPCs and two players fill every slot");
             TeamCornerRig.Exec(path, "UPDATE players SET player_data = json_set(player_data, '$.player.team', '') WHERE username = 'mixb';");
             TeamCornerLocation.TryNpcJoin(npcs, "Mixed Hall", () => { }).Should().BeTrue();
             await Task.CompletedTask;
