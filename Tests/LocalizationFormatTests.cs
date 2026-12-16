@@ -41,27 +41,45 @@ public class LocalizationFormatTests
         var en = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllText(Path.Combine(root, "Localization", "en.json")))!;
         var problems = new List<string>();
         foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "Scripts"), "*.cs", SearchOption.AllDirectories))
-        {
-            string src = File.ReadAllText(file);
-            foreach (Match m in Regex.Matches(src, "Loc\\.Get\\(\\s*\"([^\"]+)\"(\\s*\\+)?"))
-            {
-                if (m.Groups[2].Success) continue; // dynamic key built by concatenation
-                string key = m.Groups[1].Value;
-                int line = src.Take(m.Index).Count(c => c == '\n') + 1;
-                if (!en.TryGetValue(key, out var el) || el.ValueKind != JsonValueKind.String)
-                {
-                    problems.Add($"{Path.GetRelativePath(root, file)}:{line} key '{key}' missing from en.json");
-                    continue;
-                }
-                if (FormattedByCaller.Contains(key)) continue;
-                int need = Placeholders(el.GetString()!);
-                if (need == 0) continue;
-                int passed = CountArguments(src, m.Index + m.Length);
-                if (passed < need)
-                    problems.Add($"{Path.GetRelativePath(root, file)}:{line} '{key}' needs {need} args, passes {passed}");
-            }
-        }
+            CheckSource(Path.GetRelativePath(root, file), File.ReadAllText(file), en, problems);
         problems.Should().BeEmpty(string.Join("\n", problems));
+    }
+
+    private static void CheckSource(string file, string src, Dictionary<string, JsonElement> en, List<string> problems)
+    {
+        foreach (Match m in Regex.Matches(src, "Loc\\.Get\\(\\s*\"([^\"]+)\"(\\s*\\+)?"))
+        {
+            if (m.Groups[2].Success) continue; // dynamic key built by concatenation
+            string key = m.Groups[1].Value;
+            int Line() => src.Take(m.Index).Count(c => c == '\n') + 1;
+            if (!en.TryGetValue(key, out var el) || el.ValueKind != JsonValueKind.String)
+            {
+                problems.Add($"{file}:{Line()} key '{key}' missing from en.json");
+                continue;
+            }
+            if (FormattedByCaller.Contains(key)) continue;
+            int need = Placeholders(el.GetString()!);
+            if (need == 0) continue;
+            int passed = CountArguments(src, m.Index + m.Length);
+            if (passed < need)
+                problems.Add($"{file}:{Line()} '{key}' needs {need} args, passes {passed}");
+        }
+    }
+
+    [Fact]
+    public void ErrorsRetainTheirSourceLineAndArgumentCounts()
+    {
+        var problems = new List<string>();
+        var en = new Dictionary<string, JsonElement> { ["known"] = JsonSerializer.SerializeToElement("value {0}") };
+        CheckSource("Example.cs", """
+            Loc.Get("known", 1);
+            Loc.Get("missing");
+            Loc.Get("prefix." + name);
+            Loc.Get("known");
+            """, en, problems);
+
+        problems.Should().Equal("Example.cs:2 key 'missing' missing from en.json",
+                                "Example.cs:4 'known' needs 1 args, passes 0");
     }
 
     private static int CountArguments(string src, int i)

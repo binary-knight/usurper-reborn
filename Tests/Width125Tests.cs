@@ -120,16 +120,34 @@ public class Width125Tests
     private static bool EndsStatement(string line) =>
         Regex.IsMatch(line, @"[;{}]\s*(//.*)?$") || line.TrimStart().StartsWith("//");
 
-    /// <summary>Every statement in Scripts that names the key, with its file and line.</summary>
-    internal static List<(string File, int Line, string Statement)> SitesOf(string key)
+    // Search all keys in one pass. Each pair of quotes is a potential match, including
+    // multiple keys in an expression. As before, count a given key once per source line.
+    private static IEnumerable<string> KeysOnLine(string line, HashSet<string> keys)
     {
-        var sites = new List<(string, int, string)>();
-        foreach (var path in Directory.GetFiles(Path.Combine(Root, "Scripts"), "*.cs", SearchOption.AllDirectories))
+        if (!line.Contains('"')) return Array.Empty<string>();
+        return line.Split('"').Skip(1).SkipLast(1).Where(keys.Contains).Distinct();
+    }
+
+    [Fact]
+    public void KeyScan_FindsEachQuotedKeyOnceAndIgnoresPartialNames()
+    {
+        var keys = new HashSet<string> { "short", "long" };
+        KeysOnLine("""Loc.Get("short", Loc.Get("long"), "short", "short.extra");""", keys)
+            .Should().Equal("short", "long");
+        KeysOnLine("short + \"long", keys).Should().BeEmpty();
+    }
+
+    private static Dictionary<string, List<(string File, int Line, string Statement)>> IndexSites()
+    {
+        var root = Path.Combine(Root, "Scripts");
+        var keys = MessageKeys.ToHashSet(StringComparer.Ordinal);
+        var sites = keys.ToDictionary(key => key, _ => new List<(string, int, string)>());
+        foreach (var path in Directory.EnumerateFiles(root, "*.cs", SearchOption.AllDirectories))
         {
             var lines = File.ReadAllLines(path);
             for (int i = 0; i < lines.Length; i++)
+            foreach (var key in KeysOnLine(lines[i], keys))
             {
-                if (!lines[i].Contains("\"" + key + "\"")) continue;
                 // ThirdPersonKeys is a translation table. Its only reader is exercised
                 // with wide arguments below. Still check every print site for each key.
                 if (path.EndsWith("CombatEngine.cs", StringComparison.Ordinal) &&
@@ -141,7 +159,7 @@ public class Width125Tests
                 int end = i;
                 while (end < lines.Length - 1 && !Regex.IsMatch(lines[end], @"[;{]\s*(//.*)?$") && end - i < 8) end++;
                 string statement = string.Join(" ", lines[start..(end + 1)].Select(l => l.Trim())).Trim();
-                sites.Add((Path.GetRelativePath(Path.Combine(Root, "Scripts"), path), i + 1, statement));
+                sites[key].Add((Path.GetRelativePath(root, path), i + 1, statement));
             }
         }
         return sites;
@@ -157,10 +175,11 @@ public class Width125Tests
     {
         MessageKeys.Should().HaveCountGreaterThan(200);
         var raw = new List<string>();
+        var index = IndexSites();
         foreach (var key in MessageKeys)
         {
             Loc.HasIn("en", key).Should().BeTrue(key);
-            var sites = SitesOf(key);
+            var sites = index[key];
             sites.Should().NotBeEmpty($"{key} is printed somewhere");
             foreach (var (file, line, statement) in sites)
                 if (!Wrapped(file, statement)) raw.Add($"{file}:{line} {key}: {statement}");
