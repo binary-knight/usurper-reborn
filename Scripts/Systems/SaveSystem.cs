@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using UsurperRemake.Data;
@@ -32,6 +31,7 @@ namespace UsurperRemake.Systems
         }
 
         private readonly ISaveBackend backend;
+        private readonly TimeProvider saveClock;
 
         /// <summary>
         /// Throttle autosaves in online/MUD mode to avoid serializing ~23 MB of JSON on every location change.
@@ -95,9 +95,14 @@ namespace UsurperRemake.Systems
         {
         }
 
-        public SaveSystem(ISaveBackend saveBackend)
+        public SaveSystem(ISaveBackend saveBackend) : this(saveBackend, TimeProvider.System)
+        {
+        }
+
+        internal SaveSystem(ISaveBackend saveBackend, TimeProvider saveClock)
         {
             backend = saveBackend;
+            this.saveClock = saveClock;
         }
         
         /// <summary>
@@ -316,13 +321,13 @@ namespace UsurperRemake.Systems
 
             // 1.2.8: time the build and the write apart, and name the slow one (a locked database
             // can hold the write for up to Microsoft.Data.Sqlite's 30 s default)
-            var buildWatch = Stopwatch.StartNew();
+            var buildStart = saveClock.GetTimestamp();
             var (playerName, saveData) = await BuildAutoSaveData(player);
-            long buildMs = buildWatch.ElapsedMilliseconds;
+            long buildMs = saveClock.GetElapsedTime(buildStart).Ticks / TimeSpan.TicksPerMillisecond;
 
-            var writeWatch = Stopwatch.StartNew();
+            var writeStart = saveClock.GetTimestamp();
             var success = await backend.WriteAutoSave(playerName, saveData);
-            long writeMs = writeWatch.ElapsedMilliseconds;
+            long writeMs = saveClock.GetElapsedTime(writeStart).Ticks / TimeSpan.TicksPerMillisecond;
 
             int slowMs = SlowSaveThresholdMs;
             if (buildMs > slowMs || writeMs > slowMs)
