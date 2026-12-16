@@ -1,8 +1,9 @@
 ---
 title: Groups, followers and support
 path: /wiki/en/combat/groups/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.19 | none
 history: 1.3.18 | The follower menu names what H will do and for whom, a follower has 30 seconds from the prompt, a retreat leaves only the current fight, the survivors fight on when the leader falls, and each player gets their own round-start healing and Defense bonuses.
 history: 1.3.17 | After a group loot pass where a follower passed and the leader's ally took the item, the leader's character is saved, not the follower's.
 history: 1.3.16 | none

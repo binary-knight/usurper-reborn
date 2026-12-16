@@ -1,8 +1,9 @@
 ---
 title: The Music Shop
 path: /wiki/en/world/music-shop/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/MusicShopLocation.cs, Scripts/Data/EquipmentData.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.19 | none
 history: 1.3.18 | An instrument that cannot be equipped goes in your bag and costs nothing if the bag is full, a group follower's song counts down once per dungeon fight and Fortune's Tune pays on the follower's own share, and Cadence can be asked about one tune.
 history: 1.3.17 | none
 history: 1.3.16 | none
