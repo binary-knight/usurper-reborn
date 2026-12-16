@@ -21,7 +21,7 @@ public class WideLines1316Tests
 {
     private static readonly string[] Languages = { "en", "es", "fr", "hu", "it" };
     private static readonly string[] Contributors =
-        { "fastfinge", "maxsond", "djlunacy", "xykier", "lowleveljavacoder", "coosh", "testingbytes", "billkinggithub" };
+        { "fastfinge", "maxsond", "djlunacy", "xykier", "lowleveljavacoder", "coosh", "testingbytes", "billkinggithub", "snowblind350", "evanofficial", "mysticfil" };
 
     private static string Plain(string s) => Regex.Replace(s, "\u001b\\[[0-9;]*[A-Za-z]", "");
 

@@ -8759,6 +8759,9 @@ public partial class GameEngine
         terminal.WriteLine(Loc.Get("engine.credits_coosh"));
         terminal.WriteLine(Loc.Get("engine.credits_testingbytes"));
         terminal.WriteLine(Loc.Get("engine.credits_billkinggithub"));
+        terminal.WriteLine(Loc.Get("engine.credits_snowblind350"));
+        terminal.WriteLine(Loc.Get("engine.credits_evanofficial"));
+        terminal.WriteLine(Loc.Get("engine.credits_mysticfil"));
         terminal.WriteLine("");
 
         terminal.SetColor("bright_magenta");

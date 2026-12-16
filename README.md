@@ -417,6 +417,8 @@ Join Discord for discussions, feedback, and updates: **https://discord.gg/EZhwgD
 - **Daniel Zingaro:** Tremendous help with the Pascal source.
 - **Coosh:** Community code contributor. Diagnosed an XP-formula desync from his own soft-locked Lv.73 character, traced it to 12 duplicated copies of the same function across the codebase, and submitted PR #98 centralizing them into one canonical implementation.
 - **Xykier, DJLunacy, evanofficial, maxsond, LowLevelJavaCoder:** Community PRs covering combat loot party switching, smart sell filters, companion auto-equip, screen-reader preference persistence, shield loot generation, and the murder-mechanics rework.
+- **Snowblind350:** UTF-8 output for BBS doors.
+- **Mysticfil:** The French translation.
 - **The 12 alpha-era founders** commemorated in the Hall of the Ascended (in-game, `/founders`).
 - **The BBS Community:** For keeping the spirit alive.
 - **All players, testers, and bug reporters** who made beta possible.
