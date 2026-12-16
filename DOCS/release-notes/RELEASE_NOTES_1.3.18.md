@@ -24,7 +24,7 @@
 • Fixed choosing a potion that is still on cooldown using up the turn (#283)
 • Adjusted NPCs beaten in a duel to yield, and Seth Able to be knocked out, rather than die; a won duel counts as a win and not as a monster kill (#283)
 • Fixed combat strain and follower collapse using the floor you stand on after the fight, not the floor where it began (#283)
-• Fixed a Divine Favor rescue counting as a won fight, also against a loan enforcer or in an arrest; it now counts as an escape with no reward (#288)
+• Fixed a Divine Favor rescue counting as a won fight; it now earns nothing, and against a loan enforcer or in an arrest it counts as a lost fight (#288)
 • Adjusted round-start healing, such as Troll regeneration, the Terravok shrine and Blessed Aura, to work for every player in a group (#285)
 • Improved combat text to report each hit once and as dealt, and healing and mana as actually received (#283)
 • Improved health percentages so a living fighter is never shown at 0 percent (#283)
