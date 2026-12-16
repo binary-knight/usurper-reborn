@@ -729,9 +729,10 @@ namespace UsurperRemake.Systems
             {
                 var saveData = await sqlBackend.ReadGameData(p.Username);
                 if (saveData?.Player == null) continue;
-                if (saveData.Player.DaysInPrison > 0 || saveData.Player.Darkness > 100)
+                int daysLeft = PrisonSentence.DaysLeft(saveData.Player, DateTime.UtcNow, p.Username, p.DisplayName);   // 1.3.18
+                if (daysLeft > 0 || saveData.Player.Darkness > 100)
                 {
-                    imprisoned.Add((p, saveData.Player.DaysInPrison, saveData.Player.Darkness));
+                    imprisoned.Add((p, daysLeft, saveData.Player.Darkness));
                 }
             }
 
@@ -993,8 +994,12 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("white");
                 terminal.WriteLine($"  Player: {saveData.Player.Name2 ?? playerName}");
                 terminal.WriteLine($"  Level:  {saveData.Player.Level}");
-                terminal.SetColor(saveData.Player.DaysInPrison > 0 ? "red" : "green");
-                terminal.WriteLine($"  Prison: {saveData.Player.DaysInPrison} day(s)");
+                // 1.3.18: online the days run down while the player is away
+                int prisonDays = saveBackend is SqlSaveBackend
+                    ? PrisonSentence.DaysLeft(saveData.Player, DateTime.UtcNow, playerName)
+                    : saveData.Player.DaysInPrison;
+                terminal.SetColor(prisonDays > 0 ? "red" : "green");
+                terminal.WriteLine($"  Prison: {prisonDays} day(s)");
                 terminal.SetColor(saveData.Player.Darkness > 100 ? "red" : "green");
                 terminal.WriteLine($"  Darkness: {saveData.Player.Darkness}{(saveData.Player.Darkness > 100 ? " (WANTED)" : "")}");
                 terminal.WriteLine("");

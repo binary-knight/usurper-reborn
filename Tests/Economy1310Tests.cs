@@ -43,7 +43,7 @@ public class Economy1310Tests : IDisposable
     /// instance for the test and the original back after it; the others have their values put back. So no world event,
     /// companion, grief, quest, day counter or maintenance date from these tests reaches a later test.
     /// </summary>
-    private sealed class SharedState
+    internal sealed class SharedState
     {
         private static readonly (Type Type, string Field)[] Swapped =
         {
