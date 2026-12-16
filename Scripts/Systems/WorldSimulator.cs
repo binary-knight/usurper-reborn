@@ -7361,11 +7361,11 @@ public class WorldSimulator
     }
 
     /// <summary>
-    /// 1.3.18: the player members of a team, for the trim. Online, a team the store lists as a player team is read
+    /// 1.3.18: the player members of a team, for the trim and (1.3.19) the gang war list. Online, a team the store lists as a player team is read
     /// from the saves (null when the read fails, and the team is left alone that tick); an NPC team has none. Offline,
     /// the one player, when on the team.
     /// </summary>
-    private static int? PlayerMembersOf(string team)
+    internal static int? PlayerMembersOf(string team)
     {
         if (SaveSystem.Instance?.Backend is SqlSaveBackend backend)
             return IsPlayerTeam(team) ? backend.TryCountPlayerTeamMembers(team) : 0;
