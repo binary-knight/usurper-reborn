@@ -1,8 +1,9 @@
 ---
 title: Player combat and duels
 path: /wiki/en/combat/pvp/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/ArenaLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/DormitoryLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.19 | none
 history: 1.3.18 | Accepting an NPC's challenge in the street does not use one of the 3 daily duel wins, and a beaten duelist yields, gives no monster kill credit and pays no kill contract.
 history: 1.3.17 | none
 history: 1.3.16 | none

@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.18; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.19; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.18. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.19. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -400,7 +400,7 @@ NPC-built community in the Outskirts, a town location beyond the city gates. 7 b
 ### Combat Modes
 - `PlayerVsMonsters()` -- single & multi-monster
 - `PlayerVsPlayer()` -- arena, duels, the player's own gang war bouts (basic-attack-only AI for the defender, scaled by class)
-- Gang wars (1.3.18) -- `GangWar.cs` pairs the two sides in battle rounds, up to `GameConfig.MaxTeamMembers` a side, and fights the bouts between other fighters itself; `GangWarAbsent.cs` decides which offline players fight, as copies of their saves, and writes back the losses of those who fall
+- Gang wars (1.3.18) -- `GangWar.cs` pairs the two sides in battle rounds, up to `GameConfig.MaxTeamMembers` a side, and fights the bouts between other fighters itself; `GangWarAbsent.cs` decides which offline players fight, as copies of their saves, and writes back the losses of those who fall. `GangWar.Settle` (1.3.19) puts the result on the live roster under `RosterLock`, because a login can rebuild the roster during a war, and `AnchorRoadLocation` stores it at once
 - NPC duels (1.3.18) -- `CombatEngine.DuelResult` makes a beaten NPC yield or be knocked out instead of dying
 - Group dungeon combat -- each grouped player runs their own action loop, monsters attack the whole party; surviving players fight on after the leader falls, and `CombatEngine.Followers.cs` (1.3.18) opens and closes each follower's part in one fight
 - Group loot -- dice-roll system with per-item Pass/Equip/Take prompts to followers
@@ -623,7 +623,7 @@ The order below is the older one. In 1.3.4 immigration and the recruit pool top-
 Any race with fewer than 5 living NPCs gets immigrants from a name pool to keep the population diverse; `PermadeathRaceFloor = 3` instead blocks permadeath for a race that small. `IsAgedDeath` is a hard NO-respawn flag. Every arrival (the extinction top up, the diversity arrival and the recruit pool) takes the sex the living town has fewer of, a tie by a coin (`WorldSimulator.FewerSex`).
 
 ### World State Authority
-The world sim is the authoritative source for shared state (NPCs, royal court, economy, settlement, marriages, children, world events) in MUD mode. Player saves write player-specific data only; world state is loaded from `world_state` SQLite rows on every login and pushed back on mutating actions. Concurrent online edits are protected by row-level versioning and `OnlineStateManager.SaveAllSharedState()`.
+The world sim is the authoritative source for shared state (NPCs, royal court, economy, settlement, marriages, children, world events) in MUD mode. Player saves write player-specific data only; world state is loaded from `world_state` SQLite rows on every login and pushed back on mutating actions. Concurrent online edits are protected by row-level versioning and `OnlineStateManager.SaveAllSharedState()`. Online the court in a player's save is not applied to the shared king (1.3.19), and `WorldSimService.RepairRulerMark` puts a ruler stored with the wrong player or NPC mark right at the server start, only when exactly one of the two has the name.
 
 ---
 
@@ -1785,7 +1785,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.18"
+Version = "1.3.19"
 VersionName = "Reckoning"
 ```
 
