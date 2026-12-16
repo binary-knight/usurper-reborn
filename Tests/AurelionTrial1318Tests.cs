@@ -94,4 +94,93 @@ public class AurelionTrial1318Tests
         Assert.Equal(expected != GodDomain.None, hero.MiracleUsedToday);
         Assert.Equal(expected == GodDomain.Nature, result.Teammates.Any(t => t.IsMiracleAlly));
     }
+
+    [Theory]
+    [InlineData(OldGodType.Aurelion, CharacterClass.Warrior)]
+    [InlineData(OldGodType.Aurelion, CharacterClass.Magician)]
+    [InlineData(OldGodType.Aurelion, CharacterClass.Cleric)]
+    [InlineData(OldGodType.Terravok, CharacterClass.Warrior)]
+    [InlineData(OldGodType.Manwe, CharacterClass.Cleric)]
+    public async Task DefendDispelsOnlyTheTrialsDoom(OldGodType god, CharacterClass role)
+    {
+        var hero = Hero("Pilgrim");
+        hero.Class = role;
+        hero.CorruptionStacks = 2;
+        var output = new MemoryStream();
+        var engine = Engine(god, output);
+        typeof(CombatEngine).GetField("currentPlayer", Private)!.SetValue(engine, hero);
+        var foe = new Monster { Name = "Sentinel", HP = 5000, MaxHP = 5000, IsBoss = true };
+        var result = new CombatResult { Player = hero, Monsters = new() { foe }, Teammates = new() };
+        var act = typeof(CombatEngine).GetMethod("ProcessPlayerActionMultiMonster", Private)!;
+        Task Defend() => (Task)act.Invoke(engine, new object[]
+        {
+            new CombatAction { Type = CombatActionType.Defend }, hero, result.Monsters, result
+        })!;
+        string Text() => Encoding.UTF8.GetString(output.ToArray());
+        await Defend();
+        Assert.DoesNotContain(Loc.Get("combat.boss_doom_cleanse"), Text());
+        typeof(CombatEngine).GetMethod("ApplyDoom", Private)!.Invoke(engine, new object[] { hero, 3 });
+        Assert.Equal(3, hero.DoomCountdown);
+        var tick = typeof(CombatEngine).GetMethod("ProcessDoomTick", Private)!;
+        void Turn() => tick.Invoke(engine, new object[] { hero, result });
+        Turn();
+        Turn();
+        Assert.Equal(1, hero.DoomCountdown);
+        await Defend();
+        Assert.True(hero.IsDefending);
+        Assert.Equal(2, hero.CorruptionStacks);
+        Assert.Equal(foe.MaxHP, foe.HP);
+        bool solo = god == OldGodType.Aurelion;
+        Assert.Equal(solo ? 0 : 1, hero.DoomCountdown);
+        Assert.Equal(solo, Text().Contains(Loc.Get("combat.trial_doom_warning")));
+        Assert.Equal(!solo, Text().Contains(Loc.Get("combat.doom_healer_warning")));
+        Assert.Equal(solo, Text().Contains(Loc.Get("combat.boss_doom_cleanse")));
+        Turn();
+        Assert.Equal(solo, hero.IsAlive);
+    }
+
+    [Fact]
+    public async Task PreviousMarksCannotReachTheTrialAndTrialMarksCannotLeakOut()
+    {
+        var hero = Hero("Pilgrim");
+        hero.DoomCountdown = 1;
+        hero.CorruptionStacks = 5;
+        var engine = Engine(OldGodType.Aurelion, new MemoryStream());
+        (int, int)? beforeFirstRound = null;
+        engine.BossContext!.ApplyPlayerModifiers = c =>
+        {
+            beforeFirstRound = (c.DoomCountdown, c.CorruptionStacks);
+            c.DoomCountdown = 3;
+            c.CorruptionStacks = 2;
+        };
+        var foe = new Monster { Name = "Sentinel", Level = 1, MaxHP = 1, HP = 1, Strength = 1 };
+        var result = await engine.PlayerVsMonsters(hero, new() { foe }, offerMonkEncounter: false);
+        Assert.Equal(CombatOutcome.Victory, result.Outcome);
+        Assert.Equal((0, 0), beforeFirstRound);
+        Assert.Equal((0, 0), (hero.DoomCountdown, hero.CorruptionStacks));
+    }
+
+    [Theory]
+    [InlineData(CharacterClass.Warrior)]
+    [InlineData(CharacterClass.Barbarian)]
+    [InlineData(CharacterClass.Sage)]
+    public async Task NobodyAbsorbsAnAbsentAllysShareInTheTrial(CharacterClass role)
+    {
+        var hero = Hero("Pilgrim");
+        hero.Class = role;
+        hero.Defence = 0;
+        var output = new MemoryStream();
+        var engine = Engine(OldGodType.Aurelion, output);
+        engine.BossContext!.TankAbsorptionRate = 0.6;
+        engine.BossContext.AoEDamage = 900;
+        typeof(CombatEngine).GetField("currentPlayer", Private)!.SetValue(engine, hero);
+        var foe = new Monster { Name = "Sentinel", HP = 5000, MaxHP = 5000, IsBoss = true };
+        var result = new CombatResult { Player = hero, Monsters = new() { foe }, Teammates = new() };
+        await (Task)typeof(CombatEngine).GetMethod("ProcessBossAoE", Private)!
+            .Invoke(engine, new object[] { foe, hero, result })!;
+        Assert.Equal(900, hero.MaxHP - hero.HP);
+        string text = Encoding.UTF8.GetString(output.ToArray());
+        Assert.DoesNotContain(Loc.Get("combat.tank_absorbs", hero.DisplayName, 60), text);
+        Assert.DoesNotContain(Loc.Get("combat.no_tank_aoe"), text);
+    }
 }

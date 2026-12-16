@@ -22535,6 +22535,7 @@
   "combat.gods_not_done": "Az istenek még nem végeztek veled.",
   "combat.potion_cooldown_rely": "Bízd a gyógyítódra a csapat fenntartását!",
   "combat.potion_on_cooldown": "A bájitalok visszatöltés alatt! ({0} kör hátra)",
+  "combat.trial_doom_warning": "A Végzet eloszlatásához védekezz [D], mielőtt lejár az idő!",
   "combat.doom_healer_warning": "Egy gyógyítónak el kell oszlatnia ezt, különben meghal!",
   "combat.doom_marked": "{0}-t VÉGZET jelölte meg! ({1} kör)",
   "combat.channel_interrupt_warning": "*** Szakítsd meg a csatornázást, különben pusztító sebzést kapsz! ***",

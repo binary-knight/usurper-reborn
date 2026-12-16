@@ -565,7 +565,7 @@ public class Character
 
     // Boss fight party mechanics (v0.52.1 — combat-transient, not serialized)
     public int CorruptionStacks { get; set; } = 0;        // Stacking DoT from boss abilities (only healers cleanse)
-    public int DoomCountdown { get; set; } = 0;           // Rounds until Doom kills (0 = no doom, only healers dispel)
+    public int DoomCountdown { get; set; } = 0;           // Rounds until Doom kills (0 = no Doom, healer dispel or Deep Temple Defend)
     public int PotionCooldownRounds { get; set; } = 0;    // Rounds until potion can be used again (boss fights)
 
     // Companion system integration

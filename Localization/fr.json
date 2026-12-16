@@ -22512,6 +22512,7 @@
   "combat.gods_not_done": "Les dieux n'en ont pas fini avec toi.",
   "combat.potion_cooldown_rely": "Compte sur ton soigneur pour soutenir le groupe !",
   "combat.potion_on_cooldown": "Les potions sont en recharge ! ({0} tours restants)",
+  "combat.trial_doom_warning": "Défends-toi [D] avant la fin du compte à rebours pour lever la Condamnation.",
   "combat.doom_healer_warning": "Un soigneur doit dissiper cet effet ou ils mourront !",
   "combat.doom_marked": "{0} a été marqué par la CONDAMNATION ! ({1} tours)",
   "combat.channel_interrupt_warning": "*** Interromps la canalisation ou subis des dégâts dévastateurs ! ***",

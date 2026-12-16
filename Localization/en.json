@@ -22762,6 +22762,7 @@
   "combat.gods_not_done": "The gods aren’t done with you yet.",
   "combat.potion_cooldown_rely": "Rely on your healer to sustain the party!",
   "combat.potion_on_cooldown": "Potions are on cooldown! ({0} rounds remaining)",
+  "combat.trial_doom_warning": "Use [D] Defend before the countdown ends to clear Doom.",
   "combat.doom_healer_warning": "A healer must dispel this or they will die!",
   "combat.doom_marked": "{0} has been marked with DOOM! ({1} rounds)",
   "combat.channel_interrupt_warning": "*** Interrupt the channel or face devastating damage! ***",

@@ -22523,6 +22523,7 @@
   "combat.gods_not_done": "Los dioses aún no han terminado contigo.",
   "combat.potion_cooldown_rely": "¡Depende de tu sanador para mantener al grupo!",
   "combat.potion_on_cooldown": "¡Las pociones están en enfriamiento! ({0} rondas restantes)",
+  "combat.trial_doom_warning": "Usa [D] Defender antes de que acabe la cuenta atrás para disipar la Condena.",
   "combat.doom_healer_warning": "¡Un sanador debe disipar esto o morirán!",
   "combat.doom_marked": "¡{0} ha sido marcado con CONDENA! ({1} rondas)",
   "combat.channel_interrupt_warning": "*** ¡Interrumpe la canalización o enfrentarás daño devastador! ***",

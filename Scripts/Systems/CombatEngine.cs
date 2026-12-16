@@ -1297,6 +1297,9 @@ public partial class CombatEngine
         }
         var settlementMilitia = soloTrial ? null : SettlementMilitia.JoinFight(player, currentTeammates);
 
+        // A solo attempt has no allied healer to remove marks left by a previous fight.
+        if (soloTrial) player.DoomCountdown = player.CorruptionStacks = 0;
+
         // Reset temporary flags per battle
         player.IsDefending = false; // leaks when the prior fight ended mid-round (victory break skips round-end cleanup)
         player.IsRaging = false;
@@ -2637,6 +2640,7 @@ public partial class CombatEngine
             ConsumeCombatBuffs(player, soloTrial);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
+            if (soloTrial) player.DoomCountdown = player.CorruptionStacks = 0;
             player.PotionCooldownRounds = 0;
             PruneDetachedFollowers();
             foreach (var fight in followerFights.Values) fight.Finish();
@@ -15161,6 +15165,11 @@ public partial class CombatEngine
                 // setting only the display status here made [D] a wasted turn. The flag is
                 // cleared each round-end by ProcessEndOfRoundAbilityEffects.
                 player.IsDefending = true;
+                if (BossContext?.GodType == OldGodType.Aurelion && player.DoomCountdown > 0)
+                {
+                    player.DoomCountdown = 0;
+                    terminal.WriteLine(Loc.Get("combat.boss_doom_cleanse"), "bright_cyan");
+                }
                 // Add defending status manually (Character doesn't have AddStatusEffect)
                 if (!player.ActiveStatuses.ContainsKey(StatusEffect.Defending))
                 {
@@ -32285,7 +32294,7 @@ public partial class CombatEngine
 
     /// <summary>
     /// Process Doom countdown — if it reaches 0, the target is killed instantly.
-    /// Only healer-class teammates can dispel Doom.
+    /// A healer teammate can dispel Doom. In the Deep Temple, Defend clears it.
     /// </summary>
     private void ProcessDoomTick(Character target, CombatResult result)
     {
@@ -32317,7 +32326,10 @@ public partial class CombatEngine
         terminal.SetColor("bright_red");
         terminal.WriteLine($"  *** {Loc.Get("combat.doom_marked", target.DisplayName, rounds)} ***");
         terminal.SetColor("yellow");
-        terminal.WriteLine($"  {Loc.Get("combat.doom_healer_warning")}");
+        if (BossContext?.GodType == OldGodType.Aurelion)
+            terminal.WriteLine(Loc.Get("combat.trial_doom_warning"));
+        else
+            terminal.WriteLine($"  {Loc.Get("combat.doom_healer_warning")}");
     }
 
     /// <summary>
@@ -32448,7 +32460,9 @@ public partial class CombatEngine
         int wave = result.GuardFloor > 0 ? DungeonBalance.OvertimeWave(BossContext) : 0;
         if (wave == 1)
             WriteGuardLine(result, "combat.guard_waves", DungeonBalance.BlastStepPercent, DungeonBalance.BlastCapPercent);
-        var tank = AreaGuard(boss, allTargets);
+        // The solo trial has nobody to shield. Do not charge a tank for absorbing an ally's hit.
+        bool soloTrial = BossContext.GodType == OldGodType.Aurelion;
+        var tank = soloTrial ? null : AreaGuard(boss, allTargets);
         double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
 
         foreach (var target in allTargets)
@@ -32488,7 +32502,7 @@ public partial class CombatEngine
             terminal.SetColor("bright_cyan");
             UIHelper.WriteRow(terminal, Loc.Get("combat.tank_absorbs", tank.DisplayName, (int)(absorptionRate * 100)));
         }
-        else
+        else if (!soloTrial)
         {
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get("combat.no_tank_aoe")}");
