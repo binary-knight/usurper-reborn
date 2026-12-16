@@ -67,7 +67,7 @@ public class DeepRamp133Tests
         ("Veloura, The Withered Heart", 225000, 450, 247, 450, 247),
         ("Thorgrim, The Hollow Judge", 450000, 956, 506, 956, 506),
         ("Noctura, The Shadow Weaver", 855000, 1125, 360, 1125, 360),
-        ("Aurelion, The Fading Light", 1125000, 1293, 337, 1293, 337),
+        ("Aurelion, The Fading Light", 81000, 427, 337, 427, 337),
         ("Terravok, The Sleeping Mountain", 1462500, 1462, 427, 1462, 427),
         // 1.3.5 set his HP to 0.6 of 900000 (540000 x 2.25)
         ("Manwe, The Weary Creator", 1215000, 1912, 562, 1912, 562),

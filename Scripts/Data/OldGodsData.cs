@@ -479,13 +479,15 @@ namespace UsurperRemake.Data
                 Name = "Aurelion, The Fading Light",
                 Title = "God of Light and Truth",
                 Level = 90,           // Above floor 85 - requires preparation
-                HP = 500000,          // God of Light — radiant divine armor, enchanted weapons essential
-                MaxHP = 500000,
-                Strength = 1150,      // Purifying light burns — powerful holy strikes
+                // Solo encounter. With four artifacts and no dialogue modifiers,
+                // the trial starts at 113400 HP against one hero.
+                HP = 36000,
+                MaxHP = 36000,
+                Strength = 380,
                 Defence = 300,
                 Agility = 120,
                 Wisdom = 280,         // High magic damage
-                AttacksPerRound = 3,  // Relentless divine strikes
+                AttacksPerRound = 2,
 
                 EncounterLocation = "The Deep Temple",
                 DungeonFloor = 85,

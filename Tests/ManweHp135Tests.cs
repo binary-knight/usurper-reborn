@@ -39,7 +39,7 @@ public class ManweHp135Tests
         hp["Veloura"].Should().Be(100000);
         hp["Thorgrim"].Should().Be(200000);
         hp["Noctura"].Should().Be(380000);
-        hp["Aurelion"].Should().Be(500000);
+        hp["Aurelion"].Should().Be(36000);
         hp["Terravok"].Should().Be(650000);
         hp["NocturaBetrayal"].Should().Be(300000);
     }
