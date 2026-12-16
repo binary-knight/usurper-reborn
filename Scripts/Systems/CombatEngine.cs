@@ -1292,13 +1292,14 @@ public partial class CombatEngine
                     if (mate.IsGroupedPlayer && mate.IsAlive && !mate.IsNPC && !mate.IsCompanion
                         && !mate.IsEcho && !ReferenceEquals(mate, player))
                         followerFights.TryAdd(mate, new FollowerFight(mate));
+                    else if (!mate.IsGroupedPlayer)
+                        ClearBossMarks(mate);
                 }
             }
         }
         var settlementMilitia = soloTrial ? null : SettlementMilitia.JoinFight(player, currentTeammates);
 
-        // A solo attempt has no allied healer to remove marks left by a previous fight.
-        if (soloTrial) player.DoomCountdown = player.CorruptionStacks = 0;
+        ClearBossMarks(player);
 
         // Reset temporary flags per battle
         player.IsDefending = false; // leaks when the prior fight ended mid-round (victory break skips round-end cleanup)
@@ -2640,7 +2641,7 @@ public partial class CombatEngine
             ConsumeCombatBuffs(player, soloTrial);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
-            if (soloTrial) player.DoomCountdown = player.CorruptionStacks = 0;
+            ClearBossMarks(player);
             player.PotionCooldownRounds = 0;
             PruneDetachedFollowers();
             foreach (var fight in followerFights.Values) fight.Finish();
@@ -2656,8 +2657,17 @@ public partial class CombatEngine
         return result;
     }
 
+    // Both marks tick before the first player action. A previous encounter must
+    // never claim someone at the start of a rematch.
+    private static void ClearBossMarks(Character actor)
+    {
+        actor.DoomCountdown = 0;
+        actor.CorruptionStacks = 0;
+    }
+
     private static void ClearTeammateFightEffects(Character teammate)
     {
+        ClearBossMarks(teammate);
         teammate.HasOceanMemory = false; // v1.1.15: the Sage's party spells end with the fight
         teammate.ClearPrestigeCombatState();   // 1.3.6 G11
         teammate.RemoveStatus(StatusEffect.Blur);

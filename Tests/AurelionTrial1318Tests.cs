@@ -183,4 +183,56 @@ public class AurelionTrial1318Tests
         Assert.DoesNotContain(Loc.Get("combat.tank_absorbs", hero.DisplayName, 60), text);
         Assert.DoesNotContain(Loc.Get("combat.no_tank_aoe"), text);
     }
+
+    [Fact]
+    public async Task ARepeatGroupAttemptStartsAndEndsWithoutBossMarks()
+    {
+        var leader = Hero("Pilgrim");
+        var ally = Hero("Escort");
+        var waiting = Hero("Lookout");
+        waiting.WaitingAt = new WaitMark(95, "hall");
+        foreach (var c in new[] { leader, ally, waiting })
+        {
+            c.DoomCountdown = 1;
+            c.CorruptionStacks = 4;
+        }
+        var engine = Engine(OldGodType.Terravok, new MemoryStream());
+        (int, int, int, int)? opening = null;
+        engine.BossContext!.ApplyPlayerModifiers = c =>
+        {
+            opening = (c.DoomCountdown, c.CorruptionStacks, ally.DoomCountdown, ally.CorruptionStacks);
+            c.DoomCountdown = ally.DoomCountdown = 3;
+            c.CorruptionStacks = ally.CorruptionStacks = 2;
+        };
+        var foe = new Monster { Name = "Sentinel", Level = 1, MaxHP = 1, HP = 1, Strength = 1 };
+        var result = await engine.PlayerVsMonsters(leader, new() { foe }, new() { ally, waiting }, offerMonkEncounter: false);
+        Assert.Equal(CombatOutcome.Victory, result.Outcome);
+        Assert.Equal((0, 0, 0, 0), opening);
+        Assert.Equal((0, 0), (leader.DoomCountdown, leader.CorruptionStacks));
+        Assert.Equal((0, 0), (ally.DoomCountdown, ally.CorruptionStacks));
+        Assert.Equal((1, 4), (waiting.DoomCountdown, waiting.CorruptionStacks));
+    }
+
+    [Fact]
+    public void TheFollowerVisitOwnsItsMarks()
+    {
+        var ally = Hero("Escort");
+        ally.DoomCountdown = 1;
+        ally.CorruptionStacks = 2;
+        var first = new CombatEngine.FollowerFight(ally);
+        first.Begin();
+        Assert.Equal((0, 0), (ally.DoomCountdown, ally.CorruptionStacks));
+        ally.DoomCountdown = 3;
+        ally.CorruptionStacks = 1;
+        first.Finish();
+        Assert.Equal((0, 0), (ally.DoomCountdown, ally.CorruptionStacks));
+        var second = new CombatEngine.FollowerFight(ally);
+        second.Begin();
+        ally.DoomCountdown = 2;
+        ally.CorruptionStacks = 5;
+        first.Finish();
+        Assert.Equal((2, 5), (ally.DoomCountdown, ally.CorruptionStacks));
+        second.Finish();
+        Assert.Equal((0, 0), (ally.DoomCountdown, ally.CorruptionStacks));
+    }
 }
