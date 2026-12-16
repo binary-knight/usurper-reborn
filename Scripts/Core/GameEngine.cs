@@ -6019,11 +6019,9 @@ public partial class GameEngine
                 if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
                 {
                     // MUD mode: assign fresh unique ID to avoid collisions with other players
-                    int newId = EquipmentDatabase.RegisterDynamic(equipment);
-                    if (newId != equipData.Id)
-                    {
-                        equipIdRemap[equipData.Id] = newId;
-                    }
+                    // Record unchanged IDs too. A companion's saved item must belong
+                    // to this load, even if the shared registry already has that number.
+                    equipIdRemap[equipData.Id] = EquipmentDatabase.RegisterDynamic(equipment);
                 }
                 else
                 {

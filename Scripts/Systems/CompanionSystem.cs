@@ -1949,9 +1949,14 @@ namespace UsurperRemake.Systems
                         var remap = GameEngine.Instance?.DynamicEquipIdRemap;
                         foreach (var kvp in save.EquippedItemsSave)
                         {
-                            int equipId = kvp.Value;
-                            if (remap != null && remap.TryGetValue(equipId, out int newId))
-                                equipId = newId;
+                            int equipId = remap?.GetValueOrDefault(kvp.Value, kvp.Value) ?? kvp.Value;
+                            var item = EquipmentDatabase.GetById(equipId);
+                            if (item == null) continue;
+                            // A missing dynamic definition must not bind to an old session's
+                            // copy. Installed custom templates also use high IDs.
+                            if (DoorMode.IsOnlineMode && remap != null && !remap.ContainsKey(kvp.Value) &&
+                                EquipmentDatabase.IsDynamic(equipId) && GameDataLoader.CustomEquipment?.Contains(item) != true)
+                                continue;
                             companion.EquippedItems[(EquipmentSlot)kvp.Key] = equipId;
                         }
                         if (save.IsRecruited && companion.EquippedItems.Count > 0)
