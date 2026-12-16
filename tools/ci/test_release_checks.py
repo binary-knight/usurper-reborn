@@ -111,3 +111,33 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(ci, "version", return_value="1.2.3"), patch.object(Path, "read_text", return_value="0.0.0-dev"):
             with self.assertRaisesRegex(ValueError, "artifact version"):
                 ci.validate_linux()
+
+    def steam_run(self):
+        self.run_data.update(event="release", head_branch="v1.2.3", status="waiting", conclusion=None)
+        self.job.update(name="Release checks (1234)")
+        self.enterContext(patch.object(ci, "version", return_value="1.2.3"))
+
+    def test_steam_can_publish_while_deployment_waits_for_approval(self):
+        self.steam_run()
+        ci.wait_for_release()
+
+    def test_steam_waits_for_its_release_checks(self):
+        self.steam_run()
+        self.job.update(status="queued", conclusion=None)
+        with patch.object(ci.time, "sleep", side_effect=lambda _: self.job.update(
+                status="completed", conclusion="success")) as wait:
+            ci.wait_for_release()
+            wait.assert_called_once()
+
+    def test_steam_refuses_a_different_tag_commit_release_or_unsuccessful_gate(self):
+        self.steam_run()
+        for data, change in (
+            (self.run_data, dict(head_sha="c" * 40)), (self.run_data, dict(head_branch="v1.2.0")),
+            (self.run_data, dict(event="pull_request")), (self.job, dict(name="Release checks (1235)")),
+            (self.job, dict(conclusion="failure")), (self.job, dict(conclusion="skipped")),
+            (self.job, dict(conclusion="cancelled")),
+        ):
+            with self.subTest(change=change), patch.dict(data, change), self.assertRaises(ValueError):
+                with patch.object(ci.time, "sleep", return_value=None), patch.object(
+                        ci.time, "monotonic", side_effect=[0, 1, 1800]):
+                    ci.wait_for_release()

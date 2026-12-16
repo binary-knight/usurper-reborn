@@ -117,8 +117,29 @@ def validate_linux():
         raise ValueError("Missing Linux executable")
 
 
+def wait_for_release():
+    # Steam packages concurrently. Only the matching release can authorize its upload.
+    # No dependence on production approval, the server job or a successful deployment.
+    if os.environ["GITHUB_EVENT_NAME"] != "release":
+        raise ValueError("Steam publication requires a release")
+    version()
+    name = f"Release checks ({int(os.environ['RELEASE_ID'])})"
+    deadline = time.monotonic() + 25 * 60
+    while time.monotonic() < deadline:
+        run = matching_run("release", os.environ["RELEASE_TAG"])
+        if run:
+            checks = [j for j in jobs(run) if j["name"] == name]
+            if len(checks) == 1 and checks[0]["conclusion"] == "success":
+                print(f"Verified {name} in CI run {run['id']}")
+                return
+            if run["status"] == "completed" or any(j["status"] == "completed" for j in checks):
+                raise ValueError(f"CI run {run['id']} did not pass {name}")
+        time.sleep(15)
+    raise ValueError("No successful checks for this release. Retry after CI passes.")
+
+
 if __name__ == "__main__":
-    commands = {"plan": plan, "validate-linux": validate_linux}
+    commands = {"plan": plan, "validate-linux": validate_linux, "wait-for-release": wait_for_release}
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("command", choices=commands)
     commands[parser.parse_args().command]()

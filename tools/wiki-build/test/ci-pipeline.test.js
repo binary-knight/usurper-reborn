@@ -25,7 +25,7 @@ test("builds can overlap .NET, but publications require successful checks", () =
   assert.ok(!jobs.build.needs.includes("test"));
   assert.deepEqual(jobs["smoke-test"].needs, ["build"]);
   assert.equal(jobs["smoke-test"].strategy.matrix.include.length, 4);
-  for (const name of ["attach-to-release", "deploy-server", "steam-upload"]) {
+  for (const name of ["attach-to-release", "deploy-server", "release-ready"]) {
     for (const needed of ["test", "web-test", "wiki", "smoke-test"]) {
       assert.ok(jobs[name].needs.includes(needed), name + " must require " + needed);
     }
@@ -92,4 +92,33 @@ test("the release checks pin the run, artifact, digest and version before supply
   assert.ok(plan.steps.indexOf(verify) < plan.steps.indexOf(upload));
   assert.match(step("build", "Write version.txt").run, /github\.event\.release\.tag_name/);
   assert.match(step("build", "Create app bundle (macOS)").run, /github\.event\.release\.tag_name/);
+});
+
+test("Steam publishes the checked package for the matching release independently of server approval", () => {
+  const steam = workflow("steam.yml");
+  assert.deepEqual(steam.on, { release: { types: ["published"] } });
+  assert.deepEqual(steam.permissions, { contents: "read" });
+  assert.deepEqual(steam.env, ci.env);
+  assert.ok(!steam.jobs["deploy-server"]);
+  assert.ok(!jobs["steam-upload"]);
+  const ready = jobs["release-ready"];
+  assert.equal(ready.name, "Release checks (${{ github.event.release.id }})");
+  assert.deepEqual(ready.needs, jobs["attach-to-release"].needs);
+  assert.ok(!ready.needs.includes("deploy-server"));
+  assert.equal(ready.if, jobs["attach-to-release"].if);
+  assert.deepEqual(steam.jobs["steam-package"].needs, ["build-steam"]);
+  assert.equal(steam.jobs["build-steam"].strategy.matrix.include.length, 4);
+  const gate = steam.jobs["check-release"];
+  assert.deepEqual(gate.needs, ["steam-package"]);
+  assert.deepEqual(gate.permissions, { contents: "read", actions: "read" });
+  const check = gate.steps.at(-1);
+  assert.equal(check.env.RELEASE_ID, "${{ github.event.release.id }}");
+  assert.equal(check.env.RELEASE_TAG, "${{ github.event.release.tag_name }}");
+  assert.equal(check.run, "python3 tools/ci/release_checks.py wait-for-release");
+  const upload = steam.jobs["steam-upload"];
+  assert.deepEqual(upload.needs, ["steam-package", "check-release"]);
+  assert.ok(!upload.if && !gate.if && !check.if);
+  assert.ok(!gate["continue-on-error"] && !check["continue-on-error"]);
+  assert.equal(upload.steps[0].with.name, "steam-release");
+  assert.equal(upload.steps[0].with["digest-mismatch"], "error");
 });
