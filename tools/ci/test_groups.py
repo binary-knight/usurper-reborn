@@ -7,6 +7,7 @@ import json
 import os
 import re
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import xml.etree.ElementTree as ET
@@ -76,16 +77,28 @@ def results(trx):
     return cases
 
 
+def test_directory():
+    # SQLite fixtures still use real files and locks. Keep their short-lived writes
+    # off the runner disk when a sufficiently large shared-memory mount is available.
+    try:
+        if shutil.disk_usage("/dev/shm").free >= 1024**3:
+            return tempfile.TemporaryDirectory(prefix="usurper-", dir="/dev/shm")
+    except OSError:
+        pass  # Missing or read-only mount, including non-Linux runners.
+    return tempfile.TemporaryDirectory(prefix="usurper-")
+
+
 def run(group, directory):
     directory.mkdir(parents=True, exist_ok=True)
     if group == "editorial":
         (directory / "discovery.json").write_text(json.dumps(discover()))
-    with tempfile.TemporaryDirectory() as tmp:
+    with test_directory() as tmp:
+        print(f"Temporary storage in {Path(tmp).parent}", flush=True)
         subprocess.run([
             "dotnet", "vstest", ASSEMBLY, "--TestCaseFilter:" + expression(group),
             "--Logger:console;verbosity=normal", "--Logger:trx;LogFileName=cases.trx",
             "--ResultsDirectory:" + tmp,
-        ], check=True)
+        ], check=True, env={**os.environ, "TMPDIR": tmp})
         cases = results(Path(tmp) / "cases.trx")
     (directory / f"{group}.json").write_text(json.dumps(cases))
 

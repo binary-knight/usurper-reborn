@@ -102,3 +102,21 @@ class AccountingTests(unittest.TestCase):
         self.write("b", [])
         with self.assertRaises(ValueError), contextlib.redirect_stdout(io.StringIO()):
             groups.verify_job(needs, "pull_request", self.root)
+
+    def test_selects_a_private_temp_directory_only_with_room(self):
+        with patch.object(groups.shutil, "disk_usage") as usage, patch.object(groups.tempfile, "TemporaryDirectory") as tmp:
+            usage.return_value.free = 2 * 1024**3
+            groups.test_directory()
+            self.assertEqual(tmp.call_args.kwargs["dir"], "/dev/shm")
+            usage.return_value.free = 64 * 1024**2
+            groups.test_directory()
+            self.assertNotIn("dir", tmp.call_args.kwargs)
+            usage.return_value.free = 1024**3
+            tmp.side_effect = [PermissionError(), tmp.return_value]
+            groups.test_directory()
+            self.assertEqual(tmp.call_args_list[-2].kwargs["dir"], "/dev/shm")
+            self.assertNotIn("dir", tmp.call_args.kwargs)
+            tmp.side_effect = None
+            usage.side_effect = FileNotFoundError()
+            groups.test_directory()
+            self.assertNotIn("dir", tmp.call_args.kwargs)

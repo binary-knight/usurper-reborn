@@ -1735,6 +1735,7 @@ Discord bot env vars: `DISCORD_BOT_TOKEN`, `DISCORD_GOSSIP_CHANNEL_ID`, optional
 `.github/workflows/ci-cd.yml` runs on pull requests, pushes to `main` and `develop`, published releases and manual dispatches. A newer revision cancels only the earlier run of the same pull request.
 
 - `prepare-tests` builds `Tests/Tests.csproj` in Release once. It discovers the cases and checks release text and spelling before uploading the assembly. Three `test-group` runners each check out the sources, download that assembly and run a disjoint VSTest filter. Each runner has its own game singletons.
+- Each VSTest process gets a private temporary directory on `/dev/shm` if at least 1 GiB is free and the directory is writable. Otherwise it uses the default temporary storage. SQLite tests still exercise real database files and locks.
 - The required `Test` job compares test IDs and the count of every discovered display name across all four result files. Missing, failed, skipped or duplicate cases fail the check. If a group fails, inspect its job log and rerun the failed jobs. An expired assembly requires a fresh run.
 - `web-test` gates the six platform builds. They can run alongside .NET. The smoke jobs run the Windows, Linux and both macOS executables. The wiki job builds and validates the site in parallel.
 
