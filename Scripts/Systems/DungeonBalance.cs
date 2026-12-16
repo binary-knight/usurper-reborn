@@ -12,6 +12,8 @@ namespace UsurperRemake.Systems
     internal static class DungeonBalance
     {
         internal const int GuardFloor = 25;
+        internal const int LateBossFloor = 70;
+        internal const int ThirdBossActionFloor = 85;
         internal const int GuardHealthPercent = 70;
         internal const double GuardianStatusShare = 0.60;
 
@@ -86,7 +88,10 @@ namespace UsurperRemake.Systems
                 if (m.RoomFloor != 0) continue;
                 m.RoomFloor = floor;
                 if (health == 1 && attack == 1) continue;
-                m.HP = m.MaxHP = Math.Max(1, (long)Math.Round(m.MaxHP * health));
+                // Keep escorts and champions on the normal curve. Only the floor boss
+                // has to survive long enough to use its extra actions from round four.
+                double hpFactor = m.IsBoss && floor >= LateBossFloor ? health * 1.5 : health;
+                m.HP = m.MaxHP = Math.Max(1, (long)Math.Round(m.MaxHP * hpFactor));
                 m.Strength = (long)Math.Round(m.Strength * attack);
                 m.Punch = (long)Math.Round(m.Punch * attack);
                 m.WeapPow = (long)Math.Round(m.WeapPow * attack);

@@ -46,6 +46,18 @@ public partial class CombatEngine
             BroadcastGroupLocalized(result, lang => GroupLineWrapped(lang, "\u001b[1;36m", key, args));
     }
 
+    // Keep the announced target for this fight. Summons, escorts and separate boss
+    // encounters never inherit a floor boss's extra actions.
+    internal (Monster? Boss, int Actions) WarnFloorBoss(CombatResult result)
+    {
+        if (BossContext != null || result.GuardFloor < DungeonBalance.LateBossFloor) return (null, 1);
+        var boss = result.Monsters.FirstOrDefault(m => m.IsBoss && m.RoomFloor == result.GuardFloor);
+        if (boss == null) return (null, 1);
+        int actions = boss.RoomFloor >= DungeonBalance.ThirdBossActionFloor ? 3 : 2;
+        WriteGuardLine(result, "combat.floor_boss_actions", GameConfig.BossFirstRoundsDamageCapRounds + 1, actions);
+        return (boss, actions);
+    }
+
     // One line on the first enemy turn and when cover changes, never one per hit.
     internal void UpdateRoundGuard(CombatResult result, int roundNumber)
     {

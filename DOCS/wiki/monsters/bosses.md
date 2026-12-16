@@ -30,6 +30,8 @@ A floor boss is a monster of the floor's level from a family tier that covers th
 
 The boss's name comes from the floor's theme and floor number, so a floor always has the same boss name; the [dungeon floors table](/wiki/en/world/dungeon/#dungeon-floors-table) lists them. It uses the abilities of the tier it was drawn from. The boss room never ambushes you. Like every boss, a floor boss spends its action to announce and then finish a [Downed ally](/wiki/en/combat/party/#downed-allies).
 
+From floor 70, an ordinary floor boss gets 50% more HP on top of the room adjustment. The opening message tells you how many actions to expect. The boss gets one action per round for the first three rounds. From round four it gets two actions on floors 70 to 84 and three from floor 85. Keep your guard healthy before round four or hold the boss to stop its actions. Escorts, secret bosses and Old Gods keep their own rules.
+
 ### Floor boss escorts
 
 The boss room draws a group as any room does, without elites, stragglers or the floor 4 to 10 rules, and the boss takes the first place in it. The boss therefore fights alone or with the rest of that group: no escort or one on floors 1 to 10 and up to 2 escorts on floors 11 to 24; from floor 25 the number of escorts is one fewer than the floor's group size above, on average 1 on floor 25, 2.5 on floor 50 and 3 from floor 61, at most 4. When the draw was a champion, the boss fights alone.

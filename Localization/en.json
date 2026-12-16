@@ -22774,6 +22774,7 @@
   "combat.guard_missing": "No cover. Heal a tank to {0}% HP or use Defend in armor.",
   "combat.guard_waves": "Hurry! Each later blast adds {0}% of max HP, up to {1}% total.",
   "combat.guard_enraged": "Enrage weakens cover. Dispel Evil can clear it.",
+  "combat.floor_boss_actions": "From round {0}, this floor boss gets {1} actions per round.",
   "combat.loom_needed": "You need the Soulweaver's Loom!",
   "combat.boss_too_strong": "{0} is too strong to save yet.",
   "combat.weaken_first": "Weaken them first.",

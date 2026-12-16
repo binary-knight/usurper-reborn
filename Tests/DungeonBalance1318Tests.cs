@@ -131,6 +131,24 @@ public class DungeonBalance1318Tests
     }
 
     [Fact]
+    public void DeepFloorBossHealth_OnlyTheBossGetsExtraHealthFromFloor70()
+    {
+        foreach (int floor in new[] { 69, 70, 84, 85, 99 })
+        {
+            var boss = Enemy(60);
+            boss.IsBoss = true;
+            var escort = Enemy(99);
+            escort.IsMiniBoss = true;
+            DungeonBalance.PrepareRoom(floor, new[] { boss, escort }, null);
+            Assert.Equal(floor >= 70 ? 15_450L : 10_300L, boss.MaxHP);
+            Assert.Equal(boss.MaxHP, boss.HP);
+            Assert.Equal(10_300L, escort.MaxHP);
+            Assert.Equal((escort.Strength, escort.Punch, escort.WeapPow), (boss.Strength, boss.Punch, boss.WeapPow));
+            Assert.Equal((1234L, 456L), (boss.Experience, boss.Gold));
+        }
+    }
+
+    [Fact]
     public void LateRoomsUseTheRealFloorForGuarding()
     {
         var pack = new[] { Enemy(95) };

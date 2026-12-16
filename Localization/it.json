@@ -22524,6 +22524,7 @@
   "combat.guard_missing": "Nessuna copertura. Cura un tank fino al {0}% dei PS o usa Difendi in armatura.",
   "combat.guard_waves": "Presto! Ogni ondata aggiunge il {0}% dei PF massimi, fino al {1}% totale.",
   "combat.guard_enraged": "L'ira riduce la copertura. Dissipare il Male può placarla.",
+  "combat.floor_boss_actions": "Dal turno {0}, il boss del piano ha {1} azioni per turno.",
   "combat.loom_needed": "Hai bisogno del Telaio dell'Anima!",
   "combat.boss_too_strong": "{0} è ancora troppo forte per essere salvato.",
   "combat.weaken_first": "Indeboliscilo prima.",

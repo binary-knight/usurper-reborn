@@ -222,6 +222,8 @@ A monster hit that lands does at least the larger of 1, 5 percent of the hit bef
 
 An ordinary monster's hit can take at most 75 percent of your maximum HP and a boss's 85 percent. In rounds 1 to {{balance:BossFirstRoundsDamageCapRounds}} of a fight a boss's hit takes at most {{percent:BossFirstRoundsDamageCapPercent}} percent. The same caps apply to monster abilities, except in Old God fights, which have rules of their own (in a spoiler on the [boss reference](/wiki/en/monsters/bosses/)). "Boss" here means floor bosses, Old Gods and the other boss fights.
 
+These limits apply to each hit. From round four an ordinary floor boss can act twice per round on floors 70 to 84 and three times per round from floor 85.
+
 ### Monster special abilities
 
 A monster with abilities uses one on 30 percent of its turns plus 1 percent per 5 levels: a level 50 monster 40 percent of the time. An Old God uses one 70 percent of the time. When every ability would be wasted it makes its normal attack instead ([how monsters choose](/wiki/en/monsters/#how-monsters-fight)).

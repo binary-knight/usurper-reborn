@@ -22535,6 +22535,7 @@
   "combat.guard_missing": "Sin cobertura. Cura al tanque hasta el {0}% de PV o usa Defender con armadura.",
   "combat.guard_waves": "¡Deprisa! Cada nueva onda suma un {0}% de los PS máximos, hasta un {1}%.",
   "combat.guard_enraged": "La furia debilita la cobertura. Disipar el Mal puede anularla.",
+  "combat.floor_boss_actions": "Desde la ronda {0}, el jefe del piso tiene {1} acciones por ronda.",
   "combat.loom_needed": "¡Necesitas el Telar del Tejealmas!",
   "combat.boss_too_strong": "{0} es demasiado fuerte para salvar aún.",
   "combat.weaken_first": "Debilítalo primero.",

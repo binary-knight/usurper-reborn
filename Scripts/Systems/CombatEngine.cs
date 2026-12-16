@@ -1569,6 +1569,7 @@ public partial class CombatEngine
         // 1.2.0 Temple gods piece 2: Discordia's boon, a chance each foe's first action fails, per roller
         RollDiscordiaFirstActionFail(player, monsters, result.Teammates);
 
+        var (floorBoss, floorBossActions) = WarnFloorBoss(result);
         if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor - GameConfig.OldGodApproachFloors)
             HintSystem.Instance.TryShowHint(HintSystem.HINT_DUNGEON_PARTY, terminal, player);
 
@@ -2138,6 +2139,8 @@ public partial class CombatEngine
                 int attacks = 1;
                 if (BossContext != null && monster.IsBoss)
                     attacks = BossContext.AttacksPerRound;
+                else if (monster == floorBoss && roundNumber > GameConfig.BossFirstRoundsDamageCapRounds)
+                    attacks = floorBossActions;
 
                 for (int atk = 0; atk < attacks; atk++)
                 {

@@ -55,6 +55,8 @@ Small groups get help from floor 4. On floor 12, a solo player faces 34% of the 
 
 The help builds up to floor 12, eases slightly through floor 24 and runs out on floor 30. Starting on floor 26, packs also grow stronger for everyone. The extra strength peaks on floor 32 at 10% more HP and 22% more attack stats. By floor 50 it settles at 3% and 6.6% through floor 100. [Old Gods](/wiki/en/monsters/bosses/) have their own rules.
 
+From floor 70, the [ordinary floor boss](/wiki/en/monsters/bosses/#floor-bosses) gets 50% more HP after that adjustment and extra actions from round four. Its escorts receive neither bonus.
+
 ## Difficulty and monster HP
 
 Monster HP is multiplied by 0.85 on Easy, 1.0 on Normal, 1.2 on Hard and 1.4 on Nightmare. Experience and gold from kills are multiplied by 1.5 on Easy, 1.0 on Normal, 0.75 on Hard and 0.5 on Nightmare, once, at the win. The damage monsters deal by difficulty is on [combat](/wiki/en/combat/#difficulty-and-combat).

@@ -22547,6 +22547,7 @@
   "combat.guard_missing": "Nincs fedezet. Gyógyítsd a tankot {0}%-ra, vagy védekezz páncélban.",
   "combat.guard_waves": "Siess! A további csapások a max. ÉP {0}%-ával erősödnek, legfeljebb {1}%-ig.",
   "combat.guard_enraged": "A düh gyengíti a fedezetet. A Gonosz Elűzése megszüntetheti a dühöt.",
+  "combat.floor_boss_actions": "A {0}. körtől a szint főellensége körönként {1} alkalommal léphet.",
   "combat.loom_needed": "Szükséged van a Lélekszövő Szövőszékre!",
   "combat.boss_too_strong": "{0} még túl erős a megmentéshez.",
   "combat.weaken_first": "Először gyengítsd meg.",

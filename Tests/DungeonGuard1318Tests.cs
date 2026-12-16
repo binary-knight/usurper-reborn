@@ -25,6 +25,65 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
+    public async Task DeepFloorBossTurns_OneActionUntilRoundFourThenTwoOrThreeWithAdvanceNotice()
+    {
+        lead.Context!.InitializeSystems();
+        foreach (var (floor, actions) in new[] { (69, 1), (70, 2), (84, 2), (85, 3), (99, 3) })
+        {
+            var boss = new Monster { Name = "Ogre", Level = 10, HP = 50000, MaxHP = 50000, IsBoss = true, IsActive = true };
+            var monsters = new List<Monster> { boss };
+            DungeonBalance.PrepareRoom(floor, monsters, null);
+            result.Player.HP = result.Player.MaxHP = 50000;
+            using var output = new MemoryStream();
+            string strike = Loc.Get("combat.monster_attacks", MonsterNames.Display(boss));
+            var prompt = new LineStream(new[] { "D", "D", "D", "D", "D" }, i =>
+            {
+                if (i == 4) throw new IOException("fifth round");
+            });
+            var fight = new CombatEngine(new TerminalEmulator(prompt, output));
+            fight.SeedRandomForTests(1318);
+            var end = await Assert.ThrowsAsync<IOException>(() =>
+                fight.PlayerVsMonsters(result.Player, monsters, null, offerMonkEncounter: false));
+            Assert.Equal("fifth round", end.Message);
+            var text = Plain(output);
+            Assert.Equal(3 + actions, text.Split(strike).Length - 1);
+            string notice = Loc.Get("combat.floor_boss_actions", 4, actions);
+            if (actions > 1)
+            {
+                Assert.Contains(notice, text);
+                Assert.True(text.IndexOf(notice, StringComparison.Ordinal) < text.IndexOf(strike, StringComparison.Ordinal));
+            }
+            else Assert.DoesNotContain(notice, text);
+        }
+    }
+
+    [Fact]
+    public void DeepFloorBossNotice_OnlyTheRoomBossAndInBothPlayersLanguages()
+    {
+        var party = GuardParty(85);
+        var boss = party.Monsters[0];
+        Assert.Null(engine.WarnFloorBoss(party).Boss);
+        boss.IsBoss = true;
+        boss.RoomFloor = 0;
+        Assert.Null(engine.WarnFloorBoss(party).Boss);
+        boss.RoomFloor = 85;
+        engine.BossContext = new BossCombatContext { GodType = OldGodType.Aurelion };
+        Assert.Null(engine.WarnFloorBoss(party).Boss);
+        engine.BossContext = null;
+
+        var warning = engine.WarnFloorBoss(party);
+        Assert.Same(boss, warning.Boss);
+        Assert.Equal(3, warning.Actions);
+        string en = Loc.GetIn("en", "combat.floor_boss_actions", 4, 3);
+        string hu = Loc.GetIn("hu", "combat.floor_boss_actions", 4, 3);
+        Assert.NotEqual(en, hu);
+        Assert.InRange(en.Length, 1, 79);
+        Assert.InRange(hu.Length, 1, 79);
+        Assert.Equal(2, Plain(leaderScreen).Split(en).Length);
+        Assert.Equal(2, UIHelper.StripAnsi(string.Join("\n", actor.IncomingMessages)).Split(hu).Length);
+    }
+
+    [Fact]
     public async Task GuardTurn_TheFollowersDefendTakesEffectBeforeTheFirstEnemyAttack()
     {
         lead.Context!.InitializeSystems();

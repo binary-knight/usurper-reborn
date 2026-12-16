@@ -22621,6 +22621,7 @@
   "combat.guard_missing": "无人掩护。将坦克的生命值恢复至 {0}%，或穿上护甲并选择防御。",
   "combat.guard_waves": "快！后续每次冲击额外增加生命上限 {0}% 的伤害，总伤害最高达到 {1}%。",
   "combat.guard_enraged": "狂怒会削弱掩护效果。可用「驱散邪恶」解除狂怒。",
+  "combat.floor_boss_actions": "从第 {0} 回合起，本层首领每回合可行动 {1} 次。",
   "combat.loom_needed": "你需要织魂机！",
   "combat.boss_too_strong": "{0}还太强，暂时无法拯救。",
   "combat.weaken_first": "先削弱他们。",

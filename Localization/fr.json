@@ -22524,6 +22524,7 @@
   "combat.guard_missing": "Plus de protection. Soignez un tank à {0} % de PV ou utilisez Défendre en armure.",
   "combat.guard_waves": "Vite ! Chaque onde ajoute {0} % des PV max., jusqu’à {1} % au total.",
   "combat.guard_enraged": "La rage réduit la protection. Dissiper le Mal peut la lever.",
+  "combat.floor_boss_actions": "Dès le tour {0}, le boss de cet étage a {1} actions par tour.",
   "combat.loom_needed": "Tu as besoin du Métier du Tisserand d'Âmes !",
   "combat.boss_too_strong": "{0} est encore trop puissant pour être sauvé.",
   "combat.weaken_first": "Affaiblis-le d'abord.",
