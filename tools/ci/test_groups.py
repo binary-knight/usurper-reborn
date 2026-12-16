@@ -107,11 +107,22 @@ def verify(directory):
     if actual != expected:
         raise ValueError(f"Missing {sum((expected - actual).values())} cases, "
                          f"unexpected {sum((actual - expected).values())} cases")
-    summary = f"All {len(seen)} discovered cases passed exactly once."
-    print(summary)
-    if "GITHUB_STEP_SUMMARY" in os.environ:
-        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
-            print(summary, file=report)
+    return f"All {len(seen)} discovered cases passed exactly once."
+
+
+def verify_job(needs, event, directory):
+    plan = needs["plan"]
+    if plan["result"] != "success":
+        raise ValueError("Build selection or artifact validation failed")
+    run = plan["outputs"].get("verified-run", "")
+    results = [needs[key]["result"] for key in ("prepare-tests", "test-group")]
+    if run:
+        if event != "release" or not run.isdecimal() or results != ["skipped", "skipped"]:
+            raise ValueError("Unexpected test reuse")
+        return f"Reused the successful Test check from main run {run} for this release commit."
+    if results != ["success", "success"]:
+        raise ValueError("All test jobs must succeed")
+    return verify(directory)
 
 
 if __name__ == "__main__":
@@ -120,6 +131,13 @@ if __name__ == "__main__":
     parser.add_argument("directory", type=Path)
     args = parser.parse_args()
     if args.group == "verify":
-        verify(args.directory)
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            summary = verify_job(json.loads(os.environ["TEST_JOBS"]), os.environ["GITHUB_EVENT_NAME"], args.directory)
+        else:
+            summary = verify(args.directory)
+        print(summary)
+        if "GITHUB_STEP_SUMMARY" in os.environ:
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as report:
+                print(summary, file=report)
     else:
         run(args.group, args.directory)

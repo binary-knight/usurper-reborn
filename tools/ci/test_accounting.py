@@ -78,3 +78,27 @@ class AccountingTests(unittest.TestCase):
         self.assertEqual(len(included), len(set(included)))
         excluded = groups.expression("rest").split("&")
         self.assertEqual(Counter(excluded), Counter(term.replace("~", "!~") for term in included))
+
+    def test_only_a_verified_release_can_skip_testing(self):
+        needs = {"plan": {"result": "success", "outputs": {"verified-run": "123"}},
+                 "prepare-tests": {"result": "skipped"}, "test-group": {"result": "skipped"}}
+        self.assertIn("123", groups.verify_job(needs, "release", self.root))
+        for event in ("pull_request", "push", "workflow_dispatch"):
+            with self.assertRaises(ValueError):
+                groups.verify_job(needs, event, self.root)
+        needs["plan"]["result"] = "failure"
+        with self.assertRaises(ValueError):
+            groups.verify_job(needs, "release", self.root)
+
+    def test_missing_or_unsuccessful_jobs_cannot_pass_the_gate(self):
+        needs = {"plan": {"result": "success", "outputs": {}},
+                 "prepare-tests": {"result": "success"}, "test-group": {"result": "success"}}
+        for key in ("prepare-tests", "test-group"):
+            for status in ("cancelled", "skipped", "failure"):
+                with self.subTest(key=key, status=status), self.assertRaises(ValueError):
+                    groups.verify_job({**needs, key: {"result": status}}, "release", self.root)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIn("5 discovered cases", groups.verify_job(needs, "release", self.root))
+        self.write("b", [])
+        with self.assertRaises(ValueError), contextlib.redirect_stdout(io.StringIO()):
+            groups.verify_job(needs, "pull_request", self.root)

@@ -29,7 +29,10 @@ test("builds can overlap .NET, but publications require successful checks", () =
     for (const needed of ["test", "web-test", "wiki", "smoke-test"]) {
       assert.ok(jobs[name].needs.includes(needed), name + " must require " + needed);
     }
-    assert.doesNotMatch(jobs[name].if, /always\(|cancelled\(|failure\(/);
+    assert.match(jobs[name].if, /^!cancelled\(\) &&/);
+    for (const needed of jobs[name].needs) {
+      assert.ok(jobs[name].if.includes("needs." + needed + ".result == 'success'"), name + " must check " + needed);
+    }
     assert.ok(!jobs[name]["continue-on-error"]);
   }
 });
@@ -48,16 +51,45 @@ test("one Release build feeds each isolated test job", () => {
   assert.match(step("prepare-tests", "Discover all cases and run editorial checks").run, /test_groups\.py editorial/);
 });
 
-test("the stable Test check fails closed on missing, failed, cancelled or skipped groups", () => {
+test("the stable Test check evaluates all prerequisite outcomes before it accepts a release", () => {
   assert.equal(jobs.test.name, "Test");
-  assert.deepEqual(jobs.test.needs, ["prepare-tests", "test-group"]);
+  assert.deepEqual(jobs.test.needs, ["plan", "prepare-tests", "test-group"]);
   assert.equal(jobs.test.if, "${{ always() }}");
-  const guard = step("test", "Require all test jobs");
-  assert.equal(guard.if, "needs.prepare-tests.result != 'success' || needs.test-group.result != 'success'");
-  assert.equal(guard.run, "exit 1");
-  assert.match(step("test", "Verify every discovered case ran once").run, /test_groups\.py verify/);
-  for (const name of ["prepare-tests", "test-group", "test"]) {
+  assert.deepEqual(jobs["prepare-tests"].needs, ["plan"]);
+  assert.equal(jobs["prepare-tests"].if, "needs.plan.outputs.verified-run == ''");
+  const verify = jobs.test.steps.at(-1);
+  assert.equal(verify.env.TEST_JOBS, "${{ toJSON(needs) }}");
+  assert.match(verify.run, /test_groups\.py verify/);
+  assert.ok(!verify.if);
+  for (const name of ["plan", "prepare-tests", "test-group", "test"]) {
     assert.ok(!jobs[name]["continue-on-error"]);
     assert.ok(jobs[name].steps.every((s) => !s["continue-on-error"]));
   }
+});
+
+test("the release checks pin the run, artifact, digest and version before supplying Linux", () => {
+  const plan = jobs.plan;
+  assert.equal(plan.outputs["verified-run"], "${{ steps.select.outputs.run }}");
+  assert.ok(jobs.build.needs.includes("plan"));
+  assert.equal(jobs.build.strategy.matrix.include, "${{ fromJSON(needs.plan.outputs.platforms) }}");
+  const select = plan.steps.find((s) => s.id === "select");
+  assert.match(select.run, /release_checks\.py plan$/);
+  assert.equal(select.env.GH_TOKEN, "${{ github.event_name == 'release' && github.token || '' }}");
+  const fetch = step("plan", "Fetch the exact tested Linux artifact");
+  const verify = step("plan", "Verify the Linux version against the release tag");
+  const upload = step("plan", "Supply the tested Linux build to this run");
+  assert.match(fetch.uses, /^actions\/download-artifact@[0-9a-f]{40}$/);
+  assert.equal(fetch.with["artifact-ids"], "${{ steps.select.outputs.artifact }}");
+  assert.equal(fetch.with["run-id"], "${{ steps.select.outputs.run }}");
+  assert.equal(fetch.with["digest-mismatch"], "error");
+  assert.equal(fetch.with.path, upload.with.path);
+  assert.equal(upload.with.name, "linux-x64-build");
+  assert.equal(upload.with["if-no-files-found"], "error");
+  assert.match(verify.run, /release_checks\.py validate-linux$/);
+  assert.equal(verify.env.RELEASE_TAG, "${{ github.event.release.tag_name }}");
+  for (const s of [fetch, verify, upload]) assert.equal(s.if, "steps.select.outputs.run");
+  assert.ok(plan.steps.indexOf(fetch) < plan.steps.indexOf(verify));
+  assert.ok(plan.steps.indexOf(verify) < plan.steps.indexOf(upload));
+  assert.match(step("build", "Write version.txt").run, /github\.event\.release\.tag_name/);
+  assert.match(step("build", "Create app bundle (macOS)").run, /github\.event\.release\.tag_name/);
 });
