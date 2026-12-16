@@ -23,7 +23,7 @@
 [*]Fixed choosing a potion that is still on cooldown using up the turn (#283)
 [*]Adjusted NPCs beaten in a duel to yield, and Seth Able to be knocked out, rather than die; a won duel counts as a win and not as a monster kill (#283)
 [*]Fixed combat strain and follower collapse using the floor you stand on after the fight, not the floor where it began (#283)
-[*]Fixed a Divine Favor rescue counting as a won fight, also against a loan enforcer or in an arrest; it now counts as an escape with no reward (#pending)
+[*]Fixed a Divine Favor rescue counting as a won fight, also against a loan enforcer or in an arrest; it now counts as an escape with no reward (#288)
 [*]Adjusted round-start healing, such as Troll regeneration, the Terravok shrine and Blessed Aura, to work for every player in a group (#285)
 [*]Improved combat text to report each hit once and as dealt, and healing and mana as actually received (#283)
 [*]Improved health percentages so a living fighter is never shown at 0 percent (#283)
@@ -83,7 +83,7 @@
 [*]Added a trip to a discovered outpost in the dungeon Guide (#283)
 [*]Improved the stairs and the level selector to explain which Old God blocks the way (#285)
 [*]Improved rivals and gambling ghosts to show the toll and the bet limits before you choose (#283)
-[*]Fixed the harassed woman in the dungeon paying her reward to a player who fled the fight (#pending)
+[*]Fixed the harassed woman in the dungeon paying her reward to a player who fled the fight (#288)
 [*]Improved poison darts to report the damage, the resistance and the poison to the whole party (#285)
 [/list]
 [h3]Story and quests[/h3]

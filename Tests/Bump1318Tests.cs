@@ -56,7 +56,7 @@ public class Bump1318Tests
         notes.Should().NotContain("Known issues").And.NotContain("Known Issues");
         string[] bullets = Bullets(notes);
         bullets.Length.Should().Be(95);
-        foreach (string b in bullets) b.Should().MatchRegex(@" \(#28[1-57-9]\)$", "each change names its pull request");
+        foreach (string b in bullets) b.Should().MatchRegex(@" \(#28[1-578]\)$", "each change names its pull request");
         foreach (string b in bullets) ChangeLine.IsMatch(b).Should().BeTrue(b);
         bullets.Distinct().Count().Should().Be(bullets.Length);
         notes.Split('\n').Where(l => l.Length > 0).Skip(2).Should().OnlyContain(l =>
