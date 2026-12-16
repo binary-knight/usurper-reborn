@@ -2971,11 +2971,11 @@ public partial class GameEngine
             lock (PlayerEditLock)
             {
                 SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godRestoreFilter);
-                FinishPlayerRestore();
-                QuestSystem.ResolveRoyalClearFloors(currentPlayer);
                 GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
                 AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
                 RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+                FinishPlayerRestore();
+                QuestSystem.ResolveRoyalClearFloors(currentPlayer);
             }
 
             // Migration: sync RelationshipSystem with RomanceTracker for saves affected by
@@ -4834,11 +4834,11 @@ public partial class GameEngine
         lock (PlayerEditLock)
         {
             SaveSystem.Instance.RestoreStorySystems(saveData.StorySystems, godFilter);
-            FinishPlayerRestore();
-            QuestSystem.ResolveRoyalClearFloors(currentPlayer);
             GodRegistry.ApplyLoad(currentPlayer); // 1.2.0: one god, then the Favor schema guard
             AwakeningBonus.RecalculateAfterRestore(currentPlayer, saveData.Player?.HP ?? 0, saveData.Player?.Mana ?? 0); // v1.1.12
             RunStatRewardMigrations(currentPlayer, saveData.StorySystems); // 1.2.0: once per character
+            FinishPlayerRestore();
+            QuestSystem.ResolveRoyalClearFloors(currentPlayer);
         }
 
         // In online mode, override royal court, children, and marriages with world_state

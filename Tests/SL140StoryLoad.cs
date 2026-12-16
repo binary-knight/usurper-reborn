@@ -396,9 +396,14 @@ public class SL140StoryLoad : IDisposable
         int source = body.IndexOf("SetPlayerRestoreSource(saveData.Player)", StringComparison.Ordinal);
         int world = body.IndexOf("await RestoreWorldState(", StringComparison.Ordinal);
         int story = body.IndexOf("RestoreStorySystems(", StringComparison.Ordinal);
+        int worship = body.IndexOf("GodRegistry.ApplyLoad(currentPlayer)", StringComparison.Ordinal);
+        int vitals = body.IndexOf("AwakeningBonus.RecalculateAfterRestore(", StringComparison.Ordinal);
+        int rewards = body.IndexOf("RunStatRewardMigrations(currentPlayer,", StringComparison.Ordinal);
         int edits = body.IndexOf("FinishPlayerRestore()", StringComparison.Ordinal);
         int quests = body.IndexOf("QuestSystem.ResolveRoyalClearFloors(", StringComparison.Ordinal);
-        Assert.True(player >= 0 && player < source && source < world && world < story && story < edits && edits < quests);
+        Assert.True(player >= 0 && player < source && source < world && world < story);
+        Assert.True(story < worship && worship < vitals && vitals < rewards);
+        Assert.True(rewards < edits && edits < quests);
     }
 
     [Fact]

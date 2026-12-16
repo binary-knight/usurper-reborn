@@ -66,7 +66,7 @@ At the Music Shop press T. From level 20 Melodia offers to join and Y accepts; b
 
 ## Companion levels and growth
 
-A companion uses the same experience table as you and stops at level 100. Each level gained adds 12 to 24 HP plus 1 for every 10 levels; a Tank gets 8 more, a Healer 2 more and a Bard 1 more. Other gains follow the role: a Tank gains 2 or 3 defense and 1 or 2 attack, a Damage companion 3 or 4 attack, 1 or 2 speed and 1 defense, a Healer 4 or 5 healing, 2 or 3 magic and 1 defense, a Bard 3 or 4 magic, 2 or 3 healing, 1 or 2 speed and 1 attack.
+A companion uses your experience table and stops at level 100, the same max level as a player. Each level gained adds 12 to 24 HP plus 1 for every 10 levels; a Tank gets 8 more, a Healer 2 more and a Bard 1 more. Other gains follow the role: a Tank gains 2 or 3 defense and 1 or 2 attack, a Damage companion 3 or 4 attack, 1 or 2 speed and 1 defense, a Healer 4 or 5 healing, 2 or 3 magic and 1 defense, a Bard 3 or 4 magic, 2 or 3 healing, 1 or 2 speed and 1 attack.
 
 A living companion and a living NPC teammate in your dungeon party each take 75 percent of the experience you gain from a room feature you examine. In a group with another player they also each take 75 percent of the experience from treasure, a treasure chest, a cleared floor and the floor boss bonus, on top of their part of the fight's experience.
 
@@ -144,7 +144,7 @@ Your companions keep their current HP, mana and remaining potions when you retur
 
 In the dungeon potion menu, G uses your mana potions on a living ally with you. F uses up to the number shown and stops when the ally reaches full mana. You keep any unused potions.
 
-A companion carries up to 5 healing potions plus 1 per level. Resting at Home (E), sleeping at the Inn in single-player and the daily reset refill the potions of your active companions: a Healer or Bard to 2 plus half its level, any other companion to 5 plus half its level, within that limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level.
+A companion carries up to 5 healing potions plus 1 per level. Resting at Home, sleeping at the Inn and the daily reset refill the potions of your active companions in single-player. Online, the refill comes from Home rest (E) and the daily reset. A refill brings a Healer or Bard to 2 plus half its level and any other companion to 5 plus half its level, within the carry limit. A Healer or Bard also gets mana potions: 3 plus a third of its level, at most 3 plus half its level.
 
 Each living story companion in your dungeon party cuts dungeon Mental strain by {{balance:MentalStrainCompanionCutPct}} percent, up to {{balance:MentalStrainCompanionCutMaxPct}} percent.
 
