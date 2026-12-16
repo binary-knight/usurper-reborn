@@ -14,7 +14,7 @@ namespace UsurperReborn.Tests;
 /// <summary>
 /// 1.3.5 (B1): Maelketh's fight HP times s(n), n the living fighters (the player and every teammate,
 /// companion or NPC ally) counted once when the fight is built: s(1) = 1.0, s(2) = 1 - 3k, s(3) = 1 - 2k,
-/// s(4) = 1 - k, s(5 or more) = 1.0, k = GameConfig.MaelkethPartyHpScaleK (0.25). Every other god is
+/// s(4) = 1 - k, s(5 or more) = 1.0, k = GameConfig.MaelkethPartyHpScaleK (0.10 as of 1.3.18). Every other god is
 /// unchanged. Today's build is the committed fixture (Tests/Fixtures/oldgod-build-7ef83c36.txt).
 /// </summary>
 [Collection("SharedGameSingletons")]
@@ -54,7 +54,7 @@ public class MaelkethPartyHp135Tests
     [Fact]
     public void TheStep_IsOneConstant_AndNamesMaelketh()
     {
-        GameConfig.MaelkethPartyHpScaleK.Should().Be(0.25);
+        GameConfig.MaelkethPartyHpScaleK.Should().Be(0.10);
         GameConfig.MaelkethPartyHpScaleGod.Should().Be(OldGodType.Maelketh);
     }
 
@@ -75,9 +75,9 @@ public class MaelkethPartyHp135Tests
     }
 
     [Theory]
-    [InlineData(3, 0.5)]
-    [InlineData(4, 0.75)]
-    [InlineData(2, 0.25)]
+    [InlineData(3, 0.80)]
+    [InlineData(4, 0.90)]
+    [InlineData(2, 0.70)]
     public void FewerThanFiveFighters_ScaleMaelkethsHp(int fighters, double scale)
     {
         var fixture = OldGodBuild134Support.ReadFixture();
@@ -94,14 +94,14 @@ public class MaelkethPartyHp135Tests
     }
 
     [Fact]
-    public void ThreeFighters_HalveMaelkethsHp()
+    public void ThreeFighters_FaceFourFifthsOfMaelkethsHp()
     {
-        // the measured case (B1-REPORT, k 0.25): 49,500 at floor 25 with no artifact becomes 24,750
+        // 1.3.18: 49,500 at floor 25 with no artifact becomes 39,600
         var fixture = OldGodBuild134Support.ReadFixture();
         var key = OldGodBuild134Support.CaseKey("Maelketh", 0, "none");
         Build(Maelketh, 0, "none", 3, out var fight);
-        fight.Monster.MaxHP.Should().Be(FixtureMaxHp(fixture[key]) / 2, "three fighters face half his HP");
-        fight.Monster.MaxHP.Should().Be(24750);
+        fight.Monster.MaxHP.Should().Be(FixtureMaxHp(fixture[key]) * 4 / 5, "three fighters face four fifths of his HP");
+        fight.Monster.MaxHP.Should().Be(39600);
     }
 
     [Fact]
@@ -153,7 +153,7 @@ public class MaelkethPartyHp135Tests
         n.Should().Be(3);
         Build(Maelketh, 0, "none", n, out var fight);
         long maxHp = fight.Monster.MaxHP;
-        maxHp.Should().Be(24750);
+        maxHp.Should().Be(39600);
 
         team[0].HP = 0;   // a teammate falls
         OldGodBossSystem.CountLivingFighters(hero, team).Should().Be(2);
@@ -212,9 +212,9 @@ public class MaelkethPartyHp135Tests
     public async Task RunBossCombat_PassesTheLivingFighters()
     {
         (await ThroughRunBossCombat(null)).AtFight.Should().Be(49500, "alone: as today");
-        (await ThroughRunBossCombat(Team(2, fallen: 1))).AtFight.Should().Be(24750, "three living fighters, a fallen teammate not counted");
-        (await ThroughRunBossCombat(Team(3))).AtFight.Should().Be(37125, "four fighters");
-        (await ThroughRunBossCombat(Team(1))).AtFight.Should().Be(12375, "two fighters");
+        (await ThroughRunBossCombat(Team(2, fallen: 1))).AtFight.Should().Be(39600, "three living fighters, a fallen teammate not counted");
+        (await ThroughRunBossCombat(Team(3))).AtFight.Should().Be(44550, "four fighters");
+        (await ThroughRunBossCombat(Team(1))).AtFight.Should().Be(34650, "two fighters");
         (await ThroughRunBossCombat(Team(4))).AtFight.Should().Be(49500, "the full party: as today");
     }
 
@@ -224,7 +224,7 @@ public class MaelkethPartyHp135Tests
         var team = Team(2);
         var (atFight, after, outcome) = await ThroughRunBossCombat(team, atFight: () => team[0].HP = 0);
         outcome.Should().Be(BossOutcome.NotFought, "the hero at Mental 0 does not fight a round");
-        atFight.Should().Be(24750, "three fighters when the fight was built");
-        after.Should().Be(24750, "a teammate falling after the count does not change Maelketh's MaxHP");
+        atFight.Should().Be(39600, "three fighters when the fight was built");
+        after.Should().Be(39600, "a teammate falling after the count does not change Maelketh's MaxHP");
     }
 }
