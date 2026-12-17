@@ -34,13 +34,13 @@ If a saved NPC cannot return, the entry notice names the ally and tells you whet
 
 ## Covering heavy hits
 
-From floor 25, a party with at least two fighters can use cover in ordinary dungeon encounters and the six Old God fights that allow allies. A fighting beast cannot provide cover or fill the second slot. The game checks after the party acts, before the enemies strike. There is no cover during a surprise attack before your first turn.
+From floor 20, a party with at least two fighters can use cover in ordinary dungeon encounters and the six Old God fights that allow allies. A fighting beast cannot provide cover or fill the second slot. The game checks after the party acts, before the enemies strike. There is no cover during a surprise attack before your first turn.
 
 - A Warrior, Paladin, Barbarian, Tidesworn, tank companion or NPC with a tank specialization can cover the party at 70% HP or higher. Heal them before the enemy turn to restore cover immediately.
 - Any armored fighter can use **Defend** to cover the party for that round, even when hurt. The eligible fighter with the most Armor Power guards. Multiple guards do not stack.
 - A wound matters at the next check. If the guard falls, leaves or cannot act, cover stops immediately. An ally waiting behind cannot guard.
 
-Cover reduces only the part of a direct hit above 15% of the target's maximum HP. Armor Power on both fighters matters. For full protection aim for 350 each on floors 25 to 29, 900 on floor 50 and 3,300 on floor 100. At that rating a guard stops 90% of the excess. For example, a hit of 350 on someone with 1,000 maximum HP lands for 170. Empathic Link then splits the remaining hit.
+Cover reduces only the part of a direct hit above 15% of the target's maximum HP. Armor Power on both fighters matters. For full protection aim for 350 each on floors 20 to 29, 900 on floor 50 and 3,300 on floor 100. At that rating a guard stops 90% of the excess. For example, a hit of 350 on someone with 1,000 maximum HP lands for 170. Empathic Link then splits the remaining hit.
 
 An enraged Old God cuts the maximum reduction to 60% of the excess until Dispel Evil clears the enrage. A Cleric ally can try this spell for you. Keep a damage dealer attacking. The god's [area attacks](/wiki/en/monsters/bosses/) grow stronger after the timer expires, even if you dispel enrage. Channels and damage over time have their own rules.
 

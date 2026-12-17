@@ -11,7 +11,8 @@ namespace UsurperRemake.Systems
     /// </summary>
     internal static class DungeonBalance
     {
-        internal const int GuardFloor = 25;
+        // Let parties learn cover on the five floors leading up to Maelketh.
+        internal const int GuardFloor = 20;
         internal const int LateBossFloor = 70;
         internal const int ThirdBossActionFloor = 85;
         internal const int GuardHealthPercent = 70;

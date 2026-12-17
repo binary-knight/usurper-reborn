@@ -87,15 +87,18 @@ public partial class GroupCombat1318Tests
         Assert.Equal(2, UIHelper.StripAnsi(string.Join("\n", actor.IncomingMessages)).Split(hu).Length);
     }
 
-    [Fact]
-    public async Task GuardTurn_TheFollowersDefendTakesEffectBeforeTheFirstEnemyAttack()
+    [Theory]
+    [InlineData(19, false)]
+    [InlineData(20, true)]
+    [InlineData(50, true)]
+    public async Task GuardTurn_TheFollowersDefendTakesEffectBeforeTheFirstEnemyAttack(int floor, bool cover)
     {
         lead.Context!.InitializeSystems();
         var party = GuardParty();
         var monster = party.Monsters[0];
         monster.Level = 1;
         monster.RoomFloor = 0;
-        DungeonBalance.PrepareRoom(50, party.Monsters, party.Teammates);
+        DungeonBalance.PrepareRoom(floor, party.Monsters, party.Teammates);
         party.Player.ArmPow = 500;
         follower.Class = CharacterClass.Magician;
         var input = new LineStream(new[] { "D", "D" }, i =>
@@ -113,8 +116,10 @@ public partial class GroupCombat1318Tests
         var end = await Assert.ThrowsAsync<IOException>(() =>
             fight.PlayerVsMonsters(party.Player, party.Monsters, party.Teammates, offerMonkEncounter: false));
         Assert.Equal("next round", end.Message);
-        Assert.Contains(Loc.Get("combat.guard_set", follower.DisplayName, 900), Plain(leaderScreen));
-        Assert.True(HintSystem.Instance.HasSeenHint(HintSystem.HINT_DUNGEON_PARTY, party.Player.HintsShown));
+        var message = Loc.Get("combat.guard_set", follower.DisplayName, DungeonBalance.ArmorTarget(floor));
+        if (cover) Assert.Contains(message, Plain(leaderScreen));
+        else Assert.DoesNotContain(message, Plain(leaderScreen));
+        Assert.Equal(cover, HintSystem.Instance.HasSeenHint(HintSystem.HINT_DUNGEON_PARTY, party.Player.HintsShown));
     }
 
     [Fact]
@@ -147,10 +152,14 @@ public partial class GroupCombat1318Tests
         var enemy = result.Monsters[0];
         enemy.Level = 100;
         Assert.Equal(0, engine.GuardFloorFor(result.Monsters, false));
-        enemy.RoomFloor = 24;
+        enemy.RoomFloor = 19;
         Assert.Equal(0, engine.GuardFloorFor(result.Monsters, false));
-        enemy.RoomFloor = 25;
-        Assert.Equal(25, engine.GuardFloorFor(result.Monsters, false));
+        for (int floor = 20; floor <= 25; floor++)
+        {
+            enemy.RoomFloor = floor;
+            Assert.Equal(floor, engine.GuardFloorFor(result.Monsters, false));
+            Assert.Equal(0, engine.GuardFloorFor(result.Monsters, true));
+        }
         enemy.RoomFloor = 0;
         foreach (var god in OldGodsData.GetAllOldGods())
         {
@@ -205,7 +214,7 @@ public partial class GroupCombat1318Tests
     public void GuardArmor_FirstTargetStaysThroughFloor29AndPartialGearStillHelps()
     {
         var party = GuardParty(25);
-        for (int floor = 25; floor <= 29; floor++)
+        for (int floor = 20; floor <= 29; floor++)
             Assert.Equal(350, DungeonBalance.ArmorTarget(floor));
         Assert.Equal(360, DungeonBalance.ArmorTarget(30));
         Assert.Equal(3300, DungeonBalance.ArmorTarget(100));

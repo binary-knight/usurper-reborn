@@ -1570,7 +1570,7 @@ public partial class CombatEngine
         RollDiscordiaFirstActionFail(player, monsters, result.Teammates);
 
         var (floorBoss, floorBossActions) = WarnFloorBoss(result);
-        if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor - GameConfig.OldGodApproachFloors)
+        if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor)
             HintSystem.Instance.TryShowHint(HintSystem.HINT_DUNGEON_PARTY, terminal, player);
 
         // Show first combat hint for new players (1.3.9: naming only keys the combat menu shows)
