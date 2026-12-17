@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using UsurperRemake;
+using UsurperRemake.Data;
 using UsurperRemake.Systems;
 using UsurperRemake.UI;
 using Xunit;
@@ -109,6 +110,100 @@ public class Guardian1318Tests
         Assert.False(await Cast());
         Assert.True(boss.EnrageHeld);
         Assert.Equal(400, cleric.Mana);
+    }
+
+    private CombatResult Guardian(CombatEngine engine, OldGodType god)
+    {
+        engine.BossContext = new BossCombatContext { GodType = god, BossData = OldGodsData.GetGodBossData(god) };
+        return Party(engine.GuardFloorFor(new() { boss }, storyFight: false));
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Maelketh, false)]
+    [InlineData(OldGodType.Veloura, true)]
+    public void GuardianCover_OnlyLaterGodsHaveRoundGuards(OldGodType god, bool enabled)
+    {
+        var engine = Rig.Engine(leader, new() { cleric }, new Random(25));
+        var party = Guardian(engine, god);
+        leader.Class = CharacterClass.Warrior;
+        leader.ArmPow = 10000;
+        engine.UpdateRoundGuard(party, 1);
+        Assert.Equal(enabled, party.RoundGuard == leader);
+        long taken = engine.ShareLinkedHit(leader, 2000, party, CombatEventKind.Basic);
+        Assert.Equal(enabled, taken < 2000);
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Maelketh, 4001, 3001)]
+    [InlineData(OldGodType.Veloura, 2401, 1801)]
+    public void GuardianShare_OnlyLaterGodsReduceStatusDamage(OldGodType god, long burn, long poison)
+    {
+        var engine = Rig.Engine(leader, new() { cleric }, new Rig.ProcRandom());
+        var party = Guardian(engine, god);
+        leader.Level = 1;
+        boss.BurnRounds = 1;
+        Rig.StatusStep(engine, boss, leader, party);
+        Assert.Equal(burn, boss.MaxHP - boss.HP);
+        boss.PoisonRounds = 1;
+        Rig.StatusStep(engine, boss, leader, party);
+        Assert.Equal(burn + poison, boss.MaxHP - boss.HP);
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Maelketh, 40)]
+    [InlineData(OldGodType.Veloura, 790)]
+    public async Task GuardianWaves_OnlyLaterGodsEscalateAfterTheDeadline(OldGodType god, long loss)
+    {
+        var engine = Rig.Engine(leader, new() { cleric }, new Random(25));
+        var party = Guardian(engine, god);
+        // Give both contexts a second late blast. Maelketh normally has no area attack.
+        engine.BossContext.EnrageRound = 25;
+        engine.BossContext.AoEFrequency = 3;
+        engine.BossContext.CombatRound = 30;
+        engine.BossContext.AoEDamage = 40;
+        leader.Defence = 0;
+        await (Task)typeof(CombatEngine).GetMethod("ProcessBossAoE", Rig.F)!
+            .Invoke(engine, new object[] { boss, leader, party })!;
+        Assert.Equal(loss, leader.MaxHP - leader.HP);
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Maelketh, false)]
+    [InlineData(OldGodType.Veloura, true)]
+    public async Task GuardianEnrage_OnlyLaterGodsWarnAndWeakenCover(OldGodType god, bool enabled)
+    {
+        using var output = new MemoryStream();
+        var engine = Rig.Engine(leader, new() { cleric }, new Random(25), output);
+        var party = Guardian(engine, god);
+        leader.Class = CharacterClass.Warrior;
+        leader.ArmPow = 10000;
+        boss.IsEnraged = boss.EnrageHeld = false;
+        engine.BossContext.EnrageRound = 25;
+        engine.UpdateRoundGuard(party, 1);
+        long Hit() => engine.ShareLinkedHit(leader, 2000, party, CombatEventKind.Basic);
+        long normal = Hit();
+        await (Task)typeof(CombatEngine).GetMethod("ProcessBossRoundMechanics", Rig.F)!
+            .Invoke(engine, new object[] { boss, leader, party, 25 })!;
+        Assert.True(boss.EnrageHeld); // Both fights retain the original, dispellable stat boost.
+        Assert.Equal(enabled, Hit() > normal);
+        string text = System.Text.Encoding.UTF8.GetString(output.ToArray());
+        Assert.Equal(enabled, text.Contains(Loc.Get("combat.guard_enraged")));
+    }
+
+    [Theory]
+    [InlineData(OldGodType.Maelketh, false)]
+    [InlineData(OldGodType.Veloura, true)]
+    public async Task GuardianDispel_OnlyLaterGodsPromptAnAlliedCleric(OldGodType god, bool enabled)
+    {
+        var engine = Rig.Engine(leader, new() { cleric }, new Random(25));
+        var party = Guardian(engine, god);
+        engine.BossContext.IsEnraged = true;
+        TrainingSystem.SetSkillProficiency(cleric, TrainingSystem.GetSpellSkillId(cleric.Class, 11),
+            TrainingSystem.ProficiencyLevel.Legendary);
+        RecruitPoolWorld.SeedSharedRandomOnThisThread(55);
+        Assert.Equal(enabled, await engine.TryTeammateBossDispel(cleric, party.Monsters, party));
+        Assert.Equal(!enabled, boss.EnrageHeld);
+        Assert.Equal(enabled, cleric.Mana < 400);
     }
 
     [Fact]

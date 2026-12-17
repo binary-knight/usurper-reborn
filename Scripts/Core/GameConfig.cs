@@ -1711,10 +1711,9 @@ public static partial class GameConfig
     /// <summary>
     /// 1.3.5 (B1): the step k of the party HP scale of an Old God fight (OldGodBossSystem.PartyHpScale). The
     /// god's fight HP is times 1.0 alone, 1 - 3k with 2 fighters, 1 - 2k with 3, 1 - k with 4 and 1.0 with 5
-    /// or more, the living fighters counted once when the fight is built. 1.3.18: retain a smaller
-    /// discount for partial groups so the first guardian still needs sustained healing and damage.
+    /// or more, the living fighters counted once when the fight is built. Measured pick 0.25 (B1-REPORT).
     /// </summary>
-    public const double MaelkethPartyHpScaleK = 0.10;
+    public const double MaelkethPartyHpScaleK = 0.25;
 
     /// <summary>1.3.5 (B1): the one god the party HP scale applies to; every other god is unchanged.</summary>
     public const OldGodType MaelkethPartyHpScaleGod = OldGodType.Maelketh;

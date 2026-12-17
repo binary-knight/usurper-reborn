@@ -14,7 +14,8 @@ public partial class CombatEngine
     // Scripted encounters (including the post-Manwe betrayal) use their existing rules.
     internal int GuardFloorFor(List<Monster> monsters, bool storyFight)
     {
-        if (storyFight) return 0;
+        // Maelketh uses the original fight. Ordinary rooms on his floor still teach cover.
+        if (storyFight || BossContext?.GodType == OldGodType.Maelketh) return 0;
         int floor = BossContext?.BossData?.DungeonFloor ?? monsters.FirstOrDefault()?.RoomFloor ?? 0;
         return floor >= DungeonBalance.GuardFloor ? floor : 0;
     }

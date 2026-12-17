@@ -90,6 +90,7 @@ public partial class GroupCombat1318Tests
     [Theory]
     [InlineData(19, false)]
     [InlineData(20, true)]
+    [InlineData(25, true)]
     [InlineData(50, true)]
     public async Task GuardTurn_TheFollowersDefendTakesEffectBeforeTheFirstEnemyAttack(int floor, bool cover)
     {
@@ -147,7 +148,7 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
-    public void GuardFloor_OnlyDeepRoomsAndTheSevenGuardians()
+    public void GuardFloor_OrdinaryRoomsIncludingFloor25AndTheLaterGuardians()
     {
         var enemy = result.Monsters[0];
         enemy.Level = 100;
@@ -164,7 +165,7 @@ public partial class GroupCombat1318Tests
         foreach (var god in OldGodsData.GetAllOldGods())
         {
             engine.BossContext = new BossCombatContext { BossData = god, GodType = god.Type };
-            Assert.Equal(god.DungeonFloor, engine.GuardFloorFor(result.Monsters, false));
+            Assert.Equal(god.Type == OldGodType.Maelketh ? 0 : god.DungeonFloor, engine.GuardFloorFor(result.Monsters, false));
         }
         engine.BossContext = OldGodBossSystem.BetrayalContext(OldGodsData.GetNocturaBetrayal());
         Assert.Equal(0, engine.GuardFloorFor(result.Monsters, true));
