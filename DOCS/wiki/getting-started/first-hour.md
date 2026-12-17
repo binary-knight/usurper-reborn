@@ -1,8 +1,9 @@
 ---
 title: Your first expedition
 path: /wiki/en/getting-started/first-hour/
-checked: 1.3.18
+checked: 1.3.19
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/LevelMasterLocation.cs
+history: 1.3.19 | none
 history: 1.3.18 | none
 history: 1.3.17 | none
 history: 1.3.15 | none
