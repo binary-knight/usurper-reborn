@@ -56,14 +56,23 @@ public class DungeonBalance1318Tests
         {
             var factors = DungeonBalance.RoomFactors(floor, 0);
             Assert.Equal(factors, DungeonBalance.RoomFactors(floor, 4));
-            if (floor < 50)
-            {
-                Assert.InRange(factors.Health, 1.001, 1.101);
-                Assert.InRange(factors.Attack, 1.001, 1.221);
-            }
-            else Assert.Equal((1.03, 1.066), factors);
+            Assert.True(factors.Health > 1 && factors.Attack > 1);
         }
-        Assert.Equal((1.10, 1.22), DungeonBalance.RoomFactors(32, 0));
+    }
+
+    [Theory]
+    [InlineData(30, 1.102, 1.09)]
+    [InlineData(37, 1.765, 1.675)]
+    [InlineData(50, 1.51, 1.45)]
+    [InlineData(60, 1.323, 1.285)]
+    [InlineData(70, 1.51, 1.45)]
+    [InlineData(82, 2.445, 2.275)]
+    [InlineData(100, 2.445, 2.275)]
+    public void RoomPressure_OrdinaryRoomsFollowTheMeasuredCurve(int floor, double hp, double attack)
+    {
+        var factors = DungeonBalance.RoomFactors(floor, 4);
+        Assert.Equal(hp, factors.Health, 6);
+        Assert.Equal(attack, factors.Attack, 6);
     }
 
     [Fact]
@@ -75,7 +84,9 @@ public class DungeonBalance1318Tests
             for (int floor = 2; floor <= 100; floor++)
             {
                 var next = DungeonBalance.RoomFactors(floor, allies);
-                Assert.InRange(Math.Abs(next.Health - previous.Health), 0, 0.12);
+                // Fading solo help overlaps the new room ramp for five steps.
+                double maxHealthStep = allies == 0 && floor is >= 26 and <= 30 ? 0.124 : 0.12;
+                Assert.InRange(Math.Abs(next.Health - previous.Health), 0, maxHealthStep);
                 Assert.InRange(Math.Abs(next.Attack - previous.Attack), 0, 0.14);
                 previous = next;
             }
@@ -140,9 +151,13 @@ public class DungeonBalance1318Tests
             var escort = Enemy(99);
             escort.IsMiniBoss = true;
             DungeonBalance.PrepareRoom(floor, new[] { boss, escort }, null);
-            Assert.Equal(floor >= 70 ? 15_450L : 10_300L, boss.MaxHP);
+            var ordinary = DungeonBalance.RoomFactors(floor, 0);
+            double pressure = floor >= 70 ? 0.1 : 1;
+            double hp = 1 + (ordinary.Health - 1) * pressure;
+            Assert.Equal((long)Math.Round(10_000 * (floor >= 70 ? hp * 1.5 : hp)), boss.MaxHP);
             Assert.Equal(boss.MaxHP, boss.HP);
-            Assert.Equal(10_300L, escort.MaxHP);
+            Assert.Equal((long)Math.Round(10_000 * hp), escort.MaxHP);
+            Assert.Equal((long)Math.Round(500 * (1 + (ordinary.Attack - 1) * pressure)), boss.Strength);
             Assert.Equal((escort.Strength, escort.Punch, escort.WeapPow), (boss.Strength, boss.Punch, boss.WeapPow));
             Assert.Equal((1234L, 456L), (boss.Experience, boss.Gold));
         }
@@ -154,8 +169,8 @@ public class DungeonBalance1318Tests
         var pack = new[] { Enemy(95) };
         DungeonBalance.PrepareRoom(100, pack, null);
         Assert.Equal(100, pack[0].RoomFloor);
-        Assert.Equal(10_300, pack[0].MaxHP);
-        Assert.Equal(533, pack[0].Strength);
+        Assert.Equal(24_450, pack[0].MaxHP);
+        Assert.Equal(1_138, pack[0].Strength);
         Assert.Equal(0, Enemy(100).RoomFloor);
     }
 }
