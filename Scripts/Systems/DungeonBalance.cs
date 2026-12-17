@@ -23,7 +23,8 @@ namespace UsurperRemake.Systems
         private static readonly (int Floor, double Help)[] EarlyRelief =
             { (3, 0), (8, 0.8), (12, 1), (24, 0.94), (30, 0) };
         private static readonly (int Floor, double Pressure)[] PartyPressure =
-            { (25, 0), (30, 0.6), (37, 4.5), (50, 3), (60, 1.9), (70, 3), (82, 8.5), (100, 8.5) };
+            { (25, 0), (30, 0.6), (37, 5.5), (44, 5.7), (50, 4.5),
+              (60, 2.2), (70, 3.5), (82, 10.5) };
 
         internal static (double Health, double Attack) RoomFactors(int floor, int allies)
         {
@@ -43,7 +44,8 @@ namespace UsurperRemake.Systems
         // A heavier suit increases the share covered up to the rating for the floor.
         // Hold the first target through Maelketh.
         private static readonly (int Floor, double Rating)[] GuardArmor =
-            { (29, 350), (50, 1000), (65, 2200), (75, 3150), (82, 3900), (100, 4600) };
+            { (25, 350), (32, 1300), (38, 1480), (41, 1820), (46, 1880),
+              (50, 2100), (60, 2120), (65, 2330), (75, 2570), (82, 3150), (100, 3590) };
 
         internal static int ArmorTarget(int floor) =>
             (int)Math.Ceiling(MonsterGenerator.RampFactor(GuardArmor, floor));
@@ -53,15 +55,18 @@ namespace UsurperRemake.Systems
 
         internal static long GuardedDamage(int floor, long damage, Character target, Character guard, bool enraged)
         {
-            // Keep the first guardian's cover. Over the next 10 floors, transition to
-            // the stronger cover for a party that keeps up with both armor targets.
+            // Start with partial protection for lighter armor. Over ten floors,
+            // a guard meeting the target can absorb more of a heavy hit, while
+            // falling short of the target costs a larger share of that protection.
             double depth = Math.Clamp((floor - 25) / 10.0, 0, 1);
-            long threshold = Math.Max(1, (long)(target.MaxHP * (15 - 3 * depth) / 100));
+            // Deep monsters deal a larger share of the hit even through full cover.
+            double hitPercent = 15 - 8 * depth + 6 * Math.Clamp((floor - 50) / 30.0, 0, 1);
+            long threshold = Math.Max(1, (long)(target.MaxHP * hitPercent / 100));
             if (damage <= threshold) return damage;
             double defender = ArmorFraction(guard.ArmPow, floor);
             double armor = ArmorFraction(target.ArmPow, floor);
             double initial = defender * (0.50 + 0.40 * armor);
-            double full = defender * (0.75 + 0.22 * armor);
+            double full = defender * (0.85 + 0.15 * armor) * (defender * defender);
             double share = depth == 1 ? full : initial + (full - initial) * depth;
             if (enraged) share *= 2.0 / 3;
             return damage - (long)((damage - threshold) * share);

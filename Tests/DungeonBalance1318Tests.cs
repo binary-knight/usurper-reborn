@@ -62,12 +62,13 @@ public class DungeonBalance1318Tests
 
     [Theory]
     [InlineData(30, 1.102, 1.09)]
-    [InlineData(37, 1.765, 1.675)]
-    [InlineData(50, 1.51, 1.45)]
-    [InlineData(60, 1.323, 1.285)]
-    [InlineData(70, 1.51, 1.45)]
-    [InlineData(82, 2.445, 2.275)]
-    [InlineData(100, 2.445, 2.275)]
+    [InlineData(37, 1.935, 1.825)]
+    [InlineData(44, 1.969, 1.855)]
+    [InlineData(50, 1.765, 1.675)]
+    [InlineData(60, 1.374, 1.33)]
+    [InlineData(70, 1.595, 1.525)]
+    [InlineData(82, 2.785, 2.575)]
+    [InlineData(100, 2.785, 2.575)]
     public void RoomPressure_OrdinaryRoomsFollowTheMeasuredCurve(int floor, double hp, double attack)
     {
         var factors = DungeonBalance.RoomFactors(floor, 4);
@@ -169,8 +170,8 @@ public class DungeonBalance1318Tests
         var pack = new[] { Enemy(95) };
         DungeonBalance.PrepareRoom(100, pack, null);
         Assert.Equal(100, pack[0].RoomFloor);
-        Assert.Equal(24_450, pack[0].MaxHP);
-        Assert.Equal(1_138, pack[0].Strength);
+        Assert.Equal(27_850, pack[0].MaxHP);
+        Assert.Equal(1_288, pack[0].Strength);
         Assert.Equal(0, Enemy(100).RoomFloor);
     }
 }

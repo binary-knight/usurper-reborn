@@ -15,7 +15,7 @@ public partial class GroupCombat1318Tests
     {
         result.Teammates.RemoveAt(1);
         result.Player.Class = CharacterClass.Ranger;
-        result.Player.ArmPow = follower.ArmPow = 1000;
+        result.Player.ArmPow = follower.ArmPow = DungeonBalance.ArmorTarget(floor);
         result.Monsters[0].RoomFloor = floor;
         return new CombatResult
         {
@@ -134,7 +134,7 @@ public partial class GroupCombat1318Tests
 
         void Check(string text, string lang)
         {
-            var set = Loc.GetIn(lang, "combat.guard_set", follower.DisplayName, 1000);
+            var set = Loc.GetIn(lang, "combat.guard_set", follower.DisplayName, 2100);
             var lost = Loc.GetIn(lang, "combat.guard_missing", DungeonBalance.GuardHealthPercent);
             Assert.Contains(set, text);
             Assert.Contains(lost, text);
@@ -211,16 +211,17 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
-    public void GuardArmor_FirstTargetStaysThroughFloor29AndPartialGearStillHelps()
+    public void GuardArmor_FirstTargetStaysThroughFloor25AndPartialGearStillHelps()
     {
         var party = GuardParty(25);
-        for (int floor = 20; floor <= 29; floor++)
+        for (int floor = 20; floor <= 25; floor++)
             Assert.Equal(350, DungeonBalance.ArmorTarget(floor));
-        Assert.Equal(381, DungeonBalance.ArmorTarget(30));
-        Assert.Equal(2200, DungeonBalance.ArmorTarget(65));
-        Assert.Equal(3150, DungeonBalance.ArmorTarget(75));
-        Assert.Equal(3900, DungeonBalance.ArmorTarget(82));
-        Assert.Equal(4600, DungeonBalance.ArmorTarget(100));
+        Assert.Equal(1029, DungeonBalance.ArmorTarget(30));
+        Assert.Equal(1707, DungeonBalance.ArmorTarget(40));
+        Assert.Equal(2330, DungeonBalance.ArmorTarget(65));
+        Assert.Equal(2570, DungeonBalance.ArmorTarget(75));
+        Assert.Equal(3150, DungeonBalance.ArmorTarget(82));
+        Assert.Equal(3590, DungeonBalance.ArmorTarget(100));
 
         var hero = party.Player;
         hero.ArmPow = 350;
@@ -238,26 +239,30 @@ public partial class GroupCombat1318Tests
         var hero = party.Player;
         party.RoundGuard = engine.ChooseRoundGuard(party);
         long Hit(long damage) => engine.ShareLinkedHit(hero, damage, party, CombatEventKind.Basic);
-        Assert.Equal(1000, DungeonBalance.ArmorTarget(50));
+        Assert.Equal(2100, DungeonBalance.ArmorTarget(50));
         Assert.Equal(0, Hit(0));
-        Assert.Equal(48, Hit(48));
-        Assert.Equal(55, Hit(260));
+        Assert.Equal(28, Hit(28));
+        Assert.Equal(28, Hit(260));
         hero.ArmPow = 0;
-        Assert.Equal(101, Hit(260));
-        hero.ArmPow = 2000;
-        follower.ArmPow = 500;
-        Assert.Equal(158, Hit(260));
+        Assert.Equal(63, Hit(260));
+        hero.ArmPow = 4200;
+        follower.ArmPow = 1050;
+        Assert.Equal(231, Hit(260)); // half the target stops one eighth of the excess
         follower.ArmPow = 0;
         Assert.Equal(260, Hit(260));
-        follower.ArmPow = 2000;
-        Assert.Equal(55, Hit(260));
+        follower.ArmPow = 4200;
+        Assert.Equal(28, Hit(260));
     }
 
     [Theory]
     [InlineData(25, 170)]
-    [InlineData(30, 149)]
-    [InlineData(35, 127)]
-    public void GuardDepth_CoverImprovesGraduallyForTwoFullSuits(int floor, long taken)
+    [InlineData(30, 122)]
+    [InlineData(35, 70)]
+    [InlineData(50, 70)]
+    [InlineData(65, 100)]
+    [InlineData(80, 130)]
+    [InlineData(100, 130)]
+    public void GuardDepth_HeavyHitsReachEvenTwoFullyArmoredFighters(int floor, long taken)
     {
         var party = GuardParty(floor);
         party.Player.MaxHP = 1000;
@@ -274,9 +279,9 @@ public partial class GroupCombat1318Tests
         var god = party.Monsters[0];
         god.IsBoss = god.EnrageHeld = true;
         long Hit() => engine.ShareLinkedHit(party.Player, 260, party, CombatEventKind.Ability);
-        Assert.Equal(123, Hit());
+        Assert.Equal(106, Hit());
         typeof(CombatEngine).GetMethod("TakeBackEnrage", Private)!.Invoke(engine, new object[] { god });
-        Assert.Equal(55, Hit());
+        Assert.Equal(28, Hit());
     }
 
     [Fact]
@@ -290,8 +295,8 @@ public partial class GroupCombat1318Tests
         hero.EmpathicLinkRounds = 2;
         long Hit() => engine.ShareLinkedHit(hero, 260, party, CombatEventKind.Ability);
         follower.HP = 250;
-        Assert.Equal(28, Hit());
-        Assert.Equal(373, caster.HP);
+        Assert.Equal(14, Hit());
+        Assert.Equal(386, caster.HP);
         Assert.Null(engine.ChooseRoundGuard(party));
         hero.EmpathicLinkRounds = 0;
         follower.HP = 0;
