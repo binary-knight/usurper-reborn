@@ -1,8 +1,10 @@
 ---
 title: Ways to play
 path: /wiki/en/getting-started/connections/
-checked: 1.3.17
+checked: 1.3.19
 sources: README.md, DOCS/BBS_DOOR_SETUP.md, DOCS/SERVER_DEPLOYMENT.md, web/index.html
+history: 1.3.19 | none
+history: 1.3.18 | An SSH session closes by itself when the game ends, and a Standard I/O BBS door can send UTF-8 with --utf8.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -39,7 +41,7 @@ Download a release from the [project releases](https://github.com/binary-knight/
 
 ## BBS door
 
-A BBS operator can run the game as a door using dropfile integration. Players enter through that BBS's door menu; operators should use the repository's [BBS setup guide](https://github.com/binary-knight/usurper-reborn/blob/v1.2.0/DOCS/BBS_DOOR_SETUP.md).
+A BBS operator can run the game as a door using dropfile integration. Players enter through that BBS's door menu; operators should use the repository's [BBS setup guide](https://github.com/binary-knight/usurper-reborn/blob/main/DOCS/BBS_DOOR_SETUP.md). A door in Standard I/O mode sends CP437, which has no Chinese and lacks some accented letters. If the callers' terminals read UTF-8, the operator can add `--utf8` to the door command.
 
 ## Readable menus
 

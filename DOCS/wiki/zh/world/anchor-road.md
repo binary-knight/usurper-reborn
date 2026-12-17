@@ -2,7 +2,7 @@
 title: 锚点大道的挑战
 path: /wiki/zh/world/anchor-road/
 checked: 1.3.16
-sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Systems/GangWarAbsent.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -89,11 +89,19 @@ history: 1.2.3 | none
 
 ## 帮派战争的战斗轮次
 
-一场帮派战争消耗你一次团队战次数。你这一方是你和最多 9 名活着的本队 NPC 成员，最强者优先；对方是其最多 10 名活着的成员，最弱者优先。若控制城镇的对手队伍已没有活着的成员，它会不战而交出城镇。开战前先选择 F（或回车）快速，或 D 详细：快速只显示每轮的结果，详细会显示你未亲自参与的每场对决中的每一击。
+一场帮派战争消耗你一次团队战次数。只有至少拥有一名 NPC 成员的队伍才能被进攻；对手队伍列表的人数包括 NPC 和玩家。你这一方是你和最多 9 名本队成员，最强者优先；对方是其最多 10 名成员，最弱者优先。活着的 NPC 会参战；在线模式下，双方队伍的离线玩家也会参战，由其存档角色的副本出战。
 
-战争以战斗轮次进行。每一轮你迎战第一个活着的敌人，每名活着的队友依次迎战下一个活着的敌人；多出的人等待下一轮。你自己的对决是一场普通战斗。其他对决由游戏打到一方死亡：一击的伤害取攻击者等级 x 3 与其力量 + 武器威力 - 目标防御中的较大者，再加上少许；60 次交锋后，剩余生命比例较小的一方倒下。每一轮结束时会显示结果（谁倒下、用了多少回合）以及幸存者剩余的生命。NPC 以满生命开始，轮次之间没有人恢复，倒下的 NPC 会像任何团队战争中一样死亡（可能永久死亡，等级减免前为 2%）。
+双方在监狱中的成员都不参战。以下玩家同样不参战：在线的、在家睡觉的、在安全屋休息的、自上次登录后当天已在竞技场遭到攻击或在帮派战争中阵亡的、在睡梦中被杀的，以及当时正在另一场帮派战争中的。你同一账号的其他角色从不参战。
 
-若你死亡或逃跑，进攻会立即中止并告负，即使仍有队友站着。若你的队友全部倒下而你仍站着，战争会继续。所有敌人死亡时你获胜。你方每杀死一名敌人，可获得其等级 x 50 金币和其等级 x 25 经验，全部归你，另加你自己的战斗所得；战败时获得一半。击败控制城镇的队伍后，你的队伍将获得城镇。
+若对手队伍控制城镇，而其每名成员都已死亡或在坐牢，你会不战而得城镇。在睡梦中被杀的玩家算作死亡；其他不在监狱中的玩家成员都会阻止这种接管，在线的玩家成员也一样。若对方因其他原因无人能战，战争会被拒绝，你的团队战次数保留。
+
+第一轮开始前，先选择 F（或回车）快速，或 D 详细：快速只显示每轮的结果，详细会显示你未亲自参与的每场对决中的每一击。
+
+战争以战斗轮次进行。每一轮你迎战第一个活着的敌人，每名活着的队友依次迎战下一个活着的敌人；多出的人等待下一轮。你自己的对决是一场普通战斗。其他对决由游戏打到一方死亡：一击的伤害取攻击者等级 x 3 与其力量 + 武器威力 - 目标防御中的较大者，再加上少许；60 次交锋后，剩余生命比例较小的一方倒下。每一轮结束时会显示结果（谁倒下、用了多少回合）以及幸存者剩余的生命。其他参战者以满生命开始，轮次之间没有人恢复，倒下的 NPC 会像任何团队战争中一样死亡（可能永久死亡，等级减免前为 2%）。
+
+倒下的离线玩家不会损失金币。他们会收到一封信，睡眠报告也会说明这场战争：他们在神殿醒来，生命为最大值的四分之一，法力为零。在战争结束前登录的玩家没有任何损失。每有一名离线玩家倒下，无论属于哪一方，都会消耗你当天 {{balance:MaxPvPAttacksPerDay}} 次[竞技场](/wiki/zh/online/arena/)攻击中的一次，并计为你的一场竞技场胜利。
+
+若你死亡或逃跑，队友会打完该轮的对决，然后进攻结束并告负，即使仍有队友站着。若你的队友全部倒下而你仍站着，战争会继续。所有敌人死亡时你获胜。你方每杀死一名敌人，可获得其等级 x 50 金币和其等级 x 25 经验，全部归你，另加你自己的战斗所得；战败时获得一半。击败控制城镇的队伍后，你的队伍将获得城镇。
 
 ## 城镇控制
 

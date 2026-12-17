@@ -7736,6 +7736,23 @@ namespace UsurperRemake.Systems
         catch { return null; }
     }
 
+    /// <summary>
+    /// 1.3.19: the save keys of the characters (two at most) whose display name or character name is this one. Unlike
+    /// ResolveKingSaveKey a login name alone is no match, and a failed read throws, so "none" is never a failure.
+    /// </summary>
+    internal List<string> CharactersNamed(string name)
+    {
+        var keys = new List<string>();
+        using var connection = OpenConnection();
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = "SELECT username FROM players WHERE username NOT LIKE 'emergency_%' AND LENGTH(player_data) > 2 " +
+            "AND (ulower(display_name) = ulower(@name) OR ulower(CASE WHEN json_valid(player_data) THEN json_extract(player_data, '$.player.name2') END) = ulower(@name)) LIMIT 2;";
+        cmd.Parameters.AddWithValue("@name", name);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) keys.Add(reader.GetString(0));
+        return keys;
+    }
+
     /// <summary>v1.1.13: the player king's save, read by its resolved key; null when no player matches.</summary>
     public async Task<SaveGameData?> ReadKingSave(string kingName)
     {

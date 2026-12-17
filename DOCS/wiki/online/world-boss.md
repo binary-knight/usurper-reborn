@@ -1,8 +1,10 @@
 ---
 title: The world boss
 path: /wiki/en/online/world-boss/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Systems/WorldBossSystem.cs, Scripts/Systems/WorldBossMath.cs, Scripts/Data/WorldBossData.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/DivineBlessingSystem.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | none
+history: 1.3.18 | The board shows the current phase's basic attacks and telegraphed abilities, and an action you are choosing when the boss falls or withdraws is not spent.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -24,7 +26,7 @@ A world boss is a shared online fight: every player who joins fights the same bo
 
 ## Where is the world boss
 
-From Main Street press 7 for the World Boss; it is on the online row of the classic menu. With the district layout, open the Online district with O, then press B. You need level {{balance:WorldBossMinLevel}} to join. Rewards from a boss that fell while you were away are paid the next time you open it.
+From Main Street press 7 for the World Boss; it is on the online row of the classic menu. With the district layout, open the Online district with O, then press B. You need level {{balance:WorldBossMinLevel}} to join. Rewards from a boss that fell while you were away are paid the next time you log in or open it.
 
 ## When does the world boss spawn
 
@@ -40,7 +42,7 @@ A boss alive at the end of its window withdraws and returns the next evening wit
 
 ## How a world boss fight works
 
-One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then you rest and the game saves. You can come back {{balance:WorldBossRetreatCooldownSeconds}} seconds after a retreat or a rest and {{balance:WorldBossFallCooldownSeconds}} seconds after a fall.
+One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then you rest and the game saves. You can come back {{balance:WorldBossRetreatCooldownSeconds}} seconds after a retreat or a rest and {{balance:WorldBossFallCooldownSeconds}} seconds after a fall. If the boss falls or its window closes while you are choosing an action, the visit ends and the action is not spent.
 
 ### World boss damage cap
 
@@ -66,7 +68,7 @@ The board shows your share of the listed damage. The reward score on your receip
 
 A kill pays each qualified player experience of 450 x level^1.5 x (0.25 + 0.75 x score) and gold of 150 x level^1.5 x the same factor, both times the together bonus: {{percent:WorldBossTogetherBonusPerAlly}} percent more for each other qualified player, at most {{balance:WorldBossTogetherBonusCap}} times. The experience is capped at half the experience your next level needs. A qualified player also gains {{balance:WorldBossFameQualified}} Fame and an item: Common below a score of 0.25, Uncommon from 0.25, Rare from 0.5 and Epic from 0.75. A world boss armor item (not a weapon) of Epic rarity or better carries Titan's Resolve: 5 percent more maximum HP for whoever wears it, a companion or ally included, once however many worn items carry it. The top damage dealer gains {{balance:WorldBossFameMvpExtra}} Fame more, and a Legendary item when {{balance:WorldBossMvpLegendaryMinHumans}} or more players qualified. A kill also starts The Realm Celebrates, 10 percent more experience from monster fights until the next daily reset; a second kill before then does not add another (see [world events](/wiki/en/online/events/)).
 
-A night the boss survives pays {{percent:WorldBossWithdrawalPayFraction}} percent of that night's kill experience and gold to those who fought it.
+A night the boss survives pays {{percent:WorldBossWithdrawalPayFraction}} percent of that night's kill experience and gold to each player whose damage that night reaches the qualifying score, with 5 Fame.
 
 The pay for one player alone, by level:
 

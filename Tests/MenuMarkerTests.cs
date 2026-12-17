@@ -46,10 +46,10 @@ public class MenuMarkerTests
             foreach (Match m in MarkerInCode.Matches(src))
             {
                 string key = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
-                int line = src.Take(m.Index).Count(c => c == '\n') + 1;
+                int Line() => src.Take(m.Index).Count(c => c == '\n') + 1;
                 foreach (var (lang, table) in languages)
                     if (table.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.String && StartsWithMarker.IsMatch(v.GetString()!))
-                        problems.Add($"{Path.GetRelativePath(root, file)}:{line} {key} ({lang}): \"{v.GetString()}\"");
+                        problems.Add($"{Path.GetRelativePath(root, file)}:{Line()} {key} ({lang}): \"{v.GetString()}\"");
             }
         }
         problems.Should().BeEmpty();

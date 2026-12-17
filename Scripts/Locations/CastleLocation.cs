@@ -8622,6 +8622,10 @@ public class CastleLocation : BaseLocation
         // NPC by name so a stale flag from a previous reign doesn't linger.
         MarkReigningNPC(npc);
 
+        // 1.3.19: online the NPCs are restored while other sessions play and save; the court of the ruler who still
+        // reigns stays, not a new one with the default treasury and empty lists that a save could store
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode && currentKing is { IsActive: true } && currentKing.Name == npc.Name) return;
+
         currentKing = new King
         {
             Name = npc.Name,

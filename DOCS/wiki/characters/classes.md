@@ -1,8 +1,10 @@
 ---
 title: Classes
 path: /wiki/en/characters/classes/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.19 | none
+history: 1.3.18 | The reports for Void Hunger, Soul Eater, Corruption Harvest and Ocean's Resilience show the HP or mana actually restored.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -111,7 +113,7 @@ A Mystic Shaman's weapon enchant adds a share of the weapon power of the hitting
 
 ### Ocean's Blessing and Ocean's Resilience (Tidesworn)
 
-Ocean's Blessing adds {{percent:TideswornOceansBlessingBonus}} percent to the healing of a Tidesworn's abilities. With Ocean's Resilience you regain {{percent:TideswornOceansResiliencePercent}} percent of maximum HP at the end of each combat round, and {{percent:TideswornOceansResilienceBelowHalfBonus}} percentage points more while below half HP, always at least 1 HP.
+Ocean's Blessing adds {{percent:TideswornOceansBlessingBonus}} percent to the healing of a Tidesworn's abilities. With Ocean's Resilience, while you fight alone or lead the group, you regain {{percent:TideswornOceansResiliencePercent}} percent of maximum HP at the end of each combat round, and {{percent:TideswornOceansResilienceBelowHalfBonus}} percentage points more while below half HP, always at least 1 HP.
 
 ### Harmonic Resonance and Ocean's Voice (Wavecaller)
 

@@ -38,7 +38,7 @@ SSH 客户端是访问托管游戏的另一种方式。请使用服务器运营�
 
 ## BBS door
 
-BBS 运营者可以使用 dropfile 集成，把游戏作为 door 运行。玩家通过该 BBS 的 door 菜单进入；运营者应使用仓库中的 [BBS 设置指南](https://github.com/binary-knight/usurper-reborn/blob/v1.2.0/DOCS/BBS_DOOR_SETUP.md)。
+BBS 运营者可以使用 dropfile 集成，把游戏作为 door 运行。玩家通过该 BBS 的 door 菜单进入；运营者应使用仓库中的 [BBS 设置指南](https://github.com/binary-knight/usurper-reborn/blob/main/DOCS/BBS_DOOR_SETUP.md)。标准输入输出模式下的 door 发送 CP437，其中没有中文，也缺少部分带重音的字母。如果玩家的终端能读取 UTF-8，运营者可以在 door 命令中加上 `--utf8`。
 
 ## 易读菜单
 

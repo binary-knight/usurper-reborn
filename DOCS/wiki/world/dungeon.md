@@ -1,8 +1,10 @@
 ---
 title: Dungeon travel and outposts
 path: /wiki/en/world/dungeon/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.19 | none
+history: 1.3.18 | When an Old God blocks the way, L shows both your level limit and the deepest floor you can reach, and G then O walks you to an outpost you have revealed.
 history: 1.3.17 | Re-entering an explored room on a seal floor tries for the seal again, so a floor whose rooms are all explored still gives its seal.
 history: 1.3.16 | none
 history: 1.3.15 | none

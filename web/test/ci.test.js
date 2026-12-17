@@ -153,6 +153,8 @@ test('ci-cd.yml: attach-to-release alone writes, and only contents', () => {
     const perms = permissionsAt(jobBlock(name), 4);
     if (name === 'attach-to-release') {
       assert.deepStrictEqual(perms, { contents: 'write' }, 'attach-to-release uploads the release assets');
+    } else if (name === 'plan') {
+      assert.deepStrictEqual(perms, { contents: 'read', actions: 'read' }, 'only plan reads the main run');
     } else {
       assert.strictEqual(perms, null, `${name} takes the top-level read-only token`);
     }

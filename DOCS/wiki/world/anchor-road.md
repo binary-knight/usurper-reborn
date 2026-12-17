@@ -1,8 +1,10 @@
 ---
 title: Anchor Road challenges
 path: /wiki/en/world/anchor-road/
-checked: 1.3.17
-sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+checked: 1.3.19
+sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Systems/GangWarAbsent.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | The list of rival teams counts players as members, and a war keeps its result when another player logs in during it.
+history: 1.3.18 | A gang war is fought in battle rounds with up to 10 on each side, offline players of both teams included; members in prison sit out, and a team that holds the town with every member dead or in prison loses it without a fight.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -90,11 +92,19 @@ A completed contract adds 15 standing (tier 1) or 20 (tier 2) with its faction, 
 
 ## Gang war battle rounds
 
-A gang war uses one of your team fights. Your side is you and up to 9 living NPC members of your team, the strongest first; theirs is up to 10 of their living members, the weakest first. A rival team that holds the town with no living member gives it up without a fight. First choose F (or Enter) for fast or D for detailed: fast shows only each round's results, detailed shows every blow of the bouts you do not fight yourself.
+A gang war uses one of your team fights. Only a team with at least one NPC member can be attacked; the list of rival teams counts NPCs and players as members. Your side is you and up to 9 members of your team, the strongest first; theirs is up to 10 of their members, the weakest first. Living NPCs fight, and online so do the offline players of both teams, each as a copy of their saved character.
 
-The war is fought in battle rounds. Each round you face the first living enemy and each living teammate takes the next living enemy; anyone left over waits for the next round. Your own bout is a normal fight. The other bouts are fought to the death by the game: a blow does the more of the striker's level x 3 and its Strength + weapon power - the target's Defense, plus a little; after 60 exchanges the fighter with the smaller share of its HP left falls. Each round ends with its results (who fell, in how many rounds) and the HP the survivors have left. The NPCs start at full HP, nobody heals between rounds, and a fallen NPC dies as in any team war (it can die for good, at 2 percent before the level reduction).
+Members in prison sit out on both sides. So does a player who is online, sleeping at Home, resting in the Safe House, already attacked in the Arena or killed in a gang war that day since their last login, killed in their sleep, or in another gang war at that moment. Your other characters on the same account never join.
 
-If you die or flee, the attack is halted at once and lost, even with teammates standing. If your teammates all fall but you stand, the war goes on. You win when every enemy is dead. Each enemy your side kills pays its level x 50 gold and its level x 25 experience, all to you, on top of what your own fights pay; a lost war pays half. A win over the team that holds the town gives your team the town.
+If a rival team holds the town and every member is dead or in prison, you take the town without a fight. A player killed in their sleep counts as dead; any other player member out of prison blocks the takeover, and so does one who is online. If nobody on the other team can fight for any other reason, the war is refused and you keep the team fight.
+
+Before the first round, choose F (or Enter) for fast or D for detailed: fast shows only each round's results, detailed shows every blow of the bouts you do not fight yourself.
+
+The war is fought in battle rounds. Each round you face the first living enemy and each living teammate takes the next living enemy; anyone left over waits for the next round. Your own bout is a normal fight. The other bouts are fought to the death by the game: a blow does the more of the striker's level x 3 and its Strength + weapon power - the target's Defense, plus a little; after 60 exchanges the fighter with the smaller share of its HP left falls. Each round ends with its results (who fell, in how many rounds) and the HP the survivors have left. The other fighters start at full HP, nobody heals between rounds, and a fallen NPC dies as in any team war (it can die for good, at 2 percent before the level reduction).
+
+An offline player who falls keeps their gold. They get a mail, and their sleep report tells them of the war: they wake at the Temple with a quarter of their maximum HP and no mana. One who logs in before the war ends loses nothing. Each offline player who falls, on either side, uses one of your {{balance:MaxPvPAttacksPerDay}} [Arena](/wiki/en/online/arena/) attacks for the day and counts as an Arena win for you.
+
+If you die or flee, your teammates finish the fights of that round, then the attack ends and is lost, even with teammates standing. If your teammates all fall but you stand, the war goes on. You win when every enemy is dead. Each enemy your side kills pays its level x 50 gold and its level x 25 experience, all to you, on top of what your own fights pay; a lost war pays half. A win over the team that holds the town gives your team the town.
 
 ## Town control
 

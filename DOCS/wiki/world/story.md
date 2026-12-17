@@ -1,8 +1,10 @@
 ---
 title: The story, Old Gods and endings
 path: /wiki/en/world/story/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | none
+history: 1.3.18 | Maelketh can be asked about the people he tried to save, the Ocean Journal rereads a found fragment by number and names the first companion to join and the first one lost, and a death in an Old God fight that sends you to the Temple now takes you there instead of leaving you on the god's floor.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -60,7 +62,7 @@ A god killed or saved leaves 2 of its crafting material, and each of the first s
 :::
 
 :::spoiler Spoiler: what each answer and outcome gives
-**Outcomes.** A kill moves you 100 toward Darkness and pays the god's level x {{balance:OldGodDefeatXPPerLevel}} experience, level x {{balance:OldGodDefeatGoldPerLevel}} gold and 50 Fame, on top of the fight's own win of level x 2,000 experience and level x 500 gold; a god of floor 50 or deeper also leaves a Heart of the Ocean. Maelketh, level 28, pays 112,000 experience and 28,000 gold, plus the fight's 56,000 and 14,000. A save pays level x 1,000 experience and moves you 100 and then 150 more toward Chivalry, with no gold or Fame; a save in the conversation has no fight win. An alliance moves you 50 toward Chivalry and gives 2 Wisdom. Losing an Old God fight and surviving the death screen wakes you at a quarter of your maximum HP and costs the god's level x 100 experience.
+**Outcomes.** A kill moves you 100 toward Darkness and pays the god's level x {{balance:OldGodDefeatXPPerLevel}} experience, level x {{balance:OldGodDefeatGoldPerLevel}} gold and 50 Fame, on top of the fight's own win of level x 2,000 experience and level x 500 gold; a god of floor 50 or deeper also leaves a Heart of the Ocean. Maelketh, level 28, pays 112,000 experience and 28,000 gold, plus the fight's 56,000 and 14,000. A save pays level x 1,000 experience and moves you 100 and then 150 more toward Chivalry, with no gold or Fame; a save in the conversation has no fight win. An alliance moves you 50 toward Chivalry and gives 2 Wisdom. If you die in an Old God fight, the ways back and their costs are the same as in any monster fight: see [Death and resurrection](/wiki/en/combat/death/). The god takes no experience of its own.
 
 **Saving in the fight.** With V in the fight you can save a god that can be saved: you need the Soulweaver's Loom, the god at half its HP or less, and Chivalry at least 200 above your Darkness. Veloura and Aurelion can be saved this way only once you hold their own artifact, Noctura and Terravok on a first meeting.
 

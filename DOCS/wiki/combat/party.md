@@ -1,8 +1,10 @@
 ---
 title: Party and allies
 path: /wiki/en/combat/party/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.19 | none
+history: 1.3.18 | The dungeon names each ally's experience share, shares never pay more than 100 percent, gold from a floor boss bonus, a floor clear or a chest is split like fight gold, a saved NPC who left your team does not rejoin, and a team holds up to 10 members.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -80,7 +82,7 @@ At the Level Master, H (help a team member) gives an active companion, an NPC on
 
 ## Gold in a party
 
-Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon sees the amount including that bonus.
+Without a grouped player in the fight you keep all the gold. Online, with a grouped player in the fight, the gold is split equally between you and every living ally except story companions and player echoes; each grouped player and each NPC ally gets one share. An ally told to wait gets no share. The leader sees both the total before the split and their own gain. Each share rounds down to a whole gold piece. A follower with a gold boon or Fortune's Tune sees the amount including that bonus.
 
 The same allies share the gold from a floor boss bonus, a floor clear or a treasure chest. Without a living grouped player present, you keep that gold. Only living party members who came with you count toward the level gap for these rewards and room discoveries. Story companions still earn their usual experience.
 
@@ -112,9 +114,9 @@ Resting at Home (E) or spending the night at the Inn in single-player fully heal
 
 ## Party gear
 
-When several pieces of gear drop in an online fight, the leader and the other living players take turns getting the first offer. If someone leaves while deciding, the next player in line still gets their turn.
+When several pieces of gear drop in an online fight, the leader and the other living players take turns getting the first offer. If someone leaves while deciding, the next player in line still gets their turn. A follower has 30 seconds to answer a first offer, and a player has 10 seconds to claim a piece someone else passed.
 
-The recipient list skips fighting beasts, royal bodyguards and player echoes. These allies cannot keep equipment.
+The recipient list skips fighting beasts, royal bodyguards and player echoes. These allies cannot keep equipment. When you equip an NPC ally with a drop, the gear it replaces goes into your backpack. Without room for it, the ally keeps what it wears.
 
 NPCs in your party keep the gear you give them. The world does not re-gear or sell from an NPC on your team, an NPC in your dungeon party, your spouse or your lovers: only your own actions change their gear. NPCs on your team or in your dungeon party also stay out of the town's errands; your spouse and lovers still go about town and come home to you, but never to buy gear. Other NPCs do not attack an NPC on your team or in your dungeon party; a spouse or lover who is not in your dungeon party can still be attacked in town. Online, this covers your team, and your dungeon party while it is in the dungeon. NPCs outside a party shop for gear their class can use and replace a piece only with one that is stronger and worth more; the piece they replace goes to their stock for sale.
 

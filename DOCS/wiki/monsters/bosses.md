@@ -1,8 +1,10 @@
 ---
 title: Boss reference
 path: /wiki/en/monsters/bosses/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Data/WorldBossData.cs, Scripts/Systems/SpellSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Data/SecretBosses.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Core/Monster.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.19 | none
+history: 1.3.18 | Each player in an Old God fight has their own potion cooldown, and group members still standing when a secret boss falls hear its parting words and earn the victory reward.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -69,7 +71,7 @@ The floor 50 boss asks a question before the fight. The fourth answer is correct
 
 The combat screen can show a small XP award and a drop. The secret boss reward comes separately. Its base amounts are 10,000 XP and 5,000 gold on floor 25, 25,000 and 12,000 on floor 50, 50,000 and 25,000 on floor 75, and 100,000 XP and no gold on floor 99. Team training can increase each player's XP.
 
-Group members who fought from the start and are still standing in the fight at victory hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. If you retreat or return to town after falling, the others can win without spending your chance to try again.
+Group members who fought from the start and are still standing in the fight at victory hear the boss's parting words and earn the victory reward. The leader sees the personal vision and collects the fragment, or recognizes it if already known. Victory completes the boss encounter for the survivors. Other monsters can still be in the room. If you retreat or return to town after falling, the others can win without spending your chance to try again. If the leader falls and returns to the Temple, nobody gets this reward and the boss remains, even if the others won the fight.
 :::
 
 :::spoiler Spoiler: Old God fights

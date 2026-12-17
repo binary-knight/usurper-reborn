@@ -1,8 +1,10 @@
 ---
 title: The Arena
 path: /wiki/en/online/arena/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Locations/ArenaLocation.cs, Scripts/Systems/PlayerCharacterLoader.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | none
+history: 1.3.18 | H names the winner of each fight, S counts Arena results with offline defenses, and an absent player who falls in a gang war is entered in the Arena log.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -42,8 +44,10 @@ Press A to attack. The list of targets leaves out:
 - players who are online right now;
 - you and your own alternate characters;
 - anyone you already attacked today;
-- a player who lost a PvP fight today and has not logged in since;
-- a player asleep at home or resting in the Shadows safe house.
+- a player who defended in a PvP fight today, won or lost, and has not logged in since;
+- a player asleep at home.
+
+A player resting in the Shadows safe house can be on the list, but choosing them is refused and uses no attack.
 
 ## What level for the Arena
 
@@ -68,6 +72,8 @@ A loss costs 10 percent of your experience, 25 percent of your gold and 5 Fame, 
 - L shows the leaderboard of wins, losses and gold taken.
 - H shows the ten latest fights, who won each one and any gold taken.
 - S counts your wins and losses in the Arena log, including defenses while you were offline. It keeps each character separate. Fleeing leaves no Arena entry. The battle record on your character sheet uses separate counters.
+
+An absent player who falls in a [gang war](/wiki/en/world/anchor-road/#gang-war-battle-rounds) is entered in the Arena log as beaten by the war's leader. It counts as one of the leader's attacks for the day and as a win on S, and for the fallen player as a loss and a defense; no gold is taken.
 
 PvP wins count toward achievements.
 

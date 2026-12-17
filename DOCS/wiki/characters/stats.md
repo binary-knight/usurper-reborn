@@ -1,8 +1,10 @@
 ---
 title: Stats and the character sheet
 path: /wiki/en/characters/stats/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Systems/StatEffectsSystem.cs, Scripts/Core/Character.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/AwakeningBonus.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/AlignmentSystem.cs
+history: 1.3.19 | none
+history: 1.3.18 | Character creation shows the final HP, Defense and mana, a gear swap from the pack keeps current HP and mana up to the new maximum, and Good and Holy group followers recover HP each round.
 history: 1.3.17 | none
 history: 1.3.16 | The note after a Quick Start character is made, saying where to change the default settings, wraps at 79 columns.
 history: 1.3.15 | none
@@ -105,6 +107,7 @@ Stamina, the stat, sets your combat stamina, the pool that pays for martial abil
 ## Resources
 
 - HP is your current health. Maximum HP is your capacity, not your current health.
+- When you swap gear from your pack, a party drop or a companion menu, current HP and mana drop only if the new outfit's maximum is lower than what you have.
 - When you dual wield, Status shows the weapon power of your main hand and of your off hand. Each swing uses the weapon in its own hand.
 - Mana pays for spells and some abilities. Nine classes have mana and the other eight have none: see [mana classes](/wiki/en/characters/classes/#mana-classes).
 
@@ -146,7 +149,7 @@ The type sets shop prices (see [alignment prices](/wiki/en/items/shops/#alignmen
 
 {{table:alignment-types}}
 
-The healing and fear come from your own melee hits; the extra damage hits undead and demon monsters; the HP comes back at the end of each round while you are hurt. A fear lasts 2 rounds and never takes a boss or mini-boss.
+The healing and fear come from your own melee hits; the extra damage hits undead and demon monsters; the HP comes back at the start of each round while you are hurt, whether you lead a group or follow one. A fear lasts 2 rounds and never takes a boss or mini-boss.
 
 ### Why is Chivalry so slow to gain at high values
 

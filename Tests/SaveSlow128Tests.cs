@@ -91,7 +91,7 @@ public class SaveSlow128Tests : IDisposable
         public void Dispose() => InstanceField.SetValue(null, _previous);
     }
 
-    /// <summary>A backend whose autosave write returns at once (the build test: only the build can be slow).</summary>
+    /// <summary>Record the write while the test clock supplies the measured durations.</summary>
     private sealed class InstantBackend : ISaveBackend
     {
         public int Writes;
@@ -110,13 +110,8 @@ public class SaveSlow128Tests : IDisposable
         public string GetSaveDirectory() => Path.GetTempPath();
     }
 
-    private static Character Hero(int items = 0)
-    {
-        var hero = new Character { Name1 = "Slow Hero", Name2 = "Slow Hero", Class = CharacterClass.Warrior, Level = 20, HP = 300, MaxHP = 300, Gold = Gold };
-        for (int i = 0; i < items; i++)
-            hero.Inventory.Add(new Item { Name = $"Pebble {i}", Type = ObjType.Weapon, Attack = i, Value = i });
-        return hero;
-    }
+    private static Character Hero() =>
+        new() { Name1 = "Slow Hero", Name2 = "Slow Hero", Class = CharacterClass.Warrior, Level = 20, HP = 300, MaxHP = 300, Gold = Gold };
 
     private static int Here([CallerLineNumber] int line = 0) => line;
 
@@ -205,27 +200,37 @@ public class SaveSlow128Tests : IDisposable
         SlowLines().Should().BeEmpty("a throttled return builds and writes nothing, so it times nothing");
     }
 
-    // ---------- 3. a slow build ----------
+    // ---------- 3. independent build and write timings ----------
 
-    [Fact]
-    public async Task ASlowBuild_LogsOneLine_NamingTheBuildMs()
+    private sealed class SaveClock(long buildMs, long writeMs) : TimeProvider
+    {
+        // Leave a gap between intervals to catch accidental use of the build start for the write.
+        private readonly Queue<long> _timestamps = new(new[] { 0, buildMs, buildMs + 20, buildMs + 20 + writeMs });
+        public override long TimestampFrequency => 1000;
+        public override long GetTimestamp() => _timestamps.Dequeue();
+    }
+
+    [Theory]
+    [InlineData(2001, 10, true)]
+    [InlineData(10, 2001, true)]
+    [InlineData(2001, 3000, true)]
+    [InlineData(2000, 2000, false)]
+    public async Task SaveTimings_LogOnceOnlyAboveThreshold(long buildMs, long writeMs, bool warn)
     {
         var instant = new InstantBackend();
-        SaveSystem.InitializeWithBackend(instant);
-        // Fifty thousand items take about 9 ms to build on a warm process with no garbage collection
-        // inside the build, and more when one lands. The timers count whole milliseconds, so a 5 ms
-        // threshold needed 6 ms, too thin a margin: a build of 5 ms or less logged nothing.
-        // A threshold of 0 is crossed by any build of 1 ms or more, while the instant write stays at 0 ms.
-        var hero = Hero(items: 50_000);
-        SaveSystem.SlowSaveThresholdMs = 0;
+        var saves = new SaveSystem(instant, new SaveClock(buildMs, writeMs));
 
-        (await SaveSystem.Instance.AutoSave(hero, force: true)).Should().BeTrue();
-
+        (await saves.AutoSave(Hero(), force: true)).Should().BeTrue();
         instant.Writes.Should().Be(1);
         var lines = SlowLines();
+        if (!warn)
+        {
+            lines.Should().BeEmpty();
+            return;
+        }
         lines.Should().ContainSingle();
-        Ms(lines[0], "build").Should().BeGreaterThan(SaveSystem.SlowSaveThresholdMs, "fifty thousand items take more than the threshold to build");
-        Ms(lines[0], "write").Should().BeLessThanOrEqualTo(5, "the write returns at once, so only the build is slow");
+        Ms(lines[0], "build").Should().Be(buildMs);
+        Ms(lines[0], "write").Should().Be(writeMs);
     }
 
     // ---------- 4. the caller ----------

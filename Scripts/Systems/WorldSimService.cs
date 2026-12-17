@@ -873,11 +873,75 @@ namespace UsurperRemake.Systems
                 var king = CastleLocation.GetCurrentKing();
                 if (king != null)
                     DebugLogger.Instance.LogDebug("WORLDSIM", $"Royal court loaded: King {king.Name}, Treasury {king.Treasury:N0}, Guards {king.Guards.Count}, Monsters {king.MonsterGuards.Count}");
+                RepairRulerMark();
             }
             catch (Exception ex)
             {
                 DebugLogger.Instance.LogError("WORLDSIM", $"Failed to load royal court from world_state: {ex.Message}");
             }
+        }
+
+        private string? _rulerMarkChecked;       // the ruler whose mark was judged; the player lookup reads every save
+        private string? _rulerMarkReadFailed;    // the ruler whose failed lookup was logged
+
+        /// <summary>
+        /// 1.3.19: until this version a login could leave another ruler's AI and sex on the stored court, so a player
+        /// king was challenged as an NPC is, or the other way round. Once per ruler, the owner process puts the mark
+        /// right where the name leaves no doubt: an NPC has it and no character does, or one character has it and no
+        /// NPC does. Anything else stays as stored. One guarded court change, which checks the name and the mark again.
+        /// </summary>
+        private void RepairRulerMark()
+        {
+            var king = CastleLocation.GetCurrentKing();
+            if (king is not { IsActive: true } || king.Name == _rulerMarkChecked || !WorldEditLog.IsOwnerProcess(sqlBackend)) return;
+            string name = king.Name;
+            CharacterAI ai;
+            CharacterSex sex;
+            try
+            {
+                var npc = NPCSpawnSystem.Instance.ActiveNPCs.FirstOrDefault(n => n.Name == name || n.Name2 == name);
+                if (npc == null && !NPCSpawnSystem.Instance.IsRosterTrustworthy) return;   // asked again at the next load
+                var players = sqlBackend.CharactersNamed(name);
+                if (npc != null && players.Count == 0)
+                    (ai, sex) = (CharacterAI.Computer, npc.Sex);
+                else if (npc == null && players.Count == 1)
+                {
+                    var save = sqlBackend.ReadGameData(players[0]).GetAwaiter().GetResult();
+                    if (save?.Player == null) throw new InvalidOperationException("the ruler's save could not be read");
+                    (ai, sex) = (CharacterAI.Human, (CharacterSex)save.Player.Sex);
+                }
+                else
+                {
+                    _rulerMarkChecked = name;
+                    DebugLogger.Instance.LogInfo("WORLDSIM",
+                        $"Ruler mark of {name} left as stored: NPC of that name {(npc != null ? "yes" : "no")}, characters {players.Count}.");
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (_rulerMarkReadFailed != name)
+                    DebugLogger.Instance.LogWarning("WORLDSIM", $"Ruler mark of {name} not checked: {ex.Message}");
+                _rulerMarkReadFailed = name;
+                return;
+            }
+
+            if (sex is not (CharacterSex.Male or CharacterSex.Female)) sex = king.Sex;
+            if (king.AI == ai && king.Sex == sex)
+            {
+                _rulerMarkChecked = name;
+                return;
+            }
+            bool written = OnlineStateManager.ApplyCourtChangeAsync(sqlBackend, court =>
+            {
+                if (court.KingName != name || (court.KingAI == (int)ai && court.KingSex == (int)sex)) return false;
+                court.KingAI = (int)ai;
+                court.KingSex = (int)sex;
+                return true;
+            }).GetAwaiter().GetResult();
+            if (!written) return;
+            _rulerMarkChecked = name;
+            DebugLogger.Instance.LogInfo("WORLDSIM", $"Ruler mark of {name} put right: {ai}, {sex}.");
         }
 
         /// <summary>

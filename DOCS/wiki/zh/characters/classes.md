@@ -110,7 +110,7 @@ history: 1.2.3 | none
 
 ### 海洋祝福与海洋坚韧（潮誓者）
 
-海洋祝福使潮誓者技能的治疗量提高 {{percent:TideswornOceansBlessingBonus}}%。拥有海洋坚韧时，你在每个战斗回合结束时恢复最大生命的 {{percent:TideswornOceansResiliencePercent}}%，生命低于一半时再多 {{percent:TideswornOceansResilienceBelowHalfBonus}} 个百分点，且至少恢复 1 点生命。
+海洋祝福使潮誓者技能的治疗量提高 {{percent:TideswornOceansBlessingBonus}}%。拥有海洋坚韧时，若你单独战斗或担任队长，会在每个战斗回合结束时恢复最大生命的 {{percent:TideswornOceansResiliencePercent}}%，生命低于一半时再多 {{percent:TideswornOceansResilienceBelowHalfBonus}} 个百分点，且至少恢复 1 点生命。
 
 ### 谐波共鸣与海洋之声（唤潮者）
 

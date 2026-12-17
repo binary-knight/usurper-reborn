@@ -1,8 +1,10 @@
 ---
 title: Getting started
 path: /wiki/en/getting-started/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Locations/CharacterCreationLocation.cs, DOCS/BBS_DOOR_SETUP.md
+history: 1.3.19 | none
+history: 1.3.18 | The stat roll screen shows the HP, mana and stats your character starts with, bonuses included.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none

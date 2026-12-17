@@ -1,8 +1,10 @@
 ---
 title: Mental health
 path: /wiki/en/characters/mental/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md, Scripts/Systems/GriefSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs
+history: 1.3.19 | none
+history: 1.3.18 | A spouse who dies for good in your gang war starts grief.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -113,7 +115,7 @@ From Devout onward, your [god's ward](/wiki/en/gods/favor/) reduces a particular
 
 ## Grief
 
-Grief begins when a story companion, an NPC teammate, a spouse or a lover dies. A spouse lost away from your fights is grieved too: in single-player at once, online at your next login. A grief passes through stages, and each stage changes your fights until the next one begins:
+Grief begins with the death of a story companion, or when a spouse, lover or friend dies for good fighting beside you. A spouse lost away from your fights is grieved too: in single-player at once, online at your next login. A grief passes through stages, and each stage changes your fights until the next one begins:
 
 - Denial, 3 days: 20 percent less damage with basic attacks.
 - Anger, 5 days: 30 percent more damage with basic attacks and 20 percent less Defense against monster hits.
@@ -123,11 +125,11 @@ Grief begins when a story companion, an NPC teammate, a spouse or a lover dies. 
 
 Online, each stage lasts 1 day and every number above is halved. In single-player the penalties of several griefs add up, to at most 50 percent; online only the worst one counts.
 
-Each grief for a story companion that reaches Acceptance adds 5 to your Wisdom. A grief for an NPC teammate, a spouse or a lover adds none.
+Each grief for a story companion that reaches Acceptance adds 5 to your Wisdom. A grief for a spouse, lover or friend adds none.
 
 ### Mental lost to grief
 
-The death of a story companion costs {{balance:MentalCompanionGriefLoss}} Mental, and the death of an NPC teammate, a spouse or a lover costs {{balance:MentalNpcGriefLoss}}. Entering Depression costs {{balance:MentalGriefDepressionLoss}} more. Reaching Acceptance restores {{balance:MentalGriefAcceptanceGain}}.
+The death of a story companion costs {{balance:MentalCompanionGriefLoss}} Mental, and the permanent death of a spouse, lover or friend that starts grief costs {{balance:MentalNpcGriefLoss}}. Entering Depression costs {{balance:MentalGriefDepressionLoss}} more. Reaching Acceptance restores {{balance:MentalGriefAcceptanceGain}}.
 
 :::spoiler Exact hidden effects and collapse boundary
 The deeper-collapse boundary is dungeon floor {{balance:MentalCollapseDeathFloor}}. Rescue sets Mental to {{balance:MentalCollapseRescueMental}} and takes {{balance:MentalCollapseGoldFeePct}} percent of carried gold.

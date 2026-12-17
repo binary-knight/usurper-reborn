@@ -1,8 +1,10 @@
 ---
 title: Home and family
 path: /wiki/en/world/home/
-checked: 1.3.17
+checked: 1.3.19
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.19 | none
+history: 1.3.18 | Sleeping at Home online, or choosing Home in the Main Street quit menu, restores your active companions to full HP and mana as well as you.
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | A child's last name can be changed from C at Home, for one child or every child at home; a child keeps its last name when a game loads, and a rename that would give a child the full name of another child, a townsperson or a player is refused.

@@ -595,7 +595,7 @@ public class AnchorRoadLocation : BaseLocation
             else
                 terminal.SetColor("white");
 
-            terminal.WriteLine($"{Cell((i + 1).ToString(), 3)} {CellWhole(team.TeamName, 24)} {Cell(team.MemberCount.ToString(), 8)} {Cell(team.TotalPower.ToString(), 8)} {Cell(turfMark, 5)}");
+            terminal.WriteLine($"{Cell((i + 1).ToString(), 3)} {CellWhole(team.TeamName, 24)} {Cell(GangWar.MembersShown(team, WorldSimulator.PlayerMembersOf(team.TeamName)).ToString(), 8)} {Cell(team.TotalPower.ToString(), 8)} {Cell(turfMark, 5)}");
         }
 
         terminal.WriteLine("");
@@ -615,6 +615,9 @@ public class AnchorRoadLocation : BaseLocation
             var absent = store == null ? GangWarAbsent.Gathered.None() : await GangWarAbsent.Gather(store, leaderKey, currentPlayer.Team, targetTeam.TeamName);
             try
             {
+                // 1.3.19: read again after the prompt: another player's login may have restored the NPCs as new objects
+                allNPCs = NPCSpawnSystem.Instance.ActiveNPCs;
+
                 // The target team's NPCs who can fight (alive and out of prison), the weakest first
                 var enemyTeamMembers = GangWar.FreeMembers(allNPCs, targetTeam.TeamName);
 
@@ -640,16 +643,6 @@ public class AnchorRoadLocation : BaseLocation
                 terminal.WriteLine("");
                 await Pacing.Wait(1500);
 
-                // Get player's NPC team members (1.3.18: the fighters are picked by GangWar.Sides).
-                // `allPlayerTeamMembers` (all, including dead) is used when setting the
-                // CTurf flag on turf transfer (v0.57.10, Coosh report): dead teammates
-                // who respawn later need to read as controllers too, otherwise the
-                // "who controls the town" query flips back to an NPC team on the first
-                // respawn tick.
-                var allPlayerTeamMembers = allNPCs
-                    .Where(n => n.Team == currentPlayer.Team)
-                    .ToList();
-
                 // v0.57.9: "ghost controller" short-circuit: the team holds turf but every member (1.3.18: NPC or
                 // player) is dead or in prison, so there's nobody to fight. Unopposed takeover, turf transfers clean.
                 if (opening == GangWar.Opening.Ghost)
@@ -660,12 +653,7 @@ public class AnchorRoadLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("anchor_road.ghost_takeover", targetTeam.TeamName));
                     terminal.WriteLine("");
 
-                    // Strip turf from any remaining flagged NPCs on the ghost team (even dead ones)
-                    foreach (var npc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
-                        npc.CTurf = false;
                     currentPlayer.CTurf = true;
-                    foreach (var ally in allPlayerTeamMembers)
-                        ally.CTurf = true;
 
                     terminal.SetColor("bright_yellow");
                     terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
@@ -675,7 +663,7 @@ public class AnchorRoadLocation : BaseLocation
                     // immediately. Without this, a relog before the next auto-save tick
                     // reloads the stale `Watchers` NPC snapshot with its old CTurf=true
                     // flag and the "who controls town" query returns the old owner.
-                    await PersistTurfTransfer();
+                    await StoreWarResult(Array.Empty<Character>(), targetTeam.TeamName, townWon: true);
 
                     terminal.WriteLine("");
                     terminal.SetColor("darkgray");
@@ -689,6 +677,7 @@ public class AnchorRoadLocation : BaseLocation
 
                 // The player's side and the enemy's, up to the cap each (GangWar.Sides), with the absent players of
                 // both teams (GangWarAbsent); those the cap leaves out are let go at once
+                allNPCs = NPCSpawnSystem.Instance.ActiveNPCs;   // 1.3.19: after the last prompt before the fight
                 var (npcMates, npcEnemies) = GangWar.Sides(allNPCs, currentPlayer.Team, targetTeam.TeamName);
                 var mates = GangWarAbsent.Side(npcMates, absent.Mates, GameConfig.MaxTeamMembers - 1, strongestFirst: true);
                 var enemies = GangWarAbsent.Side(npcEnemies, absent.Enemies, GameConfig.MaxTeamMembers, strongestFirst: false);
@@ -706,6 +695,11 @@ public class AnchorRoadLocation : BaseLocation
                     onPaired: ShowGangWarPairings,
                     onRoundEnd: ShowGangWarRoundResults,
                     onStrike: fast ? null : ShowGangWarStrike);
+
+                // 1.3.19: the war's end goes to the live NPCs and is stored at once, after a lost war too
+                bool townWon = war.Ending == GangWar.Ending.Victory && targetTeam.ControlsTurf;
+                if (townWon) currentPlayer.CTurf = true;
+                await StoreWarResult(mates.Concat(enemies).ToList(), targetTeam.TeamName, townWon);
 
                 // The absent players' losses, written only now the war is over (each checked for a login again)
                 if (store != null)
@@ -729,34 +723,14 @@ public class AnchorRoadLocation : BaseLocation
                     currentPlayer.Gold += totalGoldReward;
                     currentPlayer.Experience += wonXP;
 
-                    // Handle turf transfer
-                    if (targetTeam.ControlsTurf)
+                    if (townWon)   // the flags were set and stored by StoreWarResult above
                     {
                         terminal.SetColor("bright_yellow");
                         terminal.WriteLine("");
                         terminal.WriteLine(Loc.Get("anchor_road.team_controls_town"));
-
-                        // v0.57.10: strip CTurf from EVERY NPC on the losing team, not
-                        // just the alive ones who participated in the fight: dead /
-                        // permadead members on the losing team would otherwise keep
-                        // CTurf=true and reappear as controllers the moment they
-                        // respawn. Matches the ghost-takeover strip above.
-                        foreach (var enemyNpc in allNPCs.Where(n => n.Team == targetTeam.TeamName))
-                            enemyNpc.CTurf = false;
-                        currentPlayer.CTurf = true;
-                        foreach (var ally in allPlayerTeamMembers)
-                            ally.CTurf = true;
                     }
 
                     NewsSystem.Instance.Newsy(true, Loc.Get("anchor_road.news_gang_war_won", currentPlayer.Team, targetTeam.TeamName));
-
-                    // v0.57.10 (Coosh report): sync the transfer to world_state before
-                    // the player can log out. Without this, `OnlineStateManager.LoadSharedNPCs`
-                    // on the next login reloads the stale NPC snapshot and the old
-                    // controller (often the Watchers default team) reclaims the CTurf
-                    // flag silently.
-                    if (targetTeam.ControlsTurf)
-                        await PersistTurfTransfer();
                 }
                 else
                 {
@@ -788,6 +762,20 @@ public class AnchorRoadLocation : BaseLocation
         terminal.WriteLine("");
         terminal.SetColor("darkgray");
         await terminal.PressAnyKey();
+    }
+
+    /// <summary>
+    /// 1.3.19: a war's end in the live roster (GangWar.Settle), then the shared state stored, so the next login loads
+    /// it. Done again when a login rebuilt the roster while it was being stored.
+    /// </summary>
+    private async Task StoreWarResult(IReadOnlyCollection<Character> fighters, string rivalTeam, bool townWon)
+    {
+        for (int tries = 0; tries < 3; tries++)
+        {
+            long generation = GangWar.Settle(fighters, currentPlayer.Team, rivalTeam, townWon);
+            await PersistTurfTransfer();
+            if (OnlineStateManager.RosterGeneration == generation) return;
+        }
     }
 
     /// <summary>1.3.18: "(F)ast or (D)etailed non-player battles?", Enter or F fast. Asked again on any other answer, a few times.</summary>
