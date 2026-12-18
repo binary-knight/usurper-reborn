@@ -55,7 +55,7 @@ Enemy strength is set once when the fight starts. This includes wandering encoun
 
 Only living fighters who join the fight count. The Barracks militia counts when it joins. Pets and allies waiting behind stay out of the count.
 
-Alone, the first three floors keep their usual protection. On floor 6 you face 70% of normal monster HP. Plan for longer fights from floor 11. Solo enemies there have 130% of normal HP in a regular room and 100% in a boss pack, with 52% and 47% of normal attack stats respectively. The two curves account for the buildup before an Old God. In a regular room, monster HP rises from 130% on floor 23 to 214% on floor 30. At that point their attack stats are 59% of normal. A solo fighter keeps all the experience from a win, but needs more rounds to earn it. Bring allies for the descent. From floor 44 the room adjustment is the same for every party size.
+Alone, the first three floors keep their usual protection. On floor 6 you face 70% of normal monster HP. Plan for longer fights from floor 11. Solo enemies there have 130% of normal HP in a regular room and 100% in a boss pack, with 52% and 47% of normal attack stats respectively. The two curves account for the buildup before an Old God. By floor 27, ordinary packs have 160% of normal HP. Bring allies for the descent. From floor 44 the room adjustment is the same for every party size.
 
 For groups of two to four, help starts on floor 4 and peaks at floor 12. There, two fighters face 50% of the usual HP and 50% of the usual attack stats, three face 70% and 66%, and four face 94% and 91%. This help recedes slightly through floor 24 and ends at floor 30. Five fighters get no reduction.
 
