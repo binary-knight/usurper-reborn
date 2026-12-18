@@ -1,8 +1,9 @@
 ---
 title: Anchor Road challenges
 path: /wiki/en/world/anchor-road/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Locations/AnchorRoadLocation.cs, Scripts/Systems/GangWar.cs, Scripts/Systems/GangWarAbsent.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.20 | none
 history: 1.3.19 | The list of rival teams counts players as members, and a war keeps its result when another player logs in during it.
 history: 1.3.18 | A gang war is fought in battle rounds with up to 10 on each side, offline players of both teams included; members in prison sit out, and a team that holds the town with every member dead or in prison loses it without a fight.
 history: 1.3.17 | none

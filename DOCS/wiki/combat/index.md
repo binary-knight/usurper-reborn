@@ -1,8 +1,9 @@
 ---
 title: Combat basics
 path: /wiki/en/combat/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.20 | From floor 20 a party member can cover heavy hits in ordinary rooms, and from floor 70 an ordinary floor boss acts more than once a round from round four.
 history: 1.3.19 | none
 history: 1.3.18 | Each living player in a group recovers HP each round from their own race, shrine and alignment, a boss summary lists your damage and your allies' damage separately, and online sleep in a rented room or behind the Reinforced Door refills your active companions' mana.
 history: 1.3.17 | Every row of the combat status box ends with a right border.

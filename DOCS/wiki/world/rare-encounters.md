@@ -1,8 +1,9 @@
 ---
 title: Rare dungeon encounters
 path: /wiki/en/world/rare-encounters/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Systems/RareEncounters.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs
+history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | The Ancient Library's ancient history tells one of three short accounts before its reward.
 history: 1.3.17 | none

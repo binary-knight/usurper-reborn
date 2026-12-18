@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.19; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.20; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.19. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.20. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -1047,6 +1047,8 @@ Game (every 1s):
 ### BBS / SysOpConfig Bypass (v0.60.7)
 `SysOpConfigSystem.LoadConfig()` and `SaveConfig()` early-return in MUD/online mode. The file-based config is BBS-only; MUD uses `server_config` as the single source of truth. Without this, the file load would overwrite registry-applied values on every session init (e.g. blanking the MOTD an admin had set via the web UI).
 
+Online (1.3.20), `SysOpConfigSystem.SaveSetting` writes a console setting that has a server setting key (message of the day, the four multipliers, idle timeout, online play) to `server_config`, so every door node, later launch and the game server's in-game admin console after a restart see it; theme and server address stay per session, and `--idle-timeout` on the command line beats the saved value. `GameEngine.ConsoleAccessFor` (1.3.20) decides which console `%` opens on the character screen: the admin console at wizard level God or above on the game server, the SysOp Console at the drop file's security level in a BBS door, and the admin console for names given with `--admin` in a Simple online process.
+
 ---
 
 ## 18. Permadeath & Resurrection
@@ -1807,7 +1809,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.19"
+Version = "1.3.20"
 VersionName = "Reckoning"
 ```
 
