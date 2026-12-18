@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.19; sources: Scripts/BBS, Console/Bootstrap/Program.cs, Scripts/Core/GameEngine.cs, Scripts/Systems/SysOpConsoleManager.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/OnlineAdminConsole.cs, Scripts/Systems/DebugLogger.cs, Scripts/UI/TerminalEmulator.cs, Scripts/Systems/AccountMail.cs, Scripts/Server/MudServer.cs, scripts-server/updatecheck.sh, scripts-server/updatecheck.ps1 -->
+<!-- doc: checked 1.3.19; sources: Scripts/BBS, Console/Bootstrap/Program.cs, Scripts/Core/GameEngine.cs, Scripts/Systems/SysOpConsoleManager.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/OnlineAdminConsole.cs, Scripts/Systems/DebugLogger.cs, Scripts/UI/TerminalEmulator.cs, Scripts/Systems/ServerSettingsRegistry.cs, Scripts/Systems/AccountMail.cs, Scripts/Server/MudServer.cs, scripts-server/updatecheck.sh, scripts-server/updatecheck.ps1 -->
 # Usurper Reborn - BBS Door Setup Guide
 
 This guide explains how to configure Usurper Reborn to run as a door game on BBS software like Synchronet, Mystic, EleBBS, WWIV, GameSrv, ENiGMA, or other systems that support DOOR32.SYS drop files.
@@ -91,6 +91,7 @@ and every language shows as written. On a CP437 terminal the flag garbles box-dr
 | `--allow-trusted-auth` | Accept the password-free `AUTH:user:type` form from a gateway on the same machine. Off by default (1.3.11): a local BBS gateway or a relay started with `--user` that logs players in without a password needs this flag on the game server. It is accepted only from a loopback connection that sent no PROXY header and no `X-Client:` line. |
 | `--auto-provision` | On a trusted (loopback) auth connection, auto-create the account for the given username instead of requiring a separate register step. Used by the local SSH relay / BBS gateway. Needs `--allow-trusted-auth`. |
 | `--online --stdio` | Run the game in per-process online mode over stdin/stdout (the "Simple" self-hosted server model; see `DOCS/SERVER_DEPLOYMENT.md`). |
+| `--admin <name>` | Gives this account the admin console (`%` on the character screen) in an `--online` process, and admin rights on the MUD server. Repeat for more than one. No account is an admin without it. |
 
 Note on the standalone world simulator: a separate `--worldsim` process (`usurper-worldsim.service`)
 keeps NPCs active while no one is online. The MUD Server model does not need it: the world sim runs
@@ -443,7 +444,7 @@ UsurperReborn --door32 door32.sys --verbose
 
 ## SysOp Administration Console
 
-SysOps with security level 100 or higher can access an in-game administration console to manage the game on their BBS.
+SysOps with security level 100 or higher can access an in-game administration console to manage the game on their BBS. Only the security level from the drop file counts: a caller's name never opens it.
 
 ### Accessing the Console
 
@@ -484,7 +485,9 @@ A door runs in online mode, which does not read `sysop_config.json`, so put `--s
 
 ### Configuration Persistence
 
-A door runs in online mode, where `sysop_config.json` is neither read nor written. Of the settings the SysOp Console changes, only the telemetry question (`E`) is saved, in the shared SQLite database. MOTD, difficulty multipliers, idle timeout, theme, online play and server address changes apply to your own door session only and are gone when it ends; callers on other nodes do not see them. For a lasting idle timeout or SysOp level, put `--idle-timeout` and `--sysop-level` in the door command.
+A door runs in online mode, where `sysop_config.json` is neither read nor written. The MOTD, the four difficulty multipliers, the idle timeout, online play and the telemetry question (`E`) are saved in the shared SQLite database when you change them, so every node and every later launch uses them. Theme and online server address changes apply to your own door session only.
+
+`--idle-timeout` on the door command beats the saved idle timeout: while it is there, the console shows the value in force and does not offer a change. `--sysop-level` is never saved; put it in the door command for every launch.
 
 ---
 
@@ -761,7 +764,7 @@ Both scripts use the same exit codes:
 - The scripts require internet access to reach GitHub (or the fallback proxy at `usurper-reborn.net`)
 - Backups never include save files or databases (the Windows backup holds only the game binary and DLL)
 - On Linux, the script needs `sudo` access to restart systemd services
-- The Linux script is written for the self-hosted server layout (`/opt/usurper` with the `usurper-mud` and `sshd-usurper` services). On a BBS host without those services it installs the update, then fails when it starts `usurper-mud` and exits with an error instead of 0
+- The Linux script stops and starts `USURPER_SERVICE` and `USURPER_SSH_SERVICE` (default `usurper-mud` and `sshd-usurper`) only when the host has them. On a BBS host without those services it names each skipped one on stderr, installs the update and exits 0
 - On Windows, the script kills any running `UsurperReborn.exe` process before updating
 - The `version.txt` file in the install directory is used to track the current version
 
