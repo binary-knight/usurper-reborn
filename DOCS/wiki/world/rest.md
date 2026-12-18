@@ -1,8 +1,9 @@
 ---
 title: Home, the Inn and rest
 path: /wiki/en/world/rest/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | A room at the Inn restores your active companions to full HP and mana as well as you, and beating Seth Able knocks him out instead of killing him.
 history: 1.3.17 | none

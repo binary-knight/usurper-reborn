@@ -1,8 +1,9 @@
 ---
 title: The world boss
 path: /wiki/en/online/world-boss/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Systems/WorldBossSystem.cs, Scripts/Systems/WorldBossMath.cs, Scripts/Data/WorldBossData.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/DivineBlessingSystem.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | The board shows the current phase's basic attacks and telegraphed abilities, and an action you are choosing when the boss falls or withdraws is not spent.
 history: 1.3.17 | none
