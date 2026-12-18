@@ -26,18 +26,42 @@ namespace UsurperRemake.Systems
             { (25, 0), (30, 0.6), (37, 5.5), (44, 5.7), (50, 4.5),
               (60, 2.2), (70, 3.5), (82, 10.5) };
 
-        internal static (double Health, double Attack) RoomFactors(int floor, int allies)
+        // Solo fights keep more HP so that an undivided XP award takes time to earn.
+        // Reduce incoming hits instead. The approach to floor 25 boosts ordinary
+        // monsters, while a floor boss skips that boost and needs a separate curve.
+        private static readonly (int Floor, double Health)[] SoloHealth =
+            { (3, 1), (6, 0.7), (11, 1.3), (24, 1.3), (27, 1.6) };
+        private static readonly (int Floor, double Health)[] SoloBossHealth =
+            { (3, 1), (6, 0.7), (11, 1) };
+        private static readonly (int Floor, double Attack)[] SoloAttack =
+            { (3, 1), (7, 0.46), (11, 0.52), (13, 0.515), (17, 0.545), (20, 0.505), (24, 0.41),
+              (25, 0.55), (26, 0.52), (28, 0.565), (30, 0.59), (31, 0.565), (32, 0.59), (33, 0.58),
+              (35, 0.665), (36, 0.745), (44, 1.855) };
+        private static readonly (int Floor, double Attack)[] SoloBossAttack =
+            { (3, 1), (7, 0.46), (11, 0.47), (13, 0.44), (15, 0.465), (16, 0.44), (18, 0.455),
+              (21, 0.435), (24, 0.435), (25, 0.46), (26, 0.46), (28, 0.48), (30, 0.485), (31, 0.465),
+              (32, 0.485), (33, 0.465), (35, 0.61), (44, 1.855) };
+
+        internal static (double Health, double Attack) RoomFactors(int floor, int allies, bool bossRoom = false)
         {
+            double pressure = MonsterGenerator.RampFactor(PartyPressure, floor);
+            if (allies <= 0 && floor < 44)
+            {
+                // The HP reduction peaks on floor 6 and is gone by floor 11.
+                double health = MonsterGenerator.RampFactor(bossRoom ? SoloBossHealth : SoloHealth, floor);
+                if (floor > 25)
+                    health = Math.Max(health, 1 + 0.17 * pressure);
+                return (health, MonsterGenerator.RampFactor(bossRoom ? SoloBossAttack : SoloAttack, floor));
+            }
+
             double help = MonsterGenerator.RampFactor(EarlyRelief, floor);
             var (hp, attack) = allies switch
             {
-                <= 0 => (0.34, 0.37),
                 1 => (0.50, 0.50),
                 2 => (0.70, 0.66),
                 3 => (0.94, 0.91),
                 _ => (1.00, 1.00)
             };
-            double pressure = MonsterGenerator.RampFactor(PartyPressure, floor);
             return (1 - help * (1 - hp) + 0.17 * pressure, 1 - help * (1 - attack) + 0.15 * pressure);
         }
 
@@ -99,10 +123,11 @@ namespace UsurperRemake.Systems
                 lock (teammates)
                     allies = teammates.Count(t => t != null && !t.IsPet && t.IsAlive && !t.IsDowned && !t.IsWaiting);
             }
-            var (health, attack) = RoomFactors(floor, allies);
+            bool bossRoom = monsters.Any(m => m.IsBoss);
+            var (health, attack) = RoomFactors(floor, allies, bossRoom);
             // Late boss rooms already add actions and extra boss health. Only apply
             // a fraction of the regular room increase to these packs.
-            if (floor >= LateBossFloor && monsters.Any(m => m.IsBoss))
+            if (floor >= LateBossFloor && bossRoom)
             {
                 const double bossPressure = 0.1;
                 health = 1 + (health - 1) * bossPressure;
