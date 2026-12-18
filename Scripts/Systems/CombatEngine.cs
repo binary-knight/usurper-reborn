@@ -6092,11 +6092,10 @@ public partial class CombatEngine
             return;
         }
 
-        // 1.2.0 Temple gods piece 2: the old alignment table's divine save is gone with the table
-        // (Mortis cheating death is a Chosen Miracle, a later piece).
-        bool wouldDie = player.HP - actualDamage <= 0;
-
-        // Check for companion sacrifice (if player would still die)
+        // Cover and Empathic Link settle the hero's share once. Only that share
+        // can justify a permanent sacrifice.
+        actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Basic);
+        bool wouldDie = actualDamage >= player.HP;
         if (wouldDie && result.Teammates != null)
         {
             var sacrificeResult = await CheckCompanionSacrifice(player, (int)actualDamage, result);
@@ -6107,10 +6106,6 @@ public partial class CombatEngine
             }
         }
 
-        // (Invulnerable is checked earlier, before divine intervention / sacrifice.)
-
-        // Apply damage
-        actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Basic);   // 1.3.6 G11: Empathic Link
         player.HP = Math.Max(0, player.HP - actualDamage);
         EvHurt(player, actualDamage, CombatEventKind.Basic);   // 1.2.6
         bool venomLanded = actualDamage > 0 && player.IsAlive && EliteVenomLands(monster, player);   // 1.2.8: the line follows the hit line

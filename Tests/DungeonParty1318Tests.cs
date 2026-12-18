@@ -132,6 +132,50 @@ public class DungeonParty1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, 0, 400, 190, 1000, false)] // cover alone brings a 750 hit down to 210
+    [InlineData(false, 1000, 400, 25, 625, false)]   // link alone leaves 375 for the hero
+    [InlineData(true, 1000, 106, 1, 895, false)]     // one HP left without a sacrifice
+    [InlineData(true, 1000, 105, 1, 895, true)]     // the remaining 105 is lethal
+    [InlineData(true, 51, 160, 1, 1, true)]       // a wounded caster can only take 50
+    [InlineData(false, 0, 400, 1, 1000, true)]
+    public async Task Sacrifice_OnlyWhenTheHitIsLethalAfterCoverAndLink(
+        bool covered, int linkHP, int hp, int remaining, int casterHP, bool lethal)
+    {
+        var aldric = FreshCompanion(loyalty: 100);
+        try
+        {
+            var owner = Hero(hp: 1000, potions: 0);
+            owner.HP = hp;
+            owner.ArmPow = aldric.ArmPow = 350;
+            var caster = Ally("Sage", 1000, 1000);
+            if (linkHP > 0)
+            {
+                caster.HP = linkHP;
+                owner.EmpathicLinkCaster = caster;
+                owner.EmpathicLinkRounds = 2;
+            }
+            var wolf = Mob(str: 10000);
+            wolf.TauntedBy = owner.DisplayName;
+            wolf.TauntRoundsLeft = 2;
+            wolf.TauntStickChance = 100;
+            var fight = NewRig(owner, new[] { aldric, caster }, new[] { wolf }, script: Enters);
+            var party = new CombatResult
+            {
+                Player = owner, Monsters = fight.Result.Monsters, Teammates = fight.Team, CurrentRound = 1,
+                GuardFloor = 25, RoundGuard = covered ? aldric : null
+            };
+
+            await CallAsync(fight.Engine, "ProcessMonsterAction", wolf, owner, party, party.Monsters);
+
+            Assert.Equal(lethal, CompanionSystem.Instance.GetCompanion(CompanionId.Aldric)!.IsDead);
+            Assert.Equal(!lethal, fight.Team.Contains(aldric));
+            Assert.Equal(remaining, owner.HP);
+            Assert.Equal(casterHP, caster.HP);
+        }
+        finally { RestoreSilence(); }
+    }
+
+    [Theory]
     [InlineData(CombatOutcome.PlayerEscaped, false)]
     [InlineData(CombatOutcome.Victory, true)]
     public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)
