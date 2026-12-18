@@ -1042,7 +1042,7 @@ namespace UsurperRemake.BBS
             Console.WriteLine("  --stdio              Force Standard I/O mode (usually auto-detected)");
             Console.WriteLine("  --utf8               Send UTF-8 instead of CP437 in Standard I/O mode");
             Console.WriteLine("  --screen-reader      Enable screen reader mode (plain text, no box-drawing)");
-            Console.WriteLine("  --verbose, -v        Enable detailed debug output (keeps console visible)");
+            Console.WriteLine("  --verbose            Socket setup lines on stderr (keeps console visible)");
             Console.WriteLine("  --sysop-level <num>  Security level that opens the SysOp Console (default: 100)");
             Console.WriteLine("  --idle-timeout <min> Idle disconnect in minutes, 1 to 60 (default: 15)");
             Console.WriteLine("");

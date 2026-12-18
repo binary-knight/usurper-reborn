@@ -296,6 +296,8 @@ public class DoorConsole1320Tests : IDisposable
         help.Should().Contain("--idle-timeout <min>");
         help.Should().Contain("--admin <name>       Admin console for this account in --online mode");
         help.Should().Contain("Security level that opens the SysOp Console (default: 100)");
+        help.Should().NotContain("Enable detailed debug output");
+        help.Should().Contain("--verbose            Socket setup lines on stderr (keeps console visible)");
     }
 
     // ---------- C: console settings in a door ----------
