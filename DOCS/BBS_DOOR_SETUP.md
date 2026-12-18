@@ -91,7 +91,7 @@ and every language shows as written. On a CP437 terminal the flag garbles box-dr
 | `--allow-trusted-auth` | Accept the password-free `AUTH:user:type` form from a gateway on the same machine. Off by default (1.3.11): a local BBS gateway or a relay started with `--user` that logs players in without a password needs this flag on the game server. It is accepted only from a loopback connection that sent no PROXY header and no `X-Client:` line. |
 | `--auto-provision` | On a trusted (loopback) auth connection, auto-create the account for the given username instead of requiring a separate register step. Used by the local SSH relay / BBS gateway. Needs `--allow-trusted-auth`. |
 | `--online --stdio` | Run the game in per-process online mode over stdin/stdout (the "Simple" self-hosted server model; see `DOCS/SERVER_DEPLOYMENT.md`). |
-| `--admin <name>` | Gives this account the admin console (`%` on the character screen) in an `--online` process, and admin rights on the MUD server. Repeat for more than one. No account is an admin without it. |
+| `--admin <name>` | Gives this account the admin console (`%` on the character screen) in an `--online` process, and admin rights on the MUD server. Repeat for more than one. In an `--online` process, no account is an admin without it. |
 
 Note on the standalone world simulator: a separate `--worldsim` process (`usurper-worldsim.service`)
 keeps NPCs active while no one is online. The MUD Server model does not need it: the world sim runs
