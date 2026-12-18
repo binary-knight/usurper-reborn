@@ -51,13 +51,17 @@ Monsters of level 1 to 6 are softened: their HP, Strength, Defense, punch and we
 
 ### Party size and dungeon depth
 
-A room gets its final strength when the fight starts. This includes wandering encounters, ordinary floor bosses and escorts. The actual floor matters even for stragglers. The adjustment changes HP, Strength, punch and weapon power. Defense, loot and experience keep their usual rules. Your level and equipment never make this adjustment larger.
+Enemy strength is set once when the fight starts. This includes wandering encounters, ordinary floor bosses and escorts, quest targets, companion scenes and fights with groups of strangers. Even stragglers use the actual floor. The adjustment changes HP, Strength, punch and weapon power. Defense, loot and experience keep their usual rules. Stronger gear never makes the adjustment larger.
 
-Small groups get help from floor 4. On floor 12, a solo player faces 34% of the usual HP and 37% of the usual attack stats. For two fighters the figures are 50% and 50%, for three 70% and 66%, and for four 94% and 91%. A full party gets no reduction. Only living allies who join the fight count. A fighting beast takes no party slot and adds no difficulty.
+Only living fighters who join the fight count. The Barracks militia counts when it joins. Pets and allies waiting behind stay out of the count.
 
-The help builds up to floor 12, eases slightly through floor 24 and runs out on floor 30. Starting on floor 26, packs also grow stronger for everyone. The extra strength peaks on floor 32 at 10% more HP and 22% more attack stats. By floor 50 it settles at 3% and 6.6% through floor 100. [Old Gods](/wiki/en/monsters/bosses/) have their own rules.
+Alone, the first three floors keep their usual protection. On floor 6 you face 70% of normal monster HP. Plan for longer fights from floor 11. Solo enemies there have 130% of normal HP in a regular room and 100% in a boss pack, with 52% and 47% of normal attack stats respectively. The two curves account for the buildup before an Old God. By floor 27, ordinary packs have 160% of normal HP. Bring allies for the descent. From floor 44 the room adjustment is the same for every party size.
 
-From floor 70, the [ordinary floor boss](/wiki/en/monsters/bosses/#floor-bosses) gets 50% more HP after that adjustment and extra actions from round four. Its escorts receive neither bonus.
+For groups of two to four, help starts on floor 4 and peaks at floor 12. There, two fighters face 50% of the usual HP and 50% of the usual attack stats, three face 70% and 66%, and four face 94% and 91%. This help recedes slightly through floor 24 and ends at floor 30. Five fighters get no reduction.
+
+From floor 26, ordinary packs gain extra HP and attack power as well. For a full group, the increase is about 10% HP and 9% attack on floor 30. It peaks locally on floor 44, eases through floor 60 and climbs again. From floor 82, ordinary packs have 178.5% extra HP and 157.5% extra attack power. [Old Gods](/wiki/en/monsters/bosses/) have their own rules.
+
+From floor 70, a boss pack gets one tenth of the extra strength for the room. The [ordinary floor boss](/wiki/en/monsters/bosses/#floor-bosses) then gets 50% more HP and extra actions from round four. Only the boss gets those two bonuses.
 
 ## Difficulty and monster HP
 

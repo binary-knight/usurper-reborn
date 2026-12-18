@@ -104,7 +104,7 @@ These are dungeon destinations, distinct from the [Outskirts settlement](/wiki/e
 
 You can explore alone or with a few allies on the early floors. If a floor boss starts costing most of your potions, check your weapon and armor and recruit before pushing deeper. Small parties get less help as they approach floor 25.
 
-Bring a tank, a healer and allies who can deal sustained damage to the first Old God. Equip the whole party. From floor 20, [party cover](/wiki/en/combat/party/) can soften a heavy hit, and a heal before the enemies act can restore it. There is no required class or party size to enter.
+Bring a tank, a healer and allies who can deal sustained damage to the first Old God. Equip the whole party. Practice [party cover](/wiki/en/combat/party/) in ordinary rooms from floor 20. A heal before the enemies act can restore cover. In the fight with Maelketh himself, rely on your own armor and healing. His attacks bypass cover. There is no required class or party size to enter.
 
 ## Boss readiness
 
