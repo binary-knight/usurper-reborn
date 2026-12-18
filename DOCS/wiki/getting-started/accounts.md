@@ -172,7 +172,7 @@ Command line flags:
 - `--mud-server`: Run the multiplayer game server
 - `--mud-port <port>`: Game server port (default 4000)
 - `--mud-relay`: Relay used as the SSH gateway command
-- `--admin <name>`: Gives a username full admin rights on the game server; repeatable (default none)
+- `--admin <name>`: Gives a username full admin rights on the game server, and the admin console in an `--online` process; repeatable (default none)
 - `--allow-trusted-auth`: Accepts password-less logins from a gateway on the local machine (default off)
 - `--auto-provision`: Creates accounts for password-less logins from the local machine; needs `--allow-trusted-auth` (default off)
 - `--sysop-level <n>`: BBS security level that opens the SysOp console (default 100)
@@ -194,6 +194,6 @@ A multiplayer server keeps its settings in the game database and the admin dashb
 - Message of the day: the default greeting, up to 500 characters
 - Combat data sharing, the question above (telemetry_prompt, under Privacy): default off
 
-A BBS door keeps these settings in its own database. Its SysOp console turns combat data sharing on or off with E.
+A BBS door keeps these settings in its own database, shared by all its nodes. Its SysOp console changes the message of the day, the four multipliers, the idle timeout and online play there, and turns combat data sharing on or off with E. `--idle-timeout` on the door command beats the saved idle timeout.
 
 A local game that is not in online mode reads `sysop_config.json` from its save folder. Its fields and defaults: message of the day, daily turns 325 (1 to 9999), the four multipliers at 1.0 (0.1 to 10.0), maximum dungeon level 100 (1 to 100), SysOp security level 100 (1 to 255), idle timeout 15, default color theme, disable online play off, screen reader off, and the online server address and port that O offers first. Online and BBS door games skip this file and use the database settings.

@@ -32,6 +32,8 @@ public class DoorConsole1320Tests : IDisposable
     private readonly object? _onlineBefore = OnlineField.GetValue(null);
     private readonly int _levelBefore = DoorMode.SysOpSecurityLevel;
     private readonly int _idleBefore = DoorMode.IdleTimeoutMinutes;
+    private readonly bool _idleFlagBefore = DoorMode.IdleTimeoutFromFlag;
+    private readonly bool _offlineBefore = GameConfig.DisableOnlinePlay;
     private readonly string _motdBefore = GameConfig.MessageOfTheDay;
     private SqlSaveBackend? _db;
 
@@ -44,6 +46,8 @@ public class DoorConsole1320Tests : IDisposable
         OnlineField.SetValue(null, _onlineBefore);
         DoorMode.SysOpSecurityLevel = _levelBefore;
         DoorMode.IdleTimeoutMinutes = _idleBefore;
+        DoorMode.IdleTimeoutFromFlag = _idleFlagBefore;
+        GameConfig.DisableOnlinePlay = _offlineBefore;
         GameConfig.MessageOfTheDay = _motdBefore;
         SqliteConnection.ClearAllPools();
         try { Directory.Delete(_dir, true); } catch { }
@@ -249,37 +253,104 @@ public class DoorConsole1320Tests : IDisposable
     }
 
     [Fact]
-    public void A_Present_HelpText_GivesSocketForSynchronet_PercentFForMystic_AndNoIdleTimeout()
+    public void A_HelpText_GivesStandardIoForSynchronet_TheTempPathForMystic_AndTheNewFlags()
     {
         string help = HelpText();
-        help.Should().Contain("For Synchronet BBS (Socket I/O mode):");
-        help.Should().Contain("I/O Method: Socket");
-        help.Should().Contain("For Mystic BBS (auto-detected):\n  Command: UsurperReborn --door32 %f".Replace("\n", Environment.NewLine));
-        help.Should().NotContain("--idle-timeout");
+        help.Should().Contain("For Synchronet BBS (auto-detected, Standard I/O):");
+        help.Should().NotContain("I/O Method: Socket");
+        help.Should().NotContain("Socket I/O mode");
+        help.Should().Contain(@"UsurperReborn --door32 c:\mystic\temp%3\door32.sys");
+        help.Should().Contain("--idle-timeout <min>");
+        help.Should().Contain("--admin <name>       Admin console for this account in --online mode");
+        help.Should().Contain("Security level that opens the SysOp Console (default: 100)");
     }
 
     // ---------- C: console settings in a door ----------
 
+    private static Task Invoke(object target, string method, params object[] args) =>
+        (Task)target.GetType().GetMethod(method, INP)!.Invoke(target, args.Length == 0 ? null : args)!;
+
     [Fact]
-    public async Task C_Present_DoorConsole_MotdIsNotSavedForOtherNodes()
+    public async Task C_DoorConsole_MotdIsSavedForEveryNode()
     {
         Door("Sysopone", 100);
         var (term, _) = Term("Welcome callers", "");
         await new OnlineAdminConsole(term, Db).SetMOTD();
-        GameConfig.MessageOfTheDay.Should().Be("Welcome callers", "the running session takes it");
-        Db.GetServerConfig("motd").Should().BeNull("nothing reaches the shared database");
+        GameConfig.MessageOfTheDay.Should().Be("Welcome callers");
+        Db.GetServerConfig("motd").Should().Be("Welcome callers");
     }
 
     [Fact]
-    public async Task C_Present_DoorConsole_IdleTimeoutIsNotSavedForOtherNodes()
+    public async Task C_DoorConsole_IdleTimeoutIsSavedForEveryNode()
     {
         Door("Sysopone", 100);
+        DoorMode.IdleTimeoutFromFlag = false;
         var (term, output) = Term("30", "");
-        var console = new SysOpConsoleManager(term);
-        await (Task)typeof(SysOpConsoleManager).GetMethod("SetIdleTimeout", INP)!.Invoke(console, null)!;
+        await Invoke(new SysOpConsoleManager(term), "SetIdleTimeout");
         DoorMode.IdleTimeoutMinutes.Should().Be(30);
         Plain(term, output).Should().Contain("(saved)");
-        Db.GetServerConfig("idle_timeout_minutes").Should().BeNull("nothing reaches the shared database");
+        Db.GetServerConfig("idle_timeout_minutes").Should().Be("30");
+    }
+
+    [Fact]
+    public async Task C_DoorConsole_OnlinePlaySwitchIsSavedForEveryNode()
+    {
+        Door("Sysopone", 100);
+        GameConfig.DisableOnlinePlay = false;
+        var (term, _) = Term("");
+        await Invoke(new SysOpConsoleManager(term), "ToggleOnlinePlay");
+        GameConfig.DisableOnlinePlay.Should().BeTrue();
+        Db.GetServerConfig("disable_online_play").Should().Be("true");
+    }
+
+    [Fact]
+    public void C_Negative_ASettingWithoutAServerKey_StaysPerSession()
+    {
+        Door("Sysopone", 100);
+        SysOpConfigSystem.Instance.SaveSetting("default_color_theme");
+        Db.GetServerConfig("default_color_theme").Should().BeNull();
+    }
+
+    [Fact]
+    public void C_IdleFlag_BeatsTheSavedRow()
+    {
+        DoorMode.IdleTimeoutFromFlag = true;
+        DoorMode.IdleTimeoutMinutes = 20;
+        ServerSettingsRegistry.ApplyConfigValue("idle_timeout_minutes", "45");
+        DoorMode.IdleTimeoutMinutes.Should().Be(20);
+    }
+
+    [Fact]
+    public void C_Negative_WithoutTheIdleFlag_TheSavedRowApplies()
+    {
+        DoorMode.IdleTimeoutFromFlag = false;
+        DoorMode.IdleTimeoutMinutes = 20;
+        ServerSettingsRegistry.ApplyConfigValue("idle_timeout_minutes", "45");
+        DoorMode.IdleTimeoutMinutes.Should().Be(45);
+    }
+
+    [Fact]
+    public void C_IdleFlag_IsMarkedWhenGiven()
+    {
+        DoorMode.IdleTimeoutFromFlag = false;
+        DoorMode.ParseCommandLineArgs(new[] { "--idle-timeout", "20" });
+        DoorMode.IdleTimeoutFromFlag.Should().BeTrue();
+        DoorMode.IdleTimeoutMinutes.Should().Be(20);
+    }
+
+    [Fact]
+    public async Task C_IdleFlag_ConsoleShowsTheValueInForce_AndChangesNothing()
+    {
+        Door("Sysopone", 100);
+        DoorMode.IdleTimeoutFromFlag = true;
+        DoorMode.IdleTimeoutMinutes = 20;
+        var (term, output) = Term("", "30", "");
+        await Invoke(new SysOpConsoleManager(term), "SetIdleTimeout");
+        string screen = Plain(term, output);
+        screen.Should().Contain("Current idle timeout: 20 minutes");
+        screen.Should().Contain("Set by --idle-timeout on the command line.");
+        DoorMode.IdleTimeoutMinutes.Should().Be(20);
+        Db.GetServerConfig("idle_timeout_minutes").Should().BeNull();
     }
 
     [Fact]
@@ -308,18 +379,20 @@ public class DoorConsole1320Tests : IDisposable
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    private (int code, string output, string install, string marks) RunUpdateScript()
+    private (int code, string stdout, string stderr, string install, string marks) RunUpdateScript(bool unitsExist)
     {
         string bin = Path.Combine(_dir, "bin"), install = Path.Combine(_dir, "install"), marks = Path.Combine(_dir, "marks");
         Directory.CreateDirectory(bin); Directory.CreateDirectory(install); Directory.CreateDirectory(marks);
         File.WriteAllText(Path.Combine(install, "version.txt"), "1.0.0\n");
         File.WriteAllText(Path.Combine(install, "UsurperReborn"), "old");
         string json = "{\\\"tag_name\\\": \\\"v9.9.9\\\", \\\"name\\\": \\\"Test\\\", \\\"assets\\\": [{\\\"browser_download_url\\\": \\\"https://example.invalid/UsurperReborn-v9.9.9-Linux-x64.zip\\\"}]}";
-        // Stubs: no network, no sudo, no services. systemctl knows no units and fails to start one, as on a BBS host.
+        // Stubs: no network, no sudo, no services. With unitsExist false systemctl knows no units, as on a BBS host.
         Stub(bin, "curl", $"echo curl \"$@\" >> '{marks}/curl.log'\nout=''\nwhile [ $# -gt 0 ]; do [ \"$1\" = -o ] && out=\"$2\"; shift; done\nif [ -n \"$out\" ]; then echo zip > \"$out\"; else echo \"{json}\"; fi");
         Stub(bin, "unzip", $"echo unzip \"$@\" >> '{marks}/unzip.log'");
         Stub(bin, "sudo", "\"$@\"");
-        Stub(bin, "systemctl", $"echo systemctl \"$@\" >> '{marks}/systemctl.log'\ncase \"$1\" in\n  list-unit-files) exit 0 ;;\n  start) echo \"Failed to start $2.service: Unit $2.service not found.\" >&2; exit 5 ;;\n  *) exit 0 ;;\nesac");
+        string listing = unitsExist ? "echo \"$2 enabled enabled\"; exit 0" : "exit 0";
+        string start = unitsExist ? "exit 0" : "echo \"Failed to start $2.service: Unit $2.service not found.\" >&2; exit 5";
+        Stub(bin, "systemctl", $"echo systemctl \"$@\" >> '{marks}/systemctl.log'\ncase \"$1\" in\n  list-unit-files) {listing} ;;\n  start) {start} ;;\n  *) exit 0 ;;\nesac");
         Stub(bin, "sleep", "exit 0");
 
         var psi = new ProcessStartInfo("/bin/bash") { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
@@ -330,20 +403,37 @@ public class DoorConsole1320Tests : IDisposable
         psi.Environment["https_proxy"] = "http://127.0.0.1:9";   // second guard: a real curl could not reach anything
         psi.Environment["http_proxy"] = "http://127.0.0.1:9";
         using var p = Process.Start(psi)!;
-        string stdout = p.StandardOutput.ReadToEnd(), stderr = p.StandardError.ReadToEnd();
+        var errTask = p.StandardError.ReadToEndAsync();
+        string stdout = p.StandardOutput.ReadToEnd();
+        string stderr = errTask.Result;
         p.WaitForExit(60000).Should().BeTrue();
         File.Exists(Path.Combine(marks, "curl.log")).Should().BeTrue("guard: the stub curl answered");
-        return (p.ExitCode, stdout + stderr, install, marks);
+        return (p.ExitCode, stdout, stderr, install, marks);
     }
 
     [Fact]
-    public void D_Present_UpdateScript_InstallsThenFailsOnAHostWithoutTheServices()
+    public void D_UpdateScript_OnAHostWithoutTheServices_InstallsSkipsThemByName_AndSucceeds()
     {
         if (!OperatingSystem.IsLinux()) return;
-        var (code, output, install, marks) = RunUpdateScript();
-        File.ReadAllText(Path.Combine(install, "version.txt")).Trim().Should().Be("9.9.9", "the files were updated");
+        var (code, stdout, stderr, install, marks) = RunUpdateScript(unitsExist: false);
+        code.Should().Be(0, stdout + stderr);
+        File.ReadAllText(Path.Combine(install, "version.txt")).Trim().Should().Be("9.9.9");
         File.ReadAllText(Path.Combine(marks, "unzip.log")).Should().Contain(install);
-        code.Should().Be(5, output);
-        output.Should().NotContain("Update complete");
+        stdout.Should().Contain("Update complete");
+        stderr.Should().Contain("No usurper-mud service on this host; skipped start");
+        stderr.Should().Contain("No sshd-usurper service on this host; skipped stop");
+        File.ReadAllText(Path.Combine(marks, "systemctl.log")).Should().NotContain("systemctl start").And.NotContain("systemctl stop");
+    }
+
+    [Fact]
+    public void D_Negative_UpdateScript_StillStopsAndStartsServicesThatExist()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        var (code, stdout, stderr, _, marks) = RunUpdateScript(unitsExist: true);
+        code.Should().Be(0, stdout + stderr);
+        stderr.Should().NotContain("skipped");
+        string calls = File.ReadAllText(Path.Combine(marks, "systemctl.log"));
+        foreach (var call in new[] { "stop sshd-usurper", "stop usurper-mud", "start usurper-mud", "start sshd-usurper" })
+            calls.Should().Contain("systemctl " + call);
     }
 }

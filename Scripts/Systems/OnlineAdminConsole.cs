@@ -1714,15 +1714,16 @@ namespace UsurperRemake.Systems
                 {
                     newValue = Math.Clamp(newValue, 0.1f, 10.0f);
 
+                    string key = "xp_multiplier";
                     switch (choice)
                     {
-                        case "1": GameConfig.XPMultiplier = newValue; break;
-                        case "2": GameConfig.GoldMultiplier = newValue; break;
-                        case "3": GameConfig.MonsterHPMultiplier = newValue; break;
-                        case "4": GameConfig.MonsterDamageMultiplier = newValue; break;
+                        case "1": GameConfig.XPMultiplier = newValue; key = "xp_multiplier"; break;
+                        case "2": GameConfig.GoldMultiplier = newValue; key = "gold_multiplier"; break;
+                        case "3": GameConfig.MonsterHPMultiplier = newValue; key = "monster_hp_multiplier"; break;
+                        case "4": GameConfig.MonsterDamageMultiplier = newValue; key = "monster_damage_multiplier"; break;
                     }
 
-                    SysOpConfigSystem.Instance.SaveConfig();
+                    SysOpConfigSystem.Instance.SaveSetting(key);
                     terminal.SetColor("green");
                     terminal.WriteLine($"{settingName} changed: {currentValue:F1}x -> {newValue:F1}x");
                     DebugLogger.Instance.LogInfo("ADMIN", $"{settingName} changed to {newValue:F1}x by {DoorMode.OnlineUsername}");
@@ -1761,7 +1762,7 @@ namespace UsurperRemake.Systems
             var motd = await ReadInput("> ");
 
             GameConfig.MessageOfTheDay = motd;
-            SysOpConfigSystem.Instance.SaveConfig();
+            SysOpConfigSystem.Instance.SaveSetting("motd");
 
             if (string.IsNullOrEmpty(motd))
             {

@@ -159,7 +159,8 @@ namespace UsurperRemake.Systems
                 Description = "Disconnect a session after this many minutes of no input. Lower values free up sessions faster but may annoy slow players.",
                 ChangeImpact = "Live, takes effect on the next session.",
                 CurrentValue = () => UsurperRemake.BBS.DoorMode.IdleTimeoutMinutes.ToString(),
-                Apply = v => { if (int.TryParse(v, out int n)) UsurperRemake.BBS.DoorMode.IdleTimeoutMinutes = Math.Clamp(n, GameConfig.MinBBSIdleTimeoutMinutes, GameConfig.MaxBBSIdleTimeoutMinutes); }
+                // 1.3.20: --idle-timeout on the command line beats a saved row, as --sysop-level does
+                Apply = v => { if (!UsurperRemake.BBS.DoorMode.IdleTimeoutFromFlag && int.TryParse(v, out int n)) UsurperRemake.BBS.DoorMode.IdleTimeoutMinutes = Math.Clamp(n, GameConfig.MinBBSIdleTimeoutMinutes, GameConfig.MaxBBSIdleTimeoutMinutes); }
             },
 
             // ============= PRIVACY =============
