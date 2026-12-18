@@ -2002,10 +2002,6 @@ public partial class GameEngine
         await sysopConsole.Run();
     }
 
-    /// <summary>
-    /// Online Admin Console - accessible from character selection when authenticated as admin.
-    /// Manages players, settings, and world state via SqlSaveBackend.
-    /// </summary>
     /// <summary>Which console the % key opens on the character screen.</summary>
     internal enum ConsoleAccess { None, SysOpConsole, AdminConsole }
 
@@ -2043,6 +2039,10 @@ public partial class GameEngine
             adminNames: UsurperRemake.BBS.DoorMode.MudAdminUsers);
     }
 
+    /// <summary>
+    /// Online Admin Console - accessible from character selection when authenticated as admin.
+    /// Manages players, settings, and world state via SqlSaveBackend.
+    /// </summary>
     private async Task ShowOnlineAdminConsole()
     {
         var sqlBackend = SaveSystem.Instance.Backend as SqlSaveBackend;

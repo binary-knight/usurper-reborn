@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -25,11 +26,18 @@ public class DoorConsole1320Tests : IDisposable
     private static readonly FieldInfo SaveField = typeof(SaveSystem).GetField("instance", SNP)!;
     private static readonly FieldInfo DoorField = typeof(DoorMode).GetField("_sessionInfo", SNP)!;
     private static readonly FieldInfo OnlineField = typeof(DoorMode).GetField("_onlineMode", SNP)!;
+    private static readonly FieldInfo StdioField = typeof(DoorMode).GetField("_forceStdio", SNP)!;
+    private static readonly FieldInfo UserField = typeof(DoorMode).GetField("_onlineUsername", SNP)!;
+    private static readonly System.Collections.Generic.List<string> AdminList =
+        (System.Collections.Generic.List<string>)typeof(DoorMode).GetField("_mudAdminUsers", SNP)!.GetValue(null)!;
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), $"usurper-doorconsole-{Guid.NewGuid():N}");
     private readonly object? _saveBefore = SaveField.GetValue(null);
     private readonly object? _doorBefore = DoorField.GetValue(null);
     private readonly object? _onlineBefore = OnlineField.GetValue(null);
+    private readonly object? _stdioBefore = StdioField.GetValue(null);
+    private readonly object? _userBefore = UserField.GetValue(null);
+    private readonly string[] _adminsBefore = AdminList.ToArray();
     private readonly int _levelBefore = DoorMode.SysOpSecurityLevel;
     private readonly int _idleBefore = DoorMode.IdleTimeoutMinutes;
     private readonly bool _idleFlagBefore = DoorMode.IdleTimeoutFromFlag;
@@ -44,6 +52,10 @@ public class DoorConsole1320Tests : IDisposable
         SaveField.SetValue(null, _saveBefore);
         DoorField.SetValue(null, _doorBefore);
         OnlineField.SetValue(null, _onlineBefore);
+        StdioField.SetValue(null, _stdioBefore);
+        UserField.SetValue(null, _userBefore);
+        AdminList.Clear();
+        AdminList.AddRange(_adminsBefore);
         DoorMode.SysOpSecurityLevel = _levelBefore;
         DoorMode.IdleTimeoutMinutes = _idleBefore;
         DoorMode.IdleTimeoutFromFlag = _idleFlagBefore;
@@ -198,6 +210,27 @@ public class DoorConsole1320Tests : IDisposable
     public void B2_Mud_MortalNamedFastfinge_GetsNothing_EvenWhenNamedWithAdmin() =>
         Access(session: true, level: UsurperRemake.Server.WizardLevel.Mortal, name: "fastfinge", admins: new[] { "fastfinge" })
             .Should().Be(GameEngine.ConsoleAccess.None);
+
+    [Theory]
+    [InlineData("--online", "--stdio", "--admin", "Ownerone")]
+    [InlineData("--admin", "Ownerone", "--online", "--stdio")]
+    public void B2_Simple_AdminFlag_IsCollectedInAnOnlineLaunch(params string[] args)
+    {
+        AdminList.Clear();
+        DoorMode.ParseCommandLineArgs(args).Should().BeTrue("an --online launch makes a local session");
+        DoorMode.IsOnlineMode.Should().BeTrue();
+        DoorMode.IsInDoorMode.Should().BeFalse();
+        DoorMode.MudAdminUsers.Should().Equal("Ownerone");
+        Access(name: "ownerone", admins: DoorMode.MudAdminUsers.ToArray()).Should().Be(GameEngine.ConsoleAccess.AdminConsole);
+    }
+
+    [Fact]
+    public void B2_Negative_Simple_NoAdminFlag_CollectsNoAdmins()
+    {
+        AdminList.Clear();
+        DoorMode.ParseCommandLineArgs(new[] { "--online", "--stdio" }).Should().BeTrue();
+        DoorMode.MudAdminUsers.Should().BeEmpty();
+    }
 
     [Fact]
     public void B1_B2_CharacterScreen_UsesTheOneRule_AndHoldsNoFixedNames()
