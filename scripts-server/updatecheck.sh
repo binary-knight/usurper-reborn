@@ -11,9 +11,12 @@
 #   0 3 * * * /opt/usurper/updatecheck.sh >> /var/log/usurper-update.log 2>&1
 #
 # Exit codes:
-#   0 = Updated successfully
+#   0 = Updated successfully (with --check-only: an update is available)
 #   1 = Already up to date
 #   2 = Error
+#
+# Services: USURPER_SERVICE and USURPER_SSH_SERVICE are stopped before the update and started after it, only when
+# the unit exists; a unit this host does not have (a BBS door host, for example) is named on stderr and skipped.
 
 set -euo pipefail
 
@@ -58,6 +61,14 @@ done
 # ─── Helper functions ────────────────────────
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $LOG_PREFIX $*"; }
 die() { log "ERROR: $*"; exit 2; }
+unit_exists() { [ -n "$(systemctl list-unit-files "$1.service" --no-legend 2>/dev/null)" ]; }
+service_do() {
+    if unit_exists "$2"; then
+        sudo systemctl "$1" "$2"
+    else
+        log "No $2 service on this host; skipped $1" >&2
+    fi
+}
 
 # ─── Get current version ─────────────────────
 get_current_version() {
@@ -146,8 +157,8 @@ log "Downloaded: $(( ZIP_SIZE / 1024 / 1024 ))MB"
 
 # ─── Stop services ────────────────────────────
 log "Stopping services..."
-sudo systemctl stop "$SSH_SERVICE" 2>/dev/null || true
-sudo systemctl stop "$SERVICE_NAME" 2>/dev/null || true
+service_do stop "$SSH_SERVICE" || true
+service_do stop "$SERVICE_NAME" || true
 sleep 2
 
 # ─── Extract update ───────────────────────────
@@ -161,8 +172,8 @@ echo "$LATEST_VERSION" > "$INSTALL_DIR/version.txt"
 
 # ─── Restart services ─────────────────────────
 log "Starting services..."
-sudo systemctl start "$SERVICE_NAME"
-sudo systemctl start "$SSH_SERVICE"
+service_do start "$SERVICE_NAME"
+service_do start "$SSH_SERVICE"
 
 # ─── Cleanup ──────────────────────────────────
 rm -rf "$TEMP_DIR"
