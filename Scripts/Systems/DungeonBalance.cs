@@ -135,14 +135,19 @@ namespace UsurperRemake.Systems
                 health = 1 + (health - 1) * bossPressure;
                 attack = 1 + (attack - 1) * bossPressure;
             }
+            ApplyRoomFactors(floor, monsters, health, attack);
+        }
+
+        internal static void ApplyRoomFactors(int floor, IList<Monster> monsters, double health, double attack)
+        {
             foreach (var m in monsters)
             {
                 if (m.RoomFloor != 0) continue;
                 m.RoomFloor = floor;
-                if (health == 1 && attack == 1) continue;
-                // Keep escorts and champions on the normal curve. Only the floor boss
-                // has to survive long enough to use its extra actions from round four.
+                // The boss keeps its own HP bonus even at neutral room pressure.
+                // Escorts and champions get only the pack adjustment.
                 double hpFactor = m.IsBoss && floor >= LateBossFloor ? health * 1.5 : health;
+                if (hpFactor == 1 && attack == 1) continue;
                 m.HP = m.MaxHP = Math.Max(1, (long)Math.Round(m.MaxHP * hpFactor));
                 m.Strength = (long)Math.Round(m.Strength * attack);
                 m.Punch = (long)Math.Round(m.Punch * attack);

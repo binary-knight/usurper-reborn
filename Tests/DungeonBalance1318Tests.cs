@@ -171,6 +171,26 @@ public class DungeonBalance1318Tests
         Assert.Equal(220, straggler.Strength);
     }
 
+    [Theory]
+    [InlineData(69, 10000)]
+    [InlineData(70, 15000)]
+    [InlineData(100, 15000)]
+    public void BossHealth_NeutralRoomPressureStillAllowsTheLateBonus(int floor, long expected)
+    {
+        var boss = Enemy();
+        boss.IsBoss = true;
+        var escort = Enemy();
+        var pack = new[] { boss, escort };
+        DungeonBalance.ApplyRoomFactors(floor, pack, 1, 1);
+        Assert.Equal((expected, expected), (boss.HP, boss.MaxHP));
+        Assert.Equal(10000, escort.MaxHP);
+        Assert.Equal(500, boss.Strength);
+        Assert.Equal(floor, escort.RoomFloor);
+        boss.HP = 5;
+        DungeonBalance.ApplyRoomFactors(floor, pack, 1, 1);
+        Assert.Equal((5L, expected), (boss.HP, boss.MaxHP));
+    }
+
     [Fact]
     public void DeepFloorBossHealth_OnlyTheBossGetsExtraHealthFromFloor70()
     {
