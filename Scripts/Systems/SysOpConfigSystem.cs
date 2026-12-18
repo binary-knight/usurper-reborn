@@ -66,6 +66,21 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
+        /// 1.3.20: save one console setting. Online (a BBS door, a Simple process or the game server), a setting with a
+        /// server setting key goes to server_config, which every node and every later launch reads; settings without
+        /// a key, and every setting offline, go through SaveConfig as before (a file offline, nothing online).
+        /// </summary>
+        public void SaveSetting(string key)
+        {
+            if (DoorMode.IsOnlineMode && SaveSystem.Instance?.Backend is SqlSaveBackend db && ServerSettingsRegistry.Get(key) is { } setting)
+            {
+                db.SetServerConfig(key, setting.CurrentValue(), DoorMode.SessionInfo?.UserName ?? DoorMode.OnlineUsername ?? "sysop");
+                return;
+            }
+            SaveConfig();
+        }
+
+        /// <summary>
         /// Save current configuration to file.
         /// </summary>
         public void SaveConfig()

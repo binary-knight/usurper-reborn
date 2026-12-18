@@ -86,7 +86,7 @@ services:
 | `--worldsim` | (none) | Headless 24/7 world simulator with no players (only with `--no-worldsim` on the server) |
 | `--idle-timeout <min>` | 15 | Idle disconnect for BBS door and MUD sessions (1 to 60) |
 
-Run `UsurperReborn --help` for the single-player, BBS door and online flags; it does not list `--mud-server`, `--mud-port`, `--allow-trusted-auth`, `--auto-provision`, `--log-stdout`, `--admin` or `--idle-timeout`.
+Run `UsurperReborn --help` for the single-player, BBS door and online flags; it does not list `--mud-server`, `--mud-port`, `--allow-trusted-auth`, `--auto-provision` or `--log-stdout`.
 
 ### Web Proxy Environment Variables
 

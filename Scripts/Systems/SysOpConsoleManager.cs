@@ -41,8 +41,8 @@ namespace UsurperRemake.Systems
 
         public async Task Run()
         {
-            // Verify SysOp access - allow BBS sysops (security level) or online admins in BBS mode
-            if (!DoorMode.IsInDoorMode || (!DoorMode.IsSysOp && !DoorMode.IsOnlineMode))
+            // 1.3.20: a BBS door's SysOp Console is for the BBS's sysops only (drop file security level, --sysop-level)
+            if (!DoorMode.IsInDoorMode || !DoorMode.IsSysOp)
             {
                 terminal.SetColor("red");
                 terminal.WriteLine("ACCESS DENIED: SysOp privileges required.");
@@ -1344,6 +1344,15 @@ namespace UsurperRemake.Systems
             terminal.WriteLine($"Current idle timeout: {DoorMode.IdleTimeoutMinutes} minutes");
             terminal.WriteLine("");
 
+            // 1.3.20: the command line's --idle-timeout beats a saved setting, so the console does not offer a change
+            if (DoorMode.IdleTimeoutFromFlag)
+            {
+                terminal.SetColor("gray");
+                terminal.WriteLine("Set by --idle-timeout on the command line. Change that to change it.");
+                await terminal.PressAnyKey();
+                return;
+            }
+
             terminal.SetColor("gray");
             terminal.WriteLine("Players with no input for this many minutes will be");
             terminal.WriteLine("auto-saved and disconnected. Applies to BBS door and online modes.");
@@ -1359,7 +1368,7 @@ namespace UsurperRemake.Systems
             if (int.TryParse(input, out int timeout) && timeout >= GameConfig.MinBBSIdleTimeoutMinutes && timeout <= GameConfig.MaxBBSIdleTimeoutMinutes)
             {
                 DoorMode.IdleTimeoutMinutes = timeout;
-                SysOpConfigSystem.Instance.SaveConfig();
+                SysOpConfigSystem.Instance.SaveSetting("idle_timeout_minutes");
                 terminal.SetColor("green");
                 terminal.WriteLine($"Idle timeout set to {timeout} minutes (saved).");
                 DebugLogger.Instance.LogInfo("SYSOP", $"Idle timeout changed to {timeout} minutes");
@@ -1426,7 +1435,7 @@ namespace UsurperRemake.Systems
         private async Task ToggleOnlinePlay()
         {
             GameConfig.DisableOnlinePlay = !GameConfig.DisableOnlinePlay;
-            SysOpConfigSystem.Instance.SaveConfig();
+            SysOpConfigSystem.Instance.SaveSetting("disable_online_play");
             terminal.WriteLine("");
             if (GameConfig.DisableOnlinePlay)
             {

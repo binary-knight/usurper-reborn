@@ -55,6 +55,9 @@ namespace UsurperRemake.BBS
         /// <summary>When the BBS session started. Used to enforce drop file TimeLeftMinutes.</summary>
         public static DateTime SessionStartTime { get; set; } = DateTime.UtcNow;
 
+        /// <summary>1.3.20: true when --idle-timeout set the timeout; the flag then beats a saved server setting.</summary>
+        public static bool IdleTimeoutFromFlag { get; internal set; }
+
         /// <summary>Idle timeout in minutes. SysOp-configurable via --idle-timeout or SysOp Console. Default 15.</summary>
         public static int IdleTimeoutMinutes
         {
@@ -340,6 +343,7 @@ namespace UsurperRemake.BBS
                     if (int.TryParse(args[i + 1], out int timeout) && timeout >= GameConfig.MinBBSIdleTimeoutMinutes && timeout <= GameConfig.MaxBBSIdleTimeoutMinutes)
                     {
                         IdleTimeoutMinutes = timeout;
+                        IdleTimeoutFromFlag = true;
                         UsurperRemake.Systems.DebugLogger.Instance.LogInfo("BBS", $"Idle timeout set to: {timeout} minutes");
                     }
                     i++;
@@ -1038,14 +1042,16 @@ namespace UsurperRemake.BBS
             Console.WriteLine("  --stdio              Force Standard I/O mode (usually auto-detected)");
             Console.WriteLine("  --utf8               Send UTF-8 instead of CP437 in Standard I/O mode");
             Console.WriteLine("  --screen-reader      Enable screen reader mode (plain text, no box-drawing)");
-            Console.WriteLine("  --verbose, -v        Enable detailed debug output (keeps console visible)");
-            Console.WriteLine("  --sysop-level <num>  Set SysOp security level threshold (default: 100)");
+            Console.WriteLine("  --verbose            Socket setup lines on stderr (keeps console visible)");
+            Console.WriteLine("  --sysop-level <num>  Security level that opens the SysOp Console (default: 100)");
+            Console.WriteLine("  --idle-timeout <min> Idle disconnect in minutes, 1 to 60 (default: 15)");
             Console.WriteLine("");
             Console.WriteLine("Online Multiplayer Options:");
             Console.WriteLine("  --online             Run in online multiplayer mode (SQLite backend)");
             Console.WriteLine("                       (BBS door mode enables online automatically)");
             Console.WriteLine("  --user <name>        Set player username (for SSH ForceCommand)");
             Console.WriteLine("  --db <path>          SQLite database path (default: usurper_online.db next to exe)");
+            Console.WriteLine("  --admin <name>       Admin console for this account in --online mode (repeatable)");
             Console.WriteLine("");
             Console.WriteLine("World Simulator Options:");
             Console.WriteLine("  --no-worldsim        Disable auto world sim (use with separate --worldsim process)");
@@ -1071,13 +1077,8 @@ namespace UsurperRemake.BBS
             Console.WriteLine("  DOOR32.SYS - Modern format with socket handle (recommended)");
             Console.WriteLine("  DOOR.SYS   - Legacy format (52 lines, no socket - uses console)");
             Console.WriteLine("");
-            Console.WriteLine("For Synchronet BBS (Socket I/O mode):");
-            Console.WriteLine("  Command: UsurperReborn --door %f");
-            Console.WriteLine("  Drop File Type: Door32.sys");
-            Console.WriteLine("  I/O Method: Socket");
-            Console.WriteLine("");
-            Console.WriteLine("For Synchronet BBS (Standard I/O mode - recommended):");
-            Console.WriteLine("  Command: UsurperReborn --door32 %f --stdio");
+            Console.WriteLine("For Synchronet BBS (auto-detected, Standard I/O):");
+            Console.WriteLine("  Command: UsurperReborn --door32 %f");
             Console.WriteLine("  Drop File Type: Door32.sys");
             Console.WriteLine("  I/O Method: Standard");
             Console.WriteLine("  Native Executable: Yes");
@@ -1088,7 +1089,7 @@ namespace UsurperRemake.BBS
             Console.WriteLine("  Console window is automatically hidden in socket mode");
             Console.WriteLine("");
             Console.WriteLine("For Mystic BBS (auto-detected):");
-            Console.WriteLine("  Command: UsurperReborn --door32 %f");
+            Console.WriteLine("  Command: UsurperReborn --door32 c:\\mystic\\temp%3\\door32.sys");
             Console.WriteLine("  Works with both telnet and SSH connections");
             Console.WriteLine("  SSH connections auto-detected via redirected I/O");
             Console.WriteLine("");

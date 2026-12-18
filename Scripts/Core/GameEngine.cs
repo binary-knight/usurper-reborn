@@ -487,12 +487,9 @@ public partial class GameEngine
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("engine.welcome", welcomeName));
         terminal.WriteLine("");
-        bool isSysOp = UsurperRemake.BBS.DoorMode.IsSysOp;
-        bool isOnlineAdmin = UsurperRemake.Server.SessionContext.IsActive
-            ? (UsurperRemake.Server.SessionContext.Current?.WizardLevel ?? UsurperRemake.Server.WizardLevel.Mortal) >= UsurperRemake.Server.WizardLevel.God
-            : UsurperRemake.BBS.DoorMode.IsOnlineMode &&
-                (string.Equals(UsurperRemake.BBS.DoorMode.OnlineUsername, "rage", StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(UsurperRemake.BBS.DoorMode.OnlineUsername, "fastfinge", StringComparison.OrdinalIgnoreCase));
+        var consoleAccess = CurrentConsoleAccess();
+        bool isSysOp = consoleAccess == ConsoleAccess.SysOpConsole;
+        bool isOnlineAdmin = consoleAccess == ConsoleAccess.AdminConsole;
 
         // Peek at main save to check immortal/alt slot status
         bool mainIsImmortal = false;
@@ -825,7 +822,7 @@ public partial class GameEngine
                 goto default; // mail off: E is any other key, as before 1.3.4
 
             case "%":
-                if (isSysOp || (isOnlineAdmin && UsurperRemake.BBS.DoorMode.IsInDoorMode))
+                if (isSysOp)
                 {
                     await ShowSysOpConsole();
                     await RunBBSDoorMode();
@@ -2003,6 +2000,43 @@ public partial class GameEngine
     {
         var sysopConsole = new SysOpConsoleManager(terminal);
         await sysopConsole.Run();
+    }
+
+    /// <summary>Which console the % key opens on the character screen.</summary>
+    internal enum ConsoleAccess { None, SysOpConsole, AdminConsole }
+
+    /// <summary>
+    /// 1.3.20: who opens a console. On a game server (a session context): the admin console at wizard level God or
+    /// above. In a BBS door: the SysOp Console at the drop file's security level (--sysop-level), never by name. In a
+    /// Simple online process (--online, no door, no session context): the admin console for a name given with --admin.
+    /// </summary>
+    internal static ConsoleAccess ConsoleAccessFor(bool sessionActive, UsurperRemake.Server.WizardLevel sessionLevel,
+        bool inDoor, bool doorSysOp, bool onlineMode, string? onlineUsername, IReadOnlyList<string> adminNames)
+    {
+        if (sessionActive)
+            return sessionLevel >= UsurperRemake.Server.WizardLevel.God ? ConsoleAccess.AdminConsole : ConsoleAccess.None;
+        if (inDoor)
+            return doorSysOp ? ConsoleAccess.SysOpConsole : ConsoleAccess.None;
+        if (!onlineMode || string.IsNullOrWhiteSpace(onlineUsername))
+            return ConsoleAccess.None;
+        string name = onlineUsername.Trim();
+        foreach (var admin in adminNames)
+            if (string.Equals(admin?.Trim(), name, StringComparison.OrdinalIgnoreCase))
+                return ConsoleAccess.AdminConsole;
+        return ConsoleAccess.None;
+    }
+
+    private static ConsoleAccess CurrentConsoleAccess()
+    {
+        var ctx = UsurperRemake.Server.SessionContext.Current;
+        return ConsoleAccessFor(
+            sessionActive: ctx != null,
+            sessionLevel: ctx?.WizardLevel ?? UsurperRemake.Server.WizardLevel.Mortal,
+            inDoor: UsurperRemake.BBS.DoorMode.IsInDoorMode,
+            doorSysOp: UsurperRemake.BBS.DoorMode.IsSysOp,
+            onlineMode: UsurperRemake.BBS.DoorMode.IsOnlineMode,
+            onlineUsername: UsurperRemake.BBS.DoorMode.OnlineUsername,
+            adminNames: UsurperRemake.BBS.DoorMode.MudAdminUsers);
     }
 
     /// <summary>
