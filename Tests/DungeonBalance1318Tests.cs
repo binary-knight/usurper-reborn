@@ -47,10 +47,15 @@ public class DungeonBalance1318Tests
     [Theory]
     [InlineData(6, 7000, 595)]
     [InlineData(11, 13000, 520)]
-    [InlineData(24, 13000, 410)]
-    [InlineData(25, 14000, 550)]
-    [InlineData(26, 15000, 520)]
-    [InlineData(30, 16000, 590)]
+    [InlineData(24, 14200, 410)]
+    [InlineData(25, 15400, 550)]
+    [InlineData(26, 16600, 540)]
+    [InlineData(27, 17800, 570)]
+    [InlineData(28, 19000, 580)]
+    [InlineData(29, 20200, 585)]
+    [InlineData(30, 21400, 590)]
+    [InlineData(35, 19936, 665)]
+    [InlineData(37, 19350, 884)]
     public void SoloClimb_RegularRoomsLoseTheHealthDiscountWithoutChangingRewards(
         int floor, long health, long strength)
     {

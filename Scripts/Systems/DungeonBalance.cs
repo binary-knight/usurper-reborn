@@ -29,14 +29,16 @@ namespace UsurperRemake.Systems
         // Solo fights keep more HP so that an undivided XP award takes time to earn.
         // Reduce incoming hits instead. The approach to floor 25 boosts ordinary
         // monsters, while a floor boss skips that boost and needs a separate curve.
+        // After floor 23, regular HP rises to keep solo XP per round below a
+        // trio across floors 25 to 30. It meets the regular group curve at 37.
         private static readonly (int Floor, double Health)[] SoloHealth =
-            { (3, 1), (6, 0.7), (11, 1.3), (24, 1.3), (27, 1.6) };
+            { (3, 1), (6, 0.7), (11, 1.3), (23, 1.3), (30, 2.14), (37, 1.935) };
         private static readonly (int Floor, double Health)[] SoloBossHealth =
             { (3, 1), (6, 0.7), (11, 1) };
         private static readonly (int Floor, double Attack)[] SoloAttack =
             { (3, 1), (7, 0.46), (11, 0.52), (13, 0.515), (17, 0.545), (20, 0.505), (24, 0.41),
-              (25, 0.55), (26, 0.52), (28, 0.565), (30, 0.59), (31, 0.565), (32, 0.59), (33, 0.58),
-              (35, 0.665), (36, 0.745), (44, 1.855) };
+              (25, 0.55), (26, 0.54), (27, 0.57), (28, 0.58), (30, 0.59), (31, 0.565),
+              (32, 0.59), (33, 0.58), (35, 0.665), (36, 0.745), (44, 1.855) };
         private static readonly (int Floor, double Attack)[] SoloBossAttack =
             { (3, 1), (7, 0.46), (11, 0.47), (13, 0.44), (15, 0.465), (16, 0.44), (18, 0.455),
               (21, 0.435), (24, 0.435), (25, 0.46), (26, 0.46), (28, 0.48), (30, 0.485), (31, 0.465),
