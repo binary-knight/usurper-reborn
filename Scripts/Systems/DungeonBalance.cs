@@ -115,13 +115,15 @@ namespace UsurperRemake.Systems
             return damage + Math.Min(maxHP * percent / 100, room);
         }
 
-        internal static void PrepareRoom(int floor, IList<Monster> monsters, List<Character>? teammates)
+        internal static void PrepareRoom(int floor, IList<Monster> monsters, List<Character>? teammates, Character? owner = null)
         {
-            int allies = 0;
-            if (teammates != null)
+            int allies;
+            teammates ??= new List<Character>();
+            lock (teammates)
             {
-                lock (teammates)
-                    allies = teammates.Count(t => t != null && !t.IsPet && t.IsAlive && !t.IsDowned && !t.IsWaiting);
+                allies = teammates.Count(t => t != null && !t.IsPet && t.IsAlive && !t.IsDowned && !t.IsWaiting);
+                // The militia joins the combat snapshot after the room is sized.
+                if (SettlementMilitia.CanJoin(owner, teammates)) allies++;
             }
             bool bossRoom = monsters.Any(m => m.IsBoss);
             var (health, attack) = RoomFactors(floor, allies, bossRoom);

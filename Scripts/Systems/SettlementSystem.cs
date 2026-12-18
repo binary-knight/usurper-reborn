@@ -936,12 +936,16 @@ namespace UsurperRemake.Systems
             };
         }
 
+        // A room sees the full roster. Combat has already left waiting allies behind.
+        internal static bool CanJoin(Character? owner, List<Character> team) =>
+            Active(owner) && !owner!.IsExhibitionCombat && !owner.IsArrestCombat &&
+            !team.Any(t => t != null && !t.IsWaiting && t.IsSettlementMilitia);
+
         /// <summary>Adds the militia fighter to this fight's list when the service is held and none is there yet; not in an
         /// exhibition fight (the Pit, the Gauntlet, the bank guards) or an arrest.</summary>
         public static Character? JoinFight(Character? owner, List<Character>? fightTeam)
         {
-            if (!Active(owner) || fightTeam == null || fightTeam.Any(t => t != null && t.IsSettlementMilitia)) return null;
-            if (owner!.IsExhibitionCombat || owner.IsArrestCombat) return null;   // a staged fight or an arrest is fought alone
+            if (fightTeam == null || !CanJoin(owner, fightTeam)) return null;
             var militia = Build(owner!);
             fightTeam.Add(militia);
             return militia;

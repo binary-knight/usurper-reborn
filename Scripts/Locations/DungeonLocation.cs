@@ -5607,6 +5607,9 @@ public class DungeonLocation : BaseLocation
     internal static List<Character> LowHealthAllies(IEnumerable<Character> party) =>
         party.Where(t => t != null && t.IsAlive && !t.IsWaiting && !t.IsGroupedPlayer && t.MaxHP > 0 && t.HP * 10 < t.MaxHP * 3).ToList();
 
+    internal void PrepareRoom(IList<Monster> monsters) =>
+        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates, GetCurrentPlayer());
+
     private async Task FightRoomMonsters(DungeonRoom room, bool isAmbush = false)
     {
         var player = GetCurrentPlayer();
@@ -5775,7 +5778,7 @@ public class DungeonLocation : BaseLocation
             }
         }
 
-        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates);
+        PrepareRoom(monsters);
 
         // Display what we're fighting - handle mixed encounters properly
         if (monsters.Count == 1)
@@ -7887,7 +7890,7 @@ public class DungeonLocation : BaseLocation
 
         // Use new MonsterGenerator to create level-appropriate monsters
         var monsters = MonsterGenerator.GenerateMonsterGroup(currentDungeonLevel, dungeonRandom, MonsterGenerator.OldGodApproachScale(currentDungeonLevel), EncounterRules.Dungeon(currentDungeonLevel));
-        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates);
+        PrepareRoom(monsters);
 
         var combatEngine = new CombatEngine(terminal);
 

@@ -176,6 +176,40 @@ public class DungeonParty1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData(3, false, false, false, 1)]
+    [InlineData(0, false, false, false, 0)]
+    [InlineData(3, true, false, false, 0)]
+    [InlineData(3, false, true, false, 0)]
+    [InlineData(3, false, false, true, 1)]
+    public void RoomMilitia_TheSameFighterCountsOnceWithoutSpendingTheBuff(
+        int fights, bool arrest, bool exhibition, bool present, int expected)
+    {
+        const int floor = 12;
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor);
+        hero.SettlementBuffType = (int)SettlementBuffType.Militia;
+        hero.SettlementBuffCombats = fights;
+        hero.IsArrestCombat = arrest;
+        hero.IsExhibitionCombat = exhibition;
+        if (present) dungeon.teammates.Add(SettlementMilitia.Build(hero));
+        var waiting = Ally();
+        waiting.IsSettlementMilitia = true; // an absent fighter cannot block a reinforcement
+        waiting.WaitingAt = new WaitMark(floor, "hall");
+        dungeon.teammates.Add(waiting);
+        var enemy = Mob(hp: 10000, str: 1000);
+
+        dungeon.PrepareRoom(new[] { enemy });
+
+        Assert.Equal(present ? 2 : 1, dungeon.teammates.Count);
+        Assert.Equal(fights, hero.SettlementBuffCombats);
+        var combatants = dungeon.teammates.Where(t => !t.IsWaiting).ToList();
+        SettlementMilitia.JoinFight(hero, combatants);
+        Assert.Equal(expected, combatants.Count);
+        var (hp, attack) = DungeonBalance.RoomFactors(floor, expected);
+        Assert.Equal((long)Math.Round(10000 * hp), enemy.MaxHP);
+        Assert.Equal((long)Math.Round(1000 * attack), enemy.Strength);
+    }
+
+    [Theory]
     [InlineData(CombatOutcome.PlayerEscaped, false)]
     [InlineData(CombatOutcome.Victory, true)]
     public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)
