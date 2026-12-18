@@ -2,7 +2,7 @@
 title: Combat basics
 path: /wiki/en/combat/
 checked: 1.3.19
-sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs
+sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Core/Monster.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.19 | none
 history: 1.3.18 | Each living player in a group recovers HP each round from their own race, shrine and alignment, a boss summary lists your damage and your allies' damage separately, and online sleep in a rented room or behind the Reinforced Door refills your active companions' mana.
 history: 1.3.17 | Every row of the combat status box ends with a right border.
@@ -58,6 +58,8 @@ A physical attack on a monster first rolls to hit, then works out its damage; cr
 When you dual wield, each swing uses the weapon in its own hand and the off-hand swing deals half damage. Abilities count the main-hand weapon in full and the off-hand weapon at half.
 
 Spells and martial abilities use their own effect definitions. Read [spells](/wiki/en/characters/spells/) and [abilities](/wiki/en/characters/abilities/) for resource costs and target behavior.
+
+In ordinary rooms from dungeon floor 20, [a party member can cover heavy hits](/wiki/en/combat/party/). Keep a frontline fighter at 70% HP or higher, or use Defend in armor before the enemies act. The combat log names your guard and shows the Armor Power target for this floor.
 
 ## The hit roll
 
@@ -221,6 +223,8 @@ A monster hit that lands does at least the larger of 1, 5 percent of the hit bef
 ### Most damage from one hit
 
 An ordinary monster's hit can take at most 75 percent of your maximum HP and a boss's 85 percent. In rounds 1 to {{balance:BossFirstRoundsDamageCapRounds}} of a fight a boss's hit takes at most {{percent:BossFirstRoundsDamageCapPercent}} percent. The same caps apply to monster abilities, except in Old God fights, which have rules of their own (in a spoiler on the [boss reference](/wiki/en/monsters/bosses/)). "Boss" here means floor bosses, Old Gods and the other boss fights.
+
+These limits apply to each hit. From round four an ordinary floor boss can act twice per round on floors 70 to 84 and three times per round from floor 85.
 
 ### Monster special abilities
 

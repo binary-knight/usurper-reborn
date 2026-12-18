@@ -132,6 +132,136 @@ public class DungeonParty1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData(true, 0, 400, 190, 1000, false)] // cover alone brings a 750 hit down to 210
+    [InlineData(false, 1000, 400, 25, 625, false)]   // link alone leaves 375 for the hero
+    [InlineData(true, 1000, 106, 1, 895, false)]     // one HP left without a sacrifice
+    [InlineData(true, 1000, 105, 1, 895, true)]     // the remaining 105 is lethal
+    [InlineData(true, 51, 160, 1, 1, true)]       // a wounded caster can only take 50
+    [InlineData(false, 0, 400, 1, 1000, true)]
+    public async Task Sacrifice_OnlyWhenTheHitIsLethalAfterCoverAndLink(
+        bool covered, int linkHP, int hp, int remaining, int casterHP, bool lethal)
+    {
+        var aldric = FreshCompanion(loyalty: 100);
+        try
+        {
+            var owner = Hero(hp: 1000, potions: 0);
+            owner.HP = hp;
+            owner.ArmPow = aldric.ArmPow = 350;
+            var caster = Ally("Sage", 1000, 1000);
+            if (linkHP > 0)
+            {
+                caster.HP = linkHP;
+                owner.EmpathicLinkCaster = caster;
+                owner.EmpathicLinkRounds = 2;
+            }
+            var wolf = Mob(str: 10000);
+            wolf.TauntedBy = owner.DisplayName;
+            wolf.TauntRoundsLeft = 2;
+            wolf.TauntStickChance = 100;
+            var fight = NewRig(owner, new[] { aldric, caster }, new[] { wolf }, script: Enters);
+            var party = new CombatResult
+            {
+                Player = owner, Monsters = fight.Result.Monsters, Teammates = fight.Team, CurrentRound = 1,
+                GuardFloor = 25, RoundGuard = covered ? aldric : null
+            };
+
+            await CallAsync(fight.Engine, "ProcessMonsterAction", wolf, owner, party, party.Monsters);
+
+            Assert.Equal(lethal, CompanionSystem.Instance.GetCompanion(CompanionId.Aldric)!.IsDead);
+            Assert.Equal(!lethal, fight.Team.Contains(aldric));
+            Assert.Equal(remaining, owner.HP);
+            Assert.Equal(casterHP, caster.HP);
+        }
+        finally { RestoreSilence(); }
+    }
+
+    [Theory]
+    [InlineData(3, false, false, false, 1)]
+    [InlineData(0, false, false, false, 0)]
+    [InlineData(3, true, false, false, 0)]
+    [InlineData(3, false, true, false, 0)]
+    [InlineData(3, false, false, true, 1)]
+    public void RoomMilitia_TheSameFighterCountsOnceWithoutSpendingTheBuff(
+        int fights, bool arrest, bool exhibition, bool present, int expected)
+    {
+        const int floor = 12;
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor);
+        hero.SettlementBuffType = (int)SettlementBuffType.Militia;
+        hero.SettlementBuffCombats = fights;
+        hero.IsArrestCombat = arrest;
+        hero.IsExhibitionCombat = exhibition;
+        if (present) dungeon.teammates.Add(SettlementMilitia.Build(hero));
+        var waiting = Ally();
+        waiting.IsSettlementMilitia = true; // an absent fighter cannot block a reinforcement
+        waiting.WaitingAt = new WaitMark(floor, "hall");
+        dungeon.teammates.Add(waiting);
+        var enemy = Mob(hp: 10000, str: 1000);
+
+        dungeon.PrepareRoom(new[] { enemy });
+
+        Assert.Equal(present ? 2 : 1, dungeon.teammates.Count);
+        Assert.Equal(fights, hero.SettlementBuffCombats);
+        var combatants = dungeon.teammates.Where(t => !t.IsWaiting).ToList();
+        SettlementMilitia.JoinFight(hero, combatants);
+        Assert.Equal(expected, combatants.Count);
+        var (hp, attack) = DungeonBalance.RoomFactors(floor, expected);
+        Assert.Equal((long)Math.Round(10000 * hp), enemy.MaxHP);
+        Assert.Equal((long)Math.Round(1000 * attack), enemy.Strength);
+    }
+
+    [Theory]
+    [InlineData("TryFightPlacedTarget", null)]
+    [InlineData("RunChainBeat", "")]
+    [InlineData("StrangersEncounter", "F")]
+    [InlineData("StrangersEncounter", "P")]
+    [InlineData("HarassedWomanEncounter", "H")]
+    public async Task RoomFight_SpecialEncountersEnterCombatOnTheCurrentFloor(string method, string? choice)
+    {
+        const int floor = 22;
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor);
+        typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, new Random(1318));
+        hero.Gold = 0; // Choosing to pay starts the failed bribe fight.
+        hero.HP = hero.MaxHP = hero.BaseMaxHP = 50000; // survive any Swift elite before the first prompt
+        hero.Mental = 100;
+        hero.HintsShown.Clear();
+        var keys = choice == null ? new[] { "" } : new[] { choice, "" };
+        var input = new LineStream(keys, i =>
+        {
+            if (i == keys.Length - 1) throw new IOException("first combat prompt");
+        });
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, new TerminalEmulator(input, Stream.Null));
+        object[] args = Array.Empty<object>();
+        if (method == "TryFightPlacedTarget")
+        {
+            hero.Name2 = "DungeonTarget1318";
+            var room = new DungeonRoom { Id = "hall" };
+            var map = new DungeonFloor { Level = floor, CurrentRoomId = room.Id };
+            map.Rooms.Add(room);
+            typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, map);
+            args = new object[] { room };
+            var quest = new Quest { Id = "placed1318", Occupier = hero.Name2 };
+            quest.Objectives.Add(new QuestObjective(QuestObjectiveType.KillBoss, "Hunt", 1, "ruffian", "Ruffian")
+                { TargetFloor = floor });
+            QuestSystem.AddQuestToDatabase(quest);
+        }
+        else if (method == "RunChainBeat")
+            args = new object[] { hero, new Companion { Id = CompanionId.Lyris }, 1 };
+
+        try
+        {
+            var action = typeof(DungeonLocation).GetMethod(method, Private)!;
+            var end = await Assert.ThrowsAsync<IOException>(() => (Task)action.Invoke(dungeon, args)!);
+            Assert.Equal("first combat prompt", end.Message);
+            // Only monsters stamped with the actual room floor trigger the party hint.
+            Assert.Contains(HintSystem.HINT_DUNGEON_PARTY, hero.HintsShown);
+        }
+        finally
+        {
+            if (method == "TryFightPlacedTarget") QuestSystem.RemovePlayerQuests(hero.Name2);
+        }
+    }
+
+    [Theory]
     [InlineData(CombatOutcome.PlayerEscaped, false)]
     [InlineData(CombatOutcome.Victory, true)]
     public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)

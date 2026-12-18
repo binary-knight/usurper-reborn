@@ -2,7 +2,7 @@
 title: Monsters and bosses
 path: /wiki/en/monsters/
 checked: 1.3.19
-sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs
+sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/DungeonBalance.cs
 history: 1.3.19 | none
 history: 1.3.18 | none
 history: 1.3.17 | none
@@ -49,6 +49,20 @@ The deep floors from 25 are built for a full team of five: a tank, a healer and 
 
 Monsters of level 1 to 6 are softened: their HP, Strength, Defense, punch and weapon power are multiplied by {{balance:Floor1MonsterStatMultiplier}} at level 1, {{balance:Floor2MonsterStatMultiplier}} at level 2, {{balance:Floor3MonsterStatMultiplier}} at level 3, {{balance:Floor4MonsterStatMultiplier}} at level 4, {{balance:Floor5MonsterStatMultiplier}} at level 5 and {{balance:Floor6MonsterStatMultiplier}} at level 6. From level 7 they are at full strength.
 
+### Party size and dungeon depth
+
+Enemy strength is set once when the fight starts. This includes wandering encounters, ordinary floor bosses and escorts, quest targets, companion scenes and fights with groups of strangers. Even stragglers use the actual floor. The adjustment changes HP, Strength, punch and weapon power. Defense, loot and experience keep their usual rules. Stronger gear never makes the adjustment larger.
+
+Only living fighters who join the fight count. The Barracks militia counts when it joins. Pets and allies waiting behind stay out of the count.
+
+Alone, the first three floors keep their usual protection. On floor 6 you face 70% of normal monster HP. Plan for longer fights from floor 11. Solo enemies there have 130% of normal HP in a regular room and 100% in a boss pack, with 52% and 47% of normal attack stats respectively. The two curves account for the buildup before an Old God. By floor 27, ordinary packs have 160% of normal HP. Bring allies for the descent. From floor 44 the room adjustment is the same for every party size.
+
+For groups of two to four, help starts on floor 4 and peaks at floor 12. There, two fighters face 50% of the usual HP and 50% of the usual attack stats, three face 70% and 66%, and four face 94% and 91%. This help recedes slightly through floor 24 and ends at floor 30. Five fighters get no reduction.
+
+From floor 26, ordinary packs gain extra HP and attack power as well. For a full group, the increase is about 10% HP and 9% attack on floor 30. It peaks locally on floor 44, eases through floor 60 and climbs again. From floor 82, ordinary packs have 178.5% extra HP and 157.5% extra attack power. [Old Gods](/wiki/en/monsters/bosses/) have their own rules.
+
+From floor 70, a boss pack gets one tenth of the extra strength for the room. The [ordinary floor boss](/wiki/en/monsters/bosses/#floor-bosses) then gets 50% more HP and extra actions from round four. Only the boss gets those two bonuses.
+
 ## Difficulty and monster HP
 
 Monster HP is multiplied by 0.85 on Easy, 1.0 on Normal, 1.2 on Hard and 1.4 on Nightmare. Experience and gold from kills are multiplied by 1.5 on Easy, 1.0 on Normal, 0.75 on Hard and 0.5 on Nightmare, once, at the win. The damage monsters deal by difficulty is on [combat](/wiki/en/combat/#difficulty-and-combat).
@@ -69,9 +83,11 @@ A champion's name adds a word by family: Champion (Goblinoid), Revenant (Undead)
 
 ## Elites
 
-From dungeon floor 3 a regular encounter can hold one elite: {{percent:EliteChanceFloors3To10}} percent of regular encounters on floors 3 to 10, {{percent:EliteChanceFloors11To30}} percent on floors 11 to 30 and {{percent:EliteChanceFloors31Plus}} percent from floor 31, a quarter more on cycle 2 or later after a life with 5,000 monster kills (the New Game+ Slayer unlock). An elite has {{balance:EliteHpMultiplier}} times the HP, {{balance:EliteDamageMultiplier}} times the Strength, punch and weapon power and {{balance:EliteDefenceMultiplier}} times the Defense and armor of the monster it was, and gives {{balance:EliteExperienceMultiplier}} times the experience and {{balance:EliteGoldMultiplier}} times the gold. A group of three or more has one monster fewer when it holds an elite. The elite's trait is part of its name and is announced when the fight starts. From floor {{balance:EliteSecondAffixFloor}} an elite has two different traits.
+From dungeon floor 3 a regular encounter can hold one elite: {{percent:EliteChanceFloors3To10}} percent of regular encounters on floors 3 to 10, {{percent:EliteChanceFloors11To30}} percent on floors 11 to 30 and {{percent:EliteChanceFloors31Plus}} percent from floor 31, a quarter more on cycle 2 or later after a life with 5,000 monster kills (the New Game+ Slayer unlock). An elite has {{balance:EliteHpMultiplier}} times the HP, {{balance:EliteDamageMultiplier}} times the Strength, punch and weapon power and {{balance:EliteDefenceMultiplier}} times the Defense and armor of the monster it was, and gives {{balance:EliteExperienceMultiplier}} times the experience and {{balance:EliteGoldMultiplier}} times the gold. A group of three or more has one monster fewer when it holds an elite. The elite's trait is part of its name and is announced when the fight starts.
 
 ### Elite traits
+
+From floor {{balance:EliteSecondAffixFloor}} an elite has two different traits.
 
 Each of the five traits is equally likely: 1 in 5 for the first trait and 1 in 4 for the second.
 

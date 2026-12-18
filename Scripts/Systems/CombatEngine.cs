@@ -554,7 +554,7 @@ public partial class CombatEngine
     /// It used to run at the start, before the buffs were read, so a buff bought as "3
     /// combats" worked for 2 and a 1-combat buff for none.
     /// </summary>
-    private static void ConsumeCombatBuffs(Character c)
+    private static void ConsumeCombatBuffs(Character c, bool soloTrial = false)
     {
         if (c.PoisonCoatingCombats > 0)
         {
@@ -593,7 +593,7 @@ public partial class CombatEngine
             }
         }
         ConsumeSong(c);
-        if (c.SettlementBuffCombats > 0)
+        if (c.SettlementBuffCombats > 0 && !(soloTrial && SettlementMilitia.Active(c)))
         {
             // TrapResist buff counts down per trap encounter, not per combat
             if (c.SettlementBuffType != (int)UsurperRemake.Systems.SettlementBuffType.TrapResist)
@@ -1194,6 +1194,10 @@ public partial class CombatEngine
         _victoryPreSaveHookThisFight = VictoryPreSaveHook;
         VictoryPreSaveHook = null;
 
+        // The Deep Temple admits only the hero. Leave any caller's roster intact.
+        bool soloTrial = BossContext?.GodType == OldGodType.Aurelion;
+        if (soloTrial) teammates = null;
+
         // v1.1.15: collapse happens after combat. A fight that ended at Mental 0 is the last one: an
         // action that chains fights (gauntlet waves, a save quest then an ambush) gets this empty
         // result for the next fight, which is not entered, and the location loop carries out the
@@ -1288,10 +1292,14 @@ public partial class CombatEngine
                     if (mate.IsGroupedPlayer && mate.IsAlive && !mate.IsNPC && !mate.IsCompanion
                         && !mate.IsEcho && !ReferenceEquals(mate, player))
                         followerFights.TryAdd(mate, new FollowerFight(mate));
+                    else if (!mate.IsGroupedPlayer)
+                        ClearBossMarks(mate);
                 }
             }
         }
-        var settlementMilitia = SettlementMilitia.JoinFight(player, currentTeammates);   // 1.3.10 (P6): the Barracks militia, this fight only
+        var settlementMilitia = soloTrial ? null : SettlementMilitia.JoinFight(player, currentTeammates);
+
+        ClearBossMarks(player);
 
         // Reset temporary flags per battle
         player.IsDefending = false; // leaks when the prior fight ended mid-round (victory break skips round-end cleanup)
@@ -1391,6 +1399,7 @@ public partial class CombatEngine
         var result = new CombatResult
         {
             Player = player,
+            GuardFloor = GuardFloorFor(monsters, storyFight),
             Monsters = new List<Monster>(monsters), // Copy list
             // Same combat-local snapshot as currentTeammates (assigned above) so a
             // follower retreat's Remove stays consistent across both views and never
@@ -1559,6 +1568,10 @@ public partial class CombatEngine
         RollMentalFear(player, result.Teammates);
         // 1.2.0 Temple gods piece 2: Discordia's boon, a chance each foe's first action fails, per roller
         RollDiscordiaFirstActionFail(player, monsters, result.Teammates);
+
+        var (floorBoss, floorBossActions) = WarnFloorBoss(result);
+        if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor)
+            HintSystem.Instance.TryShowHint(HintSystem.HINT_DUNGEON_PARTY, terminal, player);
 
         // Show first combat hint for new players (1.3.9: naming only keys the combat menu shows)
         HintSystem.Instance.TryShowHintWithMessage(HintSystem.HINT_FIRST_COMBAT, FirstCombatHintKey(player), terminal, player.HintsShown);
@@ -1984,7 +1997,9 @@ public partial class CombatEngine
                     int delayMs = Math.Max(50, GetCombatDelay(500));
                     bool stopRequested = await AutoCombatStopRequested(delayMs);
 
-                    if (stopRequested)
+                    // Instant auto-combat can run out the entire Doom clock
+                    // before a player can read the solo trial's warning.
+                    if (stopRequested || (soloTrial && player.DoomCountdown > 0))
                     {
                         autoCombat = false;
                         terminal.SetColor("bright_yellow");
@@ -2106,6 +2121,7 @@ public partial class CombatEngine
             // v1.1.13: a hold put on the player from here must be at least 2 to cost a turn
             _pvpTurnTakenThisRound.Add(player);
             var livingMonsters = monsters.Where(m => m.IsAlive).ToList();
+            UpdateRoundGuard(result, roundNumber);
 
             // Reset per-round hit counters for multi-hit damage reduction
             if (result.Teammates != null)
@@ -2123,6 +2139,8 @@ public partial class CombatEngine
                 int attacks = 1;
                 if (BossContext != null && monster.IsBoss)
                     attacks = BossContext.AttacksPerRound;
+                else if (monster == floorBoss && roundNumber > GameConfig.BossFirstRoundsDamageCapRounds)
+                    attacks = floorBossActions;
 
                 for (int atk = 0; atk < attacks; atk++)
                 {
@@ -2625,9 +2643,10 @@ public partial class CombatEngine
         }
         finally
         {
-            ConsumeCombatBuffs(player);
+            ConsumeCombatBuffs(player, soloTrial);
             GodBoonSystem.ApplyPendingBoonRecalc(player);   // 1.2.0: the fight's player only, never a teammate (their own session applies theirs)
             player.EndIronRationsFight();   // 1.2.1: no-op unless an early exit skipped the normal close; removes the recorded bonus
+            ClearBossMarks(player);
             player.PotionCooldownRounds = 0;
             PruneDetachedFollowers();
             foreach (var fight in followerFights.Values) fight.Finish();
@@ -2643,8 +2662,17 @@ public partial class CombatEngine
         return result;
     }
 
+    // Both marks tick before the first player action. A previous encounter must
+    // never claim someone at the start of a rematch.
+    private static void ClearBossMarks(Character actor)
+    {
+        actor.DoomCountdown = 0;
+        actor.CorruptionStacks = 0;
+    }
+
     private static void ClearTeammateFightEffects(Character teammate)
     {
+        ClearBossMarks(teammate);
         teammate.HasOceanMemory = false; // v1.1.15: the Sage's party spells end with the fight
         teammate.ClearPrestigeCombatState();   // 1.3.6 G11
         teammate.RemoveStatus(StatusEffect.Blur);
@@ -4552,8 +4580,12 @@ public partial class CombatEngine
     /// 1.2.0 Temple gods piece 5: the Miracle the actor may call on now in this monster fight, or
     /// None. The combat menus show [M] only for a Miracle offered here.
     /// </summary>
-    private GodDomain MiracleOffered(Character actor, List<Monster> monsters, CombatResult result) =>
-        MiracleSystem.OfferedInFight(actor, monsters, MiracleParty(result), DifficultySystem.CanFlee());
+    private GodDomain MiracleOffered(Character actor, List<Monster> monsters, CombatResult result)
+    {
+        var offered = MiracleSystem.OfferedInFight(actor, monsters, MiracleParty(result), DifficultySystem.CanFlee());
+        // Reject the summon at the offer, before spending the day's Miracle.
+        return offered == GodDomain.Nature && BossContext?.GodType == OldGodType.Aurelion ? GodDomain.None : offered;
+    }
 
     /// <summary>1.2.0: everyone on the actor's side of this fight (the leader and every teammate).</summary>
     private static List<Character> MiracleParty(CombatResult result)
@@ -5210,9 +5242,14 @@ public partial class CombatEngine
         // Fix: BurnRounds is its own field on Monster; both tick blocks run.
 
         // Burn DoT (fire damage) — slightly higher per-tick than poison.
+        // Use a smaller health pool for the percentage part of the two status ticks
+        // on a guardian. Keep the flat level roll, weapon poison and summons intact.
+        double statusHp = monster.MaxHP;
+        if (result.GuardFloor > 0 && monster.IsBoss && BossContext != null)
+            statusHp *= DungeonBalance.GuardianStatusShare;
         if (firstActionThisRound && monster.BurnRounds > 0)
         {
-            int baseDmg = Math.Max(4, (int)(monster.MaxHP * (0.04 + random.NextDouble() * 0.02)));
+            int baseDmg = Math.Max(4, (int)(statusHp * (0.04 + random.NextDouble() * 0.02)));
             int dmg = baseDmg + random.Next(1, player.Level / 5 + 2);
             monster.HP = Math.Max(0, monster.HP - dmg); // hq-armory: out (burn tick, no caster recorded)
             EvHit(player, dmg, CombatEventKind.Dot);   // 1.2.6: no caster recorded, counted to the player
@@ -5231,7 +5268,7 @@ public partial class CombatEngine
         // Poison DoT (independent of burn now -- both can tick on the same round).
         if (firstActionThisRound && monster.PoisonRounds > 0)
         {
-            int baseDmg = Math.Max(3, (int)(monster.MaxHP * (0.03 + random.NextDouble() * 0.02)));
+            int baseDmg = Math.Max(3, (int)(statusHp * (0.03 + random.NextDouble() * 0.02)));
             int dmg = baseDmg + random.Next(1, player.Level / 5 + 2);
             // 1.3.6 G8 (Q3): physical phase immunity and divine armour cut the tick, as the weapon poison tick below
             dmg = (int)ApplyPoisonTickBossProtections(monster, dmg);
@@ -5966,8 +6003,7 @@ public partial class CombatEngine
         // does +15% damage but the player takes -20% damage. Preserves the 1v1 Aurelion
         // tension the feedback specifically loved without making it impossible.
         bool isOldGodFight = monster.FamilyName == "OldGod";
-        bool isSoloAgainstOldGod = isOldGodFight
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool isSoloAgainstOldGod = isOldGodFight && FightingAlone();
         if (isSoloAgainstOldGod)
         {
             // Old God hits harder solo...
@@ -6056,11 +6092,10 @@ public partial class CombatEngine
             return;
         }
 
-        // 1.2.0 Temple gods piece 2: the old alignment table's divine save is gone with the table
-        // (Mortis cheating death is a Chosen Miracle, a later piece).
-        bool wouldDie = player.HP - actualDamage <= 0;
-
-        // Check for companion sacrifice (if player would still die)
+        // Cover and Empathic Link settle the hero's share once. Only that share
+        // can justify a permanent sacrifice.
+        actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Basic);
+        bool wouldDie = actualDamage >= player.HP;
         if (wouldDie && result.Teammates != null)
         {
             var sacrificeResult = await CheckCompanionSacrifice(player, (int)actualDamage, result);
@@ -6071,10 +6106,6 @@ public partial class CombatEngine
             }
         }
 
-        // (Invulnerable is checked earlier, before divine intervention / sacrifice.)
-
-        // Apply damage
-        actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Basic);   // 1.3.6 G11: Empathic Link
         player.HP = Math.Max(0, player.HP - actualDamage);
         EvHurt(player, actualDamage, CombatEventKind.Basic);   // 1.2.6
         bool venomLanded = actualDamage > 0 && player.IsAlive && EliteVenomLands(monster, player);   // 1.2.8: the line follows the hit line
@@ -6471,8 +6502,7 @@ public partial class CombatEngine
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
         bool isOldGodFightAbility = monster.FamilyName == "OldGod";
-        bool isSoloAgainstOldGodAbility = isOldGodFightAbility
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool isSoloAgainstOldGodAbility = isOldGodFightAbility && FightingAlone();
 
         // Apply direct damage
         if (abilityResult.DirectDamage > 0)
@@ -6824,8 +6854,7 @@ public partial class CombatEngine
         actualDamage = DifficultySystem.ApplyMonsterDamageMultiplier(actualDamage);
 
         // Old God solo adjustment (+boss damage, then the player-side reduction)
-        bool soloVsOldGod = BossContext != null
-            && (currentTeammates == null || !currentTeammates.Any(t => t != null && t.IsAlive && !t.IsGroupedPlayer));
+        bool soloVsOldGod = BossContext != null && FightingAlone();
         if (soloVsOldGod)
         {
             actualDamage = (long)(actualDamage * (1.0 + GameConfig.OldGodSoloDamageBonus));
@@ -9034,6 +9063,16 @@ public partial class CombatEngine
     /// </summary>
     internal long ShareLinkedHit(Character victim, long damage, CombatResult? result, CombatEventKind kind)
     {
+        // All direct monster hits pass here, even without a link. Apply party cover once,
+        // before the split. Party blasts, channels and damage over time have separate rules.
+        if (result?.RoundGuard is { } guard && victim != null && PresentInParty(guard) && CanGuard(guard))
+        {
+            // Dispel Evil clears EnrageHeld on the monster. The context only remembers
+            // that the timer ran out and must not keep weakening cover after a dispel.
+            bool enraged = BossContext != null && result.Monsters.Any(m => m.IsAlive && m.EnrageHeld);
+            damage = DungeonBalance.GuardedDamage(result.GuardFloor, damage, victim, guard, enraged);
+        }
+
         var caster = victim?.EmpathicLinkCaster;
         if (victim == null || caster == null || damage < 2 || victim.EmpathicLinkRounds <= 0 || !victim.IsAlive
             || !caster.IsAlive || DetachedFollower(caster))
@@ -15136,6 +15175,15 @@ public partial class CombatEngine
                 // setting only the display status here made [D] a wasted turn. The flag is
                 // cleared each round-end by ProcessEndOfRoundAbilityEffects.
                 player.IsDefending = true;
+                if (BossContext?.GodType == OldGodType.Aurelion && player.DoomCountdown > 0)
+                {
+                    player.DoomCountdown = 0;
+                    terminal.WriteLine(Loc.Get("combat.boss_doom_cleanse"), "bright_cyan");
+                    // The channel lands one turn before Doom. A last-turn
+                    // defense can still save the hero after the spell lands.
+                    var channel = monsters.FirstOrDefault(m => m.IsBoss && m.IsAlive && m.IsChanneling);
+                    if (channel != null) BreakBossChannel(channel, player);
+                }
                 // Add defending status manually (Character doesn't have AddStatusEffect)
                 if (!player.ActiveStatuses.ContainsKey(StatusEffect.Defending))
                 {
@@ -20143,6 +20191,10 @@ public partial class CombatEngine
             var channeling = monsters.FirstOrDefault(m => m.IsChanneling && m.IsAlive);
             if (channeling != null && TryInterruptBossChannel(channeling, teammate))
                 return;
+
+            // A Cleric can spend a turn and mana to end enrage or temporary phase immunity.
+            if (await TryTeammateBossDispel(teammate, monsters, result))
+                return;
         }
 
         // Check if teammate should heal instead of attack
@@ -21057,7 +21109,25 @@ public partial class CombatEngine
         var choice = ChooseSageTeammateSpell(teammate, monsters, result);
         if (choice == null) return false;
         var (spell, target, isWard) = choice.Value;
+        return await CastTeammateUtilitySpell(teammate, monsters, result, spell, target, isWard);
+    }
 
+    internal async Task<bool> TryTeammateBossDispel(Character teammate, List<Monster> monsters, CombatResult result)
+    {
+        const int dispelEvil = 11;
+        if (BossContext == null || result.GuardFloor == 0 || teammate.Class != CharacterClass.Cleric ||
+            teammate.IsGroupedPlayer || !teammate.CanCastSpells()) return false;
+        var boss = monsters.FirstOrDefault(m => m.IsAlive && m.IsBoss &&
+            ((m.EnrageHeld && m.IsEnraged) || m.IsPhysicalImmune || m.IsMagicalImmune));
+        if (boss == null || !SpellSystem.CanCastSpell(teammate, dispelEvil)) return false;
+        var spell = SpellSystem.GetSpellInfo(teammate.Class, dispelEvil);
+        if (spell == null || GetDisabledSpellsFor(teammate).Contains(spell.Name)) return false;
+        return await CastTeammateUtilitySpell(teammate, monsters, result, spell, boss, false);
+    }
+
+    private async Task<bool> CastTeammateUtilitySpell(Character teammate, List<Monster> monsters, CombatResult result,
+        SpellSystem.SpellInfo spell, Monster? target, bool isWard)
+    {
         var spellResult = SpellSystem.CastSpell(teammate, spell.Level, null);
         terminal.WriteLine("");
         terminal.SetColor("magenta");
@@ -32238,7 +32308,7 @@ public partial class CombatEngine
 
     /// <summary>
     /// Process Doom countdown — if it reaches 0, the target is killed instantly.
-    /// Only healer-class teammates can dispel Doom.
+    /// A healer teammate can dispel Doom. In the Deep Temple, Defend clears it.
     /// </summary>
     private void ProcessDoomTick(Character target, CombatResult result)
     {
@@ -32270,7 +32340,10 @@ public partial class CombatEngine
         terminal.SetColor("bright_red");
         terminal.WriteLine($"  *** {Loc.Get("combat.doom_marked", target.DisplayName, rounds)} ***");
         terminal.SetColor("yellow");
-        terminal.WriteLine($"  {Loc.Get("combat.doom_healer_warning")}");
+        if (BossContext?.GodType == OldGodType.Aurelion)
+            terminal.WriteLine(Loc.Get("combat.trial_doom_warning"));
+        else
+            terminal.WriteLine($"  {Loc.Get("combat.doom_healer_warning")}");
     }
 
     /// <summary>
@@ -32287,6 +32360,7 @@ public partial class CombatEngine
 
         terminal.SetColor("bright_magenta");
         UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.boss_channeling_ability", MonsterNames.Display(boss), BossAbilityLabel(ctx.ChannelAbilityName))}");
+        if (ctx.GodType == OldGodType.Aurelion) return; // ApplyDoom explains the solo response.
         terminal.SetColor("yellow");
         terminal.WriteLine($"  {Loc.Get("combat.channel_interrupt_warning")}");
         terminal.WriteLine($"  {Loc.Get("combat.channel_interrupt_hint")}");
@@ -32361,15 +32435,17 @@ public partial class CombatEngine
         if (interrupter.Class == CharacterClass.Voidreaver)
             chance += 0.15;
 
-        if (random.NextDouble() < chance)
-        {
-            boss.IsChanneling = false;
-            boss.ChannelingRoundsLeft = 0;
-            terminal.SetColor("bright_green");
-            UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_channel_interrupted", interrupter.DisplayName, MonsterNames.Display(boss), BossAbilityLabel(boss.ChannelingAbilityName))} ***");
-            return true;
-        }
-        return false;
+        if (random.NextDouble() >= chance) return false;
+        BreakBossChannel(boss, interrupter);
+        return true;
+    }
+
+    private void BreakBossChannel(Monster boss, Character interrupter)
+    {
+        boss.IsChanneling = false;
+        boss.ChannelingRoundsLeft = 0;
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_channel_interrupted", interrupter.DisplayName, MonsterNames.Display(boss), BossAbilityLabel(boss.ChannelingAbilityName))} ***");
     }
 
     /// <summary>
@@ -32395,31 +32471,16 @@ public partial class CombatEngine
         terminal.SetColor("bright_red");
         UIHelper.WriteRow(terminal, $"  *** {Loc.Get("combat.boss_unleashes", MonsterNames.Display(boss), abilityName)} ***");
 
-        // Check if anyone is taunting (tank absorbing)
-        Character? tank = null;
-        if (result.Teammates != null)
-        {
-            tank = result.Teammates.FirstOrDefault(t => t.IsAlive &&
-                boss.TauntedBy != null && boss.TauntedBy == t.DisplayName);
-        }
-        // Player could also be tanking
-        if (tank == null && boss.TauntedBy != null && boss.TauntedBy == player.DisplayName)
-            tank = player;
-        // Tank classes passively absorb AoE even without active taunt
-        if (tank == null && player.IsAlive)
-        {
-            bool isTankClass = player.Class == CharacterClass.Warrior || player.Class == CharacterClass.Paladin
-                || player.Class == CharacterClass.Barbarian || player.Class == CharacterClass.Tidesworn;
-            if (isTankClass)
-                tank = player;
-        }
-
-        double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
-
-        // Damage each party member
         var allTargets = new List<Character>();
-        if (player.IsAlive) allTargets.Add(player);
-        if (result.Teammates != null) allTargets.AddRange(result.Teammates.Where(t => t.IsAlive));
+        if (PresentInParty(player)) allTargets.Add(player);
+        if (result.Teammates != null) allTargets.AddRange(result.Teammates.Where(PresentInParty));
+        int wave = result.GuardFloor > 0 ? DungeonBalance.OvertimeWave(BossContext) : 0;
+        if (wave == 1)
+            WriteGuardLine(result, "combat.guard_waves", DungeonBalance.BlastStepPercent, DungeonBalance.BlastCapPercent);
+        // The solo trial has nobody to shield. Do not charge a tank for absorbing an ally's hit.
+        bool soloTrial = BossContext.GodType == OldGodType.Aurelion;
+        var tank = soloTrial ? null : AreaGuard(boss, allTargets);
+        double absorptionRate = tank != null ? BossContext.TankAbsorptionRate : 0.0;
 
         foreach (var target in allTargets)
         {
@@ -32435,6 +32496,9 @@ public partial class CombatEngine
                 // Tank takes extra from absorbing for the party
                 dmg = (long)(dmg * (1.0 + absorptionRate * 0.5));
             }
+
+            // The tank screens the ordinary hit. The late bonus reaches everyone.
+            dmg = DungeonBalance.BlastDamage(dmg, target.MaxHP, wave);
 
             // Old God fight cap for non-player teammates so AoE can't one-shot companions
             if (target != player)
@@ -32453,9 +32517,9 @@ public partial class CombatEngine
         if (tank != null)
         {
             terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"  {Loc.Get("combat.tank_absorbs", tank.DisplayName, (int)(absorptionRate * 100))}");
+            UIHelper.WriteRow(terminal, Loc.Get("combat.tank_absorbs", tank.DisplayName, (int)(absorptionRate * 100)));
         }
-        else
+        else if (!soloTrial)
         {
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get("combat.no_tank_aoe")}");
@@ -32727,14 +32791,18 @@ public partial class CombatEngine
         BossContext.CombatRound = roundNumber;
 
         // 1. Enrage timer check
+        bool wasEnraged = bossMonster.EnrageHeld;
         CheckBossEnrage(BossContext, bossMonster, roundNumber);
+        if (!wasEnraged && bossMonster.EnrageHeld && result.GuardFloor > 0 && result.Teammates?.Any(PresentFighter) == true)
+            WriteGuardLine(result, "combat.guard_enraged");
 
         // 2. Boss channeling tick (if active)
         ProcessBossChannel(bossMonster, player, result);
 
         // 3. Start new channel if frequency hit and not already channeling
-        if (BossContext.ChannelFrequency > 0 && !bossMonster.IsChanneling &&
-            roundNumber > 1 && roundNumber % BossContext.ChannelFrequency == 0)
+        bool startsChannel = BossContext.ChannelFrequency > 0 && !bossMonster.IsChanneling &&
+            roundNumber > 1 && roundNumber % BossContext.ChannelFrequency == 0;
+        if (startsChannel)
         {
             StartBossChannel(bossMonster, BossContext);
         }
@@ -32856,8 +32924,11 @@ public partial class CombatEngine
             }
         }
 
-        // 9. Boss applies Doom (phase 3 only, 15% chance, once per target)
-        if (BossContext.DoomRounds > 0 && BossContext.CurrentPhase >= 3 && random.NextDouble() < 0.15)
+        // 9. The solo trial marks the hero at the start of each channel, after
+        // the tick above. Terravok and Manwe roll for Doom only in phase three.
+        if (BossContext.DoomRounds > 0 && (BossContext.GodType == OldGodType.Aurelion
+            ? startsChannel
+            : BossContext.CurrentPhase >= 3 && random.NextDouble() < 0.15))
         {
             var targets = new List<Character>();
             if (player.IsAlive && player.DoomCountdown <= 0) targets.Add(player);
@@ -34729,6 +34800,8 @@ public class CombatResult
 
     // Round tracking for balance dashboard
     public int CurrentRound { get; set; }
+    internal int GuardFloor { get; init; }
+    internal Character? RoundGuard { get; set; }
 
     // Simple outcome flags
     public bool Victory { get; set; }

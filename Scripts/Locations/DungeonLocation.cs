@@ -5607,6 +5607,9 @@ public class DungeonLocation : BaseLocation
     internal static List<Character> LowHealthAllies(IEnumerable<Character> party) =>
         party.Where(t => t != null && t.IsAlive && !t.IsWaiting && !t.IsGroupedPlayer && t.MaxHP > 0 && t.HP * 10 < t.MaxHP * 3).ToList();
 
+    internal void PrepareRoom(IList<Monster> monsters) =>
+        DungeonBalance.PrepareRoom(currentDungeonLevel, monsters, teammates, GetCurrentPlayer());
+
     private async Task FightRoomMonsters(DungeonRoom room, bool isAmbush = false)
     {
         var player = GetCurrentPlayer();
@@ -5775,6 +5778,8 @@ public class DungeonLocation : BaseLocation
             }
         }
 
+        PrepareRoom(monsters);
+
         // Display what we're fighting - handle mixed encounters properly
         if (monsters.Count == 1)
         {
@@ -5931,8 +5936,10 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
+        var monsters = new List<Monster> { target };
+        PrepareRoom(monsters);
         var combatEngine = new CombatEngine(terminal);
-        var combatResult = await combatEngine.PlayerVsMonsters(player, new List<Monster> { target }, teammates);
+        var combatResult = await combatEngine.PlayerVsMonsters(player, monsters, teammates);
         DropFallenGroupedPlayers();
 
         if (combatResult.ShouldReturnToTemple)
@@ -7885,6 +7892,7 @@ public class DungeonLocation : BaseLocation
 
         // Use new MonsterGenerator to create level-appropriate monsters
         var monsters = MonsterGenerator.GenerateMonsterGroup(currentDungeonLevel, dungeonRandom, MonsterGenerator.OldGodApproachScale(currentDungeonLevel), EncounterRules.Dungeon(currentDungeonLevel));
+        PrepareRoom(monsters);
 
         var combatEngine = new CombatEngine(terminal);
 
@@ -9183,6 +9191,7 @@ public class DungeonLocation : BaseLocation
                 monsters.Add(monster);
             }
 
+            PrepareRoom(monsters);
             var combatEngine = new CombatEngine(terminal);
             var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, monsters, teammates, offerMonkEncounter: false);
             DropFallenGroupedPlayers(); // v1.2 (design item B)
@@ -9218,8 +9227,10 @@ public class DungeonLocation : BaseLocation
                     Loc.Get("dungeon.cry.no_gold_death"), false, false, Loc.Get("item.slot.weapon"), Loc.Get("item.slot.armor"),
                     false, false, currentDungeonLevel * 3, currentDungeonLevel * 2, currentDungeonLevel * 2
                 );
+                var attackers = new List<Monster> { monster };
+                PrepareRoom(attackers);
                 var combatEngine = new CombatEngine(terminal);
-                var combatResult = await combatEngine.PlayerVsMonster(currentPlayer, monster, teammates);
+                var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, attackers, teammates);
 
                 // Check if player should return to temple after resurrection
                 if (combatResult.ShouldReturnToTemple)
@@ -9290,6 +9301,7 @@ public class DungeonLocation : BaseLocation
                 monsters.Add(monster);
             }
 
+            PrepareRoom(monsters);
             var combatEngine = new CombatEngine(terminal);
             var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, monsters, teammates, offerMonkEncounter: false);
             DropFallenGroupedPlayers(); // v1.2 (design item B)
@@ -17317,8 +17329,10 @@ public class DungeonLocation : BaseLocation
             // occasion, the fight is ordinary. Real CombatEngine combat per the v0.47.4 house rule.
             var monster = MonsterGenerator.GenerateMonster(currentDungeonLevel, approachScale: MonsterGenerator.OldGodApproachScale(currentDungeonLevel));
             monster.Name = MonsterNames.FromKey($"{k}.fight");   // v1.2.5: stored English, shown by MonsterNames
+            var enemies = new List<Monster> { monster };
+            PrepareRoom(enemies);
             var beatCombatEngine = new CombatEngine(terminal);
-            var result = await beatCombatEngine.PlayerVsMonster(currentPlayer, monster, teammates);
+            var result = await beatCombatEngine.PlayerVsMonsters(currentPlayer, enemies, teammates);
             if (result.Outcome != CombatOutcome.Victory)
                 return; // fled or died: the beat defers to a later roll, nothing is set
             terminal.WriteLine("");

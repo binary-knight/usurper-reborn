@@ -2,7 +2,7 @@
 title: 职业
 path: /wiki/zh/characters/classes/
 checked: 1.3.16
-sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs
+sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -56,7 +56,7 @@ history: 1.2.3 | none
 
 每个职业在战斗中还有基础的嘲讽动作。它会让一只怪物转而攻击你，持续 2 回合，始终维持，并使该怪物的防御降低 3、护甲威力降低 2。
 
-首领的范围攻击会寻找一名坦克。如果某位队友握有首领的嘲讽，该队友就是坦克；如果是你握有，那你就是坦克。完全没有嘲讽时，战士、圣骑士、野蛮人或潮誓者玩家仍会被视为坦克。此时其他人受到的范围攻击伤害降低 60%，坦克受到的伤害则提高 30%。没有坦克时，所有人承受全额伤害。
+旧神发动全队范围攻击时，正在嘲讽它的人承担主要伤害。没有生效中的嘲讽时，战士、圣骑士、野蛮人和潮誓者仍能担任坦克，跟随队长的玩家也不例外。担任坦克的同伴和拥有坦克专精的 NPC 也符合条件。如果有多名坦克，则由当前生命值最高的坦克保护全队。范围攻击的基础伤害对该坦克提高 30%，对其余队友降低 60%。没有坦克时，所有人都承受完整伤害。[抵挡直接攻击的掩护](/wiki/zh/combat/party/)另行计算。
 
 对 NPC 队友而言，战士、圣骑士和野蛮人职业算作队伍坦克，坦克[专精](/wiki/zh/characters/specializations/#坦克专精)也算。
 

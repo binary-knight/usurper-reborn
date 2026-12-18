@@ -373,10 +373,10 @@ public class FloorFlush128Tests : IDisposable
 
     /// <summary>The hero in the dungeon with a scripted terminal, the room to fight, and the number of
     /// monsters the fight will meet (the dungeon's random seeded, the same group generated here).</summary>
-    private (DungeonLocation dungeon, DungeonRoom room, int monsterCount) RoomFight(Character hero, int seed = 11)
+    private (DungeonLocation dungeon, DungeonRoom room, int monsterCount) RoomFight(Character hero, int seed = 11, string? script = null)
     {
         var dungeon = InDungeon(hero);
-        var term = new TerminalEmulator(new ScriptedStream(FightScript()), new MemoryStream());
+        var term = new TerminalEmulator(new ScriptedStream(script ?? FightScript()), new MemoryStream());
         typeof(BaseLocation).GetField("terminal", F)!.SetValue(dungeon, term);
         typeof(DungeonLocation).GetField("dungeonRandom", F)!.SetValue(dungeon, new Random(seed));
         int count = MonsterGenerator.GenerateMonsterGroup(Floor, new Random(seed), MonsterGenerator.OldGodApproachScale(Floor)).Count;
@@ -462,7 +462,8 @@ public class FloorFlush128Tests : IDisposable
     {
         using var faith = new DivineFavor1318Tests.CertainFavor();
         var hero = DivineFavor1318Tests.Doomed("flushfavor");
-        var (dungeon, room, _) = RoomFight(hero);
+        // Defend so a lucky string of attacks cannot kill the monster before the rescue.
+        var (dungeon, room, _) = RoomFight(hero, script: string.Concat(Enumerable.Repeat("D\n", 120)));
         var floor = CurrentFloor(dungeon);
         if (bossRoom)
         {

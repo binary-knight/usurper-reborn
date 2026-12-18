@@ -2,7 +2,7 @@
 title: Classes
 path: /wiki/en/characters/classes/
 checked: 1.3.19
-sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs
+sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.19 | none
 history: 1.3.18 | The reports for Void Hunger, Soul Eater, Corruption Harvest and Ocean's Resilience show the HP or mana actually restored.
 history: 1.3.17 | none
@@ -59,7 +59,7 @@ Thundering Roar is the first taunt: level 20, 40 stamina, for Warrior, Paladin, 
 
 Every class also has the basic Taunt action in a fight. It turns one monster onto you for 2 rounds, always holds, and lowers that monster's Defense by 3 and its armor power by 2.
 
-A boss's area attack looks for a tank. If a teammate holds the boss's taunt, that teammate is the tank; if you hold it, you are. With no taunt at all, a Warrior, Paladin, Barbarian or Tidesworn player still counts as the tank. Everyone else then takes 60 percent less from the area attack and the tank takes 30 percent more. With no tank, everyone takes the full amount.
+When an Old God attacks the whole party, the fighter holding its taunt takes the brunt. Without a taunt, a Warrior, Paladin, Barbarian or Tidesworn player still counts as the tank, even as a follower. Companions in the tank role and NPCs with tank specializations also qualify. If several tanks qualify, the one with the most HP shields the party. That tank takes 30% more of the initial blast and the others 60% less. With no tank, everyone takes the full hit. [Cover against direct hits](/wiki/en/combat/party/) works separately.
 
 For an NPC teammate, the classes Warrior, Paladin and Barbarian count as party tanks, and so does a tank [specialization](/wiki/en/characters/specializations/#tank-specializations).
 

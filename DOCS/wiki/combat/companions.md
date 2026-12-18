@@ -120,7 +120,7 @@ If a companion was Downed at the start of your turn, had not already been rescue
 
 ### A companion who dies for you
 
-When a monster's blow would kill you and a companion is in the fight, an active companion may take the blow and die in your place; you live with 1 HP. Only a companion standing in the fight can, never a Downed one, and it dies at once: a sacrifice is never a down. Aldric can always do it: his chance is his loyalty, and above loyalty 50 it is certain. Any other companion needs loyalty 90 or more, with a chance equal to its loyalty. A romance above 5 adds 30 to the chance.
+If a monster's basic attack would still kill you after cover and Empathic Link, an active companion may take the blow and die in your place. You survive with 1 HP. A sacrifice is permanent. Downed companions cannot intervene. Aldric's chance equals his loyalty percentage and becomes certain above 50 loyalty. Other companions need at least 90 loyalty and have a chance equal to their loyalty percentage. Romance above 5 adds 30 percentage points.
 
 ### Aldric and your Darkness
 

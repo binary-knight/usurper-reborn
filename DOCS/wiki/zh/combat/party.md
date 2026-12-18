@@ -2,7 +2,7 @@
 title: 队伍与盟友
 path: /wiki/zh/combat/party/
 checked: 1.3.16
-sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -30,6 +30,20 @@ history: 1.3.2 | 处于友情或更亲近关系的 NPC 进入地牢的费用降�
 在地牢楼层的总览中，T 打开队伍管理。A 添加一名 NPC 盟友：你队伍中活着且不在监狱的 NPC、你的配偶，或你的恋人之一，前提是他们同样符合条件。C 加编号可添加一名已招募但未出战的同伴。两者都需要队伍中盟友少于 4 名。R 移除一名盟友。你统治期间，王室佣兵会自行加入。
 
 如果存档中的 NPC 盟友无法归队，入场提示会列出其姓名，并说明是已经死亡、正在服刑，还是因为队伍已满而等候。
+
+## 掩护队友抵挡重击
+
+从第 20 层起，至少两名战斗者就能在普通地牢遭遇中互相掩护。前往第 25 层时可以先练习。第 25 层的普通房间仍可使用掩护，但对梅尔凯斯无效。此后允许盟友参战的五场旧神战都可以掩护。奥雷利安的试炼只能独自参加。战斗宠物不能提供掩护，也不能充当第二名战斗者。判定发生在全队行动后、敌人攻击前。首次行动前遭遇突袭时没有掩护。
+
+- 战士、圣骑士、野蛮人、潮誓者、担任坦克的同伴和拥有坦克专精的 NPC 在生命值达到 70% 时可以掩护全队。在敌人行动前治疗他们，就能立即恢复掩护。
+- 任何穿着护甲的战斗者都可以用**防御**来掩护本回合的队伍，受伤时也可以。符合条件者中护甲威力最高的一人负责掩护，效果不叠加。
+- 受伤会影响下一次判定。如果掩护者倒下、离开或无法行动，掩护立即中止。留在原地等待的队友无法提供掩护。
+
+战斗记录会显示当前楼层的护甲威力目标。掩护者和受击者都要穿好护甲。第 20 至 25 层，建议两人各达到 350。此时，直接攻击伤害超过受击者生命上限 15% 的部分可减免 90%。例如，生命上限为 1,000 的队友受到 350 点伤害时，实际承受 170 点。共感链接再分摊剩余伤害。
+
+到第 35 层，两人都达标就能挡下全部超出部分。如果掩护者的护甲威力只有目标值的一半，即使受击者达标，也只能挡下超出部分的八分之一。第 50 层建议每人达到 2,100，第 100 层达到 3,590。掩护开始生效的伤害门槛到第 35 层会降至生命上限的 7%，保持到第 50 层，再逐渐上升，到第 80 层达到 13%。低于门槛的伤害仍然全额承受。
+
+从薇洛拉开始，在允许组队的旧神战中，狂怒会让掩护的减伤效果降低三分之一，直到驱散邪恶解除狂怒。牧师队友可以尝试替你施放此法术。让输出队友持续攻击。计时结束后，即使解除了狂怒，旧神的[范围攻击](/wiki/zh/monsters/bosses/)仍会增强。引导和持续伤害另有规则。
 
 ## 地牢入场费
 

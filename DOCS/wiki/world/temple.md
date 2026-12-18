@@ -61,4 +61,6 @@ Confession belongs at the [Church](/wiki/en/world/church/#how-much-does-confessi
 
 :::spoiler Late Temple boss access
 The Deep Temple opens for the eligible late story fight. Follow the game's quest and readiness messages; a dungeon pointer is not the fight itself. Resolved story encounters are remembered rather than being offered as ordinary repeatable altar actions.
+
+Face Aurelion alone. Party members, pets and the Barracks militia wait outside. You keep your militia fights and cannot spend Sylvana’s Miracle here. Every fourth round Aurelion begins a spell and marks you with Doom. Auto-combat pauses. Choose **[D] Defend** on the marked turn or the next to interrupt the spell and clear Doom. On your third turn you can still clear Doom, but the spell has hit you. Corruption still builds until you leave.
 :::

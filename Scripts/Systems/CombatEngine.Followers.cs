@@ -23,6 +23,7 @@ public partial class CombatEngine
                     return;
                 }
                 member.ActiveFollowerFight = this;
+                ClearBossMarks(member);
                 member.PotionCooldownRounds = 0;
                 member.BeginIronRationsFight();
             }

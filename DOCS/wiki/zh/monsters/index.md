@@ -2,7 +2,7 @@
 title: 怪物与首领
 path: /wiki/zh/monsters/
 checked: 1.3.16
-sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs
+sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/DungeonBalance.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -46,6 +46,20 @@ history: 1.3.0 | 怪物会更合理地选择技能，五种早期怪物获得标
 
 1 至 6 级的怪物会被削弱：它们的 HP、力量、防御、拳力和武器威力在 1 级时乘以 {{balance:Floor1MonsterStatMultiplier}}，2 级时乘以 {{balance:Floor2MonsterStatMultiplier}}，3 级时乘以 {{balance:Floor3MonsterStatMultiplier}}，4 级时乘以 {{balance:Floor4MonsterStatMultiplier}}，5 级时乘以 {{balance:Floor5MonsterStatMultiplier}}，6 级时乘以 {{balance:Floor6MonsterStatMultiplier}}。从 7 级起，它们处于全强度。
 
+### 队伍人数与地牢深度
+
+敌人的最终强度在开战时确定一次。游荡遭遇、普通楼层首领及随从、任务目标、同伴剧情战和陌生人成群出现的战斗都适用。即使遇到掉队的低等级敌人，也按所在楼层计算。调整只改变生命、力量、拳力和武器威力。防御、掉落和经验值仍按原规则计算。换上更好的装备不会使敌人更强。
+
+只有存活且参战的战斗者才计入人数。参战的兵营民兵也算一人。宠物和留在原地等待的盟友不计入。
+
+独自行动时，前 3 层保留原有的保护。第 6 层敌人的生命为通常的 70%。从第 11 层起，要为更持久的战斗做好准备。第 11 层普通房间内敌人的生命为通常的 130%，攻击属性为 52%。首领和随从的生命为通常的 100%，攻击属性为 47%。两种战斗的调整不同，因为临近旧神时，普通怪物还会变强。到第 27 层，普通怪群的生命达到通常的 160%。继续深入前，最好招募队友。从第 44 层起，所有队伍使用相同的房间调整。
+
+两至四人队伍从第 4 层起获得帮助，第 12 层帮助最大。这一层，两人队伍面对的敌人有通常 50% 的生命和 50% 的攻击属性。三人队伍对应 70% 和 66%，四人队伍对应 94% 和 91%。帮助到第 24 层略有减弱，第 30 层完全消失。五人队伍没有减免。
+
+从第 26 层起，普通怪群还会获得额外的生命和攻击加成。满队时，第 30 层的敌人生命约提高 10%，攻击属性提高 9%。加成先增至第 44 层，再逐渐减弱到第 60 层，之后再次上升。从第 82 层起，普通怪群额外获得 178.5% 的生命和 157.5% 的攻击属性。[旧神](/wiki/zh/monsters/bosses/)另有规则。
+
+从第 70 层起，首领和随从只获得房间额外加成的十分之一。之后，[普通楼层首领](/wiki/zh/monsters/bosses/)再获得 50% 的生命加成，并从第 4 回合起获得额外行动次数。只有首领能得到这两项加成。
+
 ## 难度与怪物生命
 
 怪物 HP 在简单难度下乘以 0.85，普通难度下乘以 1.0，困难难度下乘以 1.2，噩梦难度下乘以 1.4。击杀获得的经验和金币在简单难度下乘以 1.5，普通难度下乘以 1.0，困难难度下乘以 0.75，噩梦难度下乘以 0.5，且只在胜利时乘算一次。不同难度下怪物造成的伤害见[战斗](/wiki/zh/combat/)。
@@ -66,9 +80,11 @@ history: 1.3.0 | 怪物会更合理地选择技能，五种早期怪物获得标
 
 ## 精英
 
-从地牢第 3 层起，普通遭遇可以包含一名精英：3 至 10 层的普通遭遇中有 {{percent:EliteChanceFloors3To10}}%，11 至 30 层有 {{percent:EliteChanceFloors11To30}}%，31 层起有 {{percent:EliteChanceFloors31Plus}}%；在第 2 轮或更晚的轮回中，若上一世有 5,000 次怪物击杀（新游戏+的「屠戮者」解锁），则再提高四分之一。精英拥有其原本怪物 {{balance:EliteHpMultiplier}} 倍的 HP、{{balance:EliteDamageMultiplier}} 倍的力量、拳力和武器威力，以及 {{balance:EliteDefenceMultiplier}} 倍的防御和护甲，并给予 {{balance:EliteExperienceMultiplier}} 倍的经验和 {{balance:EliteGoldMultiplier}} 倍的金币。三只或以上的队伍包含精英时会少一只怪物。精英的特性是其名称的一部分，并在战斗开始时宣告。从第 {{balance:EliteSecondAffixFloor}} 层起，精英拥有两种不同的特性。
+从地牢第 3 层起，普通遭遇可以包含一名精英：3 至 10 层的普通遭遇中有 {{percent:EliteChanceFloors3To10}}%，11 至 30 层有 {{percent:EliteChanceFloors11To30}}%，31 层起有 {{percent:EliteChanceFloors31Plus}}%；在第 2 轮或更晚的轮回中，若上一世有 5,000 次怪物击杀（新游戏+的「屠戮者」解锁），则再提高四分之一。精英拥有其原本怪物 {{balance:EliteHpMultiplier}} 倍的 HP、{{balance:EliteDamageMultiplier}} 倍的力量、拳力和武器威力，以及 {{balance:EliteDefenceMultiplier}} 倍的防御和护甲，并给予 {{balance:EliteExperienceMultiplier}} 倍的经验和 {{balance:EliteGoldMultiplier}} 倍的金币。三只或以上的队伍包含精英时会少一只怪物。精英的特性是其名称的一部分，并在战斗开始时宣告。
 
 ### 精英特性
+
+从第 {{balance:EliteSecondAffixFloor}} 层起，精英拥有两种不同的特性。
 
 五种特性中每一种的几率相同：第一个特性为五分之一，第二个为四分之一。
 

@@ -2,7 +2,7 @@
 title: Dungeon travel and outposts
 path: /wiki/en/world/dungeon/
 checked: 1.3.19
-sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs
+sources: Scripts/Locations/DungeonLocation.cs, Scripts/Data/DungeonSettlementData.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
 history: 1.3.19 | none
 history: 1.3.18 | When an Old God blocks the way, L shows both your level limit and the deepest floor you can reach, and G then O walks you to an outpost you have revealed.
 history: 1.3.17 | Re-entering an explored room on a seal floor tries for the seal again, so a floor whose rooms are all explored still gives its seal.
@@ -45,7 +45,7 @@ The guardian floors are the Old God floors: Maelketh on floor 25, Veloura on 40,
 
 An Old God appears in its boss room only when your level is at least its floor minus 10 (15, 30, 45, 60, 75, 85 and 90) and enough other gods are resolved: none for Maelketh, 1 for Veloura and Thorgrim, 2 for Noctura, 3 for Aurelion, 4 for Terravok and 6 for Manwe. Until then the boss room holds an ordinary floor boss, and beating it does not open the way down.
 
-On the 5 floors before each Old God floor, ordinary monsters gain HP and damage but not Defense: 5% five floors out, then 10%, 15%, 20% and 25% on the floor just before the god. The god's own floor and the floors after it are back to normal. Floor bosses are not scaled this way.
+On the 5 floors before each Old God floor, ordinary monsters gain HP and damage but not Defense: 5% five floors out, then 10%, 15%, 20% and 25% on the floor just before the god. This bonus ends on the god's floor and skips floor bosses. [Party size and depth](/wiki/en/monsters/) still affect ordinary rooms and floor bosses.
 :::
 
 ## Floor layout
@@ -99,6 +99,12 @@ A healing or mana potion costs 1.25 times the town price for your level. Other s
 Each outpost tells its lore one passage at a time, a new passage each time you ask, until you have heard them all.
 
 These are dungeon destinations, distinct from the [Outskirts settlement](/wiki/en/world/settlement/) beyond the city gates.
+
+## Preparing for floor 25
+
+You can explore alone or with a few allies on the early floors. If a floor boss starts costing most of your potions, check your weapon and armor and recruit before pushing deeper. Small parties get less help as they approach floor 25.
+
+Bring a tank, a healer and allies who can deal sustained damage to the first Old God. Equip the whole party. Practice [party cover](/wiki/en/combat/party/) in ordinary rooms from floor 20. A heal before the enemies act can restore cover. In the fight with Maelketh himself, rely on your own armor and healing. His attacks bypass cover. There is no required class or party size to enter.
 
 ## Boss readiness
 

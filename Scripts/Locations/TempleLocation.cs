@@ -1427,6 +1427,7 @@ public partial class TempleLocation : BaseLocation
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("temple.aurelion_see_me"), "bright_yellow");
         terminal.WriteLine(Loc.Get("temple.aurelion_few_can"), "bright_yellow");
+        terminal.WriteLine(Loc.Get("temple.solo_trial"), "cyan");
         terminal.WriteLine("");
 
         // v1.1.15: yesno-convert-a, strict (Y/N)

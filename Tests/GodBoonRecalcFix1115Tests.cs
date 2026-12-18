@@ -206,7 +206,7 @@ public class GodBoonRecalcFix1115Tests
             .Should().BeTrue("the top of every location loop pass");
         string combat = File.ReadAllText(Path.Combine(RepoRoot(), "Scripts/Systems/CombatEngine.cs"));
         Regex.IsMatch(Body(combat, "public async Task<CombatResult> PlayerVsMonsters("),
-                @"finally\s*\{\s*ConsumeCombatBuffs\(player\);\s*GodBoonSystem\.ApplyPendingBoonRecalc\(player\);")
+                @"finally\s*\{\s*ConsumeCombatBuffs\(player, soloTrial\);\s*GodBoonSystem\.ApplyPendingBoonRecalc\(player\);")
             .Should().BeTrue("the end of every fight, the fight's player only");
         Body(combat, "private void EndPvPCombat(").Should().Contain("GodBoonSystem.ApplyPendingBoonRecalc(attacker);")
             .And.NotContain("ApplyPendingBoonRecalc(defender)");
