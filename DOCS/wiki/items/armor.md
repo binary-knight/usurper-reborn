@@ -1,8 +1,9 @@
 ---
 title: Armor and accessories
 path: /wiki/en/items/armor/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Systems/GearSetSystem.cs, Scripts/Core/Character.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/InventorySystem.cs
+history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | A cursed piece you wear stays in place when a swap would replace it, and a swap is refused when your pack lacks room for what comes off.
 history: 1.3.17 | none

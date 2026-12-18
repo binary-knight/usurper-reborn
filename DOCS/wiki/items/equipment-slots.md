@@ -1,8 +1,9 @@
 ---
 title: Equipment slots
 path: /wiki/en/items/equipment-slots/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | Every bow needs both hands, a swap checks for pack space before anything comes off, worn cursed gear stays in its slot, and the list for one slot has pages and its own item numbers.
 history: 1.3.17 | none

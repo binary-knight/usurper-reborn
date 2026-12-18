@@ -1,8 +1,9 @@
 ---
 title: Accounts and character slots
 path: /wiki/en/getting-started/accounts/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SqlSaveBackend.cs, Scripts/Server/MudServer.cs, Scripts/Server/RelayClient.cs, Scripts/Systems/OnlinePlaySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/PantheonLocation.cs, Scripts/Locations/ArenaLocation.cs, Scripts/BBS/DoorMode.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/ServerSettingsRegistry.cs, Scripts/Systems/TelemetryPrompt.cs, Scripts/Systems/SysOpConsoleManager.cs, README.md, web/index.html
+history: 1.3.20 | A BBS door's SysOp console saves the message of the day, the four multipliers, the idle timeout and online play for all its nodes.
 history: 1.3.19 | none
 history: 1.3.18 | A BBS operator can start a Standard I/O door with --utf8, and an admin's character edit is refused when the character has a newer save.
 history: 1.3.17 | Group invites to an alt character no longer say it is offline, and an alt gets broadcasts and notices.
