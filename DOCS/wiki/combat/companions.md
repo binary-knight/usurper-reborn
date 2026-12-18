@@ -120,7 +120,7 @@ If a companion was Downed at the start of your turn, had not already been rescue
 
 ### A companion who dies for you
 
-Cover and Empathic Link reduce the damage from a monster's basic attack before a companion can sacrifice themselves. If the remaining damage would kill you, a standing companion may die in your place, leaving you at 1 HP. A sacrifice is permanent. Downed companions cannot intervene. Aldric's chance equals his loyalty percentage and becomes certain above 50 loyalty. Other companions need at least 90 loyalty and have a chance equal to their loyalty percentage. Romance above 5 adds 30 percentage points.
+If a monster's basic attack would still kill you after cover and Empathic Link, an active companion may take the blow and die in your place. You survive with 1 HP. A sacrifice is permanent. Downed companions cannot intervene. Aldric's chance equals his loyalty percentage and becomes certain above 50 loyalty. Other companions need at least 90 loyalty and have a chance equal to their loyalty percentage. Romance above 5 adds 30 percentage points.
 
 ### Aldric and your Darkness
 

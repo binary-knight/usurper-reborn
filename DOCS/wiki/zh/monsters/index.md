@@ -80,9 +80,11 @@ history: 1.3.0 | 怪物会更合理地选择技能，五种早期怪物获得标
 
 ## 精英
 
-从地牢第 3 层起，普通遭遇可以包含一名精英：3 至 10 层的普通遭遇中有 {{percent:EliteChanceFloors3To10}}%，11 至 30 层有 {{percent:EliteChanceFloors11To30}}%，31 层起有 {{percent:EliteChanceFloors31Plus}}%；在第 2 轮或更晚的轮回中，若上一世有 5,000 次怪物击杀（新游戏+的「屠戮者」解锁），则再提高四分之一。精英拥有其原本怪物 {{balance:EliteHpMultiplier}} 倍的 HP、{{balance:EliteDamageMultiplier}} 倍的力量、拳力和武器威力，以及 {{balance:EliteDefenceMultiplier}} 倍的防御和护甲，并给予 {{balance:EliteExperienceMultiplier}} 倍的经验和 {{balance:EliteGoldMultiplier}} 倍的金币。三只或以上的队伍包含精英时会少一只怪物。精英的特性是其名称的一部分，并在战斗开始时宣告。从第 {{balance:EliteSecondAffixFloor}} 层起，精英拥有两种不同的特性。
+从地牢第 3 层起，普通遭遇可以包含一名精英：3 至 10 层的普通遭遇中有 {{percent:EliteChanceFloors3To10}}%，11 至 30 层有 {{percent:EliteChanceFloors11To30}}%，31 层起有 {{percent:EliteChanceFloors31Plus}}%；在第 2 轮或更晚的轮回中，若上一世有 5,000 次怪物击杀（新游戏+的「屠戮者」解锁），则再提高四分之一。精英拥有其原本怪物 {{balance:EliteHpMultiplier}} 倍的 HP、{{balance:EliteDamageMultiplier}} 倍的力量、拳力和武器威力，以及 {{balance:EliteDefenceMultiplier}} 倍的防御和护甲，并给予 {{balance:EliteExperienceMultiplier}} 倍的经验和 {{balance:EliteGoldMultiplier}} 倍的金币。三只或以上的队伍包含精英时会少一只怪物。精英的特性是其名称的一部分，并在战斗开始时宣告。
 
 ### 精英特性
+
+从第 {{balance:EliteSecondAffixFloor}} 层起，精英拥有两种不同的特性。
 
 五种特性中每一种的几率相同：第一个特性为五分之一，第二个为四分之一。
 
