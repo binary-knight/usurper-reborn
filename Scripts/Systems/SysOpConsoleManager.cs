@@ -41,8 +41,8 @@ namespace UsurperRemake.Systems
 
         public async Task Run()
         {
-            // Verify SysOp access - allow BBS sysops (security level) or online admins in BBS mode
-            if (!DoorMode.IsInDoorMode || (!DoorMode.IsSysOp && !DoorMode.IsOnlineMode))
+            // 1.3.20: a BBS door's SysOp Console is for the BBS's sysops only (drop file security level, --sysop-level)
+            if (!DoorMode.IsInDoorMode || !DoorMode.IsSysOp)
             {
                 terminal.SetColor("red");
                 terminal.WriteLine("ACCESS DENIED: SysOp privileges required.");
