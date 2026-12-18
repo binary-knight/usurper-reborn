@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.19; sources: Scripts/BBS, Console/Bootstrap/Program.cs, Scripts/Core/GameEngine.cs, Scripts/Systems/SysOpConsoleManager.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/AccountMail.cs, Scripts/Server/MudServer.cs, scripts-server/updatecheck.sh, scripts-server/updatecheck.ps1 -->
+<!-- doc: checked 1.3.19; sources: Scripts/BBS, Console/Bootstrap/Program.cs, Scripts/Core/GameEngine.cs, Scripts/Systems/SysOpConsoleManager.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/OnlineAdminConsole.cs, Scripts/Systems/DebugLogger.cs, Scripts/UI/TerminalEmulator.cs, Scripts/Systems/AccountMail.cs, Scripts/Server/MudServer.cs, scripts-server/updatecheck.sh, scripts-server/updatecheck.ps1 -->
 # Usurper Reborn - BBS Door Setup Guide
 
 This guide explains how to configure Usurper Reborn to run as a door game on BBS software like Synchronet, Mystic, EleBBS, WWIV, GameSrv, ENiGMA, or other systems that support DOOR32.SYS drop files.
@@ -59,7 +59,7 @@ UsurperReborn --local            # Local testing mode (no BBS)
 UsurperReborn --stdio            # Force Standard I/O mode
 UsurperReborn --utf8             # Send UTF-8 instead of CP437 in Standard I/O mode
 UsurperReborn --screen-reader    # Plain-text accessible mode (no box-drawing/color menus)
-UsurperReborn --verbose, -v      # Enable detailed debug output
+UsurperReborn --verbose          # Socket setup lines on stderr, console kept visible
 UsurperReborn --sysop-level <n>  # Minimum security level for the SysOp Console (default 100)
 UsurperReborn --idle-timeout <m> # Idle disconnect in minutes, 1 to 60 (default 15)
 UsurperReborn --help, -h         # Show help
@@ -72,7 +72,7 @@ UsurperReborn --help, -h         # Show help
 | `--stdio` | Forces Standard I/O mode. Usually not needed - game auto-detects. |
 | `--utf8` | In Standard I/O mode, sends and reads UTF-8 instead of CP437. Only for a BBS whose terminal reads UTF-8. See below. |
 | `--screen-reader` | Forces plain-text accessible mode: strips box-drawing, decorative Unicode, and color-bracketed menus. On Windows console launches the game also auto-detects a running screen reader (NVDA/JAWS/Narrator); auto-detect is skipped in door modes, so BBS/door sysops offering an accessible entry should pass this flag explicitly. |
-| `--verbose` or `-v` | Enables detailed debug output. Keeps console window visible on Windows. |
+| `--verbose` | Writes socket setup lines to stderr and keeps the console window visible on Windows. `-v` does the same after another argument, but as the first argument it prints the version and exits. |
 
 ### CP437 Encoding
 
@@ -92,11 +92,11 @@ and every language shows as written. On a CP437 terminal the flag garbles box-dr
 | `--auto-provision` | On a trusted (loopback) auth connection, auto-create the account for the given username instead of requiring a separate register step. Used by the local SSH relay / BBS gateway. Needs `--allow-trusted-auth`. |
 | `--online --stdio` | Run the game in per-process online mode over stdin/stdout (the "Simple" self-hosted server model; see `DOCS/SERVER_DEPLOYMENT.md`). |
 
-Note on the standalone world simulator: older guides describe running a separate `--worldsim`
-process (`usurper-worldsim.service`) to keep NPCs active while the Simple per-process model has no
-one online. That standalone mode still exists, but the production server no longer uses it: the MUD
-Server model integrates the world sim into the single `usurper-mud` process, so no separate service
-is needed there. Only reach for the standalone worldsim with the Simple per-process model.
+Note on the standalone world simulator: a separate `--worldsim` process (`usurper-worldsim.service`)
+keeps NPCs active while no one is online. The MUD Server model does not need it: the world sim runs
+inside the single `usurper-mud` process. Use the standalone worldsim with the Simple per-process
+model, or with BBS doors when the world should keep going while nobody is playing (see
+"Optional: 24/7 World Simulator" below).
 
 ---
 
@@ -110,8 +110,8 @@ Synchronet uses `%f` command line specifier for the full drop file path.
 /sbbs/xtrn/usurper/
 ├── UsurperReborn.exe (or UsurperReborn on Linux)
 ├── *.dll files
-├── Data/
-└── Saves/
+├── Localization/      (language files, required)
+└── usurper_online.db  (created on first run)
 ```
 
 ### Step 2: Configure in SCFG
@@ -147,8 +147,8 @@ EleBBS co-created the DOOR32.SYS standard and works with socket mode. Use `*N` t
 C:\ELE\DOORS\USURPER\
 ├── UsurperReborn.exe
 ├── *.dll files
-├── Data/
-└── Saves/
+├── Localization/      (language files, required)
+└── usurper_online.db  (created on first run)
 ```
 
 ### Step 2: Configure Door
@@ -164,7 +164,7 @@ The console window hides automatically in socket mode.
 ### Troubleshooting EleBBS
 
 If the door doesn't connect:
-1. Use `--verbose` to see detailed connection info
+1. Use `--verbose` to see socket setup lines on stderr, and read `logs/debug.log` in the game directory
 2. Check line 2 of DOOR32.SYS has a non-zero socket handle
 3. Try `--stdio` flag if socket mode fails
 
@@ -187,8 +187,8 @@ Mystic creates drop files in each node's temp directory (e.g., `c:\mystic\temp1\
 /mystic/doors/usurper/
 ├── UsurperReborn.exe (or UsurperReborn on Linux)
 ├── *.dll files
-├── Data/
-└── Saves/
+├── Localization/      (language files, required)
+└── usurper_online.db  (created on first run)
 ```
 
 ### Step 2: Configure Door (D3 command)
@@ -223,8 +223,8 @@ WWIV uses `%N` for node number. Drop files are located in temp directories.
 c:\wwiv\doors\usurper\
 ├── UsurperReborn.exe
 ├── *.dll files
-├── Data/
-└── Saves/
+├── Localization/      (language files, required)
+└── usurper_online.db  (created on first run)
 ```
 
 ### Step 2: Configure Chain
@@ -345,7 +345,7 @@ UsurperReborn --local
 
 ## Character Echo Configuration
 
-**Important:** Usurper Reborn does **not** echo typed characters back to the user in BBS door mode. Your BBS software must handle character echo.
+**Important:** In Standard I/O mode (Synchronet, WWIV, GameSrv, ENiGMA, Mystic over SSH) Usurper Reborn does **not** echo typed characters back to the user. Your BBS software must handle character echo. In socket mode (EleBBS, Mystic over telnet) the game echoes typed characters itself.
 
 Most BBS software handles this automatically via telnet's WILL ECHO negotiation (characters typed by the user are echoed back by the BBS before they reach the door). If players report seeing no characters when they type, or seeing double characters, check these settings:
 
@@ -375,29 +375,31 @@ Both the BBS and the terminal client are echoing. Fix:
 
 ## Troubleshooting
 
-### Using Verbose Mode
+### Logs and Verbose Mode
 
-Add `--verbose` to see detailed debug output:
+Every door launch writes to `logs/debug.log` in the game directory:
+- The drop file it loaded, the user, the connection type and socket handle
+- The BBS it detected and the I/O mode it chose
+- Errors (these also go to stderr)
+
+Add `--verbose` for the socket setup steps as well, written to stderr as `[SOCKET]` lines:
 
 ```bash
 UsurperReborn --door32 door32.sys --verbose
 ```
 
-This shows:
-- Raw drop file contents
-- Parsed session info (CommType, SocketHandle, BBS name)
-- Socket/stdio initialization details
-- Any errors with full stack traces
-
 ### Common Issues
 
-#### "Could not parse drop file"
+#### Drop file not read (the game starts in local console mode)
+- `logs/debug.log` shows `Error loading DOOR32.SYS` (or `Error loading DOOR.SYS`; with `--door` or `--node`, `Could not parse drop file`)
+- When the drop file cannot be read, the game does not start the door: it starts its local console mode instead
 - Verify the drop file exists at the specified path
 - Check file permissions
 - On Linux, check case sensitivity (`door32.sys` vs `DOOR32.SYS`)
 
-#### "Failed to initialize socket"
-- Try `--stdio` flag for Standard I/O mode
+#### "Socket I/O failed"
+- The game prints `Socket I/O failed. Try using --stdio flag for Standard I/O mode.` on stderr, then falls back to Standard I/O by itself
+- If the fallback shows nothing, set the BBS to pass stdin/stdout (Standard I/O) and add `--stdio`
 - Verify your BBS is passing socket handles correctly
 - Check the socket handle (line 2) is non-zero for telnet connections
 
@@ -461,7 +463,8 @@ A door runs in online mode, so the console is the online one:
 | **Settings** | `5` Difficulty, `6` MOTD, `I` Idle timeout, `T` Theme, `E` Telemetry question on or off, `O` Online play on or off, `S` Online server address |
 | **Monitoring** | `7` Online players, `8` Stats, `K` Kick, `D` Debug log, `N` NPCs |
 | **World** | `V` News, `C` Clear news, `B` Broadcast, `R` Recovery |
-| **Updates** | `U` Install an update (shown when one is available) |
+| **Updates** | `U` Check for and install an update (marked with a star when one is available) |
+| **Reset** | `W` Wipe: deletes all characters, world state, news and messages; accounts stay. Asks for confirmation and cannot be undone |
 
 ### Security Level Threshold
 
@@ -481,7 +484,7 @@ A door runs in online mode, which does not read `sysop_config.json`, so put `--s
 
 ### Configuration Persistence
 
-A door runs in online mode, where the settings the SysOp Console changes (MOTD, difficulty multipliers, idle timeout and the rest) are kept in the shared SQLite database and persist across door restarts. `sysop_config.json` is not read in this mode.
+A door runs in online mode, where `sysop_config.json` is neither read nor written. Of the settings the SysOp Console changes, only the telemetry question (`E`) is saved, in the shared SQLite database. MOTD, difficulty multipliers, idle timeout, theme, online play and server address changes apply to your own door session only and are gone when it ends; callers on other nodes do not see them. For a lasting idle timeout or SysOp level, put `--idle-timeout` and `--sysop-level` in the door command.
 
 ---
 
@@ -625,13 +628,13 @@ Existing single-player BBS saves (JSON files in `Saves/`) are **not** automatica
 
 #### Players can't see each other's changes
 - Verify all nodes use the exact same `--db` path (or both use the default)
-- Check stderr/logs for `[WORLDSIM]` messages confirming the world sim is running
+- Check `logs/debug.log` in the game directory: the session hosting the world sim logs `Acquired worldsim lock`, the others `Another session is hosting the world simulator`
 
 #### "Previous session disconnected."
 - The previous session didn't disconnect cleanly. The new login clears it and continues; nothing to do.
 
 #### World seems dead (no NPC activity)
-- Check stderr for `[WORLDSIM]` messages: one session should show "Acquired worldsim lock"
+- Check `logs/debug.log`: one session should show `Acquired worldsim lock`
 - If using standalone `--worldsim`, check it's running: `systemctl status usurper-worldsim`
 
 #### Database locked errors
@@ -749,7 +752,7 @@ Both scripts use the same exit codes:
 
 | Code | Meaning |
 |------|---------|
-| 0 | Updated successfully |
+| 0 | Updated successfully (with `--check-only` or `-CheckOnly`: an update is available) |
 | 1 | Already up to date |
 | 2 | Error (check log output) |
 
@@ -758,6 +761,7 @@ Both scripts use the same exit codes:
 - The scripts require internet access to reach GitHub (or the fallback proxy at `usurper-reborn.net`)
 - Backups never include save files or databases (the Windows backup holds only the game binary and DLL)
 - On Linux, the script needs `sudo` access to restart systemd services
+- The Linux script is written for the self-hosted server layout (`/opt/usurper` with the `usurper-mud` and `sshd-usurper` services). On a BBS host without those services it installs the update, then fails when it starts `usurper-mud` and exits with an error instead of 0
 - On Windows, the script kills any running `UsurperReborn.exe` process before updating
 - The `version.txt` file in the install directory is used to track the current version
 
