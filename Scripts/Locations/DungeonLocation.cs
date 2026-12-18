@@ -5936,8 +5936,10 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
+        var monsters = new List<Monster> { target };
+        PrepareRoom(monsters);
         var combatEngine = new CombatEngine(terminal);
-        var combatResult = await combatEngine.PlayerVsMonsters(player, new List<Monster> { target }, teammates);
+        var combatResult = await combatEngine.PlayerVsMonsters(player, monsters, teammates);
         DropFallenGroupedPlayers();
 
         if (combatResult.ShouldReturnToTemple)
@@ -9189,6 +9191,7 @@ public class DungeonLocation : BaseLocation
                 monsters.Add(monster);
             }
 
+            PrepareRoom(monsters);
             var combatEngine = new CombatEngine(terminal);
             var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, monsters, teammates, offerMonkEncounter: false);
             DropFallenGroupedPlayers(); // v1.2 (design item B)
@@ -9224,8 +9227,10 @@ public class DungeonLocation : BaseLocation
                     Loc.Get("dungeon.cry.no_gold_death"), false, false, Loc.Get("item.slot.weapon"), Loc.Get("item.slot.armor"),
                     false, false, currentDungeonLevel * 3, currentDungeonLevel * 2, currentDungeonLevel * 2
                 );
+                var attackers = new List<Monster> { monster };
+                PrepareRoom(attackers);
                 var combatEngine = new CombatEngine(terminal);
-                var combatResult = await combatEngine.PlayerVsMonster(currentPlayer, monster, teammates);
+                var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, attackers, teammates);
 
                 // Check if player should return to temple after resurrection
                 if (combatResult.ShouldReturnToTemple)
@@ -9296,6 +9301,7 @@ public class DungeonLocation : BaseLocation
                 monsters.Add(monster);
             }
 
+            PrepareRoom(monsters);
             var combatEngine = new CombatEngine(terminal);
             var combatResult = await combatEngine.PlayerVsMonsters(currentPlayer, monsters, teammates, offerMonkEncounter: false);
             DropFallenGroupedPlayers(); // v1.2 (design item B)
@@ -17323,8 +17329,10 @@ public class DungeonLocation : BaseLocation
             // occasion, the fight is ordinary. Real CombatEngine combat per the v0.47.4 house rule.
             var monster = MonsterGenerator.GenerateMonster(currentDungeonLevel, approachScale: MonsterGenerator.OldGodApproachScale(currentDungeonLevel));
             monster.Name = MonsterNames.FromKey($"{k}.fight");   // v1.2.5: stored English, shown by MonsterNames
+            var enemies = new List<Monster> { monster };
+            PrepareRoom(enemies);
             var beatCombatEngine = new CombatEngine(terminal);
-            var result = await beatCombatEngine.PlayerVsMonster(currentPlayer, monster, teammates);
+            var result = await beatCombatEngine.PlayerVsMonsters(currentPlayer, enemies, teammates);
             if (result.Outcome != CombatOutcome.Victory)
                 return; // fled or died: the beat defers to a later roll, nothing is set
             terminal.WriteLine("");

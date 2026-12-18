@@ -11,7 +11,7 @@ public partial class CombatEngine
     internal bool FightingAlone() => currentTeammates?.Any(PresentInParty) != true;
 
     // The floor belongs to this encounter. A summon has no room of its own.
-    // Scripted encounters (including the post-Manwe betrayal) use their existing rules.
+    // Fights marked as story fights, including the post-Manwe betrayal, bypass cover.
     internal int GuardFloorFor(List<Monster> monsters, bool storyFight)
     {
         // Maelketh uses the original fight. Ordinary rooms on his floor still teach cover.

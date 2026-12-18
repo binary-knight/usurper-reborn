@@ -5,7 +5,7 @@ using System.Linq;
 namespace UsurperRemake.Systems
 {
     /// <summary>
-    /// Ordinary dungeon rooms and wandering encounters only. Use the floor the party stands on
+    /// For room, wandering and event fights, use the floor the party stands on
     /// (stragglers have a lower level), after the room has its final boss, escorts and elites.
     /// No extra random draws, and the encounter does not change when an ally falls or withdraws.
     /// </summary>

@@ -210,6 +210,58 @@ public class DungeonParty1318Tests : IDisposable
     }
 
     [Theory]
+    [InlineData("TryFightPlacedTarget", null)]
+    [InlineData("RunChainBeat", "")]
+    [InlineData("StrangersEncounter", "F")]
+    [InlineData("StrangersEncounter", "P")]
+    [InlineData("HarassedWomanEncounter", "H")]
+    public async Task RoomFight_SpecialEncountersEnterCombatOnTheCurrentFloor(string method, string? choice)
+    {
+        const int floor = 22;
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor);
+        typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, new Random(1318));
+        hero.Gold = 0; // Choosing to pay starts the failed bribe fight.
+        hero.HP = hero.MaxHP = hero.BaseMaxHP = 50000; // survive any Swift elite before the first prompt
+        hero.Mental = 100;
+        hero.HintsShown.Clear();
+        var keys = choice == null ? new[] { "" } : new[] { choice, "" };
+        var input = new LineStream(keys, i =>
+        {
+            if (i == keys.Length - 1) throw new IOException("first combat prompt");
+        });
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, new TerminalEmulator(input, Stream.Null));
+        object[] args = Array.Empty<object>();
+        if (method == "TryFightPlacedTarget")
+        {
+            hero.Name2 = "DungeonTarget1318";
+            var room = new DungeonRoom { Id = "hall" };
+            var map = new DungeonFloor { Level = floor, CurrentRoomId = room.Id };
+            map.Rooms.Add(room);
+            typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, map);
+            args = new object[] { room };
+            var quest = new Quest { Id = "placed1318", Occupier = hero.Name2 };
+            quest.Objectives.Add(new QuestObjective(QuestObjectiveType.KillBoss, "Hunt", 1, "ruffian", "Ruffian")
+                { TargetFloor = floor });
+            QuestSystem.AddQuestToDatabase(quest);
+        }
+        else if (method == "RunChainBeat")
+            args = new object[] { hero, new Companion { Id = CompanionId.Lyris }, 1 };
+
+        try
+        {
+            var action = typeof(DungeonLocation).GetMethod(method, Private)!;
+            var end = await Assert.ThrowsAsync<IOException>(() => (Task)action.Invoke(dungeon, args)!);
+            Assert.Equal("first combat prompt", end.Message);
+            // Only monsters stamped with the actual room floor trigger the party hint.
+            Assert.Contains(HintSystem.HINT_DUNGEON_PARTY, hero.HintsShown);
+        }
+        finally
+        {
+            if (method == "TryFightPlacedTarget") QuestSystem.RemovePlayerQuests(hero.Name2);
+        }
+    }
+
+    [Theory]
     [InlineData(CombatOutcome.PlayerEscaped, false)]
     [InlineData(CombatOutcome.Victory, true)]
     public async Task Sacrifice_FreesTheSlotBeforeCombatEnds_AndKeepsTheMemorial(CombatOutcome outcome, bool second)
