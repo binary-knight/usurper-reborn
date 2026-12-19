@@ -743,6 +743,7 @@ namespace UsurperRemake.Systems
 
         // Daily tracking (real-world-date based, online mode)
         public DateTime LastDailyResetBoundary { get; set; }
+        public int SmiteChargesRemaining { get; set; }
         public DateTime LastPrayerRealDate { get; set; }
         public DateTime LastInnerSanctumRealDate { get; set; }
         public DateTime LastBindingOfSoulsRealDate { get; set; }

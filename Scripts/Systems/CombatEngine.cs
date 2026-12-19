@@ -575,15 +575,7 @@ public partial class CombatEngine
                 c.HerbExtraAttacks = 0;
             }
         }
-        if (c.GodSlayerCombats > 0)
-        {
-            c.GodSlayerCombats--;
-            if (c.GodSlayerCombats <= 0)
-            {
-                c.GodSlayerDamageBonus = 0f;
-                c.GodSlayerDefenseBonus = 0f;
-            }
-        }
+        ConsumeGodSlayer(c);
         if (c.DarkPactCombats > 0)
         {
             c.DarkPactCombats--;
@@ -657,6 +649,15 @@ public partial class CombatEngine
 
     // A leader may apply these counters to a follower without running a
     // stat rebuild or reading another session's progression or save data.
+    private static void ConsumeGodSlayer(Character c)
+    {
+        if (c.GodSlayerCombats <= 0) return;
+        c.GodSlayerCombats--;
+        if (c.GodSlayerCombats > 0) return;
+        c.GodSlayerDamageBonus = 0f;
+        c.GodSlayerDefenseBonus = 0f;
+    }
+
     private static void ConsumeMealAndRest(Character c)
     {
         if (c.WellRestedCombats > 0) c.WellRestedCombats--;

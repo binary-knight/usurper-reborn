@@ -1092,6 +1092,7 @@ namespace UsurperRemake.Systems
 
                 // Daily tracking (real-world-date based)
                 LastDailyResetBoundary = player.LastDailyResetBoundary,
+                SmiteChargesRemaining = player.SmiteChargesRemaining,
                 LastPrayerRealDate = player.LastPrayerRealDate,
                 LastInnerSanctumRealDate = player.LastInnerSanctumRealDate,
                 LastBindingOfSoulsRealDate = player.LastBindingOfSoulsRealDate,

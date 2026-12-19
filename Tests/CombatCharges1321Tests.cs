@@ -1,0 +1,130 @@
+using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using UsurperRemake;
+using UsurperRemake.Server;
+using UsurperRemake.Systems;
+using Xunit;
+
+namespace UsurperReborn.Tests;
+
+[Collection("SharedGameSingletons")]
+public sealed class CombatCharges1321Tests : IDisposable
+{
+    private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+    private readonly Economy1310Tests.SharedState shared = new();
+    private readonly Character? prior = GameEngine.Instance.CurrentPlayer;
+    private readonly bool pacing = Pacing.Disabled;
+
+    public CombatCharges1321Tests() => Pacing.Disabled = true;
+
+    public void Dispose()
+    {
+        GameEngine.Instance.CurrentPlayer = prior!;
+        Pacing.Disabled = pacing;
+        shared.Restore();
+    }
+
+    private static Character Hero() => new()
+    {
+        Name1 = "Guard", Name2 = "Guard", Class = CharacterClass.Paladin, Level = 35,
+        Race = CharacterRace.Human, AI = CharacterAI.Human, SmiteChargesRemaining = 2,
+        HP = 500, BaseMaxHP = 500, MaxHP = 500, CombatSpeed = CombatSpeed.Instant,
+        FoodBuffCombats = 2, SongBuffCombats = 2, GodSlayerCombats = 2,
+        GodSlayerDamageBonus = .25f, GodSlayerDefenseBonus = .15f
+    };
+
+    internal static Character Reconnect(Character player, bool legacy = false)
+    {
+        var save = (PlayerData)typeof(SaveSystem).GetMethod("SerializePlayer", Private)!
+            .Invoke(SaveSystem.Instance, new object[] { player })!;
+        var data = JsonSerializer.SerializeToNode(save)!.AsObject();
+        if (legacy) data.Remove(nameof(PlayerData.SmiteChargesRemaining));
+        return (Character)typeof(GameEngine).GetMethod("RestorePlayerFromSaveData", Private)!
+            .Invoke(GameEngine.Instance, new object[] { data.Deserialize<PlayerData>()! })!;
+    }
+
+    [Fact]
+    public async Task SmiteSurvivesLoginAndOnlyTheDailyResetReplenishesIt()
+    {
+        var paladin = Hero();
+        paladin.LastDailyResetBoundary = DateTime.UtcNow;
+        paladin.RemoteTerminal = new TerminalEmulator(new MemoryStream(), new MemoryStream());
+        var loaded = Reconnect(paladin);
+        Assert.Equal(2, loaded.SmiteChargesRemaining);
+        Assert.Equal(paladin.LastDailyResetBoundary, loaded.LastDailyResetBoundary);
+        Assert.True(CombatEngine.CanSmite(loaded));
+        GameEngine.Instance.CurrentPlayer = loaded;
+        await (Task)typeof(DailySystemManager).GetMethod("RunBasicDailyReset", Private)!
+            .Invoke(DailySystemManager.Instance, null)!;
+        Assert.Equal(4, loaded.SmiteChargesRemaining);
+        loaded.SmiteChargesRemaining--;
+        Assert.Equal(3, Reconnect(loaded).SmiteChargesRemaining);
+        loaded.SmiteChargesRemaining = 0;
+        Assert.False(CombatEngine.CanSmite(Reconnect(loaded)));
+        Assert.Equal(0, Reconnect(paladin, legacy: true).SmiteChargesRemaining);
+        paladin.Class = CharacterClass.Warrior;
+        Assert.Equal(0, Reconnect(paladin).SmiteChargesRemaining);
+    }
+
+    [Theory]
+    [InlineData("finish")]
+    [InlineData("death")]
+    [InlineData("disconnect")]
+    public void GodSlayerEndsOnceEvenIfTheLeaderCleansUpLater(string path)
+    {
+        var follower = Hero();
+        follower.RemoteTerminal = new TerminalEmulator(new MemoryStream(), new MemoryStream());
+        var fight = new CombatEngine.FollowerFight(follower);
+        fight.Begin();
+        Assert.Equal(2, follower.GodSlayerCombats);
+        if (path == "death") GroupFollowerDeath.Mark(follower, "Ogre");
+        if (path == "disconnect")
+        {
+            follower.FinishFollowerFight();
+            follower.RemoteTerminal = null;
+        }
+        fight.Finish();
+        Assert.Equal((1, 1, 1), (follower.GodSlayerCombats, follower.FoodBuffCombats, follower.SongBuffCombats));
+        var loaded = Reconnect(follower);
+        Assert.Equal(1, loaded.GodSlayerCombats);
+        Assert.True(loaded.HasGodSlayerBuff);
+        Assert.Equal(.25f, loaded.GodSlayerDamageBonus);
+        Assert.Equal(.15f, loaded.GodSlayerDefenseBonus);
+        Assert.Equal(2, loaded.SmiteChargesRemaining);
+    }
+
+    [Theory]
+    [InlineData("A", CombatOutcome.Victory)]
+    [InlineData("R", CombatOutcome.PlayerEscaped)]
+    public async Task GodSlayerLastChargeCoversLeaderAndFollowerButSkipsWaitingPlayers(string input, CombatOutcome expected)
+    {
+        var leader = Hero();
+        leader.Name2 = leader.Name1 = "Leader";
+        leader.SmokeBombs = 1;
+        leader.Strength = 500;
+        var follower = Hero();
+        var waiting = Hero();
+        waiting.Name2 = waiting.Name1 = "Reserve";
+        follower.RemoteTerminal = new TerminalEmulator(new MemoryStream(), new MemoryStream());
+        waiting.RemoteTerminal = new TerminalEmulator(new MemoryStream(), new MemoryStream());
+        waiting.WaitingAt = new WaitMark(6, "camp");
+        leader.GodSlayerCombats = follower.GodSlayerCombats = waiting.GodSlayerCombats = 1;
+        bool active = false;
+        var term = new TerminalEmulator(new LineStream(new[] { input }.Concat(Enumerable.Repeat("T", 20)),
+            _ => active |= follower.HasGodSlayerBuff && leader.HasGodSlayerBuff), new MemoryStream());
+        var engine = new CombatEngine(term);
+        engine.SeedRandomForTests(121);
+        var enemy = new Monster { Name = "Rat", HP = 1, MaxHP = 1, Level = 1, Strength = 1 };
+        var result = await engine.PlayerVsMonster(leader, enemy, new() { follower, waiting }, offerMonkEncounter: false);
+        Assert.Equal(expected, result.Outcome);
+        Assert.True(active);
+        foreach (var actor in new[] { leader, follower })
+        {
+            Assert.False(actor.HasGodSlayerBuff);
+            Assert.Equal((0, 0f, 0f), (actor.GodSlayerCombats, actor.GodSlayerDamageBonus, actor.GodSlayerDefenseBonus));
+            Assert.Equal(1, actor.SongBuffCombats);
+        }
+        Assert.True(waiting.HasGodSlayerBuff);
+    }
+}

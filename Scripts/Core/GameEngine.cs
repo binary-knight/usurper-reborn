@@ -6458,6 +6458,9 @@ public partial class GameEngine
 
         // Daily tracking (real-world-date based)
         player.LastDailyResetBoundary = playerData.LastDailyResetBoundary;
+        // Only a daily reset grants charges. Older saves have no evidence of unused Smites.
+        player.SmiteChargesRemaining = Math.Clamp(playerData.SmiteChargesRemaining, 0,
+            player.GetClassCombatModifiers().SmiteCharges);
         player.LastPrayerRealDate = playerData.LastPrayerRealDate;
         player.LastInnerSanctumRealDate = playerData.LastInnerSanctumRealDate;
         player.LastBindingOfSoulsRealDate = playerData.LastBindingOfSoulsRealDate;
