@@ -452,7 +452,7 @@ public class GroupCombatLang124Tests
                      "BroadcastGroupLocalized(result, lang => CapturedInLanguage(leaderRecording, leaderOutput, lang, player.DisplayName));",
                      "BroadcastGroupLocalized(result, lang => CapturedInLanguage(npcRecording, npcOutput, lang, player.DisplayName));",
                      "BroadcastGroupLocalized(result, lang => CapturedInLanguage(monsterRecording, monsterOutput, lang, player.DisplayName));",
-                     "BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, result.Teammates));",
+                     "BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, party));",
                      "BroadcastGroupLocalized(result, lang => GroupVictoryText(lang, result.DefeatedMonsters));",
                      "BroadcastRoundStatus(result, roundNumber, monsters, player);",
                      "using var followerLanguage = Loc.RenderLanguage(remoteLang);",
@@ -473,7 +473,7 @@ public class GroupCombatLang124Tests
         string intro = Strip(CombatEngine.GroupCombatIntro(lang, new List<Monster> { ogre }, mates));
         string victory = Strip(CombatEngine.GroupVictoryText(lang, new List<Monster> { ogre }));
         Capture($"group-lang-intro-{lang}.txt", intro + victory);
-        intro.Should().Contain(Loc.GetIn(lang, "combat.header")).And.Contain(Loc.GetIn(lang, "combat.fighting_alongside"));
+        intro.Should().Contain(Loc.GetIn(lang, "combat.header")).And.Contain(Loc.GetIn(lang, "combat.party_label"));
         intro.Should().Contain(Loc.GetIn(lang, "combat.facing", CombatEngine.InLanguage(lang, ogre.GetDisplayInfo)));   // v1.2.5: the line in the reader's language
         victory.Should().Contain(Loc.GetIn(lang, "combat.group_defeated_one", "Ogre")).And.Contain(Loc.GetIn(lang, "combat.victory_solo"));
         Strip(CombatEngine.GroupVictoryText(lang, new List<Monster> { ogre, Foe() })).Should().Contain(Loc.GetIn(lang, "combat.defeated_count", 2));

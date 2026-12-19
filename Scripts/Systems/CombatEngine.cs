@@ -2098,6 +2098,9 @@ public partial class CombatEngine
                     if (followerFights.ContainsKey(teammate) || teammate.IsGroupedPlayer)
                     {
                         await ProcessGroupedPlayerTurn(teammate, player, monsters, result);
+                        // The follower's turn restores the leader's terminal before returning.
+                        // Drain output here, before the next actor, without reading any input.
+                        terminal.FlushIncomingMessages();
                     }
                     else
                     {
@@ -34288,21 +34291,16 @@ public partial class CombatEngine
             if (SecondPersonInEnglish.IsMatch(UIHelper.StripAnsi(englishRows[i]))) localRows[i] = fallbackRows[i];
         return WrapCapture(string.Join("\n", localRows));
 
-        // CombatMessages.Rows writes one or more white rows containing colored spans.
-        // Match those complete rows, including a break inside a long monster name. The
-        // recipient's own breaks are applied after translation by WrapCapture.
-        static (string original, string replacement)? AttackRows(string key, string original, string replacement)
+        // Match colored spans and existing line breaks before wrapping for the recipient.
+        (string original, string replacement)? AttackRows(string key, string original, string replacement)
         {
             if (key.StartsWith("combat.msg.", StringComparison.Ordinal))
-                return (TerminalEmulator.CaptureLines(CombatMessages.Rows(original)),
-                    TerminalEmulator.CaptureLines(new[] { replacement }));
+                return TerminalEmulator.CapturedTranslation(captured, CombatMessages.Rows(original), replacement);
             if (UIHelper.VisibleLength(original) > UIHelper.WrapWidth)
-                return (TerminalEmulator.CaptureLines(UIHelper.MessageRows(original)),
-                    TerminalEmulator.CaptureLines(new[] { replacement }));
+                return TerminalEmulator.CapturedTranslation(captured, UIHelper.MessageRows(original), replacement);
             return null;
         }
 
-        // A name can be considerably wider than a pronoun. Wrap after matching rows across languages.
         static string WrapCapture(string text) => string.Join("\r\n", UIHelper.MessageRows(text));
     }
 
@@ -34386,6 +34384,8 @@ public partial class CombatEngine
         if (key.StartsWith("mability.", StringComparison.Ordinal) && key.EndsWith(".you", StringComparison.Ordinal))
             return Loc.GetIn(lang, key[..^4] + ".ally", args[0], name);
         // The existing monster lines take the attacker first and the defender second.
+        if (key == "combat.taunt_aoe")
+            return Loc.GetIn(lang, "combat.taunt_aoe_npc", name);
         if (key == "combat.monster_attacks")
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
@@ -34530,7 +34530,7 @@ public partial class CombatEngine
         => UIHelper.WordWrap(Loc.Get("combat.facing", m.GetDisplayInfo()), UIHelper.WrapWidth - indent.Length).Select(r => indent + r).ToList();
 
     /// <summary>v1.2.4: the fight's opening lines for another group member, in the reader's language.</summary>
-    internal static string GroupCombatIntro(string lang, List<Monster> monsters, IEnumerable<Character>? teammates)
+    internal static string GroupCombatIntro(string lang, List<Monster> monsters, IEnumerable<Character>? party)
         => InLanguage(lang, () =>
         {
             var sb = new System.Text.StringBuilder();
@@ -34553,10 +34553,10 @@ public partial class CombatEngine
                 foreach (var m in monsters)
                     sb.AppendLine($"\u001b[37m  - {MonsterNames.DisplayIn(lang, m)} (Lv{m.Level}, {m.HP} HP)\u001b[0m");
             }
-            var alive = teammates?.Where(t => t.IsAlive).ToList() ?? new List<Character>();
+            var alive = party?.Where(t => t.IsAlive).Distinct().ToList() ?? new List<Character>();
             if (alive.Count > 0)
             {
-                sb.AppendLine($"\u001b[37m  {Loc.Get("combat.fighting_alongside")}\u001b[0m");
+                sb.AppendLine($"\u001b[37m  {Loc.Get("combat.party_label")}\u001b[0m");
                 foreach (var tm in alive)
                     sb.AppendLine($"\u001b[37m    - {tm.DisplayName} (Lv{tm.Level})\u001b[0m");
             }
@@ -34674,7 +34674,9 @@ public partial class CombatEngine
 
     internal void BroadcastGroupIntroduction(CombatResult result, List<Monster> monsters)
     {
-        BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, result.Teammates));
+        var party = new List<Character> { result.Player };
+        if (result.Teammates != null) party.AddRange(result.Teammates);
+        BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, party));
 
         // The leader enters the room before the dialogue. A follower meets the god
         // when they actually join the battle. No stance, outcome or reward transfers.

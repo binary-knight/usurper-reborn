@@ -407,6 +407,11 @@ public partial class TerminalEmulator
     private static void AppendCapturedLine(StringBuilder buffer, string text, string color)
     {
         buffer.Append($"\x1b[{GetAnsiColorCode(color)}m");
+        AppendCapturedContent(buffer, text);
+    }
+
+    private static void AppendCapturedContent(StringBuilder buffer, string text)
+    {
         if (text.Contains("[") && text.Contains("[/]"))
             RenderMarkupToStringBuilder(buffer, text);
         else
@@ -414,11 +419,36 @@ public partial class TerminalEmulator
         buffer.AppendLine("\x1b[0m");
     }
 
-    internal static string CaptureLines(IEnumerable<string> rows)
+    // WriteLine inherits the current color. Match the content after its ANSI prefix,
+    // keeping that prefix and any colors inside the translated sentence intact.
+    internal static (string original, string replacement)? CapturedTranslation(
+        string captured, IEnumerable<string> rows, string translation)
     {
         var buffer = new StringBuilder();
-        foreach (var row in rows) AppendCapturedLine(buffer, row, "white");
-        return buffer.ToString();
+        int start = -1, end = -1;
+        foreach (string row in rows)
+        {
+            buffer.Clear();
+            AppendCapturedContent(buffer, row);
+            string content = buffer.ToString();
+            if (start < 0)
+            {
+                start = captured.IndexOf(content, StringComparison.Ordinal);
+                if (start < 0) return null;
+                end = start + content.Length;
+                continue;
+            }
+
+            // A wrapped message starts its next row with another base color.
+            if (!captured.AsSpan(end).StartsWith("\x1b[")) return null;
+            int next = captured.IndexOf('m', end + 2);
+            if (next < 0 || !captured.AsSpan(next + 1).StartsWith(content, StringComparison.Ordinal)) return null;
+            end = next + 1 + content.Length;
+        }
+        if (start < 0) return null;
+        buffer.Clear();
+        AppendCapturedContent(buffer, translation);
+        return (captured[start..end], buffer.ToString());
     }
 
     public void WriteLine(string text, string color = "white")
