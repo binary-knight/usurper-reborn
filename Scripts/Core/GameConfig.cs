@@ -862,7 +862,7 @@ public static partial class GameConfig
     // Also: max carried 50 → 20. Caps stockpiling regardless of how rich you are.
     public const int HealingPotionBaseCost = 100;      // Flat cost component
     public const double HealingPotionQuadraticFactor = 0.5; // L² × this added on top
-    public const int MaxHealingPotions = 20; // Maximum potions player can carry
+    public const int MaxHealingPotions = 20; // Daily spoilage threshold, not the carry limit
 
     // Mana potion constants
     public const int ManaPotionBaseCost = 150;         // Flat cost component

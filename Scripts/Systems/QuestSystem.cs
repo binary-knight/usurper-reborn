@@ -1010,11 +1010,9 @@ public partial class QuestSystem
                 break;
 
             case QuestRewardType.Potions:
-                int potionRoom = (int)Math.Max(0, GameConfig.MaxHealingPotions - player.Healing);
-                int potionsAwarded = (int)Math.Min(rewardAmount, potionRoom);
-                player.Healing += potionsAwarded;
+                long potionsAwarded = player.ReceiveHealingPotions(rewardAmount);
                 if (potionsAwarded < rewardAmount)
-                    terminal.WriteLine(Loc.Get("quest.reward_potions_capped", potionsAwarded, GameConfig.MaxHealingPotions), "bright_cyan");
+                    terminal.WriteLine(Loc.Get("quest.reward_potions_capped", potionsAwarded, player.MaxPotions), "bright_cyan");
                 else
                     terminal.WriteLine(Loc.Get("quest.reward_potions", potionsAwarded), "bright_cyan");
                 break;

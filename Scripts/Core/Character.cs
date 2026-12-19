@@ -46,6 +46,14 @@ public class Character
     public int MaxPotions => 20 + (Level - 1);      // max potions = 20 + (level - 1)
     public int MaxManaPotions => 20 + (Level - 1);   // max mana potions (scales with level like healing potions)
     public int MaxAntidotes => 5 + Level / 10;       // max antidotes (5-15 based on level)
+    // Capacity scales with level. The fixed spoilage threshold only applies at maintenance.
+    internal long ReceiveHealingPotions(long offered)
+    {
+        long received = Math.Clamp(offered, 0, Math.Max(0, MaxPotions - Healing));
+        Healing += received;
+        return received;
+    }
+
     public int PoisonTurns { get; set; }             // remaining turns of poison (0 = not poisoned)
     public bool Allowed { get; set; }               // allowed to play
     public long MaxHP { get; set; }                 // max hitpoints
