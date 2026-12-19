@@ -506,7 +506,9 @@ public class WorldBossTelegraphTests : IDisposable
         r1.Should().BeGreaterThan(0); r2.Should().BeGreaterThan(r1);
         (r2 - r1).Should().BeLessThan(20, $"one round is the header, your line, the roster, the telegraph, the menu and the results:\n{string.Join("\n", lines[r1..r2])}");
         text.Should().Contain(Loc.Get("world_boss.and_more", 2), "five names and a count");
-        text.Should().Contain(Loc.Get("world_boss.telegraph_channel", "The Abyssal Leviathan", "Whirlpool", 0, 2, "").TrimEnd());
+        text.Should().Contain("Whirlpool (0/2)");
+        text.Should().NotContain(Loc.Get("world_boss.menu_interrupt"));
+        text.Split(Loc.Get("world_boss.telegraph_landing_now")).Length.Should().Be(2);
         text.Should().NotContain("╔", "the seven-row box is gone");
     }
 }

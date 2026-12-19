@@ -1144,7 +1144,13 @@ namespace UsurperRemake.Systems
                 var roster = backend.GetWorldBossEngagedNames(currentBoss.Id, GameConfig.WorldBossEngagedMinutes);
                 int engagedNow = Math.Max(roster.Count, 1);
                 bool focused = engagedNow <= 1 || currentBoss.FocusPlayer == playerKey;
-                DrawRoundHeader(terminal, state, currentBoss, bossDef, bossData, player, roster, playerKey, focused);
+                DrawRoundHeader(terminal, state, currentBoss, bossData, player, roster, playerKey, focused);
+                var telegraph = TelegraphPrompt(state, currentBoss, bossDef, mine, DateTime.UtcNow);
+                if (telegraph.Line.Length > 0)
+                {
+                    terminal.SetColor("bright_magenta");
+                    foreach (var line in UIHelper.WordWrap(telegraph.Line, 77)) terminal.WriteLine($"  {line}");
+                }
 
                 // ─── Process player status effects (DoT, duration tick-down) ───
                 var statusMessages = player.ProcessStatusEffects();
@@ -1170,7 +1176,7 @@ namespace UsurperRemake.Systems
                 else
                 {
                     // ─── Player action menu ───
-                    var liveAbility = currentBoss.TelegraphLive ? FindAbility(bossDef, currentBoss.TelegraphId) : null;
+                    var liveAbility = telegraph.Response;
                     ShowWorldBossActionMenu(terminal, player, liveAbility);
                     // Every prompt for this action, including the submenus, belongs to the
                     // same window. Never spend an item, roll an attack or answer after it closes.
@@ -1362,8 +1368,7 @@ namespace UsurperRemake.Systems
         /// the telegraph with its answer and cost. Plain lines in screen-reader mode.
         /// </summary>
         private void DrawRoundHeader(TerminalEmulator terminal, WorldBossCombatState state, WorldBossInfo boss,
-            WorldBossDefinition bossDef, WorldBossRuntimeData bossData, Character player,
-            List<(string key, string display)> roster, string playerKey, bool focused)
+            WorldBossRuntimeData bossData, Character player, List<(string key, string display)> roster, string playerKey, bool focused)
         {
             double hpPct = boss.MaxHP > 0 ? (double)boss.CurrentHP / boss.MaxHP * 100 : 0;
             string hpColor = hpPct > 50 ? "bright_green" : hpPct > 25 ? "bright_yellow" : "bright_red";
@@ -1412,20 +1417,36 @@ namespace UsurperRemake.Systems
             }
             terminal.SetColor(focused ? "bright_red" : "gray");
             terminal.WriteLine($"  {FocusLine(boss, roster, focused)}");
+        }
 
-            // The telegraph, its answer and its cost
-            if (boss.TelegraphLive)
+        // The attack belongs to the raid. Its answer belongs to this player and this sequence.
+        internal static (string Line, WorldBossAbility? Response) TelegraphPrompt(WorldBossCombatState state,
+            WorldBossInfo boss, WorldBossDefinition def, WorldBossPlayerTelegraphState mine, DateTime now)
+        {
+            if (!boss.TelegraphLive) return ("", null);
+            var ability = FindAbility(def, boss.TelegraphId);
+            string name = ability != null ? def.LocAbilityName(ability) : boss.TelegraphId;
+            bool channel = ability?.IsChannel ?? boss.InterruptsNeeded > 0;
+            bool answered = mine.AnsweredSeq == boss.TelegraphSeq && mine.AnswerKind != "";
+            int secs = (int)Math.Ceiling(((boss.TelegraphLandsAt ?? now) - now).TotalSeconds);
+            string when = secs > 0 ? Loc.Get("world_boss.lands_in", secs) : "";
+            if (secs <= 0 && state.QueuedTelegraphSeq != boss.TelegraphSeq)
             {
-                var ability = FindAbility(bossDef, boss.TelegraphId);
-                string name = ability != null ? bossDef.LocAbilityName(ability) : boss.TelegraphId;
-                int secs = boss.TelegraphLandsAt.HasValue ? (int)Math.Ceiling((boss.TelegraphLandsAt.Value - DateTime.UtcNow).TotalSeconds) : 0;
-                string when = secs > 0 ? Loc.Get("world_boss.lands_in", secs) : Loc.Get("world_boss.telegraph_landing_now");
-                terminal.SetColor("bright_magenta");
-                if (ability?.IsChannel ?? boss.InterruptsNeeded > 0)
-                    terminal.WriteLine($"  {Loc.Get("world_boss.telegraph_channel", bossDef.Name, name, boss.InterruptsDone, boss.InterruptsNeeded, when)}");
-                else
-                    terminal.WriteLine($"  {Loc.Get("world_boss.telegraph_strike", bossDef.Name, name, (int)(GameConfig.WorldBossTelegraphUnansweredPercent * 100), when)}");
+                state.QueuedTelegraphSeq = boss.TelegraphSeq;
+                when = Loc.Get("world_boss.telegraph_landing_now");
             }
+
+            if (answered || secs <= 0 || (channel && boss.InterruptsNeeded > 0 && boss.InterruptsDone >= boss.InterruptsNeeded))
+            {
+                string status = answered && mine.AnswerKind == "brace" ? Loc.Get("world_boss.braced_for", name)
+                    : answered ? Loc.Get("world_boss.interrupted", name) : name;
+                if (channel) status += $" ({boss.InterruptsDone}/{boss.InterruptsNeeded})";
+                return ($"{status} {when}".TrimEnd(), null);
+            }
+            return (channel
+                ? Loc.Get("world_boss.telegraph_channel", def.Name, name, boss.InterruptsDone, boss.InterruptsNeeded, when)
+                : Loc.Get("world_boss.telegraph_strike", def.Name, name, (int)(GameConfig.WorldBossTelegraphUnansweredPercent * 100), when),
+                ability);
         }
 
         internal static string FocusLine(WorldBossInfo boss, List<(string key, string display)> roster, bool focused)
@@ -1480,16 +1501,12 @@ namespace UsurperRemake.Systems
                 return;
             }
 
-            if (live == null || !boss.TelegraphLive)
+            if (live == null || !boss.TelegraphLive || mine.AnsweredSeq == boss.TelegraphSeq)
             {
                 terminal.SetColor("gray");
-                terminal.WriteLine($"  {Loc.Get("world_boss.nothing_to_answer")}");
-                return;
-            }
-            if (mine.AnsweredSeq == boss.TelegraphSeq)
-            {
-                terminal.SetColor("gray");
-                terminal.WriteLine($"  {Loc.Get("world_boss.already_answered")}");
+                string reason = boss.TelegraphLive && mine.AnsweredSeq == boss.TelegraphSeq
+                    ? Loc.Get("world_boss.already_answered") : Loc.Get("world_boss.nothing_to_answer");
+                terminal.WriteLine($"  {reason}");
                 return;
             }
             string name = bossDef.LocAbilityName(live);
@@ -2311,6 +2328,7 @@ namespace UsurperRemake.Systems
         public bool Died { get; set; }
         public Dictionary<string, int> AbilityCooldowns { get; } = new();
         public int DefendingRounds { get; set; }
+        internal long QueuedTelegraphSeq { get; set; }
         // v1.1.4
         public bool Killed { get; set; }
         public bool DiscordStruck { get; set; }

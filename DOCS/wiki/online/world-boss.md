@@ -59,7 +59,7 @@ Your attack, Power Attack and Precise Strike set off the fire, lightning, poison
 - **Channels:** a telegraphed channel is broken by interrupts (T): it needs as many as the players engaged, at most {{balance:WorldBossInterruptsMax}}. A broken channel staggers the boss for {{balance:WorldBossStaggerSeconds}} seconds. A channel that lands costs everyone {{percent:WorldBossTelegraphUnansweredPercent}} percent of maximum HP, half that for a player who braced.
 - **Unavoidable hits:** one takes at most {{percent:WorldBossUnavoidableCapPercent}} percent of your maximum HP.
 
-Each answer and the Challenge use your round. Daily Miracles do not work in a world boss fight. Your god's damage boons and a prayer blessing's damage bonus do count here (see [boons](/wiki/en/gods/boons/)).
+Each answer and the Challenge use your round. Once you brace or interrupt, your screen shows the answer and the time left. You can act normally while the attack is pending. When the timer runs out, the result can take until the next server update. Daily Miracles do not work in a world boss fight. Your god's damage boons and a prayer blessing's damage bonus do count here (see [boons](/wiki/en/gods/boons/)).
 
 ## How much damage to qualify for world boss loot
 
