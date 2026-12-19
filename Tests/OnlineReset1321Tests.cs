@@ -1,0 +1,160 @@
+using System.Reflection;
+using System.Text;
+using UsurperRemake;
+using UsurperRemake.BBS;
+using UsurperRemake.Locations;
+using UsurperRemake.Systems;
+using UsurperRemake.UI;
+using UsurperRemake.Utils;
+using Xunit;
+
+namespace UsurperReborn.Tests;
+
+[Collection("SharedGameSingletons")]
+public sealed class OnlineReset1321Tests : IDisposable
+{
+    private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
+    private static readonly FieldInfo Online = typeof(DoorMode).GetField("_onlineMode", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly FieldInfo Mail = typeof(MailSystem).GetField("mailDatabase", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly FieldInfo Maintenance = typeof(DailySystemManager).GetField("maintenanceSystem", Private)!;
+    private readonly Economy1310Tests.SharedState shared = new();
+    private readonly Character? prior = GameEngine.Instance.CurrentPlayer;
+    private readonly object? online = Online.GetValue(null);
+    private readonly object? mail = Mail.GetValue(null);
+    private readonly DailySystemManager daily = DailySystemManager.Instance;
+    private readonly MaintenanceSystem world = new(new TerminalUI());
+    private readonly object? previousMaintenance;
+    private readonly bool pacing = Pacing.Disabled;
+    private readonly List<NPC> hires = new();
+
+    public OnlineReset1321Tests()
+    {
+        previousMaintenance = Maintenance.GetValue(daily);
+        Maintenance.SetValue(daily, world);
+        typeof(DailySystemManager).GetField("autoSaveEnabled", Private)!.SetValue(daily, false);
+        typeof(MaintenanceSystem).GetField("lastMaintenanceDate", Private)!.SetValue(world, DateTime.MinValue);
+        Mail.SetValue(null, Activator.CreateInstance(Mail.FieldType));
+        Online.SetValue(null, true);
+        Pacing.Disabled = true;
+    }
+
+    public void Dispose()
+    {
+        foreach (var npc in hires) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
+        Pacing.Disabled = pacing;
+        Online.SetValue(null, online);
+        Mail.SetValue(null, mail);
+        GameEngine.Instance.CurrentPlayer = prior!;
+        Maintenance.SetValue(daily, previousMaintenance);
+        shared.Restore();
+    }
+
+    private static Character Player(string name, long potions) => new()
+    {
+        Name1 = name, Name2 = name, AI = CharacterAI.Human, Race = CharacterRace.Human,
+        Class = CharacterClass.Warrior, Level = 38, HP = 500, MaxHP = 500, BaseMaxHP = 500,
+        Healing = potions, ManaPotions = 44, ChivNr = 0, DarkNr = 3, BankGold = 10000,
+        LastDailyResetBoundary = DailySystemManager.GetCurrentResetBoundary().AddHours(-1)
+    };
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EveryCharacterHasOneResetIndependentOfWorldOrder(bool reverse)
+    {
+        var characters = new[] { Player("First", 44), Player("Second", 54), Player("Third", 50) };
+        DateTime? firstPass = null;
+        foreach (var hero in reverse ? characters.Reverse() : characters)
+        {
+            GameEngine.Instance.CurrentPlayer = hero;
+            Assert.True(daily.ShouldPerformDailyReset());
+            await daily.CheckDailyReset();
+            Assert.NotEqual(DateTime.MinValue, world.LastMaintenanceDate);
+            firstPass ??= world.LastMaintenanceDate;
+            Assert.Equal(firstPass.Value, world.LastMaintenanceDate);
+            Assert.Equal((6, 6, 44L, 10010L), (hero.ChivNr, hero.DarkNr, hero.ManaPotions, hero.BankGold));
+            hero.ChivNr--;
+            var loaded = CombatCharges1321Tests.Reconnect(hero);
+            GameEngine.Instance.CurrentPlayer = loaded;
+            Assert.False(daily.ShouldPerformDailyReset());
+            await daily.CheckDailyReset();
+            Assert.Equal((5, 6, hero.Healing, 10010L), (loaded.ChivNr, loaded.DarkNr, loaded.Healing, loaded.BankGold));
+        }
+        Assert.Equal(new long[] { 32, 37, 35 }, characters.Select(c => c.Healing));
+        Assert.False(await world.CheckAndRunMaintenance());
+    }
+
+    [Fact]
+    public async Task LateLoginDoesNotNeedAnotherWorldPass()
+    {
+        Maintenance.SetValue(daily, null);
+        foreach (var (before, after) in new[] { (20, 20), (21, 21), (22, 21), (23, 22) })
+        {
+            var player = Player("Late", before);
+            player.LastDailyResetBoundary = player.LastDailyResetBoundary.AddDays(-3);
+            GameEngine.Instance.CurrentPlayer = player;
+            await daily.CheckDailyReset();
+            await daily.CheckDailyReset();
+            Assert.Equal(after, player.Healing);
+            Assert.Equal(44, player.ManaPotions);
+            Assert.Equal((6, 6), (player.ChivNr, player.DarkNr));
+        }
+    }
+
+    [Fact]
+    public async Task WorldPassCannotRepeatOnlinePlayerWorkAndOfflineKeepsBothEffects()
+    {
+        var player = Player("Local", 44);
+        GameEngine.Instance.CurrentPlayer = player;
+        await world.RunDailyMaintenance();
+        Assert.Equal((0, 3, 44L), (player.ChivNr, player.DarkNr, player.Healing));
+        Online.SetValue(null, false);
+        await (Task)typeof(MaintenanceSystem).GetMethod("ProcessPlayerDailyMaintenance", Private)!
+            .Invoke(world, new object[] { player, new MaintenanceConfig(), true })!;
+        Assert.Equal((6, 6, 32L), (player.ChivNr, player.DarkNr, player.Healing));
+    }
+
+    [Theory]
+    [InlineData(5300, 5300, "en")]
+    [InlineData(5299, 5299, "hu")]
+    [InlineData(0, 0, "en")]
+    [InlineData(9999, 5300, "hu")]
+    public async Task WagesAreReportedOnceAtTheNextMenu(long gold, long paid, string lang)
+    {
+        var payer = Player("Payer", 20);
+        payer.Team = "WageTest";
+        payer.Gold = gold;
+        payer.Language = lang;
+        foreach (int level in new[] { 26, 27 })
+        {
+            var hire = new NPC { Team = payer.Team, Name2 = $"Hire{level}", Level = level, HP = 100, MaxHP = 100 };
+            hires.Add(hire);
+            NPCSpawnSystem.Instance.ActiveNPCs.Add(hire);
+        }
+        GameEngine.Instance.CurrentPlayer = payer;
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "B" }), output);
+        await daily.CheckDailyReset();
+        Assert.Equal(gold - paid, payer.Gold);
+        Assert.Equal(10010, payer.BankGold);
+        Assert.Equal("B", await term.GetInput(""));
+        var expected = Loc.GetIn(lang, "maint.wage_receipt", 2, "5,300", paid.ToString("N0"), payer.Gold.ToString("N0"));
+        Assert.InRange(TextWidth.Width(expected), 1, 79);
+        BaseLocation.ShowWageReceipt(Player("Other", 20), term);
+        Assert.Equal(expected, payer.PendingWageReceipt);
+        BaseLocation.ShowWageReceipt(payer, term);
+        await daily.CheckDailyReset();
+        BaseLocation.ShowWageReceipt(payer, term);
+        term.StreamWriterInternal!.Flush();
+        Assert.Equal(2, Encoding.UTF8.GetString(output.ToArray()).Split(expected).Length);
+        Assert.Null(payer.PendingWageReceipt);
+        var reloaded = CombatCharges1321Tests.Reconnect(payer);
+        GameEngine.Instance.CurrentPlayer = reloaded;
+        await daily.CheckDailyReset();
+        Assert.Null(reloaded.PendingWageReceipt);
+        Assert.Equal((gold - paid, 10010L), (reloaded.Gold, reloaded.BankGold));
+        foreach (var h in hires) h.HP = 0;
+        await MaintenanceSystem.ProcessTeamWages(payer);
+        Assert.Null(payer.PendingWageReceipt);
+    }
+}

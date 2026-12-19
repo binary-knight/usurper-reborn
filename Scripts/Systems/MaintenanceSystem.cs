@@ -14,6 +14,7 @@ public class MaintenanceSystem
 {
     private DateTime lastMaintenanceDate;
     private bool maintenanceRunning;
+    private readonly System.Threading.SemaphoreSlim maintenanceCheck = new(1, 1);
     private TerminalUI terminal;
     private Random random;
     private bool silentMode = true;  // Run maintenance silently by default
@@ -44,16 +45,21 @@ public class MaintenanceSystem
             return false;
         }
 
-        var today = DateTime.Now.Date;
-        var needsMaintenance = forceMaintenance || lastMaintenanceDate.Date < today;
-
-        if (needsMaintenance)
+        // Sessions crossing the same boundary can reach this check together.
+        if (!await maintenanceCheck.WaitAsync(0)) return false;
+        try
         {
+            var boundary = UsurperRemake.BBS.DoorMode.IsOnlineMode
+                ? DailySystemManager.GetCurrentResetBoundary().ToLocalTime()
+                : DateTime.Today;
+            if (!forceMaintenance && lastMaintenanceDate >= boundary) return false;
             await RunDailyMaintenance(forceMaintenance, silent);
             return true;
         }
-
-        return false;
+        finally
+        {
+            maintenanceCheck.Release();
+        }
     }
 
     /// <summary>
@@ -239,8 +245,12 @@ public class MaintenanceSystem
         // Reset daily parameters (Pascal: "resetting all kinds of daily parameters")
         ResetDailyParameters(player, config);
         
-        // Healing potion spoilage (Pascal: 50% of overage spoils)
-        ProcessHealingSpoilage(player);
+        // Online these belong to each character's reset, never the world pass.
+        if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
+        {
+            ResetDailyDeeds(player);
+            ProcessHealingSpoilage(player);
+        }
         
         // Birthday processing
         await ProcessPlayerBirthday(player);
@@ -275,9 +285,9 @@ public class MaintenanceSystem
     
     /// <summary>
     /// Process daily NPC team wages - deduct gold for each NPC on the player's team.
-    /// NPCs leave after MaxUnpaidWageDays consecutive days without pay, sending a mail.
+    /// Team members stay when the player can only pay part of their wages.
     /// 1.3.10 (D1): static, so the online daily reset charges each player at that player's own reset;
-    /// write prints the maintenance rows (the offline pass passes WriteIfNotSilent; online nothing is printed).
+    /// The offline pass prints here. Online, the next menu shows the receipt on the paying character.
     /// </summary>
     internal static async Task ProcessTeamWages(Character player, Action<string, string>? write = null)
     {
@@ -297,6 +307,7 @@ public class MaintenanceSystem
 
         if (totalWages <= 0) return;
 
+        long beforeWages = player.Gold;
         if (player.Gold >= totalWages)
         {
             // Pay all wages
@@ -359,7 +370,9 @@ public class MaintenanceSystem
             }
         }
 
-        await Task.CompletedTask;
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            player.PendingWageReceipt = Loc.GetIn(RecipientLanguage(player), "maint.wage_receipt",
+                teamNPCs.Count, totalWages.ToString("N0"), (beforeWages - player.Gold).ToString("N0"), player.Gold.ToString("N0"));
     }
 
     /// <summary>
@@ -393,8 +406,6 @@ public class MaintenanceSystem
     {
         // Reset daily attempts and limits (Pascal values)
         player.Fights = config.DungeonFights;           // Dungeon fights
-        player.DarkNr = GameConfig.DailyDarknessReset;   // Darkness deeds
-        player.ChivNr = GameConfig.DailyChivalryReset;   // Chivalry deeds
         player.PFights = config.PlayerFights;           // Player fights
         player.TFights = config.TeamFights;             // Team fights
         player.Thiefs = GameConfig.DefaultThiefAttempts; // Thief attempts
@@ -439,6 +450,19 @@ public class MaintenanceSystem
     /// </summary>
     internal void ProcessHealingSpoilage(Character player)
     {
+        int spoiled = SpoilExcessPotions(player);
+        if (spoiled > 0)
+            WriteIfNotSilent($"  {Loc.Get("maint.potions_spoiled", player.Name2, spoiled)}", "yellow");
+    }
+
+    internal static void ResetDailyDeeds(Character player)
+    {
+        player.DarkNr = GameConfig.DailyDarknessReset;
+        player.ChivNr = GameConfig.DailyChivalryReset;
+    }
+
+    internal static int SpoilExcessPotions(Character player)
+    {
         var maxHealing = GameConfig.MaxHealingPotions;
         var extraHealing = player.Healing - maxHealing;
         
@@ -447,14 +471,14 @@ public class MaintenanceSystem
             var spoiled = (int)(extraHealing * GameConfig.HealingSpoilageRate);
             player.Healing -= spoiled;
             
-            WriteIfNotSilent($"  {Loc.Get("maint.potions_spoiled", player.Name2, spoiled)}", "yellow");
-            
             // Send mail notification (Pascal: spoilage mail), v1.2.5: in the recipient's language
             using (Loc.RenderLanguage(RecipientLanguage(player)))
                 MailSystem.SendSystemMail(player.Name2, Loc.Get("maint.mail_potions_subject"),
                     Loc.Get("maint.mail_potions_line1"),
                     Loc.Get("maint.mail_potions_line2", spoiled));
+            return spoiled;
         }
+        return 0;
     }
     
     /// <summary>

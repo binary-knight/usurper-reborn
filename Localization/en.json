@@ -9485,6 +9485,7 @@
   "maint.stats_updated": "Player statistics updated",
   "maint.records_updated": "Game records updated",
   "maint.news_updated": "News files updated",
+  "maint.wage_receipt": "NPC wages ({0}): due {1}, paid {2}, cash left {3}.",
   "duel.waiting_opponent": "Waiting for opponent to accept...",
   "duel.opponent_no_response": "Opponent has not responded fast enough!",
   "duel.say_prompt": "Say what: ",

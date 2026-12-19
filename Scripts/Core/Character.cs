@@ -616,6 +616,7 @@ public class Character
     /// Temple's hall, where a death lands; run time only, never saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PendingLifeNotice { get; set; }
+    internal string? PendingWageReceipt { get; set; }
 
     // 1.3.10 (G6): the fight stamina is not saved, and it started at a fixed 100 on every new or loaded character,
     // above the maximum of a low level character (100/78 on the status line). Until something sets it, it is now the

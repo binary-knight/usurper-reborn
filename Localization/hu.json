@@ -9255,6 +9255,7 @@
   "maint.stats_updated": "Játékosstatisztikák frissítve",
   "maint.records_updated": "Játékrekordok frissítve",
   "maint.news_updated": "Hírfájlok frissítve",
+  "maint.wage_receipt": "NJK-zsold ({0}): jár {1}, kifizetve {2}, nálad maradt {3}.",
   "duel.waiting_opponent": "Várakozás az ellenfél elfogadására...",
   "duel.opponent_no_response": "Az ellenfél nem válaszolt időben!",
   "duel.say_prompt": "Mondandó: ",

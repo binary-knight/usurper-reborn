@@ -9247,6 +9247,7 @@
   "maint.stats_updated": "Statistiques des joueurs mises à jour",
   "maint.records_updated": "Registres du jeu mis à jour",
   "maint.news_updated": "Fichiers de nouvelles mis à jour",
+  "maint.wage_receipt": "Salaires des PNJ ({0}) : dus {1}, payés {2}, reste {3}.",
   "duel.waiting_opponent": "En attente que l’adversaire accepte...",
   "duel.opponent_no_response": "L’adversaire n’a pas répondu assez rapidement!",
   "duel.say_prompt": "Dire : ",

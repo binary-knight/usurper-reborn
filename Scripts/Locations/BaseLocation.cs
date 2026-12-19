@@ -304,6 +304,14 @@ public abstract class BaseLocation
         await LocationLoop();
     }
 
+    internal static void ShowWageReceipt(Character player, TerminalEmulator term)
+    {
+        if (player.PendingWageReceipt is not { } receipt) return;
+        player.PendingWageReceipt = null;
+        foreach (var row in UsurperRemake.UI.UIHelper.WordWrap(receipt))
+            term.WriteLine(row, "yellow");
+    }
+
     /// <summary>
     /// Show any pending game notifications (team events, important world events, etc.)
     /// </summary>
@@ -958,6 +966,8 @@ public abstract class BaseLocation
             {
                 OnlineChatSystem.Instance!.DisplayPendingMessages(terminal);
             }
+
+            ShowWageReceipt(currentPlayer, terminal);
 
             // MUD mode: drain incoming room/system messages (arrival/departure, chat, etc.)
             if (UsurperRemake.Server.SessionContext.IsActive)

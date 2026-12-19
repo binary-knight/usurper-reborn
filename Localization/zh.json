@@ -9465,6 +9465,7 @@
   "maint.stats_updated": "玩家统计数据已更新",
   "maint.records_updated": "游戏记录已更新",
   "maint.news_updated": "新闻文件已更新",
+  "maint.wage_receipt": "NPC 工资（{0} 人）：应付 {1}，实付 {2}，随身还剩 {3}。",
   "duel.waiting_opponent": "正在等待对手接受...",
   "duel.opponent_no_response": "对手没有及时回应！",
   "duel.say_prompt": "说什么： ",
