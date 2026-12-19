@@ -16334,24 +16334,22 @@ public partial class CombatEngine
                     // GetInput would freeze the whole party. Route them to the AI targeting.
                     if (isPlayer && !player.IsGroupedPlayer)
                     {
-                        // Player chooses: show teammate HP and prompt
-                        var candidates = new List<(int idx, Character c, double pct)>();
-                        candidates.Add((0, player, (double)player.HP / Math.Max(1, player.MaxHP)));
-                        for (int ti = 0; ti < aliveTeammates.Count; ti++)
-                            candidates.Add((ti + 1, aliveTeammates[ti], (double)aliveTeammates[ti].HP / Math.Max(1, aliveTeammates[ti].MaxHP)));
-
-                        terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("combat.target_healing_elixir"));
-                        foreach (var (idx, c, pct) in candidates)
+                        string targetInput = await terminal.PrivateChoice(async () =>
                         {
-                            string hpColor = pct > 0.5 ? "bright_green" : pct > 0.25 ? "yellow" : "red";
-                            terminal.SetColor(hpColor);
-                            // v0.65.1: show HP% here too, matching the spell heal-target menu
-                            // (SelectHealTarget) -- player asked for the at-a-glance percentage.
-                            terminal.WriteLine(Loc.Get("combat.heal_target_option", idx, idx == 0 ? Loc.Get("combat.yourself") : c.DisplayName, c.HP, c.MaxHP, DisplayHpPercent(c.HP, c.MaxHP)));
-                        }
-                        terminal.SetColor("gray");
-                        string targetInput = await terminal.GetInput("  " + Loc.Get("combat.heal_target_prompt"));
+                            terminal.SetColor("bright_green");
+                            terminal.WriteLine(Loc.Get("combat.heal_ability_target", ability.DisplayName));
+                            for (int i = 0; i <= aliveTeammates.Count; i++)
+                            {
+                                var candidate = i == 0 ? player : aliveTeammates[i - 1];
+                                double pct = (double)candidate.HP / Math.Max(1, candidate.MaxHP);
+                                terminal.SetColor(pct > 0.5 ? "bright_green" : pct > 0.25 ? "yellow" : "red");
+                                UIHelper.WriteRow(terminal, Loc.Get("combat.heal_target_option", i,
+                                    i == 0 ? Loc.Get("combat.yourself") : candidate.DisplayName,
+                                    candidate.HP, candidate.MaxHP, DisplayHpPercent(candidate.HP, candidate.MaxHP)));
+                            }
+                            terminal.SetColor("gray");
+                            return await terminal.GetInput("  " + Loc.Get("combat.heal_target_prompt"));
+                        });
                         if (int.TryParse(targetInput, out int tidx) && tidx > 0 && tidx <= aliveTeammates.Count)
                         {
                             healTarget = aliveTeammates[tidx - 1];
@@ -16586,10 +16584,10 @@ public partial class CombatEngine
                 break;
 
             case "rally":
-                // Restore 50 stamina (net +10 after the 40 cost)
-                player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + 50);
+                long regained = player.RestoreRallyStamina();
                 terminal.SetColor("bright_green");
-                terminal.WriteLine(Loc.Get(isPlayer ? "combat.ability_rally_stamina" : "combat.ability_rally_stamina_npc", actorName, 50));
+                terminal.WriteLine(isPlayer ? Loc.Get("combat.rally_self", regained)
+                    : Loc.Get("combat.ability_rally_stamina_npc", actorName, regained));
                 break;
 
             case "inspire":
@@ -34316,6 +34314,7 @@ public partial class CombatEngine
         ["combat.you_miss"] = "combat.you_miss_third",
         ["combat.you_hit"] = "combat.group_hits_ally",
         ["combat.you_heal_target_hp"] = "combat.heals_target_hp",
+        ["combat.rally_self"] = "combat.ability_rally_stamina",
         ["combat.taunt_target"] = "combat.taunt_target_third",
         ["combat.taunt_enraged"] = "combat.taunt_enraged_third",
         ["combat.taunt_draw_ire"] = "combat.taunt_draw_ire_third",
@@ -34391,6 +34390,7 @@ public partial class CombatEngine
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
             return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
+        if (key is "combat.ability_stamina" or "combat.ability_mana_display") return "";
         if (key == "combat.ability_you_recover")
             return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
         if (key == "combat.ability_divine_heal")

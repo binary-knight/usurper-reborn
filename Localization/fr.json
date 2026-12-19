@@ -30496,6 +30496,7 @@
   "combat.holy_smite_passive": "La lumière sacrée brûle {0} pour {1} dégâts !",
   "combat.blessed_aura": "Une lumière bénie referme tes blessures (+{0} PV).",
   "combat.rally_self": "Vous récupérez {0} points d'endurance !",
+  "combat.heal_ability_target": "  Choisissez la cible de {0}",
   "level_master.crystal_nature_header": "  Sa Nature :",
   "level_master.crystal_connection_header": "  Son Lien avec Toi :",
   "level_master.crystal_orientation": "    Orientation : {0}",

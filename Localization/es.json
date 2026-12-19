@@ -30507,6 +30507,7 @@
   "combat.holy_smite_passive": "¡La luz sagrada abrasa a {0} con {1} de daño!",
   "combat.blessed_aura": "Una luz bendita cierra tus heridas (+{0} PV).",
   "combat.rally_self": "¡Recuperas {0} de aguante!",
+  "combat.heal_ability_target": "  Elige un objetivo para {0}",
   "level_master.crystal_nature_header": "  Su Naturaleza:",
   "level_master.crystal_connection_header": "  Su Conexión Contigo:",
   "level_master.crystal_orientation": "    Orientación: {0}",

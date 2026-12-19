@@ -39,6 +39,22 @@ public partial class TerminalEmulator
     /// <summary>1.3.3: true while a capture runs (its text reaches group followers from the capture).</summary>
     public bool IsCapturing => _captureBuffer != null;
 
+    // Keep a menu and the reader's input out of the combat transcript. Resume the
+    // same capture afterwards, including when the reader disconnects at the prompt.
+    internal async Task<string> PrivateChoice(Func<Task<string>> prompt)
+    {
+        if (!IsCapturing) return await prompt();
+        var saved = _captureBuffer;
+        _captureBuffer = null;
+        var menu = Loc.BeginRecording();
+        try { return await prompt(); }
+        finally
+        {
+            Loc.EndRecording(menu);
+            _captureBuffer = saved;
+        }
+    }
+
     /// <summary>
     /// Show "-- More --" prompt and wait for keypress in BBS door mode.
     /// Resets the line counter so the next page of output can begin.
