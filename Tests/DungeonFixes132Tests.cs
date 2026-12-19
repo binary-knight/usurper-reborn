@@ -408,6 +408,8 @@ public class DungeonFixes132Tests : IDisposable
             typeof(RiddleDatabase).GetField("random", F)!.SetValue(db, new Random(seed));
 
             var hero = Hero("Riddler " + seed);
+            // Isolate riddle damage from the full heal on automatic level-up.
+            hero.Experience = GameConfig.GetExperienceForLevel(hero.Level);
             if (buff) GivePrisonBuff(hero);
             var (d, s) = Dungeon(hero, floor, seed, answers);
             await Run(d, "RiddleEncounter", hero);

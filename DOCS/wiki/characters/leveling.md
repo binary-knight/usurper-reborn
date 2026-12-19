@@ -28,6 +28,8 @@ history: 1.2.5 | The Level Master's description, crystal page navigation and lev
 ---
 Leveling is automatic by default: as soon as you have the experience for the next level, the game raises your level between actions. Each level applies your class growth. Your class page shows the generated base growth, not a complete formula for an equipped character.
 
+Dungeon riddles, discoveries, treasure and floor rewards check each player as soon as the experience is paid. A follower can level up, recover health and mana and use a new spell in the next fight, even while the group stays in the same room.
+
 ## Do I have to visit the Level Master
 
 No, unless you turn automatic leveling off. The Auto-Level Up preference in the Preferences menu is on for a new character. With it off, you gain no level until you choose Level Raise at the Level Master.

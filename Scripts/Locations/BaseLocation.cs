@@ -798,46 +798,7 @@ public abstract class BaseLocation
                 int levelsGained = LevelMasterLocation.CheckAutoLevelUp(currentPlayer);
                 if (levelsGained > 0)
                 {
-                    terminal.WriteLine("");
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine($"  {Loc.Get("base.level_up", currentPlayer.Level)}");
-
-                    // v0.65.4: announce what unlocked and what's next, so progression is visible
-                    // instead of new abilities silently appearing in the quickbar.
-                    int fromLevel = currentPlayer.Level - levelsGained + 1;
-                    var justUnlocked = UsurperRemake.Systems.ProgressionRoadmap.GetAllUnlocks(currentPlayer)
-                        .Where(u => u.Level >= fromLevel && u.Level <= currentPlayer.Level).ToList();
-                    foreach (var u in justUnlocked)
-                    {
-                        terminal.SetColor("bright_cyan");
-                        terminal.WriteLine($"  {Loc.Get(u.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", u.Name)}");
-                    }
-                    var nextUnlock = UsurperRemake.Systems.ProgressionRoadmap.GetNextUnlocks(currentPlayer, 1);
-                    if (nextUnlock.Count > 0)
-                    {
-                        terminal.SetColor("gray");
-                        terminal.WriteLine($"  {Loc.Get("base.next_unlock", nextUnlock[0].Name, nextUnlock[0].Level)}");
-                    }
-
-                    terminal.SetColor("yellow");
-                    if (currentPlayer.TrainingPoints > 0)
-                        terminal.WriteLine($"  {Loc.Get(MainStreetLocation.StreetTextKey("base.training_points_hint", currentPlayer))}");
-                    // v1.1.13: level 10 is a milestone worth a line of its own
-                    if (ReachedLevelTenWithPoints(fromLevel, currentPlayer.Level, currentPlayer.TrainingPoints))
-                    {
-                        terminal.SetColor("bright_yellow");
-                        terminal.WriteLine($"  {Loc.Get("base.level_ten_milestone", currentPlayer.TrainingPoints)}");
-                    }
-                    terminal.SetColor("white");
-                    terminal.WriteLine("");
-
-                    // Show Level Master hint on first level-up
-                    HintSystem.Instance.TryShowHint(HintSystem.HINT_LEVEL_MASTER, terminal, currentPlayer);
-
-                    // v0.60.3: GMCP Char.Skills.List re-emit on level-up so MUD clients
-                    // see newly-unlocked abilities and spells without manual refresh.
-                    UsurperRemake.Server.GmcpBridge.EmitSkillsList(currentPlayer);
-
+                    ShowLocalLevelUp(currentPlayer, levelsGained);
                     await terminal.PressAnyKey();
                 }
             }
@@ -2969,6 +2930,49 @@ public abstract class BaseLocation
         }
         terminal.WriteLine($"  {Loc.Get(MainStreetLocation.StreetTextKey("base.train_how", currentPlayer))}", "yellow");
         await Pacing.Wait(1500);
+    }
+
+    protected void ShowLocalLevelUp(Character currentPlayer, int levelsGained)
+    {
+        terminal.WriteLine("");
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get("base.level_up", currentPlayer.Level)}");
+
+        // v0.65.4: announce what unlocked and what's next, so progression is visible
+        // instead of new abilities silently appearing in the quickbar.
+        int fromLevel = currentPlayer.Level - levelsGained + 1;
+        var justUnlocked = UsurperRemake.Systems.ProgressionRoadmap.GetAllUnlocks(currentPlayer)
+            .Where(u => u.Level >= fromLevel && u.Level <= currentPlayer.Level).ToList();
+        foreach (var u in justUnlocked)
+        {
+            terminal.SetColor("bright_cyan");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(u.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", u.Name)}");
+        }
+        var nextUnlock = UsurperRemake.Systems.ProgressionRoadmap.GetNextUnlocks(currentPlayer, 1);
+        if (nextUnlock.Count > 0)
+        {
+            terminal.SetColor("gray");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("base.next_unlock", nextUnlock[0].Name, nextUnlock[0].Level)}");
+        }
+
+        terminal.SetColor("yellow");
+        if (currentPlayer.TrainingPoints > 0)
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(MainStreetLocation.StreetTextKey("base.training_points_hint", currentPlayer))}");
+        // v1.1.13: level 10 is a milestone worth a line of its own
+        if (ReachedLevelTenWithPoints(fromLevel, currentPlayer.Level, currentPlayer.TrainingPoints))
+        {
+            terminal.SetColor("bright_yellow");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("base.level_ten_milestone", currentPlayer.TrainingPoints)}");
+        }
+        terminal.SetColor("white");
+        terminal.WriteLine("");
+
+        // Show Level Master hint on first level-up
+        HintSystem.Instance.TryShowHint(HintSystem.HINT_LEVEL_MASTER, terminal, currentPlayer);
+
+        // v0.60.3: GMCP Char.Skills.List re-emit on level-up so MUD clients
+        // see newly-unlocked abilities and spells without manual refresh.
+        UsurperRemake.Server.GmcpBridge.EmitSkillsList(currentPlayer);
     }
 
     /// <summary>v1.1.13: true when a level-up took the player to level 10 (or past it) with points to spend.</summary>

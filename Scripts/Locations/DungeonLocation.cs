@@ -6625,7 +6625,11 @@ public class DungeonLocation : BaseLocation
         // same 0.75x, paid to its own Companion record with its level up check.
         var party = PresentTeammates();
         party.RemoveAll(t => !t.IsAlive);
-        if (party.Count == 0) return;
+        if (party.Count == 0)
+        {
+            FinishExplorationXP(player, outcome.ExperienceGained);
+            return;
+        }
 
         string examiner = player.Name2 ?? "";
         BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature,
@@ -6675,6 +6679,7 @@ public class DungeonLocation : BaseLocation
                             $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", ResolveFeatureNameIn(feature, shareLang))} ═══\u001b[0m\n" +
                             $"\u001b[33m  {string.Join("  ", parts)}\u001b[0m");
                     }
+                    FinishExplorationXP(t, xpShare);
                 }
                 else if (t.IsCompanion && !t.IsEcho)
                 {
@@ -6691,6 +6696,7 @@ public class DungeonLocation : BaseLocation
 
             if (outcome.ExperienceGained > 0)
                 CompanionSystem.Instance?.SyncCompanionLevelToWrappers(party);
+            FinishExplorationXP(player, outcome.ExperienceGained);
         }
     }
 
@@ -8369,6 +8375,7 @@ public class DungeonLocation : BaseLocation
                 currentPlayer.Experience += xp;
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("dungeon.notes_teach_something", xp));
+                FinishExplorationXP(currentPlayer, xp);
             }
             else
             {
@@ -8467,6 +8474,7 @@ public class DungeonLocation : BaseLocation
         currentPlayer.Experience += xpGain;
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("dungeon.encounter_wiser", xpGain));
+        FinishExplorationXP(currentPlayer, xpGain);
 
         await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
     }
@@ -8583,6 +8591,7 @@ public class DungeonLocation : BaseLocation
                     currentPlayer.Gold += bonusGold;
                     currentPlayer.Experience += bonusXp;
                     UIHelper.WriteRow(terminal, Loc.Get("dungeon.portal_guardian_crystal", bonusGold, bonusXp));
+                    FinishExplorationXP(currentPlayer, bonusXp);
                 }
             }
         }
@@ -8594,6 +8603,7 @@ public class DungeonLocation : BaseLocation
             long xpGain = (long)(Math.Pow(currentDungeonLevel, 1.5) * 8);
             currentPlayer.Experience += xpGain; // hq-training: out (portal study, no fight)
             terminal.WriteLine(Loc.Get("dungeon.portal_learn_magic", xpGain));
+            FinishExplorationXP(currentPlayer, xpGain);
         }
         else
         {
@@ -8745,6 +8755,7 @@ public class DungeonLocation : BaseLocation
                 AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.duelist_victory", terminal, "white");
 
                 terminal.WriteLine(Loc.Get("dungeon.duelist_rewards", goldReward, xpReward));
+                FinishExplorationXP(currentPlayer, xpReward);
             }
             else if (currentPlayer.IsAlive)
             {
@@ -17944,6 +17955,7 @@ public class DungeonLocation : BaseLocation
             long malacharXP = TeamHQBonus.ApplyXP(player, 25000); // v1.1.11: Team HQ Training
             player.Experience += malacharXP;
             terminal.WriteLine(Loc.Get("quest.aldric_ghosts.xp_reward", $"{malacharXP:N0}"), "bright_green");
+            FinishExplorationXP(player, malacharXP);
         }
 
         await terminal.PressAnyKey();
@@ -18934,6 +18946,46 @@ public class DungeonLocation : BaseLocation
         return sb.ToString();
     }
 
+    // The dungeon can start another encounter before the outer location loop runs.
+    // Take the level gap snapshot before paying anyone, then check each live recipient.
+    private void FinishExplorationXP(Character who, long award)
+    {
+        if (award <= 0 || !who.AutoLevelUp || !who.IsAlive || who.AI != CharacterAI.Human ||
+            who.Level >= GameConfig.MaxLevel || who.Experience < GameConfig.GetExperienceForLevel(who.Level + 1))
+            return;
+
+        if (!who.IsGroupedPlayer)
+        {
+            int levels = LevelMasterLocation.CheckAutoLevelUp(who);
+            if (levels > 0) ShowLocalLevelUp(who, levels);
+            return;
+        }
+
+        // Level-up notifications, achievements and the quickbar belong to this session.
+        var session = GroupSystem.GetSession(who.GroupPlayerUsername ?? "");
+        var context = session?.Context;
+        if (context == null || context.Player != who || context.Terminal != who.RemoteTerminal) return;
+        var previous = SessionContext.Current;
+        try
+        {
+            SessionContext.Current = context;
+            using var language = Loc.RenderLanguage(context.Language);
+            int levels = LevelMasterLocation.CheckAutoLevelUp(who);
+            if (levels <= 0) return;
+            var lines = new List<string>
+            {
+                UIHelper.AnsiRows("\u001b[1;35m", $"  {Loc.Get("combat.group_level_up", who.Level)}"),
+                UIHelper.AnsiRows("\u001b[35m", $"  {Loc.Get("combat.group_levelup_restored")}")
+            };
+            foreach (var unlock in ProgressionRoadmap.GetAllUnlocks(who)
+                .Where(u => u.Level > who.Level - levels && u.Level <= who.Level))
+                lines.Add(UIHelper.AnsiRows("\u001b[96m", $"  {Loc.Get(unlock.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", unlock.Name)}"));
+            session!.EnqueueMessage(string.Join("\n", lines));
+            GmcpBridge.EmitSkillsList(who);
+        }
+        finally { SessionContext.Current = previous; }
+    }
+
     /// <summary>
     /// Share gold and/or XP from a dungeon event with all grouped players.
     /// The leader has already received the full amount — this gives each grouped player their share
@@ -18941,11 +18993,13 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private void ShareEventRewardsWithGroup(Character leader, long goldAmount, long xpAmount, string sourceKey)
     {
-        if (teammates == null || teammates.Count == 0) return;
         if (goldAmount <= 0 && xpAmount <= 0) return;
-
-        var groupedPlayers = teammates.Where(t => t != null && t.IsAlive && t.IsGroupedPlayer).ToList();
-        if (groupedPlayers.Count == 0) return;
+        var groupedPlayers = PresentTeammates().Where(t => t.IsAlive && t.IsGroupedPlayer).ToList();
+        if (groupedPlayers.Count == 0)
+        {
+            FinishExplorationXP(leader, xpAmount);
+            return;
+        }
 
         int totalMembers = 1 + groupedPlayers.Count;
 
@@ -18986,6 +19040,7 @@ public class DungeonLocation : BaseLocation
                     $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", Loc.GetIn(shareLang, sourceKey))} ═══\u001b[0m\n" +
                     $"\u001b[33m  {string.Join("  ", parts)}\u001b[0m");
             }
+            FinishExplorationXP(mate, xpShare);
         }
 
         // Notify leader about the split
@@ -18994,6 +19049,7 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("gray");
             terminal.WriteLine(Loc.Get("dungeon.gold_split", totalMembers, goldPerMember));
         }
+        FinishExplorationXP(leader, xpAmount);
     }
 
     /// <summary>
@@ -19191,6 +19247,7 @@ public class DungeonLocation : BaseLocation
                         $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", Loc.GetIn(shareLang, sourceKey))} ═══\u001b[0m\n" +
                         $"\u001b[33m  {Loc.GetIn(shareLang, "dungeon.share_gold_xp", $"{goldPerMember:N0}", $"{memberXP:N0}", penalty)}\u001b[0m");
                 }
+                FinishExplorationXP(teammate, memberXP);
             }
             else if (teammate.IsCompanion && !teammate.IsEcho)
             {
@@ -19229,6 +19286,7 @@ public class DungeonLocation : BaseLocation
         if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
         player.Gold += leaderGold;
         player.Experience += leaderXP;
+        FinishExplorationXP(player, leaderXP);
         return (leaderXP, leaderGold);
     }
 
