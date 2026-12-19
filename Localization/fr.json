@@ -31431,6 +31431,8 @@
   "dungeon.tut.guardian_rises2": "une sentinelle ancienne qui met à l'épreuve tous ceux",
   "dungeon.tut.guardian_rises3": "qui cherchent à s'aventurer plus profond dans le donjon.",
   "dungeon.tut.guardian_quote": "« Nul ne passera sans prouver sa valeur ! »",
+  "dungeon.shared_find": "Le groupe trouve {0:N0} pièces d’or. Ta part est de {1:N0} pièces.",
+  "dungeon.shared_pool": "Le groupe partage {0:N0} pièces d’or entre {1} joueurs.",
   "auth.language": "Langue",
   "auth.choice": "Choix :",
   "auth.reg_username": "Choisis un nom d'utilisateur :",

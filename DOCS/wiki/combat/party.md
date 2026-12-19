@@ -59,6 +59,8 @@ The game shows the fees and asks you to pay them. If you say no, every NPC ally 
 
 ### Team bonus
 
+Discoveries, room features and riddles divide gold among the living players present. Your NPC allies have no share of these finds. The game rounds each share down and drops the remainder. For example, a find of 3,040 gold gives three players 1,013 each. Experience from the same find follows the group level rules separately.
+
 A fight won with at least one living story companion or grouped player in it pays 15 percent more experience and 15 percent more gold. NPC allies, beasts and mercenaries alone do not give the bonus.
 
 ### Experience cut for a stronger ally

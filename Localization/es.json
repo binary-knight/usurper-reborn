@@ -31431,6 +31431,8 @@
   "dungeon.tut.guardian_rises2": "un centinela antiguo que pone a prueba a todos los que buscan",
   "dungeon.tut.guardian_rises3": "adentrarse más en la mazmorra.",
   "dungeon.tut.guardian_quote": "\"¡Nadie pasará sin demostrar su valía!\"",
+  "dungeon.shared_find": "El grupo encontró {0:N0} de oro. Te tocan {1:N0}.",
+  "dungeon.shared_pool": "El grupo reparte {0:N0} de oro entre {1} jugadores.",
   "auth.language": "Idioma",
   "auth.choice": "Opción:",
   "auth.reg_username": "Elige un nombre de usuario:",

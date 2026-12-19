@@ -31433,6 +31433,8 @@
   "dungeon.tut.guardian_rises2": "egy ősi őrszem, amely mindenkit próbára tesz,",
   "dungeon.tut.guardian_rises3": "aki mélyebbre merészkedne a kazamatában.",
   "dungeon.tut.guardian_quote": "\"Senki sem juthat át, míg be nem bizonyította, hogy méltó rá!\"",
+  "dungeon.shared_find": "A csapat {0:N0} aranyat talált. A részed {1:N0} arany.",
+  "dungeon.shared_pool": "A csapat {0:N0} aranyat oszt el {1} játékos között.",
   "auth.language": "Nyelv",
   "auth.choice": "Választás:",
   "auth.reg_username": "Válassz felhasználónevet:",

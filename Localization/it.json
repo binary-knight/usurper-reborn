@@ -31431,6 +31431,8 @@
   "dungeon.tut.guardian_rises2": "un'antica sentinella che mette alla prova chiunque cerchi",
   "dungeon.tut.guardian_rises3": "di avventurarsi più a fondo nel dungeon.",
   "dungeon.tut.guardian_quote": "\"Nessuno passerà senza dimostrare il proprio valore!\"",
+  "dungeon.shared_find": "Il gruppo ha trovato {0:N0} monete. A te ne spettano {1:N0}.",
+  "dungeon.shared_pool": "Il gruppo divide {0:N0} monete fra {1} giocatori.",
   "auth.language": "Lingua",
   "auth.choice": "Scelta:",
   "auth.reg_username": "Scegli un nome utente:",

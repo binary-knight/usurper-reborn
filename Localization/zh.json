@@ -30235,6 +30235,8 @@
   "dungeon.beast.bog_wisp.species": "灵光",
   "dungeon.beast.tidepool_sprite.species": "妖精",
   "dungeon.beast.storm_eagle.species": "顶级掠食者",
+  "dungeon.shared_find": "队伍发现了 {0:N0} 枚金币。你分得 {1:N0} 枚。",
+  "dungeon.shared_pool": "队伍将 {0:N0} 枚金币分给 {1} 名玩家。",
   "feature.reward_gold_plus": "+{0} 金币",
   "feature.reward_gold_minus": "{0} 金币",
   "feature.reward_xp": "+{0} 经验",

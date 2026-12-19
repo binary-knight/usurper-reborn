@@ -6580,7 +6580,8 @@ public class DungeonLocation : BaseLocation
         var def = string.IsNullOrEmpty(feature.DiscoveryId) ? null : DiscoveryCatalog.ById(feature.DiscoveryId);
         if (def != null)
         {
-            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates(), currentFloor?.CurrentRoomId);   // 1.3.8 H
+            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal,
+                PresentTeammates(), currentFloor?.CurrentRoomId, settleInDungeon: true);
             // One-time set-pieces are recorded so they never re-trigger for this character.
             if (def.OneTime && player != null)
                 player.DiscoveredFeatureIds.Add(def.Id);
@@ -6595,11 +6596,12 @@ public class DungeonLocation : BaseLocation
                 currentDungeonLevel,
                 theme,
                 terminal,
-                PresentTeammates()   // 1.3.8 H: a waiting ally is not at the feature
+                PresentTeammates(), settleInDungeon: true
             );
         }
 
         SplitFeatureOutcome(player!, feature, outcome);
+        await terminal.PressAnyKey();
     }
 
     /// <summary>
@@ -6625,6 +6627,8 @@ public class DungeonLocation : BaseLocation
         // same 0.75x, paid to its own Companion record with its level up check.
         var party = PresentTeammates();
         party.RemoveAll(t => !t.IsAlive);
+        if (!party.Any(t => t.IsGroupedPlayer))
+            foreach (string line in outcome.SoloGoldLines) UIHelper.WriteRow(terminal, line, "bright_yellow");
         if (party.Count == 0)
         {
             FinishExplorationXP(player, outcome.ExperienceGained);
@@ -6651,6 +6655,7 @@ public class DungeonLocation : BaseLocation
                 player!.Gold -= (outcome.GoldGained - goldPerMember);
                 foreach (var t in groupedPlayers)
                     t.Gold += goldPerMember;
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.shared_find", outcome.GoldGained, goldPerMember), "bright_yellow");
             }
 
             // Split XP and send personalized reward notifications
@@ -9575,11 +9580,10 @@ public class DungeonLocation : BaseLocation
             long stolen = currentDungeonLevel * 200 + dungeonRandom.Next(500);
             long darkGain = dungeonRandom.Next(50) + 30;
 
-            terminal.WriteLine(Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
-
             currentPlayer.Gold += stolen;
             AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.shrine_desecrate", terminal, "magenta");
-            ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
+            stolen = ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
 
             // Chance of angering spirits
             if (dungeonRandom.NextDouble() < 0.3)
@@ -15037,12 +15041,12 @@ public class DungeonLocation : BaseLocation
                         long pixieGold = currentDungeonLevel * 100 + dungeonRandom.Next(200);
                         player.Gold += pixieGold;
                         terminal.SetColor("yellow");
-                        terminal.WriteLine(Loc.Get("dungeon.pixie_gold", pixieGold));
+                        pixieGold = ShareEventRewardsWithGroup(player, pixieGold, 0, "dungeon.reward_src_pixie_gift");
+                        UIHelper.WriteRow(terminal, Loc.Get("dungeon.pixie_gold", pixieGold));
 
                         terminal.SetColor("magenta");
                         terminal.WriteLine("");
                         terminal.WriteLine(Loc.Get("dungeon.pixie_vanish"));
-                        ShareEventRewardsWithGroup(player, pixieGold, 0, "dungeon.reward_src_pixie_gift");
                         BroadcastDungeonEvent(lang => $"\u001b[35m  {Loc.GetIn(lang, "dungeon.bc_pixie_blessing", player.Name2)}\u001b[0m");
                     }
                     else
@@ -15213,8 +15217,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
-                    terminal.WriteLine(Loc.Get("dungeon.rob_explorer_gold", reward), "red");
-                    ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", reward), "red");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
                 else if (explorerChoice.ToUpper() != "L")
@@ -15225,8 +15229,8 @@ public class DungeonLocation : BaseLocation
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
-                    terminal.WriteLine(Loc.Get("dungeon.explorer_reward", reward), "yellow");
-                    ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", reward), "yellow");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
                 else
@@ -15310,8 +15314,8 @@ public class DungeonLocation : BaseLocation
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.5));
             player.Gold += goldReward;
             player.Experience += expReward;
-            terminal.WriteLine(Loc.Get("dungeon.puzzle_gold_xp", goldReward, expReward));
-            ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_riddle_solved");
+            goldReward = ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_riddle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gold_xp", goldReward, expReward));
 
             // Chance for Ocean Philosophy fragment on high difficulty riddles
             if (difficulty >= 3 && dungeonRandom.Next(100) < 30)
@@ -15452,11 +15456,10 @@ public class DungeonLocation : BaseLocation
             // Rewards scaled to dungeon level - roughly 2-3 monster kills worth
             long goldReward = currentDungeonLevel * 30 + difficulty * currentDungeonLevel * 15;
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.3));
-            long beforeGold = player.Gold;
             player.Gold += goldReward;
             player.Experience += expReward;
-            ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
-            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", player.Gold - beforeGold, expReward));
+            goldReward = ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", goldReward, expReward));
 
             PuzzleSystem.Instance.MarkPuzzleSolved(currentDungeonLevel, puzzle.Title);
         }
@@ -16423,8 +16426,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.gold_rains"), "yellow");
                 long goldRain = currentDungeonLevel * 100 + dungeonRandom.Next(500);
                 player.Gold += goldRain;
-                terminal.WriteLine(Loc.Get("dungeon.gather_gold", goldRain));
-                ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                goldRain = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", goldRain));
                 BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_gold_rain", player.Name2, goldRain)}\u001b[0m");
                 break;
         }
@@ -18991,14 +18994,14 @@ public class DungeonLocation : BaseLocation
     /// The leader has already received the full amount — this gives each grouped player their share
     /// and reduces the leader's gold to their fair share. XP uses level-gap multiplier.
     /// </summary>
-    private void ShareEventRewardsWithGroup(Character leader, long goldAmount, long xpAmount, string sourceKey)
+    private long ShareEventRewardsWithGroup(Character leader, long goldAmount, long xpAmount, string sourceKey)
     {
-        if (goldAmount <= 0 && xpAmount <= 0) return;
+        if (goldAmount <= 0 && xpAmount <= 0) return goldAmount;
         var groupedPlayers = PresentTeammates().Where(t => t.IsAlive && t.IsGroupedPlayer).ToList();
         if (groupedPlayers.Count == 0)
         {
             FinishExplorationXP(leader, xpAmount);
-            return;
+            return goldAmount;
         }
 
         int totalMembers = 1 + groupedPlayers.Count;
@@ -19043,13 +19046,11 @@ public class DungeonLocation : BaseLocation
             FinishExplorationXP(mate, xpShare);
         }
 
-        // Notify leader about the split
+        // The caller's narrative prints only the amount that reached this purse.
         if (goldAmount > 0)
-        {
-            terminal.SetColor("gray");
-            terminal.WriteLine(Loc.Get("dungeon.gold_split", totalMembers, goldPerMember));
-        }
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.shared_pool", goldAmount, totalMembers), "gray");
         FinishExplorationXP(leader, xpAmount);
+        return goldPerMember;
     }
 
     /// <summary>

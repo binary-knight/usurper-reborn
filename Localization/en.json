@@ -30434,6 +30434,8 @@
   "dungeon.beast.bog_wisp.species": "Spirit-Light",
   "dungeon.beast.tidepool_sprite.species": "Faerie",
   "dungeon.beast.storm_eagle.species": "Apex Predator",
+  "dungeon.shared_find": "The party found {0:N0} gold. Your share is {1:N0} gold.",
+  "dungeon.shared_pool": "The party splits {0:N0} gold among {1} players.",
   "feature.reward_gold_plus": "+{0} gold",
   "feature.reward_gold_minus": "{0} gold",
   "feature.reward_xp": "+{0} experience",

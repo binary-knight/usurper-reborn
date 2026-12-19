@@ -65,6 +65,8 @@ public partial class DungeonEventParty1318Tests
         {
             session.Context!.InitializeSystems();
             var who = session.Context.Player!;
+            // Keep achievement XP separate from the measured share at this threshold.
+            foreach (var entry in AchievementSystem.GetAllAchievements()) who.Achievements.Unlock(entry.Id);
             who.Level = 31;
             who.Class = CharacterClass.Cleric;
             who.AutoLevelUp = auto && who != manual;
