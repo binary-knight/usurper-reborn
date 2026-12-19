@@ -320,7 +320,7 @@ public class DungeonLocation : BaseLocation
         QuestSystem.RefreshBountyBoard(player?.Level ?? 1, player?.Statistics?.DeepestDungeonLevel ?? 0);
 
         // Update quest progress for reaching this floor (dungeon entry)
-        QuestSystem.OnDungeonFloorReached(player!, currentDungeonLevel);
+        QuestSystem.OnDungeonFloorReached(player!, currentDungeonLevel, beginVisit: true);
 
         // Check for story events at milestone floors
         await CheckFloorStoryEvents(player!, term);
@@ -7282,6 +7282,54 @@ public class DungeonLocation : BaseLocation
         await Pacing.Wait(2500);
     }
 
+    // Joining and changing floors share the roster lock. A new follower either
+    // travels from the old floor or starts on the new one, never both.
+    internal bool TryJoinParty(Character player, TerminalEmulator term, PlayerSession session, PlayerSession leader)
+    {
+        lock (teammates)
+        {
+            if (teammates.Count >= 4 || teammates.Contains(player)) return false;
+            player.StampMetaStatMultiplier();
+            AwakeningBonus.Stamp(player);
+            player.RemoteTerminal = term;
+            player.GroupPlayerUsername = session.Username;
+            player.CombatInputChannel = Channel.CreateBounded<string>(1);
+            session.IsGroupFollower = true;
+            session.GroupLeaderSession = leader;
+            teammates.Add(player);
+            RecordTravel(player, beginVisit: true);
+            return true;
+        }
+    }
+
+    // The personal resume floor, map, Seals and god choices still belong to
+    // the leader. Only the travel record and floor objectives are shared.
+    private void RecordTravel(Character traveler, bool beginVisit = false)
+    {
+        QuestSystem.OnDungeonFloorReached(traveler, currentDungeonLevel, beginVisit);
+        traveler.Statistics?.RecordDungeonLevel(currentDungeonLevel);
+    }
+
+    private void RecordPartyArrival(Character? leader)
+    {
+        if (leader == null) return;
+        RecordTravel(leader);
+        var username = SessionContext.Current?.Username;
+        var group = username == null ? null : GroupSystem.Instance?.GetGroupFor(username);
+        if (group == null || !group.IsLeader(username!) || !group.IsInDungeon) return;
+        group.CurrentFloor = currentDungeonLevel;
+        foreach (var member in teammates)
+        {
+            if (member == null || !member.IsGroupedPlayer || !member.IsAlive || member.IsNPC ||
+                member.IsWaiting || member.PendingGroupDeath != null || member.PendingMentalRescue ||
+                member.GroupPlayerUsername is not { } id || ReferenceEquals(member, leader)) continue;
+            var session = GroupSystem.GetSession(id);
+            if (session?.IsGroupFollower != true || session.Context?.Terminal != member.RemoteTerminal ||
+                GroupSystem.Instance?.GetGroupFor(id) != group) continue;
+            RecordTravel(member);
+        }
+    }
+
     /// <summary>
     /// Descend to the next floor
     /// </summary>
@@ -7371,23 +7419,16 @@ public class DungeonLocation : BaseLocation
         int nextLevel = currentDungeonLevel + 1;
         var floorResult = GenerateOrRestoreFloor(player, nextLevel);
         currentFloor = floorResult.Floor;
-        currentDungeonLevel = nextLevel;
+        lock (teammates)
+        {
+            currentDungeonLevel = nextLevel;
+            RecordPartyArrival(player);
+        }
         if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
         EndAllWaits();   // 1.3.8 H: the stairs end every wait
         roomsExploredThisFloor = floorResult.WasRestored ? currentFloor.Rooms.Count(r => r.IsExplored) : 0;
         hasCampedThisFloor = floorResult.RestedOnThisFloor; // v1.1.12
         consecutiveMonsterRooms = 0;
-
-        // Update quest progress for reaching this floor
-        if (player != null)
-        {
-            QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            // DeepestDungeonLevel was previously only updated at the initial dungeon
-            // entry, so a player who entered at floor N and descended via stairs would
-            // keep DeepestDungeonLevel = N. Bug-report metadata reads this stat as
-            // "current floor" (Zengazu Regret-seal report), so descent must update it.
-            player.Statistics?.RecordDungeonLevel(currentDungeonLevel);
-        }
 
         // Start in entrance room (or restored position)
         if (!floorResult.WasRestored || string.IsNullOrEmpty(currentFloor.CurrentRoomId))
@@ -7411,10 +7452,6 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.arrive_at_level", currentDungeonLevel));
         terminal.WriteLine(Loc.Get("dungeon.theme_display", currentFloor.Theme));
         BroadcastDungeonEvent(lang => $"\u001b[34m  {Loc.GetIn(lang, "dungeon.bc_descends", currentDungeonLevel, GetThemeShortNameIn(currentFloor.Theme, lang))}\u001b[0m");
-
-        // Keep group state in sync
-        var descGroup = GroupSystem.Instance?.GetGroupFor(SessionContext.Current?.Username ?? "");
-        if (descGroup != null) descGroup.CurrentFloor = currentDungeonLevel;
 
         // Show followers the entrance room on the new floor
         var newFloorRoom = currentFloor.GetRoom(currentFloor.CurrentRoomId);
@@ -7684,7 +7721,11 @@ public class DungeonLocation : BaseLocation
             int previousLevel = currentDungeonLevel;
             var floorResult = GenerateOrRestoreFloor(player, targetLevel);
             currentFloor = floorResult.Floor;
-            currentDungeonLevel = targetLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = targetLevel;
+                RecordPartyArrival(player);
+            }
             if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
             EndAllWaits();   // 1.3.8 H
             roomsExploredThisFloor = floorResult.WasRestored ? currentFloor.Rooms.Count(r => r.IsExplored) : 0;
@@ -7693,15 +7734,6 @@ public class DungeonLocation : BaseLocation
 
             // Log floor change
             UsurperRemake.Systems.DebugLogger.Instance.LogDungeonFloorChange(player?.Name ?? "Player", previousLevel, currentDungeonLevel);
-
-            // Update quest progress for reaching this floor
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-                // Mirror DescendStairs: keep DeepestDungeonLevel current so bug-report
-                // metadata and DeepestDungeonLevel-gated systems see the real floor.
-                player.Statistics?.RecordDungeonLevel(currentDungeonLevel);
-            }
 
             terminal.WriteLine(Loc.Get("dungeon.level_set_to", currentDungeonLevel), "green");
 
@@ -8467,13 +8499,21 @@ public class DungeonLocation : BaseLocation
                 // Teleport deeper (5-10 floors)
                 int floorsDown = dungeonRandom.Next(5, 11);
                 int newFloor = Math.Min(currentDungeonLevel + floorsDown, GameConfig.MaxDungeonLevel);
+                newFloor = Math.Max(currentDungeonLevel, GetMaxAccessibleFloor(currentPlayer, newFloor));
                 // v1.1.15: Mental before the portal takes the player deeper (Broken refuses, Breaking asks twice)
                 if (newFloor > currentDungeonLevel && !await ConfirmMentalDescent(currentPlayer, portal: true))
                     return;
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("dungeon.portal_whisks_deeper"));
                 terminal.WriteLine(Loc.Get("dungeon.portal_emerge_floor", newFloor));
-                currentDungeonLevel = newFloor;
+                lock (teammates)
+                {
+                    if (currentDungeonLevel != newFloor)
+                    {
+                        currentDungeonLevel = newFloor;
+                        RecordPartyArrival(currentPlayer);
+                    }
+                }
                 if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
                 EndAllWaits();   // 1.3.8 H
             }
@@ -8485,7 +8525,14 @@ public class DungeonLocation : BaseLocation
                 terminal.SetColor("yellow");
                 terminal.WriteLine(Loc.Get("dungeon.portal_carries_upward"));
                 terminal.WriteLine(Loc.Get("dungeon.portal_emerge_floor", newFloor));
-                currentDungeonLevel = newFloor;
+                lock (teammates)
+                {
+                    if (currentDungeonLevel != newFloor)
+                    {
+                        currentDungeonLevel = newFloor;
+                        RecordPartyArrival(currentPlayer);
+                    }
+                }
                 if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
                 EndAllWaits();   // 1.3.8 H
             }
@@ -10718,17 +10765,15 @@ public class DungeonLocation : BaseLocation
             int nextLevel = currentDungeonLevel + 1;
             var floorResult = GenerateOrRestoreFloor(player, nextLevel);
             currentFloor = floorResult.Floor;
-            currentDungeonLevel = nextLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = nextLevel;
+                RecordPartyArrival(player);
+            }
             hasCampedThisFloor = floorResult.RestedOnThisFloor; // v1.1.12: this path never reset it
             if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
             EndAllWaits();   // 1.3.8 H
             terminal.WriteLine(Loc.Get("dungeon.descend_to", currentDungeonLevel), "yellow");
-
-            // Update quest progress for reaching this floor
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            }
         }
         else
         {
@@ -10743,16 +10788,13 @@ public class DungeonLocation : BaseLocation
         // No level restrictions for ascending
         if (currentDungeonLevel > 1)
         {
-            currentDungeonLevel--;
+            lock (teammates)
+            {
+                currentDungeonLevel--;
+                RecordPartyArrival(GetCurrentPlayer());
+            }
             terminal.WriteLine(Loc.Get("dungeon.ascend_to", currentDungeonLevel), "green");
             EndAllWaits();   // 1.3.8 H
-
-            // Update quest progress for reaching this floor
-            var player = GetCurrentPlayer();
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            }
         }
         else
         {
@@ -16959,7 +17001,7 @@ public class DungeonLocation : BaseLocation
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
         // Jump 10 floors deeper, but capped at player level + 10
-        int targetLevel = Math.Min(currentDungeonLevel + 10, maxAccessible);
+        int targetLevel = Math.Max(currentDungeonLevel, GetMaxAccessibleFloor(GetCurrentPlayer(), Math.Min(currentDungeonLevel + 10, maxAccessible)));
 
         if (targetLevel == currentDungeonLevel)
         {
@@ -16978,16 +17020,14 @@ public class DungeonLocation : BaseLocation
             // v1.1.15: Mental before the jump deeper
             if (!await ConfirmMentalDescent(GetCurrentPlayer()))
                 return;
-            currentDungeonLevel = targetLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = targetLevel;
+                RecordPartyArrival(currentPlayer);
+            }
             if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
             terminal.WriteLine(Loc.Get("dungeon.steel_nerves", currentDungeonLevel), "magenta");
             EndAllWaits();   // 1.3.8 H
-
-            // Update quest progress for reaching this floor
-            if (currentPlayer != null)
-            {
-                QuestSystem.OnDungeonFloorReached(currentPlayer, currentDungeonLevel);
-            }
         }
 
         await Pacing.Wait(1500);
@@ -19270,36 +19310,13 @@ public class DungeonLocation : BaseLocation
             return;
         }
 
-        // Check if leader's party is full (4 teammates max)
-        bool partyFull;
-        lock (leaderDungeon.teammates)
-        {
-            partyFull = leaderDungeon.teammates.Count >= 4;
-        }
-        if (partyFull)
+        if (!leaderDungeon.TryJoinParty(player, term, mySession, leaderSession))
         {
             term.SetColor("yellow");
             term.WriteLine($"  {Loc.Get("dungeon.grp_party_full")}");
             await term.PressAnyKey();
             return;
         }
-
-        // Set up this player's Character for group combat
-        player.RemoteTerminal = term;
-        player.GroupPlayerUsername = ctx.Username;
-        player.CombatInputChannel = System.Threading.Channels.Channel.CreateBounded<string>(1);
-        player.StampMetaStatMultiplier();
-        AwakeningBonus.Stamp(player);   // v1.1.12: stamped here, in the follower's own session, before the leader's party uses it
-
-        // Add to leader's teammates list
-        lock (leaderDungeon.teammates)
-        {
-            leaderDungeon.teammates.Add(player);
-        }
-
-        // Mark this session as a group follower
-        mySession.IsGroupFollower = true;
-        mySession.GroupLeaderSession = leaderSession;
 
         // v1.0.5: every player-visible string here uses character names. The
         // footer already did; the join notices and the /who location string

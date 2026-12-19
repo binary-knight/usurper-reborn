@@ -1758,7 +1758,7 @@ public partial class QuestSystem
     /// Update quest progress when player reaches a dungeon floor
     /// Call this from DungeonLocation when entering a floor
     /// </summary>
-    public static void OnDungeonFloorReached(Character player, int floorNumber)
+    public static void OnDungeonFloorReached(Character player, int floorNumber, bool beginVisit = false)
     {
         var playerQuests = GetPlayerQuests(player.Name2);
 
@@ -1770,7 +1770,9 @@ public partial class QuestSystem
             {
                 if (quest.QuestTarget == QuestTarget.SurviveDungeon)
                 {
-                    CountFloorsDescended(objective, floorNumber);
+                    // A different leader can be many floors away from the personal resume point.
+                    if (beginVisit) objective.TargetId = floorNumber.ToString();
+                    else CountFloorsDescended(objective, floorNumber);
                     continue;
                 }
                 if (floorNumber >= objective.RequiredProgress)
