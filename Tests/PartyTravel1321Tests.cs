@@ -85,7 +85,7 @@ public partial class GroupCombat1318Tests
     private sealed class PortalDown : Random
     {
         public override int Next(int maxValue) => maxValue == 100 ? 0 : base.Next(maxValue);
-        public override int Next(int minValue, int maxValue) => minValue == 5 && maxValue == 11 ? 5 : base.Next(minValue, maxValue);
+        public override int Next(int minValue, int maxValue) => minValue == 5 && maxValue == 11 ? 7 : base.Next(minValue, maxValue);
     }
 
     private static QuestObjective TravelObjective(Character player, QuestTarget target)
