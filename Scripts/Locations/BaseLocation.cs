@@ -7243,7 +7243,8 @@ public abstract class BaseLocation
         if (UsurperRemake.BBS.DoorMode.IsOnlineMode) TeamHQBonus.RefreshLevels(currentPlayer);
         bool hasTeamHQBonus = TeamHQBonus.Armory(currentPlayer) > 0 || TeamHQBonus.Barracks(currentPlayer) > 0
             || TeamHQBonus.Training(currentPlayer) > 0 || TeamHQBonus.Infirmary(currentPlayer) > 0;
-        bool hasAnyBuff = hasTeamHQBonus   // v1.1.11: a class with no other buff never saw them
+        var timed = DivineBlessingSystem.Instance?.GetBlessings(currentPlayer);
+        bool hasAnyBuff = timed?.HasTemporaryBlessing == true || hasTeamHQBonus   // v1.1.11: a class with no other buff never saw them
             || currentPlayer.IsKnighted
             || currentPlayer.ArenaChampionTier >= (int)UsurperRemake.Data.GauntletChampionData.ArenaTier.GrandChampion
             || currentPlayer.HasActiveShrineAttunement
@@ -7490,6 +7491,17 @@ public abstract class BaseLocation
             {
                 terminal.SetColor("bright_magenta");
                 WriteBuff(Loc.Get("base.buff_lovers_bliss", currentPlayer.LoversBlissCombats));
+            }
+            if (timed?.HasTemporaryBlessing == true)
+            {
+                terminal.SetColor("bright_cyan");
+                WriteBuff("  - " + timed.TimedName());
+                if (timed.TemporaryXPBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.personal_xp", timed.TemporaryXPBonus));
+                if (timed.TemporaryDamageBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.swing_damage", timed.TemporaryDamageBonus));
+                if (timed.TemporaryDefenseBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.hit_cut", timed.TemporaryDefenseBonus));
             }
             if (currentPlayer.DivineBlessingCombats > 0)
             {

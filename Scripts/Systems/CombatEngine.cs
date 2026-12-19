@@ -23153,13 +23153,9 @@ public partial class CombatEngine
             }
         }
 
-        long adjustedDivineXP = 0;
-        int divineXPBonusMulti = DivineBlessingSystem.Instance.GetXPBonus(result.Player);
-        if (divineXPBonusMulti > 0)
-        {
-            adjustedDivineXP = (long)(adjustedExp * divineXPBonusMulti / 100f);
-            adjustedExp += adjustedDivineXP;
-        }
+        var blessingMm = DivineBlessingSystem.Instance.GetBlessings(result.Player);
+        long adjustedDivineXP = blessingMm.CombatXPBonus(adjustedExp);
+        adjustedExp += adjustedDivineXP;
 
         // Apply child XP bonus
         float childXPMult = FamilySystem.Instance?.GetChildXPMultiplier(result.Player) ?? 1.0f;
@@ -23336,7 +23332,6 @@ public partial class CombatEngine
         }
         if (adjustedDivineXP > 0)
         {
-            var blessingMm = DivineBlessingSystem.Instance.GetBlessings(result.Player);
             terminal.SetColor("bright_cyan");
             terminal.WriteLine($"  {Loc.Get("combat.divine_favor", blessingMm.GodName, adjustedDivineXP.ToString())}");
         }
@@ -33964,6 +33959,14 @@ public partial class CombatEngine
             if (groupedPlayer.IsBloodMoon)
                 playerExp = (long)(playerExp * GameConfig.BloodMoonXPMultiplier);
 
+            // Personal Temple blessing, in the same position as the leader's. Only the
+            // session that supplied this character can pay it, including on reconnect.
+            var gpSession = GroupSystem.GetSession(groupedPlayer.GroupPlayerUsername ?? "");
+            var blessing = gpSession?.Context is { } owner && owner.Terminal == groupedPlayer.RemoteTerminal
+                ? owner.DivineBlessing?.GetBlessings(groupedPlayer) : null;
+            long divineXP = blessing?.CombatXPBonus(playerExp) ?? 0;
+            playerExp += divineXP;
+
             // Team bonus (+15%)
             playerExp = (long)(playerExp * 1.15);
 
@@ -33971,15 +33974,6 @@ public partial class CombatEngine
             float gpChildXPMult = FamilySystem.Instance?.GetChildXPMultiplier(groupedPlayer) ?? 1.0f;
             if (gpChildXPMult > 1.0f)
                 playerExp = (long)(playerExp * gpChildXPMult);
-
-            // v0.65.5 (T1-2) NOTE: the spouse and divine-blessing XP bonuses are deliberately NOT
-            // applied to grouped followers. Both systems are session-scoped (RomanceTracker.Instance
-            // and DivineBlessingSystem.Instance resolve through SessionContext.Current = the LEADER's
-            // session here), so the follower's marriage/prayer state is not reachable from this
-            // context -- a lookup would either credit the leader's state to the follower or silently
-            // return nothing. Followers get these bonuses on their own solo kills. Wiring them here
-            // needs a cross-session state lookup (post-1.0 work alongside the RelationshipSystem
-            // per-session-fragmentation design call).
 
             // Study/Library XP bonus (Home upgrade)
             if (groupedPlayer.HasStudy)
@@ -34074,7 +34068,6 @@ public partial class CombatEngine
             QuestSystem.OnGoldCollected(groupedPlayer, playerGold);
 
             // Show rewards to the grouped player via EnqueueMessage
-            var gpSession = GroupSystem.GetSession(groupedPlayer.GroupPlayerUsername ?? "");
             if (gpSession != null)
             {
                 // v1.2.2: in the grouped player's own language
@@ -34091,6 +34084,9 @@ public partial class CombatEngine
                 }
 
                 gpSession.EnqueueMessage(rewardMsg);
+                if (divineXP > 0)
+                    gpSession.EnqueueMessage(GroupLineWrapped(gpLang, "\u001b[1;36m", "combat.divine_favor",
+                        blessing!.GodName, divineXP.ToString()));
             }
 
             // Grant god XP share for grouped player's kill (each believer feeds their own god)
