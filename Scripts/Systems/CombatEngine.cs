@@ -1720,7 +1720,7 @@ public partial class CombatEngine
                 LocRecording? ambushRecording = null;
                 if (hasGroupAmbush) { terminal.StartCapture(); ambushRecording = Loc.BeginRecording(); }
 
-                try { await ProcessMonsterAction(ambushMonster, player, result); }
+                try { await ProcessMonsterAction(ambushMonster, player, result, monsters); }
                 finally { if (ambushRecording != null) Loc.EndRecording(ambushRecording); }
 
                 if (hasGroupAmbush)
@@ -6238,10 +6238,34 @@ public partial class CombatEngine
         }
     }
 
-    /// <summary>
-    /// Try to use a monster special ability instead of normal attack
-    /// Returns true if ability was used (skip normal attack), false otherwise
-    /// </summary>
+    // Self moves and summons have no player target. Only announce a successful summon.
+    // When the nominal target is a follower, the outer capture is suppressed to avoid
+    // duplicating direct hits. Send these party events through the follower route too.
+    private void ReportMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
+        Character? follower = null, LocRecording? recording = null)
+    {
+        int arrivals = TrySpawnSummonReinforcements(monster, move, live, result);
+        if (move.SummonMonsters && arrivals == 0) return;
+        if (!string.IsNullOrEmpty(move.Message))
+        {
+            terminal.SetColor(move.MessageColor ?? "red");
+            UIHelper.WriteRow(terminal, move.Message);
+            if (follower != null && recording != null && (move.IsSelfOnly || move.SummonMonsters))
+            {
+                string Message(string lang) => string.Join("\n", UIHelper.MessageRows(recording.Render(move.Message, lang)));
+                SendAllyLines(follower, Message, Message);
+            }
+        }
+        if (arrivals <= 0) return;
+        terminal.SetColor("red");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.reinforcements_arrive", arrivals));
+        if (follower != null)
+        {
+            string Arrival(string lang) => GroupLineWrapped(lang, "\u001b[31m", "combat.reinforcements_arrive", arrivals);
+            SendAllyLines(follower, Arrival, Arrival);
+        }
+    }
+
     /// <summary>
     /// v0.65.0 (1.0-prep SR, combat-review F1/F3): shared handler for the
     /// generic AbilityResult.SummonMonsters flag -- called from BOTH the
@@ -6250,13 +6274,13 @@ public partial class CombatEngine
     /// monster was swinging at. Respects the ability's own SummonCount and
     /// caps the fight at 5 active monsters so summon-spam can't snowball.
     /// </summary>
-    private void TrySpawnSummonReinforcements(Monster monster, AbilityResult abilityResult,
+    private int TrySpawnSummonReinforcements(Monster monster, AbilityResult abilityResult,
         List<Monster>? monsterList, CombatResult result)
     {
-        if (!abilityResult.SummonMonsters || monsterList == null) return;
+        if (!abilityResult.SummonMonsters || monsterList == null) return 0;
 
         int aliveNow = monsterList.Count(m => m.IsAlive);
-        if (aliveNow >= 5) return;
+        if (aliveNow >= 5) return 0;
 
         int desired = Math.Max(1, abilityResult.SummonCount > 0 ? abilityResult.SummonCount : 1 + random.Next(2));
         int summonCount = Math.Min(5 - aliveNow, desired);
@@ -6280,10 +6304,9 @@ public partial class CombatEngine
             }));
         }
         monsterList.AddRange(summons);
-        result.Monsters?.AddRange(summons);
-        terminal.SetColor("red");
-        terminal.WriteLine(Loc.Get("combat.reinforcements_arrive", summonCount));
+        if (!ReferenceEquals(result.Monsters, monsterList)) result.Monsters?.AddRange(summons);
         result.CombatLog.Add($"{monster.Name} summons {summonCount} reinforcements");
+        return summonCount;
     }
 
     /// <summary>
@@ -6485,24 +6508,7 @@ public partial class CombatEngine
         var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null);
         var monKind = MonsterAbilityEventKind(abilityType);   // 1.2.6
 
-        // Display ability message
-        if (!string.IsNullOrEmpty(abilityResult.Message))
-        {
-            terminal.SetColor(abilityResult.MessageColor ?? "red");
-            UIHelper.WriteRow(terminal, abilityResult.Message);
-        }
-
-        // v0.65.0 (1.0-prep SR): the generic SummonMonsters flag, set by 7
-        // ability handlers (SummonMinions and friends) since the ability
-        // system shipped, was read by NOTHING -- "calls for reinforcements"
-        // flavor printed and no monsters ever appeared (flagged by the
-        // v0.62.0 combat review; Vex's Gauntlet kit was swapped to Curse as
-        // a workaround). Spawn 1-2 weaker reinforcements into the live
-        // fight, mirroring the boss-summon shape. Capped at 5 active
-        // monsters so summon-spam can't snowball; skipped entirely when the
-        // live list isn't available (defensive -- both real combat paths now
-        // pass it).
-        TrySpawnSummonReinforcements(monster, abilityResult, monsterList, result);
+        ReportMonsterMove(monster, abilityResult, monsterList, result);
 
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
@@ -22013,12 +22019,21 @@ public partial class CombatEngine
         monster.HP = Math.Max(0, monster.HP - thornsDamage); // hq-armory: out (equipment thorns)
         EvHit(companion, thornsDamage, CombatEventKind.Basic);
         UIHelper.WriteRow(terminal, Loc.Get("combat.thorns_reflect", thornsDamage, MonsterNames.Display(monster)), "yellow");
+        SendReflection(companion, lang => Loc.GetIn(lang, "combat.thorns_reflect", thornsDamage, MonsterNames.DisplayIn(lang, monster)));
         if (monster.HP <= 0)
         {
             if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster)), "bright_yellow");
+            if (!IsNpcDuel) SendReflection(companion, lang => Loc.GetIn(lang, "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
             if (!result.DefeatedMonsters.Contains(monster))
                 result.DefeatedMonsters.Add(monster);
         }
+    }
+
+    private static void SendReflection(Character companion, Func<string, string> line)
+    {
+        if (!companion.IsGroupedPlayer) return;
+        string Wrapped(string lang) => string.Join("\n", UIHelper.MessageRows(line(lang)));
+        SendAllyLines(companion, Wrapped, Wrapped);
     }
 
     /// <summary>
@@ -22111,19 +22126,17 @@ public partial class CombatEngine
                     && Enum.TryParse<MonsterAbilities.AbilityType>(abilityName, true, out var abilityType)
                     && !MonsterAbilities.FallsBackToNormalAttack(abilityType, monster, companion)) // v1.1.14: else the normal attack below
                 {
-                    var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null);
-                    // Show "attacks companion!" only if ability targets them (not self-only like Regeneration)
-                    if (!abilityResult.IsSelfOnly)
+                    var recording = companion.IsGroupedPlayer ? Loc.BeginRecording() : null;
+                    AbilityResult abilityResult;
+                    try { abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null); }
+                    finally { if (recording != null) Loc.EndRecording(recording); }
+                    if (!abilityResult.IsSelfOnly && !abilityResult.SummonMonsters)
                     {
                         terminal.SetColor("red");
                         terminal.WriteLine(Loc.Get("combat.monster_attacks_companion", MonsterNames.TheName(monster), companion.DisplayName));
                         shownAttackMessage = true;
                     }
-                    if (!string.IsNullOrEmpty(abilityResult.Message))
-                    {
-                        terminal.SetColor(abilityResult.MessageColor ?? "red");
-                        UIHelper.WriteRow(terminal, abilityResult.Message);
-                    }
+                    ReportMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
                     // 1.3.6 G6 (CP4): an invulnerable ally takes no damage from the ability, as on the leader's path;
                     // its status and mana drain still land
                     bool abilityBlocked = (abilityResult.DirectDamage > 0 || abilityResult.DamageMultiplier > 0)
@@ -22266,12 +22279,6 @@ public partial class CombatEngine
                     // resolved, so companions took zero damage from a monster that used a
                     // self-buff ability that turn while the player took the followup hit.
                     // Mirror the player-path "did the ability consume the turn?" check:
-                    // v0.65.0 (combat-review F1): summons fire on the companion-target
-                    // path too -- pre-fix the flag was only handled when the monster
-                    // targeted the player, so with a full party (monsters mostly
-                    // target companions) the summon abilities stayed silently inert.
-                    TrySpawnSummonReinforcements(monster, abilityResult, liveMonsterList, result);
-
                     bool abilityConsumedTurn = abilityResult.SkipNormalAttack
                         || abilityResult.DirectDamage > 0
                         || abilityResult.ManaDrain > 0
@@ -22463,6 +22470,8 @@ public partial class CombatEngine
         if (actualDamage > 0 && companion.IsAlive && EliteVenomLands(monster, companion))   // 1.2.8
             ApplyEliteVenom(companion, isLeader: false);
 
+        SendFollowerHit(monster, companion, actualDamage);
+
         // 1.3.6: the companion's own equipment thorns answer the basic attack, as the player's do
         ApplyCompanionEquipmentThorns(monster, companion, actualDamage, result);
 
@@ -22477,6 +22486,7 @@ public partial class CombatEngine
                 if (monster.HP <= 0 && !result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 UIHelper.WriteRow(terminal, Loc.Get("combat.divine_mandate_reflect", MonsterNames.Display(monster), reflect), "bright_magenta");
+                SendReflection(companion, lang => Loc.GetIn(lang, "combat.divine_mandate_reflect", MonsterNames.DisplayIn(lang, monster), reflect));
             }
         }
 
@@ -22489,16 +22499,16 @@ public partial class CombatEngine
             EvHit(companion, reflectDamage, CombatEventKind.Basic);   // 1.2.6
             terminal.SetColor("bright_cyan");
             UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.Display(monster))}");
+            SendReflection(companion, lang => Loc.GetIn(lang, "combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.DisplayIn(lang, monster)));
             if (monster.HP <= 0)
             {
                 terminal.SetColor("bright_white");
                 if (!IsNpcDuel) terminal.WriteLine($"  {Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster))}");
+                if (!IsNpcDuel) SendReflection(companion, lang => Loc.GetIn(lang, "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
         }
-
-        SendFollowerHit(monster, companion, actualDamage);
 
         result.CombatLog.Add($"{monster.Name} attacks {companion.DisplayName} for {actualDamage} damage");
 

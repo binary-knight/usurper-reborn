@@ -108,6 +108,8 @@ history: 1.3.0 | 怪物会更合理地选择技能，五种早期怪物获得标
 
 表中展示的是一次使用对一只 {{balance:AbilityProbeLevel}} 级、处于半血、拥有 166 点力量的怪物，对抗一个拥有 {{balance:AbilityProbeTargetHP}} 点 HP 和 {{balance:AbilityProbeTargetStrength}} 点力量的目标所造成的结果。范围表示每次使用时掷出的数字。「何时变化」标记的技能，其效果会在怪物或目标伤势严重时，或在同一场战斗中再次使用时有所不同。
 
+伏击期间召唤的怪物会立即加入战斗。只有最初发动伏击的怪物可以获得开场行动机会。
+
 {{table:monster-abilities}}
 
 ### 依赖情境的怪物能力
