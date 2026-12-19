@@ -1177,7 +1177,6 @@ namespace UsurperRemake.Systems
                 {
                     // ─── Player action menu ───
                     var liveAbility = telegraph.Response;
-                    ShowWorldBossActionMenu(terminal, player, liveAbility);
                     // Every prompt for this action, including the submenus, belongs to the
                     // same window. Never spend an item, roll an attack or answer after it closes.
                     var previousGuard = terminal.CurrentInputGuard;
@@ -1187,17 +1186,23 @@ namespace UsurperRemake.Systems
                     long roundDamage;
                     try
                     {
-                        string input = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "A";
-
-                        // v1.1.5: answers and Challenge cost the round and write only their own column
-                        if (input == "B" || input == "T" || input == "F")
+                        // A dismissed list or a typo stays inside this round and its input
+                        // guard. No second status tick, cooldown advance or automatic attack.
+                        do
                         {
-                            await ProcessAnswer(input, player, terminal, backend, currentBoss, liveAbility, bossDef, playerKey, mine);
-                            input = "";
-                        }
-
-                        roundDamage = input == "" ? 0 : await ProcessPlayerAction(input, player, terminal, bossDef, bossData,
-                            rng, state);
+                            ShowWorldBossActionMenu(terminal, player, liveAbility);
+                            string input = (await terminal.ReadLineAsync())?.Trim().ToUpperInvariant() ?? "";
+                            if (input is "B" or "T" or "F")
+                            {
+                                bool spent = await ProcessAnswer(input, player, terminal, backend, currentBoss,
+                                    liveAbility, bossDef, playerKey, mine);
+                                roundDamage = spent ? 0 : RetryAction;
+                            }
+                            else
+                            {
+                                roundDamage = await ProcessPlayerAction(input, player, terminal, bossDef, bossData, rng, state);
+                            }
+                        } while (roundDamage == RetryAction);
                     }
                     catch (TerminalEmulator.InputClosedException)
                     {
@@ -1457,20 +1462,16 @@ namespace UsurperRemake.Systems
             return Loc.Get("world_boss.focus_other", string.IsNullOrEmpty(hit.display) ? boss.FocusPlayer : hit.display);
         }
 
-        /// <summary>v1.1.5: one line replaces the seven-row box; the answer key appears only while a telegraph is live.</summary>
+        /// <summary>Only offer a telegraph response while this player can answer.</summary>
         private void ShowWorldBossActionMenu(TerminalEmulator terminal, Character player, WorldBossAbility? live)
         {
             var abilities = ClassAbilitySystem.GetAvailableAbilities(player);
             string answer = live == null ? "" : live.IsChannel ? $" {Loc.Get("world_boss.menu_interrupt")}" : $" {Loc.Get("world_boss.menu_brace")}";
             terminal.SetColor("bright_white");
-            if (GameConfig.ScreenReaderMode)
-            {
-                terminal.WriteLine($"  {Loc.Get("world_boss.menu_line_sr", abilities.Count > 0 ? Loc.Get("world_boss.menu_ability_sr") : "")}{answer}");
-            }
-            else
-            {
-                terminal.WriteLine($"  {Loc.Get("world_boss.menu_line", abilities.Count > 0 ? Loc.Get("world_boss.menu_ability") : "")}{answer}");
-            }
+            string ability = abilities.Count == 0 ? "" : Loc.Get(GameConfig.ScreenReaderMode
+                ? "world_boss.menu_ability_sr" : "world_boss.menu_ability");
+            string menu = Loc.Get(GameConfig.ScreenReaderMode ? "world_boss.menu_line_sr" : "world_boss.menu_line", ability);
+            foreach (var line in UIHelper.WordWrap(menu + answer, 77)) terminal.WriteLine($"  {line}");
             terminal.SetColor("white");
             terminal.Write($"  {Loc.Get("world_boss.action_prompt")}");
         }
@@ -1479,7 +1480,7 @@ namespace UsurperRemake.Systems
         /// v1.1.5: Brace, Interrupt, Challenge. Each costs the round. Interrupt is one transaction on
         /// the shared counter and the player's row (both or neither), so nobody counts twice.
         /// </summary>
-        private async Task ProcessAnswer(string input, Character player, TerminalEmulator terminal, SqlSaveBackend backend,
+        private async Task<bool> ProcessAnswer(string input, Character player, TerminalEmulator terminal, SqlSaveBackend backend,
             WorldBossInfo boss, WorldBossAbility? live, WorldBossDefinition bossDef, string playerKey, WorldBossPlayerTelegraphState mine)
         {
             string shown = player.DisplayName;
@@ -1498,7 +1499,7 @@ namespace UsurperRemake.Systems
                     var latest = await backend.GetWorldBossById(boss.Id);
                     terminal.WriteLine($"  {Loc.Get("world_boss.challenge_held", latest?.FocusPlayer ?? "")}");
                 }
-                return;
+                return true;
             }
 
             if (live == null || !boss.TelegraphLive || mine.AnsweredSeq == boss.TelegraphSeq)
@@ -1507,7 +1508,7 @@ namespace UsurperRemake.Systems
                 string reason = boss.TelegraphLive && mine.AnsweredSeq == boss.TelegraphSeq
                     ? Loc.Get("world_boss.already_answered") : Loc.Get("world_boss.nothing_to_answer");
                 terminal.WriteLine($"  {reason}");
-                return;
+                return false;
             }
             string name = bossDef.LocAbilityName(live);
             if (input == "T")
@@ -1516,7 +1517,7 @@ namespace UsurperRemake.Systems
                 {
                     terminal.SetColor("gray");
                     terminal.WriteLine($"  {Loc.Get("world_boss.nothing_to_interrupt", name)}");
-                    return;
+                    return false;
                 }
                 if (await backend.InterruptWorldBoss(boss.Id, boss.TelegraphSeq, playerKey))
                 {
@@ -1532,7 +1533,7 @@ namespace UsurperRemake.Systems
                     terminal.SetColor("yellow");
                     terminal.WriteLine($"  {Loc.Get("world_boss.interrupt_late")}");
                 }
-                return;
+                return true;
             }
 
             // Brace: personal, no roll, no shared write
@@ -1542,11 +1543,13 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  {Loc.Get("world_boss.you_brace", name)}");
                 backend.LogWorldBossEvent(boss.Id, "answer", playerKey, "brace", boss.TelegraphSeq);
                 TellFighters(backend, boss.Id, playerKey, lang => Loc.GetIn(lang, "world_boss.fighter_braces", shown));
+                return true;
             }
             else
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.already_answered")}");
+                return false;
             }
         }
 
@@ -1605,6 +1608,9 @@ namespace UsurperRemake.Systems
             }
         }
 
+        // Zero is a real action (defending, healing or a failed spell roll).
+        private const long RetryAction = -1;
+
         private async Task<long> ProcessPlayerAction(string input, Character player, TerminalEmulator terminal,
             WorldBossDefinition bossDef, WorldBossRuntimeData bossData, Random rng,
             WorldBossCombatState state)
@@ -1613,6 +1619,7 @@ namespace UsurperRemake.Systems
 
             switch (input)
             {
+                case "":
                 case "A": // Standard attack
                     damage = CalculatePlayerDamage(player, bossDef, bossData, rng, terminal: terminal);
                     terminal.SetColor("bright_green");
@@ -1644,11 +1651,8 @@ namespace UsurperRemake.Systems
                     damage += WeaponHitRiders(player, damage, bossDef.Name, rng, terminal);   // 1.3.6: the weapon's procs and lifesteal
                     break;
 
-                case "L": // Class ability
-                    damage = await ProcessClassAbility(player, terminal, bossDef, bossData, rng, state.AbilityCooldowns);
-                    break;
-
-                // Quickbar shortcuts (1-9) — treat as class ability selection
+                // Both shortcuts open the same list, independent of the dungeon quickbar.
+                case "L":
                 case "1": case "2": case "3": case "4": case "5":
                 case "6": case "7": case "8": case "9":
                     damage = await ProcessClassAbility(player, terminal, bossDef, bossData, rng, state.AbilityCooldowns);
@@ -1661,11 +1665,9 @@ namespace UsurperRemake.Systems
                     break;
 
                 default:
-                    damage = CalculatePlayerDamage(player, bossDef, bossData, rng, terminal: terminal);
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine($"  {Loc.Get("world_boss.you_strike", bossDef.Name, $"{damage:N0}")}");
-                    damage += WeaponHitRiders(player, damage, bossDef.Name, rng, terminal);   // 1.3.6: the weapon's procs and lifesteal
-                    break;
+                    UIHelper.WriteRow(terminal, input.StartsWith("C", StringComparison.Ordinal)
+                        ? Loc.Get("world_boss.cast_hint") : Loc.Get("ui.invalid_choice_retry"));
+                    return RetryAction;
             }
 
             return damage;
@@ -1812,7 +1814,7 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("red");
                 terminal.WriteLine($"  {Loc.Get("world_boss.cannot_cast")}");
-                return 0;
+                return RetryAction;
             }
 
             // Check weapon requirement before listing spells
@@ -1821,7 +1823,7 @@ namespace UsurperRemake.Systems
                 var required = SpellSystem.GetSpellWeaponRequirement(player.Class);
                 terminal.SetColor("red");
                 terminal.WriteLine($"  {Loc.Get("world_boss.need_weapon_spell", required)}");
-                return 0;
+                return RetryAction;
             }
 
             var availableSpells = SpellSystem.GetAvailableSpells(player);
@@ -1829,7 +1831,7 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.no_spells")}");
-                return 0;
+                return RetryAction;
             }
 
             terminal.SetColor("bright_cyan");
@@ -1849,14 +1851,14 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.not_enough_mana")}");
-                return 0;
+                return RetryAction;
             }
 
             terminal.SetColor("white");
             terminal.Write($"  {Loc.Get("world_boss.cast_which_spell")}");
             string spellInput = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "";
 
-            if (spellInput == "Q" || spellInput == "") return 0;
+            if (spellInput == "Q" || spellInput == "") return RetryAction;
 
             if (int.TryParse(spellInput, out int spellIdx) && spellIdx >= 1 && spellIdx <= castableSpells.Count)
             {
@@ -1919,7 +1921,8 @@ namespace UsurperRemake.Systems
                 }
             }
 
-            return 0;
+            terminal.WriteLine(Loc.Get("ui.invalid_choice_retry"), "yellow");
+            return RetryAction;
         }
 
         private async Task ProcessUseItem(Character player, TerminalEmulator terminal, WorldBossDefinition bossDef)
@@ -2051,7 +2054,7 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.no_abilities")}");
-                return 0;
+                return RetryAction;
             }
 
             terminal.SetColor("bright_yellow");
@@ -2063,9 +2066,9 @@ namespace UsurperRemake.Systems
                 bool onCooldown = cooldowns.ContainsKey(ab.Id);
                 bool canUse = ClassAbilitySystem.CanUseAbility(player, ab.Id, cooldowns);
 
-                string cdStr = onCooldown ? $" (CD: {cooldowns[ab.Id]})" : "";
+                string cdStr = onCooldown ? Loc.Get("combat.ability_tag_cooldown", cooldowns[ab.Id]) : "";
                 terminal.SetColor(canUse ? "cyan" : "darkgray");
-                terminal.WriteLine($"  [{i + 1}] {ab.DisplayName}{cdStr}");
+                UIHelper.WriteRow(terminal, $"  [{i + 1}] {ab.DisplayName}{cdStr}");
                 if (canUse) usable.Add((i + 1, ab));
             }
 
@@ -2073,14 +2076,14 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.all_on_cooldown")}");
-                return 0;
+                return RetryAction;
             }
 
             terminal.SetColor("white");
             terminal.Write($"  {Loc.Get("world_boss.use_which_ability")}");
             string abilityInput = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "";
 
-            if (abilityInput == "Q" || abilityInput == "") return 0;
+            if (abilityInput == "Q" || abilityInput == "") return RetryAction;
 
             if (int.TryParse(abilityInput, out int abIdx))
             {
@@ -2122,7 +2125,8 @@ namespace UsurperRemake.Systems
                 }
             }
 
-            return 0;
+            terminal.WriteLine(Loc.Get("ui.invalid_choice_retry"), "yellow");
+            return RetryAction;
         }
 
         /// <summary>
