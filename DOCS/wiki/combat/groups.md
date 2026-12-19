@@ -50,6 +50,8 @@ If you join an Old God fight as a follower, Progress records the meeting even if
 
 Heals restore HP. Party wards absorb later damage and are not the same as immediately filling health. Sage ward changes in 1.2.0 make support relevant to party survival; read the spell description before deciding whether a heal or shield is needed.
 
+In dungeon combat, Sanctuary protects its target for three enemy phases, starting with the round it lands. Turn order makes no difference. A stronger ward holds until it expires. Bless Weapon lasts through the fight. The attack number shows Strength plus weapon power, with temporary bonuses listed separately.
+
 ## Hits and potions
 
 A teammate or companion makes the same [hit roll](/wiki/en/combat/#the-hit-roll) as you for each physical swing at a monster, with its own stats. A healing potion you give to an ally heals at least 20 percent of the ally's maximum HP.

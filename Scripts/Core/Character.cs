@@ -386,10 +386,11 @@ public class Character
         rounds = Math.Max(0, rounds);
         var held = list.Find(e => e.Source == source);
         if (held == null)
-            list.Add(new SlotBonusEntry { Source = source, Value = value, Rounds = rounds });
+            list.Add(new SlotBonusEntry { Source = source, Value = value, Rounds = rounds, WholeFight = rounds >= 999 });
         else
         {
             if (value > held.Value) held.Value = value;
+            if (rounds >= 999) held.WholeFight = true;
             held.Rounds = held.Rounds == 0 || rounds == 0 ? 0 : Math.Max(held.Rounds, rounds);
         }
         RecomputeSlot(slot);
@@ -473,8 +474,11 @@ public class Character
         int value = slot == BonusSlot.Attack ? TempAttackBonus : TempDefenseBonus;
         int rounds = slot == BonusSlot.Attack ? TempAttackBonusDuration : TempDefenseBonusDuration;
         if (value != 0)
-            list.Add(new SlotBonusEntry { Source = RawSlotSource, Value = value, Rounds = Math.Max(0, rounds) });
+            list.Add(new SlotBonusEntry { Source = RawSlotSource, Value = value, Rounds = Math.Max(0, rounds), WholeFight = rounds >= 999 });
     }
+
+    internal bool FightLongAttack { get; private set; }
+    internal bool FightLongDefense { get; private set; }
 
     private void RecomputeSlot(BonusSlot slot)
     {
@@ -496,8 +500,18 @@ public class Character
         }
         int value = (shown?.Value ?? 0) + penalty;
         int rounds = shown != null ? shown.Rounds : penaltyRounds;
-        if (slot == BonusSlot.Attack) { TempAttackBonus = value; TempAttackBonusDuration = rounds; }
-        else { TempDefenseBonus = value; TempDefenseBonusDuration = rounds; }
+        if (slot == BonusSlot.Attack)
+        {
+            TempAttackBonus = value;
+            TempAttackBonusDuration = rounds;
+            FightLongAttack = shown?.WholeFight == true;
+        }
+        else
+        {
+            TempDefenseBonus = value;
+            TempDefenseBonusDuration = rounds;
+            FightLongDefense = shown?.WholeFight == true;
+        }
     }
     public int TempCritChanceBonus { get; set; } = 0;        // v1.1.10: percentage points for this fight (an Old God's dialogue); not saved
     public bool DodgeNextAttack { get; set; } = false;
@@ -3026,7 +3040,7 @@ public class Character
     /// Should be called once per combat round.
     /// Returns a list of status effect messages to display.
     /// </summary>
-    public List<(string message, string color)> ProcessStatusEffects()
+    public List<(string message, string color)> ProcessStatusEffects(bool tickWard = true)
     {
         var messages = new List<(string message, string color)>();
         StatusTickDamage = 0;   // 1.2.6: read by the combat event stream after each call
@@ -3037,6 +3051,7 @@ public class Character
 
         foreach (var kvp in ActiveStatuses.ToList())
         {
+            if (!tickWard && kvp.Key == StatusEffect.Blessed) continue;
             int dmg = 0;
             switch (kvp.Key)
             {
@@ -3113,7 +3128,7 @@ public class Character
                 case StatusEffect.Blessed:
                 case StatusEffect.Defending:
                 case StatusEffect.Protected:
-                    MagicACBonus = 0;
+                    if (!HasStatus(StatusEffect.Blessed)) MagicACBonus = 0;
                     messages.Add((Loc.Get("status.end_effect_fades", DisplayName, effectName), ColorRole.Notice));
                     break;
                 case StatusEffect.Stoneskin:
@@ -3267,7 +3282,7 @@ public class Character
                 case StatusEffect.Blessed:
                 case StatusEffect.Defending:
                 case StatusEffect.Protected:
-                    MagicACBonus = 0;
+                    if (!HasStatus(StatusEffect.Blessed)) MagicACBonus = 0;
                     break;
             }
         }
@@ -4164,6 +4179,8 @@ public sealed class SlotBonusEntry
     public int Value { get; set; }
     /// <summary>Round ends left; 0 means until the next clear.</summary>
     public int Rounds { get; set; }
+    // Keep the original duration for display as the combat counter ticks down.
+    internal bool WholeFight { get; set; }
 }
 
 /// <summary>1.3.8 wait here: where an ally waits (Character.WaitingAt). Runtime only.</summary>

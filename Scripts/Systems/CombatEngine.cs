@@ -1773,6 +1773,7 @@ public partial class CombatEngine
                 foreach (var fight in followerFights.Values) fight.Tick();
             }
 
+            AdvancePartyWards(result);
             // Display combat status at start of each round
             DisplayCombatStatus(monsters, player, roundNumber);
 
@@ -1880,7 +1881,7 @@ public partial class CombatEngine
             if (hasGroup) { terminal.StartCapture(); statusRecording = Loc.BeginRecording(); }
 
             // Process status effects for player and display messages (skip if dead from boss mechanics)
-            var statusMessages = player.IsAlive ? player.ProcessStatusEffects() : new List<(string message, string color)>();
+            var statusMessages = player.IsAlive ? player.ProcessStatusEffects(tickWard: false) : new List<(string message, string color)>();
             if (statusMessages.Count > 0) EvHurt(player, player.StatusTickDamage, CombatEventKind.Dot);   // 1.2.6: poison, bleed, burn and the like
             TickPvPControl(player); // v1.1.13: a hold that ended starts the player's immunity
             if (statusMessages.Count > 0)
@@ -9930,6 +9931,34 @@ public partial class CombatEngine
             ?? alive.OrderByDescending(c => c.MaxHP).FirstOrDefault();
     }
 
+    // Tick a ward before any of this round's casts. It covers the enemy
+    // phase of the casting round even if the recipient has yet to act.
+    internal void AdvancePartyWards(CombatResult result)
+    {
+        void Advance(Character target)
+        {
+            if (!target.IsAlive || DetachedFollower(target) ||
+                !target.ActiveStatuses.TryGetValue(StatusEffect.Blessed, out int rounds)) return;
+            if (rounds > 1)
+            {
+                target.ActiveStatuses[StatusEffect.Blessed] = rounds - 1;
+                return;
+            }
+
+            target.RemoveStatus(StatusEffect.Blessed);
+            string name = target.DisplayName;
+            string effect = StatusEffect.Blessed.GetShortName();
+            UIHelper.WriteRow(terminal, Loc.Get("status.end_effect_fades", name, effect), ColorRole.Notice);
+            BroadcastGroupLocalized(result, lang => GroupLineWrapped(lang, "\u001b[33m",
+                "status.end_effect_fades", name, effect));
+        }
+
+        Advance(result.Player);
+        if (result.Teammates != null)
+            foreach (var ally in result.Teammates)
+                if (ally != null && !ReferenceEquals(ally, result.Player)) Advance(ally);
+    }
+
     /// <summary>
     /// v1.1.15: a ward keeps the stronger of what the ally has and what it is given. Every ward
     /// (the Sage's, the Cleric's, the Wavecaller's) lives in MagicACBonus, so wards never stack.
@@ -12919,13 +12948,14 @@ public partial class CombatEngine
         string buffSummary = BuildPlayerBuffSummary(player);
         if (!string.IsNullOrEmpty(buffSummary))
         {
-            terminal.SetColor("bright_cyan");
-            terminal.Write($"║ ");
-            terminal.SetColor("bright_green");
-            terminal.Write($"{Loc.Get("combat.buffs_label")} ");
-            terminal.SetColor("green");
-            terminal.Write(buffSummary);
-            EndRow();
+            foreach (var row in UIHelper.WordWrap($"{Loc.Get("combat.buffs_label")} {buffSummary}", 57))
+            {
+                terminal.SetColor("bright_cyan");
+                terminal.Write("║ ");
+                terminal.SetColor("green");
+                terminal.Write(row);
+                EndRow();
+            }
         }
 
         // Combat stats line
@@ -13161,10 +13191,7 @@ public partial class CombatEngine
         string bbsBuffs = BuildPlayerBuffSummary(player);
         if (!string.IsNullOrEmpty(bbsBuffs))
         {
-            terminal.SetColor("bright_green");
-            terminal.Write($" {Loc.Get("combat.buffs_label")} ");
-            terminal.SetColor("green");
-            terminal.WriteLine(bbsBuffs);
+            UIHelper.WriteRow(terminal, $"{Loc.Get("combat.buffs_label")} {bbsBuffs}", "green");
         }
 
         // Show teammate status (one line each, compact)
@@ -13323,7 +13350,7 @@ public partial class CombatEngine
         if (!string.IsNullOrEmpty(srBuffs))
         {
             terminal.SetColor("green");
-            terminal.WriteLine($"  {Loc.Get("combat.buffs_label")} {srBuffs}");
+            UIHelper.WriteRow(terminal, $"{Loc.Get("combat.buffs_label")} {srBuffs}", "green");
         }
 
         // Teammates
@@ -13417,11 +13444,13 @@ public partial class CombatEngine
     /// </summary>
     internal static string BuildPlayerBuffSummary(Character p)
     {
+        static string Duration(int turns, bool wholeFight) =>
+            wholeFight || turns >= 999 ? Loc.Get("combat.whole_fight") : turns.ToString();
         var b = new List<string>();
         if (p.TempAttackBonusDuration > 0 && p.TempAttackBonus != 0)
-            b.Add($"{Loc.Get("ui.stat_atk").ToUpperInvariant()}{p.TempAttackBonus:+#;-#;0}({p.TempAttackBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_atk").ToUpperInvariant()}{p.TempAttackBonus:+#;-#;0}({Duration(p.TempAttackBonusDuration, p.FightLongAttack)})");
         if (p.TempDefenseBonusDuration > 0 && p.TempDefenseBonus != 0)
-            b.Add($"{Loc.Get("ui.stat_def").ToUpperInvariant()}{p.TempDefenseBonus:+#;-#;0}({p.TempDefenseBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_def").ToUpperInvariant()}{p.TempDefenseBonus:+#;-#;0}({Duration(p.TempDefenseBonusDuration, p.FightLongDefense)})");
         if (p.TempDamageReductionPercent > 0)
             b.Add($"DR{p.TempDamageReductionPercent}%");
         if (p.HasActiveSongBuff)
@@ -20151,7 +20180,7 @@ public partial class CombatEngine
 
         // v0.60.0: tick the teammate's status durations (and poison or bleed), then skip the turn when a control
         // effect (Stun, Paralyze, Sleep, Freeze) prevents acting, as the player's turn does.
-        foreach (var (msg, color) in teammate.ProcessStatusEffects())
+        foreach (var (msg, color) in teammate.ProcessStatusEffects(tickWard: false))
         {
             terminal.WriteLine(msg, color);
         }
@@ -33117,7 +33146,7 @@ public partial class CombatEngine
         string remoteLang = LanguageOf(teammate);
         var tickRecording = Loc.BeginRecording();
         List<(string message, string color)> tickMessages;
-        try { tickMessages = teammate.ProcessStatusEffects(); }
+        try { tickMessages = teammate.ProcessStatusEffects(tickWard: false); }
         finally { Loc.EndRecording(); }
         foreach (var (msg, color) in tickMessages)
         {
