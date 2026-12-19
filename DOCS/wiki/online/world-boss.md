@@ -47,6 +47,8 @@ One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then yo
 
 Press Enter or A to attack. For a spell, press C, then choose a number from the spell list. L and the keys 1 to 9 all open the full class ability list. Use the numbers in that list, which can differ from your dungeon quickbar. Q or Enter backs out of either list. A typo at the action prompt gives you another choice, and the shared boss clock keeps running.
 
+Each visit starts with full combat stamina. A successful class ability costs the same stamina as in the dungeon. Rally restores up to 50 after its cost. You recover stamina at the end of each round according to your Stamina and armor weight.
+
 ### World boss damage cap
 
 Your damage in one round counts for at most 0.6 percent of the boss's maximum HP, 1.5 times that (0.9 percent) while it is staggered. If you are below the boss's level, its strength and defense scale down by the ratio N(your level) / N(boss level), where N(L) = 2 x L + 1.5 x L^1.05. Your hit is divided by this ratio and rounded before the cap applies to damage credited against shared HP. At level 30 against a level 40 boss, the ratio is about 0.75.

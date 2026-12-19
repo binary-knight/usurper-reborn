@@ -689,6 +689,13 @@ public class Character
         CurrentCombatStamina = MaxCombatStamina;
     }
 
+    internal long RestoreRallyStamina()
+    {
+        long gained = Math.Clamp(MaxCombatStamina - CurrentCombatStamina, 0, 50);
+        CurrentCombatStamina += gained;
+        return gained;
+    }
+
     /// <summary>
     /// Regenerate stamina per combat round
     /// Base regen: 5 + (Stamina stat / 10) + armor weight bonus

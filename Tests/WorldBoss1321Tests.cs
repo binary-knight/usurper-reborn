@@ -143,6 +143,94 @@ public partial class WorldBoss1318Tests
         Assert.Equal(500, hero.Mana);
     }
 
+    private static string BossPick(Character hero, string id) =>
+        (ClassAbilitySystem.GetAvailableAbilities(hero).FindIndex(a => a.Id == id) + 1).ToString();
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1000)]
+    public async Task BossStamina1321_RealVisitStartsFullChargesAndRegeneratesOnce(int previous)
+    {
+        var hero = Hero();
+        hero.Class = CharacterClass.Paladin;
+        hero.HP = hero.MaxHP = 20000;
+        hero.Stamina = 30;
+        hero.CurrentCombatStamina = Math.Min(previous, hero.MaxCombatStamina);
+        long full = hero.MaxCombatStamina;
+        var probe = Hero();
+        probe.Class = hero.Class;
+        probe.Stamina = hero.Stamina;
+        probe.InitializeCombatStamina();
+        var ability = ClassAbilitySystem.GetAbility("holy_avenger")!;
+        int cost = ClassAbilitySystem.GetEffectiveStaminaCost(ability);
+        Assert.True(probe.SpendStamina(cost));
+        int recovery = probe.RegenerateCombatStamina();
+        string pick = BossPick(hero, ability.Id);
+        string text = await Fight(hero, await Spawn(), WorldKeys("L", pick, "L", pick, "L", "Q", "R", ""));
+        Assert.Contains(Loc.Get("combat.ability_stamina", full, full).Trim(), text);
+        Assert.Contains(Loc.Get("ability.cost_st", cost), text);
+        Assert.Equal(1, text.Split(Loc.Get("combat.stamina_spent", cost, full - cost, full)).Length - 1);
+        Assert.Contains(Loc.Get("combat.ability_tag_cooldown", ability.Cooldown - 1).Trim(), text);
+        Assert.Contains(Loc.Get("combat.ability_stamina", full - cost + recovery, full).Trim(), text);
+        Assert.Equal(probe.CurrentCombatStamina, hero.CurrentCombatStamina);
+        Assert.DoesNotContain(Loc.Get("world_boss.round", 3), text);
+    }
+
+    [Theory]
+    [InlineData(0, 40)]
+    [InlineData(7, 47)]
+    [InlineData(26, 50)]
+    public async Task BossRally1321_SpendsBeforeRestoringOnlyWhatFits(int missing, int actual)
+    {
+        var hero = Hero();
+        hero.CurrentCombatStamina = hero.MaxCombatStamina - missing;
+        using var output = new MemoryStream();
+        string pick = BossPick(hero, "rally");
+        var term = new TerminalEmulator(WorldKeys(pick), output);
+        var state = new WorldBossCombatState();
+        await (Task<long>)Invoke("ProcessPlayerAction", "L", hero, term, _def, new WorldBossRuntimeData(), new Random(33), state)!;
+        Assert.Equal(hero.MaxCombatStamina - missing - 40 + actual, hero.CurrentCombatStamina);
+        Assert.Contains(Loc.Get("combat.rally_self", actual), Text(output));
+        Assert.Contains("rally", state.AbilityCooldowns.Keys);
+    }
+
+    [Theory]
+    [InlineData("cooldown")]
+    [InlineData("empty")]
+    [InlineData("cancel")]
+    public async Task BossNoCharge1321_UnusableOrCancelledAbilityCostsNothing(string reason)
+    {
+        var hero = Hero();
+        hero.CurrentCombatStamina = reason == "empty" ? 0 : 100;
+        long start = hero.CurrentCombatStamina;
+        var state = new WorldBossCombatState();
+        if (reason == "cooldown") state.AbilityCooldowns["rally"] = 2;
+        using var output = new MemoryStream();
+        string pick = reason == "cancel" ? "Q" : BossPick(hero, "rally");
+        var term = new TerminalEmulator(WorldKeys(pick), output);
+        long damage = await (Task<long>)Invoke("ProcessPlayerAction", "L", hero, term, _def, new WorldBossRuntimeData(), new Random(33), state)!;
+        Assert.True(damage < 0);
+        Assert.Equal(start, hero.CurrentCombatStamina);
+        Assert.Equal(255, hero.HP);
+        Assert.Equal(500, hero.Mana);
+        Assert.Equal(reason == "cooldown" ? 1 : 0, state.AbilityCooldowns.Count);
+    }
+
+    [Fact]
+    public async Task BossNoCharge1321_KilledDuringSelectionDoesNotCharge()
+    {
+        var hero = Hero();
+        hero.CurrentCombatStamina = 0;
+        var boss = await Spawn();
+        var input = new Input(1, () => Db.RecordWorldBossDamage(boss.Id, "ally", boss.MaxHP, 35),
+            "L", BossPick(hero, "rally"), "");
+        string shown = await Fight(hero, boss, input);
+        Assert.Contains(Loc.Get("world_boss.rounds_fought", 0), shown);
+        Assert.Equal(hero.MaxCombatStamina, hero.CurrentCombatStamina);
+        Assert.DoesNotContain(Loc.Get("combat.rally_self", 40), shown);
+        Assert.Equal(255, hero.HP);
+    }
+
     [Fact]
     public async Task BossBrace1321_TheRecordedAnswerSurvivesAnotherTurnWithoutAskingAgain()
     {

@@ -1066,6 +1066,7 @@ namespace UsurperRemake.Systems
 
             // Reset transient combat buffs so leftover buffs from a previous fight (dungeon, etc.)
             // don't carry into the world boss, and so ability/spell buffs applied this fight start clean.
+            player.InitializeCombatStamina();
             player.ClearSlotBonusesForFightStart();   // 1.3.7: keeps the room feature attack entry for this fight
             player.TempDamageReductionPercent = 0;
             player.TempDamageReductionDuration = 0;
@@ -1315,6 +1316,8 @@ namespace UsurperRemake.Systems
                 if (player.StatusImmunityDuration > 0 && --player.StatusImmunityDuration <= 0)
                     player.HasStatusImmunity = false;
 
+                if (player.HP > 0) player.RegenerateCombatStamina();
+
                 // Tick ability cooldowns
                 foreach (var key in state.AbilityCooldowns.Keys.ToList())
                 {
@@ -1404,6 +1407,8 @@ namespace UsurperRemake.Systems
                 terminal.Write($"  {Loc.Get("world_boss.status_label")}: {string.Join(", ", player.ActiveStatuses.Select(kv => $"{kv.Key}({kv.Value})"))}");
             }
             terminal.WriteLine("");
+
+            terminal.WriteLine(Loc.Get("combat.ability_stamina", player.CurrentCombatStamina, player.MaxCombatStamina), "cyan");
 
             // Who is here: grouped players first, then the rest by recency; five names and a count
             var group = GroupSystem.Instance?.GetGroupFor(playerKey);
@@ -2068,7 +2073,9 @@ namespace UsurperRemake.Systems
 
                 string cdStr = onCooldown ? Loc.Get("combat.ability_tag_cooldown", cooldowns[ab.Id]) : "";
                 terminal.SetColor(canUse ? "cyan" : "darkgray");
-                UIHelper.WriteRow(terminal, $"  [{i + 1}] {ab.DisplayName}{cdStr}");
+                int cost = ClassAbilitySystem.GetEffectiveStaminaCost(ab);
+                string price = cost > 0 ? " " + Loc.Get("ability.cost_st", cost) : "";
+                UIHelper.WriteRow(terminal, $"  [{i + 1}] {ab.DisplayName}{price}{cdStr}");
                 if (canUse) usable.Add((i + 1, ab));
             }
 
@@ -2090,11 +2097,19 @@ namespace UsurperRemake.Systems
                 var selected = usable.FirstOrDefault(u => u.idx == abIdx);
                 if (selected.ability != null)
                 {
+                    int cost = ClassAbilitySystem.GetEffectiveStaminaCost(selected.ability);
+                    if (!player.HasEnoughStamina(cost)) return RetryAction;
                     var result = ClassAbilitySystem.UseAbility(player, selected.ability.Id, rng);
                     if (result.Success)
                     {
                         terminal.SetColor("bright_yellow");
                         foreach (var row in SpellSystem.MessageRows(result.Message, 77)) terminal.WriteLine($"  {row}");   // v1.2.5: fits 79 columns
+
+                        if (cost > 0)
+                        {
+                            player.SpendStamina(cost);
+                            UIHelper.WriteRow(terminal, Loc.Get("combat.stamina_spent", cost, player.CurrentCombatStamina, player.MaxCombatStamina));
+                        }
 
                         if (result.CooldownApplied > 0)
                             cooldowns[selected.ability.Id] = result.CooldownApplied;
@@ -2155,6 +2170,9 @@ namespace UsurperRemake.Systems
 
             switch (result.SpecialEffect)
             {
+                case "rally":
+                    terminal.WriteLine(Loc.Get("combat.rally_self", player.RestoreRallyStamina()), "bright_green");
+                    break;
                 case "shield_wall_formation": // 30% incoming damage reduction
                     player.TempDamageReductionPercent = Math.Max(player.TempDamageReductionPercent, 30);
                     player.TempDamageReductionDuration = Math.Max(player.TempDamageReductionDuration, result.Duration > 0 ? result.Duration : 3);

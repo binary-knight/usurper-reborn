@@ -30495,6 +30495,7 @@
   "combat.terror_incarnate": "{0} indietreggia per il terrore!",
   "combat.holy_smite_passive": "La luce sacra colpisce {0} per {1} danni!",
   "combat.blessed_aura": "Una luce benedetta rimargina le tue ferite (+{0} PF).",
+  "combat.rally_self": "Recuperi {0} punti di resistenza!",
   "level_master.crystal_nature_header": "  La sua natura:",
   "level_master.crystal_connection_header": "  Il suo legame con te:",
   "level_master.crystal_orientation": "    Orientamento: {0}",

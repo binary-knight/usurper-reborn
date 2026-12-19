@@ -30993,6 +30993,7 @@
   "combat.terror_incarnate": "{0} recoils in terror!",
   "combat.holy_smite_passive": "Holy light sears {0} for {1} damage!",
   "combat.blessed_aura": "A blessed light knits your wounds (+{0} HP).",
+  "combat.rally_self": "You recover {0} stamina!",
   "level_master.crystal_nature_header": "  Their Nature:",
   "level_master.crystal_connection_header": "  Their Connection to You:",
   "level_master.crystal_orientation": "    Orientation: {0}",

@@ -30801,6 +30801,7 @@
   "combat.terror_incarnate": "{0} rémülten hátrahőköl!",
   "combat.holy_smite_passive": "Szent fény sújt le rá: {0} ({1} sebzés)!",
   "combat.blessed_aura": "Áldott fény gyógyítja a sebeidet (+{0} ÉP).",
+  "combat.rally_self": "Visszanyertél {0} kitartást!",
   "level_master.crystal_nature_header": "  Lenyuk:",
   "level_master.crystal_connection_header": "  Kapcsolatuk veled:",
   "level_master.crystal_orientation": "    Iranyultsag: {0}",
