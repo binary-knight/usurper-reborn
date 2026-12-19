@@ -615,6 +615,15 @@ public partial class CombatEngine
         }
     }
 
+    // Each ordinary hit rolls the targeted player's armor, whether leading or following.
+    internal long RollPlayerDefense(Character target)
+    {
+        if (target.ArmPow <= 0) return target.Defence;
+        long minimum = target.ArmPow * 3 / 4;
+        int variance = (int)Math.Max(1, target.ArmPow / 4);
+        return target.Defence + minimum + random.Next(0, variance + 1);
+    }
+
     private static long ApplyRestedDefense(Character player, long playerDefense)
     {
         // Well-Rested defense bonus (Home Hearth buff)
@@ -5859,16 +5868,7 @@ public partial class CombatEngine
 
         // Player defense: Defence stat + ArmPow (75-100% variance) + MagicACBonus
         // This should match the DEF number shown on the combat status bar
-        long playerDefense = player.Defence;
-        playerDefense += player.MagicACBonus;
-
-        if (player.ArmPow > 0)
-        {
-            // Armor provides 75-100% of its value (same formula as player-attacks-monster path)
-            long armBase = player.ArmPow * 3 / 4;
-            int armVariance = (int)Math.Max(1, player.ArmPow / 4);
-            playerDefense += armBase + random.Next(0, armVariance + 1);
-        }
+        long playerDefense = RollPlayerDefense(player) + player.MagicACBonus;
 
         double defenseModifier = GetWeaponConfigDefenseModifier(player);
         playerDefense = (long)(playerDefense * defenseModifier);
@@ -22358,13 +22358,20 @@ public partial class CombatEngine
             monsterAttack = (long)(monsterAttack * 0.80);
         }
 
-        // Calculate companion defense — use same diminishing returns as player defense (v0.41.4)
-        // Without sqrt scaling, high-level bodyguards become untouchable (damage always = 1)
-        long companionDefense = companion.Defence + random.Next(0, (int)Math.Max(1, companion.Defence / 8));
-        if (companion.ArmPow > 0)
+        long companionDefense;
+        if (companion.IsGroupedPlayer && !companion.IsNPC)
         {
-            int armAbsorbMax = (int)(Math.Sqrt(companion.ArmPow) * 5);
-            companionDefense += random.Next(0, armAbsorbMax + 1);
+            companionDefense = RollPlayerDefense(companion);
+        }
+        else
+        {
+            // Keep the bodyguard roll, including its extra Defence variance, for NPC allies.
+            companionDefense = companion.Defence + random.Next(0, (int)Math.Max(1, companion.Defence / 8));
+            if (companion.ArmPow > 0)
+            {
+                int armAbsorbMax = (int)(Math.Sqrt(companion.ArmPow) * 5);
+                companionDefense += random.Next(0, armAbsorbMax + 1);
+            }
         }
         // Apply buff spell bonuses (protection spells, Time Stop, etc.)
         companionDefense += companion.MagicACBonus;
