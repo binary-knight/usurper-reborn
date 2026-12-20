@@ -42,6 +42,10 @@ The base piece determines armor weight. Titan's Cloth Leggings and Cloth Legging
 
 ## Gear sets
 
+A swap preview lists set pieces and bonuses gained or lost. Check the final maximum HP and mana as well as the separate Titan's Resolve line. Losing Constitution can reduce maximum HP even when the new item adds armor. Lowering a maximum can bring the current pool down to that limit. Raising it again leaves the current pool where it is.
+
+Item Armor Power adds up the worn pieces, including shield bonuses. Effective Armor Power also counts set bonuses and other character bonuses. The dungeon uses the effective value when choosing a guard.
+
 There are 8 gear sets: Leather, Chain, Silk, Shadow, Steel, Reinforced, Forged and Mithril. Wearing pieces of one set gives bonuses at 2, 4 and 6 pieces (Silk at 2, 4 and 5), and every tier you reach adds up. A piece belongs to a set by its base name, so a shop piece and a dungeon drop of the same name both count, whatever their rarity or enchants.
 
 {{table:gear-sets}}

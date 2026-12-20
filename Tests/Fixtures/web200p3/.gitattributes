@@ -1,0 +1,2 @@
+# Captured terminal bytes use CRLF on every platform.
+*.bin -text whitespace=cr-at-eol

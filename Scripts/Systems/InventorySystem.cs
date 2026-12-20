@@ -686,11 +686,8 @@ namespace UsurperRemake.Systems
             terminal.SetColor("white");
             terminal.Write($"{Loc.Get("ui.weapon_power")}: ");
             terminal.SetColor("bright_red");
-            terminal.Write($"{totalWeapPow}");
-            terminal.SetColor("white");
-            terminal.Write($"  |  {Loc.Get("ui.armor_class")}: ");
-            terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"{totalArmPow}");
+            terminal.WriteLine($"{totalWeapPow}");
+            EquipmentComparison.WriteArmorTotals(terminal, totalArmPow, player);
 
             // Stat bonuses
             if (totalStr != 0 || totalDex != 0 || totalAgi != 0 || totalCon != 0 ||
@@ -1020,8 +1017,15 @@ namespace UsurperRemake.Systems
             EquipmentSlot compareSlot = finalSlot ?? targetSlot;
             var currentEquip = player.GetEquipment(compareSlot);
 
-            if (currentEquip != null || EquipmentComparison.ReplacesOffHand(player, equipment))
+            bool replacesMain = compareSlot == EquipmentSlot.OffHand && player.IsTwoHanding &&
+                equipment.Handedness == WeaponHandedness.OffHandOnly;
+            if (currentEquip != null || replacesMain || EquipmentComparison.ReplacesOffHand(player, equipment))
             {
+                if (replacesMain)
+                {
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.two_handed_unequip_warning"), "yellow");
+                    currentEquip ??= player.GetEquipment(EquipmentSlot.MainHand);
+                }
                 string slotDisplayName = GetSlotDisplayName(compareSlot);
 
                 terminal.WriteLine("");

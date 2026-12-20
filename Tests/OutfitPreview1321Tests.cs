@@ -41,6 +41,145 @@ public partial class LootStats1318Tests
         Assert.Equal(preview.Sets, GearSetRegistry.CountEquipped(who));
     }
 
+    private static string SetLine1321(string id, int before, int after) =>
+        Flat(Loc.Get("inventory.set_change", Loc.Get($"item.set.{id}.name"), before, after));
+
+    [Theory]
+    [InlineData("en", 4, 3)]
+    [InlineData("hu", 3, 4)]
+    [InlineData("zh", 4, 4)]
+    [InlineData("es", 4, 3)]
+    [InlineData("it", 3, 4)]
+    [InlineData("fr", 4, 4)]
+    public async Task OutfitScreens1321_ChainAtDecisionAndDecline(string lang, int before, int after)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var (who, item) = Chain1321();
+        if (before == 3)
+        {
+            Assert.True(InventorySystem.TryEquipFromPack(who, item, InventorySystem.PreviewEquipment(item),
+                EquipmentSlot.Head, out var reason), reason);
+            item = Assert.Single(who.Inventory);
+        }
+        else if (after == 4)
+            item.Family = "Chain Coif";
+
+        long hp = who.MaxHP, mana = who.MaxMana;
+        var equipped = who.EquippedItems.ToArray();
+        var count = EquipmentDatabase.GetDynamicEquipment().Count;
+        var drop = LootPreview1321(who, item);
+        var bag = await Bag(who, "EquipFromBackpack", new object?[] { 0, null }, "N");
+        Assert.Equal((1204L, hp, 2698L, mana), (who.HP, who.MaxHP, who.Mana, who.MaxMana));
+        Assert.Equal(count, EquipmentDatabase.GetDynamicEquipment().Count);
+        Assert.Equal(equipped, who.EquippedItems.ToArray());
+        Assert.Same(item, Assert.Single(who.Inventory));
+        var accepted = await Bag(who, "EquipFromBackpack", new object?[] { 0, null }, "Y");
+        var tier = GearSetRegistry.Sets.Single(s => s.Id == "chain").Tiers.Single(t => t.Pieces == 4);
+        string bonuses = Loc.Get("item.set.tier", 4, GearSetRegistry.DescribeTier(tier));
+        foreach (var screen in new[] { drop, bag, accepted })
+        {
+            Fits1321(screen);
+            var text = Flat(screen);
+            Assert.Contains(SetLine1321("chain", before, after), text);
+            Assert.Equal(after < before, text.Contains(Flat(Loc.Get("inventory.set_lost", bonuses))));
+            Assert.Equal(after > before, text.Contains(Flat(Loc.Get("inventory.set_gained", bonuses))));
+            Assert.Contains(GearChange1321("ui.max_hp", hp, who.MaxHP), text);
+            Assert.Contains(GearChange1321("ui.max_mana", mana, who.MaxMana), text);
+            Assert.Contains(Loc.Get("ui.stat_mr") + " +37", text);
+        }
+        Assert.Equal((1204L, 2698L), (who.HP, who.Mana));
+        Assert.Equal(after, Assert.Single(GearSetRegistry.CountEquipped(who)).Count);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task OutfitScreens1321_TwoSetsAndTitanAtTheSameTime(string lang)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var who = TeamCornerRig.Hero();
+        who.BaseMaxHP = 1000;
+        who.BaseArmPow = 5;
+        who.BaseConstitution = 123;
+        who.BonusArmPow = 7;
+        who.Level = 37;
+        Wear1321(who, EquipmentSlot.Feet, "Reinforced Boots", 41);
+        Wear1321(who, EquipmentSlot.Waist, "Leather Belt", 10);
+        Wear1321(who, EquipmentSlot.Body, "Leather Armor", 25, con: 13);
+        who.RecalculateStats();
+        var hp = who.MaxHP;
+        var offer = new Item { Type = ObjType.Body, Family = "Reinforced Leather", Name = "Reinforced Leather", Armor = 45,
+            LootEffects = new() { ((int)Effect.TitanResolve, 5) } };
+        who.Inventory.Add(offer);
+        string titan = Flat(Loc.Get("inventory.titan_change", Loc.Get("item.effect.titan_resolve.name"),
+            who.TitanResolveChange(0, true)!.Value.ToString("+#;-#;0")));
+        string loot = LootPreview1321(who, offer);
+        string accepted = await Bag(who, "EquipFromBackpack", new object?[] { 0, null }, "Y");
+        Assert.Equal(111, who.ArmPow);
+        foreach (var screen in new[] { loot, accepted })
+        {
+            Fits1321(screen);
+            string text = Flat(screen);
+            Assert.Contains(SetLine1321("leather", 2, 1), text);
+            Assert.Contains(SetLine1321("reinforced", 1, 2), text);
+            Assert.Contains(GearChange1321("inventory.effective_armor", 88, 111), text);
+            Assert.Contains(GearChange1321("ui.max_hp", hp, who.MaxHP), text);
+            Assert.Contains(titan, text);
+        }
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task OutfitScreens1321_ArmorTotalsDistinguishItemsAndCover(string lang)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var who = TeamCornerRig.Hero();
+        who.BaseMaxHP = 540;
+        who.BonusArmPow = 7;
+        Wear1321(who, EquipmentSlot.Feet, "Reinforced Boots", 41);
+        Wear1321(who, EquipmentSlot.Body, "Reinforced Leather", 45);
+        Wear1321(who, EquipmentSlot.OffHand, "Buckler", 9).ShieldBonus = 22;
+        who.RecalculateStats();
+        Assert.Equal(127, who.ArmPow);
+        string expected = Flat(Loc.Get("inventory.armor_totals", Loc.Get("inventory.item_armor_power"), 117, Loc.Get("inventory.effective_armor"), 127));
+        Assert.Contains(expected, Flat(await Bag(who, "DisplayStatsSummary", Array.Empty<object?>())));
+        foreach (var method in new[] { "DisplayEquipmentTotals", "ShowDetailedGear" })
+        {
+            using var output = new MemoryStream();
+            var term = new TerminalEmulator(new MemoryStream(), output);
+            var inn = new InnLocation();
+            typeof(BaseLocation).GetField("terminal", Private)!.SetValue(inn, term);
+            typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(inn, who);
+            typeof(BaseLocation).GetMethod(method, Private)!.Invoke(inn,
+                method == "ShowDetailedGear" ? new object[] { who } : null);
+            var text = Read(term, output);
+            Assert.Contains(expected, Flat(text));
+            Fits1321(text);
+        }
+    }
+
+    [Fact]
+    public async Task OutfitScreens1321_ShieldOverTwoHanderShowsTheLossBeforeSwapping()
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage("en");
+        var who = TeamCornerRig.Hero();
+        who.BaseMaxHP = 500;
+        who.BaseConstitution = 10;
+        var sword = Wear1321(who, EquipmentSlot.MainHand, "Greatsword", titan: true, hand: WeaponHandedness.TwoHanded);
+        who.RecalculateStats();
+        var shield = new Item { Type = ObjType.Shield, Name = "Leather Shield", ShieldBonus = 5 };
+        who.Inventory.Add(shield);
+        string screen = await Bag(who, "EquipFromBackpack", new object?[] { 0, null }, "N");
+        Assert.Contains(GearChange1321("ui.max_hp", 525, 500), Flat(screen));
+        Assert.Same(sword, who.GetEquipment(EquipmentSlot.MainHand));
+        Assert.Same(shield, Assert.Single(who.Inventory));
+    }
+
     [Fact]
     public void Outfit1321_ChainAndManaUseTheSameRoundingAsEquipping()
     {

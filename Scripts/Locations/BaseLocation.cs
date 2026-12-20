@@ -8559,9 +8559,9 @@ public abstract class BaseLocation
         // Combat totals
         terminal.Write("    ");
         if (totalWP > 0) { terminal.SetColor("bright_red"); terminal.Write($"{Loc.Get("ui.stat_wp")}:{totalWP}  "); }
-        if (totalAC > 0) { terminal.SetColor("bright_cyan"); terminal.Write($"{Loc.Get("ui.stat_ac")}:{totalAC}  "); }
         if (totalDef > 0) { terminal.SetColor("bright_cyan"); terminal.Write($"{Loc.Get("ui.stat_def")}:+{totalDef}  "); }
         terminal.WriteLine("");
+        EquipmentComparison.WriteArmorTotals(terminal, totalAC, player);
 
         // Stat totals
         var statLine = new List<string>();
@@ -8722,7 +8722,12 @@ public abstract class BaseLocation
             totals = new
             {
                 heading = SheetLabel(Loc.Get("base.equipment_totals")),
-                rows = new List<object> { Row("base.weapon_power", $"{totalWeapPow}"), Row("base.armor_class", $"{totalArmPow}") },
+                rows = new List<object>
+                {
+                    Row("base.weapon_power", $"{totalWeapPow}"),
+                    Row("inventory.item_armor_power", $"{totalArmPow}"),
+                    Row("inventory.effective_armor", $"{p.ArmPow}")
+                },
                 bonusLabel = bonuses.Count > 0 ? SheetLabel(Loc.Get("base.bonuses")) : null,
                 bonuses,
             },
@@ -8833,11 +8838,8 @@ public abstract class BaseLocation
         terminal.SetColor("white");
         terminal.Write("  " + Loc.Get("base.weapon_power"));
         terminal.SetColor("bright_red");
-        terminal.Write($"{totalWeapPow}");
-        terminal.SetColor("white");
-        terminal.Write(Loc.Get("base.armor_class"));
-        terminal.SetColor("bright_cyan");
-        terminal.WriteLine($"{totalArmPow}");
+        terminal.WriteLine($"{totalWeapPow}");
+        EquipmentComparison.WriteArmorTotals(terminal, totalArmPow, currentPlayer);
 
         // Only show stat bonuses if there are any
         bool hasStatBonuses = totalStr != 0 || totalDex != 0 || totalAgi != 0 || totalCon != 0 ||

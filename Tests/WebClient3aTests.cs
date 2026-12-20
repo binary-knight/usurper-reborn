@@ -424,6 +424,10 @@ public class WebClient3aTests
         slots.Where(x => !x.GetProperty("empty").GetBoolean()).Select(x => x.GetProperty("item").GetString()).Should().Equal("Webtest Blade", "Webtest Helm");
         // the bonuses as the totals line prints them
         var totals = sheet.GetProperty("totals");
+        var armor = totals.GetProperty("rows").EnumerateArray().Skip(1).ToArray();
+        armor.Select(row => row.GetProperty("label").GetString()).Should()
+            .Equal(Loc.Get("inventory.item_armor_power"), Loc.Get("inventory.effective_armor"));
+        armor.Last().GetProperty("value").GetString().Should().Be(hero.ArmPow.ToString());
         var bonuses = totals.GetProperty("bonuses").EnumerateArray().Select(b => b.GetProperty("label").GetString() + " " + b.GetProperty("value").GetString()).ToList();
         bonuses.Should().Equal(Loc.Get("ui.stat_str") + " +2", Loc.Get("ui.stat_con") + " +1");
         foreach (var b in bonuses) text.Should().Contain(b);

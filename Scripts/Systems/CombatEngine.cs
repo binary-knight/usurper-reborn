@@ -12162,6 +12162,8 @@ public partial class CombatEngine
 
         if (EquipmentComparison.ReplacesOffHand(teammate, candidateEquip))
             EquipmentComparison.Write(terminal, teammate, slot, currentEquip, candidateEquip);
+        else
+            EquipmentComparison.WriteOutfit(terminal, teammate, slot, candidateEquip);
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
@@ -12407,7 +12409,8 @@ public partial class CombatEngine
         if (Math.Abs(mods.Multiplier - 1.0) >= 0.005 && mods.Sources.Count > 0)
         {
             string names = string.Join(", ", mods.Sources.Select(k => Loc.Get("combat.xp_mod." + k)));
-            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}", "gray");
+            terminal.SetColor("gray");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}");
         }
         if (showShare)
             UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_pool_share", pot, sharePercent, mods.ShareBeforeBonuses)}", "cyan");
@@ -12560,6 +12563,8 @@ public partial class CombatEngine
             }
             if (lootItem.Type == global::ObjType.Shield)
                 EquipmentComparison.Write(terminal, character, targetSlot, currentEquip, offered);
+            else
+                EquipmentComparison.WriteOutfit(terminal, character, targetSlot, offered);
         }
         else
         {

@@ -37,6 +37,8 @@ namespace UsurperReborn.Tests;
 /// session but the screen reader's, whose map has no legend column; nothing else.
 /// 1.3.18: the three faction standings have one pair of parentheses each. The screen reader also starts
 /// Mental Health on its own line and calls a single step one room away. Every other byte is unchanged.
+/// 1.3.21: the equipment total separates item armor from effective armor on a second line.
+/// The six fixtures differ only on that total. All combat rows and GMCP frames are unchanged.
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class WebFlagOff3aTests
