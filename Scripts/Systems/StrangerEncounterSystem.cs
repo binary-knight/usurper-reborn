@@ -834,10 +834,7 @@ namespace UsurperRemake.Systems
                     chosen = general[_random.Next(general.Count)];
             }
 
-            // Last resort: any valid dialogue
-            if (chosen == null && validDialogues.Count > 0)
-                chosen = validDialogues[_random.Next(validDialogues.Count)];
-
+            // An exhausted general pool never waives a required story event.
             if (chosen == null) return null;
 
             // Pick a disguise for the encounter

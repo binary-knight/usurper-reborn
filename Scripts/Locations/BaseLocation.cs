@@ -1153,6 +1153,19 @@ public abstract class BaseLocation
             terminal.WriteLine(indent + rows[i]);
     }
 
+    private async Task<StrangerResponseOption?> ReadStrangerChoice(List<StrangerResponseOption> options)
+    {
+        while (true)
+        {
+            string choice = (await terminal.GetInput(Loc.Get("base.your_response"))).Trim();
+            // Stream EOF throws. A closed door or redirected input can return an empty line.
+            if (choice.Length == 0 && DoorMode.IsDisconnected) return null;
+            var selected = options.FirstOrDefault(o => o.Key.Equals(choice, StringComparison.OrdinalIgnoreCase));
+            if (selected != null) return selected;
+            UIHelper.WriteRow(terminal, Loc.Get("ui.invalid_choice_retry"), "yellow");
+        }
+    }
+
     /// <summary>
     /// Display a contextual random Stranger (Noctura) encounter with response tracking
     /// </summary>
@@ -1182,72 +1195,42 @@ public abstract class BaseLocation
 
         await Pacing.Wait(500);
 
-        // Display response options from the encounter's ResponseOptions
-        var responseType = StrangerResponseType.Silent;
-        int receptivityChange = 0;
-
-        if (encounter.ResponseOptions != null && encounter.ResponseOptions.Count > 0)
+        var options = encounter.ResponseOptions;
+        if (options == null || options.Count == 0)
         {
-            terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("base.how_respond"));
-            terminal.WriteLine("");
-
-            foreach (var opt in encounter.ResponseOptions)
-                WriteStrangerOption(opt.Key, opt.Text);
-
-            terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
-
-            var selectedOpt = encounter.ResponseOptions
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
-            {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                // Two replies can be reflective. Only the first found comfort in waking up.
-                if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selectedOpt.Key == "1")
-                    StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
-
-                terminal.WriteLine("");
-                foreach (var replyLine in selectedOpt.StrangerReply)
+            // Legacy encounters have replies but no tracked response type or receptivity.
+            options = StrangerEncounterSystem.Instance.GetResponseOptions(encounter, currentPlayer)
+                .Select(o => new StrangerResponseOption
                 {
-                    terminal.SetColor("magenta");
-                    UIHelper.WriteRow(terminal, $"  {replyLine}");
-                    await Pacing.Wait(800);
-                }
-                terminal.WriteLine("");
-            }
+                    Key = o.key, Text = o.text, StrangerReply = [o.response],
+                    ResponseType = StrangerResponseType.Silent
+                }).ToList();
         }
-        else
+
+        terminal.SetColor("cyan");
+        terminal.WriteLine(Loc.Get("base.how_respond"));
+        terminal.WriteLine("");
+        foreach (var opt in options)
+            WriteStrangerOption(opt.Key, opt.Text);
+
+        terminal.WriteLine("");
+        var selected = await ReadStrangerChoice(options);
+        if (selected == null) return;
+
+        // Two replies can be reflective. Only the first found comfort in waking up.
+        if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selected.Key == "1")
+            StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
+
+        terminal.WriteLine("");
+        foreach (var replyLine in selected.StrangerReply)
         {
-            // Fallback for encounters without structured response options
-            var options = StrangerEncounterSystem.Instance.GetResponseOptions(encounter, currentPlayer);
-
-            terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("base.how_respond"));
-            terminal.WriteLine("");
-
-            foreach (var (key, text, _) in options)
-                WriteStrangerOption(key, text);
-
-            terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
-
-            var selectedOption = options.FirstOrDefault(o => o.key.Equals(choice, StringComparison.OrdinalIgnoreCase));
-            if (selectedOption.response != null)
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("magenta");
-                UIHelper.WriteRow(terminal, $"  {selectedOption.response}");
-                terminal.WriteLine("");
-            }
+            terminal.SetColor("magenta");
+            UIHelper.WriteRow(terminal, $"  {replyLine}");
+            await Pacing.Wait(800);
         }
+        terminal.WriteLine("");
 
-        // Record the encounter with response tracking
-        StrangerEncounterSystem.Instance.RecordEncounterWithResponse(encounter, responseType, receptivityChange);
-
+        StrangerEncounterSystem.Instance.RecordEncounterWithResponse(encounter, selected.ResponseType, selected.ReceptivityChange);
         await terminal.PressAnyKey();
     }
 
@@ -1337,26 +1320,20 @@ public abstract class BaseLocation
             }
 
             terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
+            var selectedOpt = await ReadStrangerChoice(encounter.Responses);
+            if (selectedOpt == null) return;
+            responseType = selectedOpt.ResponseType;
+            receptivityChange = selectedOpt.ReceptivityChange;
 
-            var selectedOpt = encounter.Responses
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
+            terminal.WriteLine("");
+            for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
             {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                terminal.WriteLine("");
-                for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
-                {
-                    terminal.SetColor("magenta");
-                    UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
-                    await Pacing.Wait(1000);
-                }
-                terminal.WriteLine("");
-                await Pacing.Wait(500);
+                terminal.SetColor("magenta");
+                UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
+                await Pacing.Wait(1000);
             }
+            terminal.WriteLine("");
+            await Pacing.Wait(500);
         }
 
         // Closing narration
