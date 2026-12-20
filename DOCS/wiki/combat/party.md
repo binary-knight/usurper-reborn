@@ -150,7 +150,7 @@ The town keeps a pool of up to {{balance:RecruitPoolSize}} NPCs without a team t
 
 ### Daily wages
 
-Each living NPC on your team costs a daily wage: the lower of {{balance:NpcDailyWagePerLevel}} gold per level and {{balance:NpcDailyWagePerLevelSquared}} gold times the level squared, at least 1. The wages are taken from the gold you carry once a day, at the daily maintenance. If you cannot pay them all, all the gold you carry is taken and nobody leaves the team. Online, your next menu shows how many NPCs you paid, the total due, the amount paid and the cash left.
+Each living NPC on your team costs a daily wage: the lower of {{balance:NpcDailyWagePerLevel}} gold per level and {{balance:NpcDailyWagePerLevelSquared}} gold times the level squared, at least 1. The wages are taken from the gold you carry once a day, at the daily maintenance. If you cannot pay them all, all the gold you carry is taken and nobody leaves the team. Online, the next menu shows how many NPCs were owed wages, the total due, the amount paid and the cash left. If you disconnect before that menu, your saved character keeps the receipt for your return.
 
 ## Royal mercenaries
 

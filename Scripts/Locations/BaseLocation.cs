@@ -306,10 +306,14 @@ public abstract class BaseLocation
 
     internal static void ShowWageReceipt(Character player, TerminalEmulator term)
     {
-        if (player.PendingWageReceipt is not { } receipt) return;
-        player.PendingWageReceipt = null;
-        foreach (var row in UsurperRemake.UI.UIHelper.WordWrap(receipt))
-            term.WriteLine(row, "yellow");
+        if (player.PendingWageReceipts is not { } receipts) return;
+        foreach (var receipt in receipts)
+        {
+            string line = Loc.GetIn(MaintenanceSystem.RecipientLanguage(player), "maint.wage_receipt",
+                receipt.Hires, receipt.Due.ToString("N0"), receipt.Paid.ToString("N0"), receipt.Remaining.ToString("N0"));
+            UIHelper.WriteRow(term, line, "yellow");
+        }
+        player.PendingWageReceipts = null;
     }
 
     /// <summary>

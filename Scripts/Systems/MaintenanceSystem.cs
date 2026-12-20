@@ -371,8 +371,10 @@ public class MaintenanceSystem
         }
 
         if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
-            player.PendingWageReceipt = Loc.GetIn(RecipientLanguage(player), "maint.wage_receipt",
-                teamNPCs.Count, totalWages.ToString("N0"), (beforeWages - player.Gold).ToString("N0"), player.Gold.ToString("N0"));
+        {
+            var receipt = new TeamWageReceipt(teamNPCs.Count, totalWages, beforeWages - player.Gold, player.Gold);
+            player.PendingWageReceipts = [.. player.PendingWageReceipts ?? [], receipt];
+        }
     }
 
     /// <summary>

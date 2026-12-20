@@ -114,6 +114,41 @@ public sealed class OnlineReset1321Tests : IDisposable
         Assert.Equal((6, 6, 32L), (player.ChivNr, player.DarkNr, player.Healing));
     }
 
+    [Fact]
+    public async Task Wages1321_ReconnectBeforeMenuPreservesReceiptsWithoutRepeatingCharges()
+    {
+        var payer = Player("Payer", 20);
+        payer.Team = "WageTest";
+        payer.Gold = 6000;
+        var hire = new NPC { Team = payer.Team, Name2 = "Hire27", Level = 27, HP = 100, MaxHP = 100 };
+        hires.Add(hire);
+        NPCSpawnSystem.Instance.ActiveNPCs.Add(hire);
+        GameEngine.Instance.CurrentPlayer = payer;
+        await daily.CheckDailyReset();
+
+        // The session ended before the next prompt. Read in the language now selected.
+        var loaded = CombatCharges1321Tests.Reconnect(payer);
+        GameEngine.Instance.CurrentPlayer = loaded;
+        loaded.Language = "hu";
+        await daily.CheckDailyReset();
+        Assert.Equal((3300L, 10010L), (loaded.Gold, loaded.BankGold));
+        Assert.Equal(new TeamWageReceipt(1, 2700, 2700, 3300), Assert.Single(loaded.PendingWageReceipts!));
+
+        // Crossing another boundary before opening a menu preserves both amounts in order.
+        loaded.LastDailyResetBoundary = DailySystemManager.GetCurrentResetBoundary().AddHours(-1);
+        await daily.CheckDailyReset();
+        Assert.Equal(600, loaded.Gold);
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(Array.Empty<string>()), output);
+        BaseLocation.ShowWageReceipt(loaded, term);
+        BaseLocation.ShowWageReceipt(loaded, term);
+        string first = Loc.GetIn("hu", "maint.wage_receipt", 1, "2,700", "2,700", "3,300");
+        string second = Loc.GetIn("hu", "maint.wage_receipt", 1, "2,700", "2,700", "600");
+        string[] lines = Town1310Tests.Plain(term, output).Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        Assert.Equal(new[] { first, second }, lines);
+        Assert.Null(CombatCharges1321Tests.Reconnect(loaded).PendingWageReceipts);
+    }
+
     [Theory]
     [InlineData(5300, 5300, "en")]
     [InlineData(5299, 5299, "hu")]
@@ -141,20 +176,20 @@ public sealed class OnlineReset1321Tests : IDisposable
         var expected = Loc.GetIn(lang, "maint.wage_receipt", 2, "5,300", paid.ToString("N0"), payer.Gold.ToString("N0"));
         Assert.InRange(TextWidth.Width(expected), 1, 79);
         BaseLocation.ShowWageReceipt(Player("Other", 20), term);
-        Assert.Equal(expected, payer.PendingWageReceipt);
+        Assert.Equal(new TeamWageReceipt(2, 5300, paid, gold - paid), Assert.Single(payer.PendingWageReceipts!));
         BaseLocation.ShowWageReceipt(payer, term);
         await daily.CheckDailyReset();
         BaseLocation.ShowWageReceipt(payer, term);
         term.StreamWriterInternal!.Flush();
         Assert.Equal(2, Encoding.UTF8.GetString(output.ToArray()).Split(expected).Length);
-        Assert.Null(payer.PendingWageReceipt);
+        Assert.Null(payer.PendingWageReceipts);
         var reloaded = CombatCharges1321Tests.Reconnect(payer);
         GameEngine.Instance.CurrentPlayer = reloaded;
         await daily.CheckDailyReset();
-        Assert.Null(reloaded.PendingWageReceipt);
+        Assert.Null(reloaded.PendingWageReceipts);
         Assert.Equal((gold - paid, 10010L), (reloaded.Gold, reloaded.BankGold));
         foreach (var h in hires) h.HP = 0;
         await MaintenanceSystem.ProcessTeamWages(payer);
-        Assert.Null(payer.PendingWageReceipt);
+        Assert.Null(payer.PendingWageReceipts);
     }
 }
