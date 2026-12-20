@@ -6241,11 +6241,16 @@ public partial class CombatEngine
     // Self moves and summons have no player target. Only announce a successful summon.
     // When the nominal target is a follower, the outer capture is suppressed to avoid
     // duplicating direct hits. Send these party events through the follower route too.
-    private void ReportMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
+    private void ResolveMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
         Character? follower = null, LocRecording? recording = null)
     {
         int arrivals = TrySpawnSummonReinforcements(monster, move, live, result);
-        if (move.SummonMonsters && arrivals == 0) return;
+        if (move.SummonMonsters && arrivals == 0)
+        {
+            // Both target paths can still take their normal swing when the summon failed.
+            move.SkipNormalAttack = false;
+            return;
+        }
         if (!string.IsNullOrEmpty(move.Message))
         {
             terminal.SetColor(move.MessageColor ?? "red");
@@ -6508,7 +6513,7 @@ public partial class CombatEngine
         var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null);
         var monKind = MonsterAbilityEventKind(abilityType);   // 1.2.6
 
-        ReportMonsterMove(monster, abilityResult, monsterList, result);
+        ResolveMonsterMove(monster, abilityResult, monsterList, result);
 
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
@@ -22136,7 +22141,7 @@ public partial class CombatEngine
                         terminal.WriteLine(Loc.Get("combat.monster_attacks_companion", MonsterNames.TheName(monster), companion.DisplayName));
                         shownAttackMessage = true;
                     }
-                    ReportMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
+                    ResolveMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
                     // 1.3.6 G6 (CP4): an invulnerable ally takes no damage from the ability, as on the leader's path;
                     // its status and mana drain still land
                     bool abilityBlocked = (abilityResult.DirectDamage > 0 || abilityResult.DamageMultiplier > 0)
