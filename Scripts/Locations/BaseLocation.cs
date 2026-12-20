@@ -7275,6 +7275,7 @@ public abstract class BaseLocation
             terminal.WriteLine(Loc.Get("base.stat_active_buffs"));
             // v1.2.5: a buff row past 79 columns wraps, its later rows under the text after "  - ".
             void WriteBuff(string row) { foreach (var r in BuffRows(row)) terminal.WriteLine(r); }
+            static string Fights(int left) => Loc.Get(left == 1 ? "base.buff_one_combat" : "base.buff_combats", left);
 
             // Blood Price debuffs (murder weight consequences). 1.3.2: the lines name only the damage cut the
             // live swing applies; no shop or healer reads the murder weight, so no markup is listed
@@ -7408,17 +7409,18 @@ public abstract class BaseLocation
             if (currentPlayer.HasGodSlayerBuff)
             {
                 terminal.SetColor("bright_yellow");
-                WriteBuff(Loc.Get("base.buff_god_slayer", (int)(currentPlayer.GodSlayerDamageBonus * 100), (int)(currentPlayer.GodSlayerDefenseBonus * 100), currentPlayer.GodSlayerCombats));
+                WriteBuff(Loc.Get("base.buff_god_slayer", (int)(currentPlayer.GodSlayerDamageBonus * 100), (int)(currentPlayer.GodSlayerDefenseBonus * 100), Fights(currentPlayer.GodSlayerCombats)));
             }
             if (currentPlayer.HasDarkPactBuff)
             {
                 terminal.SetColor("dark_red");
-                WriteBuff(Loc.Get("base.buff_dark_pact", (int)(currentPlayer.DarkPactDamageBonus * 100), currentPlayer.DarkPactCombats));
+                WriteBuff(Loc.Get("base.buff_dark_pact", (int)(currentPlayer.DarkPactDamageBonus * 100), Fights(currentPlayer.DarkPactCombats)));
             }
             if (currentPlayer.HasSettlementBuff && currentPlayer.SettlementBuffType == (int)UsurperRemake.Systems.SettlementBuffType.Militia)
             {
                 terminal.SetColor("bright_green");   // 1.3.10 (P6): the Barracks militia is an ally, not a percent
-                WriteBuff(Loc.Get("base.buff_settlement_militia", currentPlayer.SettlementBuffCombats));
+                WriteBuff(currentPlayer.SettlementBuffCombats == 1 ? Loc.Get("base.buff_settlement_militia_one") :
+                    Loc.Get("base.buff_settlement_militia", currentPlayer.SettlementBuffCombats));
             }
             else if (currentPlayer.HasSettlementBuff)
             {
@@ -7433,7 +7435,7 @@ public abstract class BaseLocation
                     _ => Loc.Get("base.buff_settlement_default")
                 };
                 terminal.SetColor("bright_green");
-                WriteBuff(Loc.Get("base.buff_settlement", buffName, (int)(currentPlayer.SettlementBuffValue * 100), currentPlayer.SettlementBuffCombats));
+                WriteBuff(Loc.Get("base.buff_settlement", buffName, (int)(currentPlayer.SettlementBuffValue * 100), Fights(currentPlayer.SettlementBuffCombats)));
             }
             if (currentPlayer.SmugglersCachePurchases > 0)
             {
@@ -7443,7 +7445,7 @@ public abstract class BaseLocation
             if (currentPlayer.WellRestedCombats > 0)
             {
                 terminal.SetColor("green");
-                WriteBuff(Loc.Get("base.buff_well_rested", (int)(currentPlayer.WellRestedBonus * 100), currentPlayer.WellRestedCombats));
+                WriteBuff(Loc.Get("base.buff_well_rested", (int)(currentPlayer.WellRestedBonus * 100), Fights(currentPlayer.WellRestedCombats)));
             }
             if (currentPlayer.HasActiveSongBuff)
             {
@@ -7468,13 +7470,13 @@ public abstract class BaseLocation
                 };
                 int songPct = (int)(currentPlayer.SongBuffValue * 100);
                 terminal.SetColor("magenta");
-                WriteBuff(Loc.Get("base.buff_song", songName, songPct, songEffect, currentPlayer.SongBuffCombats));
+                WriteBuff(Loc.Get("base.buff_song", songName, songPct, songEffect, Fights(currentPlayer.SongBuffCombats)));
             }
             if (currentPlayer.HasActiveHerbBuff)
             {
                 string herbName = HerbData.LocName((HerbType)currentPlayer.HerbBuffType);
                 terminal.SetColor("green");
-                WriteBuff(Loc.Get("base.buff_named_combats", herbName, currentPlayer.HerbBuffCombats));
+                WriteBuff(Loc.Get("base.buff_named_combats", herbName, Fights(currentPlayer.HerbBuffCombats)));
             }
             if (currentPlayer.HasActiveFoodBuff)
             {
@@ -7489,12 +7491,12 @@ public abstract class BaseLocation
                 };
                 string foodColor = currentPlayer.FoodBuffType == 5 ? "dark_red" : "bright_yellow";
                 terminal.SetColor(foodColor);
-                WriteBuff(Loc.Get("base.buff_named_combats", foodName, currentPlayer.FoodBuffCombats));
+                WriteBuff(Loc.Get("base.buff_named_combats", foodName, Fights(currentPlayer.FoodBuffCombats)));
             }
             if (currentPlayer.LoversBlissCombats > 0)
             {
                 terminal.SetColor("bright_magenta");
-                WriteBuff(Loc.Get("base.buff_lovers_bliss", currentPlayer.LoversBlissCombats));
+                WriteBuff(Loc.Get("base.buff_lovers_bliss", Fights(currentPlayer.LoversBlissCombats)));
             }
             if (timed?.HasTemporaryBlessing == true)
             {
@@ -7510,7 +7512,7 @@ public abstract class BaseLocation
             if (currentPlayer.DivineBlessingCombats > 0)
             {
                 terminal.SetColor("bright_cyan");
-                WriteBuff(Loc.Get("base.buff_divine_blessing", currentPlayer.DivineBlessingCombats));
+                WriteBuff(Loc.Get("base.buff_divine_blessing", Fights(currentPlayer.DivineBlessingCombats)));
             }
             // Team HQ upgrade bonuses
             if (hasTeamHQBonus)

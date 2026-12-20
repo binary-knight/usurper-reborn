@@ -4101,7 +4101,9 @@ public partial class GameEngine
         {
             int daysToNext = nextMilestone - streak;
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("engine.next_milestone", nextMilestone, daysToNext)}");
+            string hint = daysToNext == 1 ? Loc.Get("engine.next_milestone_tomorrow", nextMilestone)
+                : Loc.Get("engine.next_milestone", nextMilestone, daysToNext);
+            UIHelper.WriteRow(terminal, $"  {hint}");
         }
         terminal.WriteLine("");
 
