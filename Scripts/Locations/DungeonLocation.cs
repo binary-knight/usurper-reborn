@@ -2025,6 +2025,12 @@ public class DungeonLocation : BaseLocation
                s.Status != GodStatus.Consumed && s.Status != GodStatus.Awakened;
     }
 
+    internal static void WriteArtifactReceipt(TerminalEmulator term, ArtifactType type)
+    {
+        if (ArtifactSystem.Instance.GetArtifact(type) is { } artifact)
+            UIHelper.WriteRow(term, Loc.Get("dungeon.obtained_artifact", artifact.LocName()), "bright_magenta");
+    }
+
     private async Task HandleGodEncounterResult(BossEncounterResult result, Character player, TerminalEmulator term)
     {
         if (result == null) return;
@@ -2051,7 +2057,7 @@ public class DungeonLocation : BaseLocation
                 var artifactType = GetArtifactForGod(result.God);
                 if (artifactType.HasValue)
                 {
-                    term.WriteLine(Loc.Get("dungeon.obtained_artifact", artifactType.Value), "bright_magenta");
+                    WriteArtifactReceipt(term, artifactType.Value);
                     // 1.2.0: the artifact's stats too, unless the defeat already collected it
                     ArtifactSystem.Instance.GrantArtifactIfMissing(player, artifactType.Value);
                 }
@@ -2191,17 +2197,17 @@ public class DungeonLocation : BaseLocation
         WriteRows(Loc.Get("dungeon.word_spread"), "gray");
         await Pacing.Wait(1200);
 
-        string outcomeWord = result.Outcome switch
+        string godName = godData.LocName();
+        string outcome = result.Outcome switch
         {
-            BossOutcome.Defeated => Loc.Get("dungeon.outcome_slain"),
-            BossOutcome.Saved => Loc.Get("dungeon.outcome_saved"),
-            BossOutcome.Allied => Loc.Get("dungeon.outcome_allied"),
-            BossOutcome.Spared => Loc.Get("dungeon.outcome_mercy"),
-            _ => Loc.Get("dungeon.outcome_faced")
+            BossOutcome.Defeated => Loc.Get("dungeon.outcome_slain", godName),
+            BossOutcome.Saved => Loc.Get("dungeon.outcome_saved", godName),
+            BossOutcome.Allied => Loc.Get("dungeon.outcome_allied", godName),
+            BossOutcome.Spared => Loc.Get("dungeon.outcome_mercy", godName),
+            _ => Loc.Get("dungeon.outcome_faced", godName)
         };
-        // 1.2.3: two lines, so the longest outcome and god name fit in 79 columns
         WriteRows(Loc.Get("dungeon.they_know_what_you_did"), "gray");
-        WriteRows(Loc.Get("dungeon.they_know_you_outcome", outcomeWord, godData.LocName()), "gray");
+        WriteRows(outcome, "gray");
         await Pacing.Wait(2000);
         term.WriteLine("");
 

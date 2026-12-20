@@ -10,6 +10,7 @@ using FluentAssertions;
 using UsurperRemake;
 using UsurperRemake.Data;
 using UsurperRemake.Systems;
+using UsurperRemake.UI;
 using UsurperReborn.Tests.Localization;
 using Xunit;
 
@@ -283,42 +284,69 @@ public class DungeonLocA123Tests
         }
     }
 
-    // ---------- 5b. "They know what you did": the longest god name with the longest outcome word ----------
+    // ---------- 5b. Town outcomes own their grammar in each language ----------
 
     [Theory]
     [InlineData("en")]
+    [InlineData("es")]
+    [InlineData("fr")]
     [InlineData("hu")]
-    public async Task TheyKnowLine_LongestGodAndOutcome_FitsIn79(string lang)
+    [InlineData("it")]
+    [InlineData("zh")]
+    public async Task TheyKnow1321_EveryOutcomeWithTheLongestGodName(string lang)
     {
         var god = Enum.GetValues<OldGodType>()
             .Select(g => { try { return (g, name: Loc.GetIn(lang, $"oldgod.{OldGodsData.GetGodBossData(g).NameKeyPart}.name")); } catch { return (g, name: ""); } })
-            .OrderByDescending(x => x.name.Length).First();
-        var outcomes = new (BossOutcome outcome, string key)[]
+            .OrderByDescending(x => UIHelper.VisibleLength(x.name)).First();
+        foreach (var (outcome, key, english) in new[]
         {
-            (BossOutcome.Defeated, "dungeon.outcome_slain"), (BossOutcome.Saved, "dungeon.outcome_saved"),
-            (BossOutcome.Allied, "dungeon.outcome_allied"), (BossOutcome.Spared, "dungeon.outcome_mercy"),
-        };
-        var longest = outcomes.OrderByDescending(o => Loc.GetIn(lang, o.key).Length).First();
-        Loc.GetIn(lang, longest.key).Length.Should().BeGreaterOrEqualTo(Loc.GetIn(lang, "dungeon.outcome_faced").Length);
+            (BossOutcome.Defeated, "dungeon.outcome_slain", "You slew"),
+            (BossOutcome.Saved, "dungeon.outcome_saved", "You saved"),
+            (BossOutcome.Allied, "dungeon.outcome_allied", "You formed an alliance with"),
+            (BossOutcome.Spared, "dungeon.outcome_mercy", "You showed mercy to"),
+            (BossOutcome.Fled, "dungeon.outcome_faced", "You faced")
+        })
+        {
+            string text = await InLanguage(lang, async () =>
+            {
+                var (term, output) = Term("\n\n\n");
+                var hero = Hero(60);
+                var d = Dungeon(term, hero, 40);
+                var result = new BossEncounterResult { Success = true, God = god.g, Outcome = outcome, ApproachType = "merciful" };
+                await (Task)typeof(DungeonLocation).GetMethod("ShowTownReactionScene", F)!.Invoke(d, new object[] { result, hero, term })!;
+                return Shown(term, output);
+            });
+            Capture($"dungeon-a-they-know-{lang}-{outcome}.txt", text);
+            var expected = Loc.GetIn(lang, key, god.name).Trim();
+            expected.Should().Contain(god.name);
+            if (lang == "en") expected.Should().Be($"{english} {god.name}.");
+            var first = Loc.GetIn(lang, "dungeon.they_know_what_you_did").Trim();
+            Regex.Replace(text, @"\s+", " ").Should().Contain(first + " " + expected);
+            EveryRowFits(text, "town reaction");
+        }
+    }
 
-        string text = await InLanguage(lang, async () =>
+    [Theory]
+    [InlineData("en")]
+    [InlineData("es")]
+    [InlineData("fr")]
+    [InlineData("hu")]
+    [InlineData("it")]
+    [InlineData("zh")]
+    public async Task TheyKnow1321_TheReceiptNamesTheSameArtifactAsTheCollection(string lang)
+    {
+        await InLanguage(lang, () =>
         {
-            var (term, output) = Term("\n\n\n");
-            var hero = Hero(60);
-            var d = Dungeon(term, hero, 40);
-            var result = new BossEncounterResult { Success = true, God = god.g, Outcome = longest.outcome, ApproachType = "merciful" };
-            await (Task)typeof(DungeonLocation).GetMethod("ShowTownReactionScene", F)!.Invoke(d, new object[] { result, hero, term })!;
-            return Shown(term, output);
+            foreach (var artifact in ArtifactSystem.Instance.GetAllArtifacts())
+            {
+                var (term, output) = Term();
+                DungeonLocation.WriteArtifactReceipt(term, artifact.Type);
+                string text = Shown(term, output);
+                text.Trim().Should().Be(Loc.Get("dungeon.obtained_artifact", artifact.LocName()).Trim());
+                EveryRowFits(text, "artifact receipt");
+            }
+            return Task.FromResult(true);
         });
-        Capture($"dungeon-a-they-know-{lang}.txt", text);
-        text.Should().Contain(Loc.GetIn(lang, "dungeon.they_know_what_you_did"));
-        string second = Loc.GetIn(lang, "dungeon.they_know_you_outcome", Loc.GetIn(lang, longest.key), god.name);
-        text.Should().Contain(second);
-        second.Length.Should().BeLessOrEqualTo(MaxWidth, $"{god.name} with \"{Loc.GetIn(lang, longest.key)}\"");
-        EveryRowFits(text, "town reaction");
-        if (lang == "en")
-            (Loc.GetIn("en", "dungeon.they_know_what_you_did") + Loc.GetIn("en", "dungeon.they_know_you_outcome", "{0}", "{1}").Substring(1))
-                .Should().Be("  They know what you did down there. You {0} {1}.", "the English words are unchanged, only split in two lines");
     }
 
     // ---------- 6. the fallen adventurer's journal and 7. the echoing whispers ----------
