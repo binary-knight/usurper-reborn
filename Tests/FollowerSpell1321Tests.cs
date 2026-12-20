@@ -89,6 +89,10 @@ public partial class GroupCombat1318Tests
         Assert.Same(follower, TurnChoice1321("C1T1").HealTargetOverride);
         await TakeFollowerTurn("D");
         var shown = Plain(screen);
+        var turn = SpellSystem.GetSpellInfo(follower.Class, 6);
+        string cost = Loc.GetIn("hu", "combat.follower_spell_cost", Loc.GetIn("hu", "spell.cleric.6.name"),
+            SpellSystem.CalculateManaCost(turn, follower));
+        Assert.Contains($"C{number}={cost}", shown);
         Assert.Contains(Loc.GetIn("hu", "combat.follower_aim_enemy", number, 3), shown);
         Assert.Contains(Loc.GetIn("hu", "combat.follower_aim_self", 1), shown);
         Assert.DoesNotContain(Loc.GetIn("hu", "combat.follower_heal_target_hint"), shown);

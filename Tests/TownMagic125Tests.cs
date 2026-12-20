@@ -399,7 +399,7 @@ public class TownMagic125Tests
         int id = EquipmentDatabase.RegisterDynamic(new Equipment
         {
             Name = LongItem, Slot = EquipmentSlot.Body, ArmorClass = 9, StrengthBonus = -99, DefenceBonus = -99, DexterityBonus = -99,
-            WisdomBonus = -99, IsCursed = true, MinLevel = 1, Value = 999_999,
+            WisdomBonus = -99, MagicResistance = -99, MaxHPBonus = -99, IsCursed = true, MinLevel = 1, Value = 999_999,
         });
         hero.EquippedItems[EquipmentSlot.Body] = id;
         string shown = await InLanguage(lang, async () =>
@@ -411,7 +411,10 @@ public class TownMagic125Tests
         Capture($"town-magic-curse-{lang}.txt", shown);
         EveryRowFits(shown, $"{lang} curse list");
         shown.Should().Contain(L(lang, "magic_shop.cursed_worn_list"));
-        shown.Should().Contain(L(lang, "magic_shop.curse_effect", $"{L(lang, "ui.stat_str")}-99, {L(lang, "ui.stat_def")}-99, {L(lang, "ui.stat_dex")}-99, {L(lang, "ui.stat_wis")}-99"));
+        string penalties = string.Join(", ", new[] { "str", "dex", "wis", "hp", "mr" }
+            .Select(stat => L(lang, "ui.stat_" + stat) + "-99"));
+        shown.Should().Contain(L(lang, "magic_shop.curse_effect", penalties));
+        shown.Should().NotContain(L(lang, "ui.stat_def") + "-99", "purification leaves worn Defense unchanged");
         if (lang == "en") shown.Should().Contain($"(your {GameConfig.GetLocalizedSlotName(EquipmentSlot.Body)}) -- ");
         else NoEnglishLeft(shown, new[] { "magic_shop.cursed_worn_list", "magic_shop.cursed_worn_entry", "magic_shop.curse_effect" });
     }

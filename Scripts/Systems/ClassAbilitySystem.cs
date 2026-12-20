@@ -167,11 +167,11 @@ public static class ClassAbilitySystem
         },
         ["shield_bash"] = new ClassAbility
         {
-            // v0.57.0 Warrior L16 shield-scaling attack. Damage scales with weapon + shield block chance + half ArmPow.
+            // Shield Bash adds the shield's Ability Rating (BlockChance) and half ArmPow.
             // Gives Protection-spec warriors a damage ability that rewards investment in good shields.
             Id = "shield_bash",
             Name = "Shield Bash",
-            Description = "Slam your shield into the enemy. Damage scales with your shield's block chance. Requires a shield.",
+            Description = "Bash an enemy. Your shield's Ability Rating and your Armor Power add damage. Requires a shield.",
             LevelRequired = 16,
             StaminaCost = 25,
             Cooldown = 3,

@@ -766,7 +766,10 @@ public class CombatLocB122Tests
                      "Searing Totem blasts {", "the enemy's weakness lies bare", "private void ShowGroupCombatMenu(", "{ \"[A]ttack\" }", "(CD:{" })
             src.Should().NotContain(english);
         src.Should().Contain("NewsSystem.Instance?.Newsy(false, Loc.Get(\"combat.news_spared\", result.Player.DisplayName, opponentName, location));");
-        src.Should().Contain("terminal.Write($\"={Loc.GetIn(followerLang, \"combat.follower_spell_cost\", sp.DisplayName, cost)} \");");
+        int language = src.IndexOf("using var followerLanguage = Loc.RenderLanguage(remoteLang);", StringComparison.Ordinal);
+        language.Should().BeGreaterThanOrEqualTo(0);
+        src.IndexOf("ShowFollowerSpells(teammate, leader, monsters);", StringComparison.Ordinal).Should().BeGreaterThan(language);
+        src.Should().Contain("Option($\"C{i + 1}\", Loc.Get(\"combat.follower_spell_cost\", spell.DisplayName, SpellSystem.CalculateManaCost(spell, who)))");
     }
 
     private static string RepoRoot()

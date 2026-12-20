@@ -127,8 +127,10 @@ public class SpellLoc1115Tests
     {
         string src = ReadScript(Path.Combine("Scripts", "Systems", "CombatEngine.cs"));
         src.Should().Contain("spellInfo.DisplayName", "the AoE hit message must show the localized spell name");
-        Regex.Matches(src, Regex.Escape("sp.DisplayName")).Count.Should().BeGreaterThanOrEqualTo(2,
-            "the cast menu and the teammate follower quickbar row must both show DisplayName");
+        src.Should().Contain("{sp.DisplayName} ({Loc.Get(\"combat.level_label\")}",
+            "the cast menu must show the localized name before the spell level");
+        src.Should().Contain("Loc.Get(\"combat.follower_spell_cost\", spell.DisplayName,",
+            "the follower spell list must show the localized name with its mana cost");
         src.Should().Contain("name = spell.DisplayName; desc = spell.DisplayDescription;",
             "the in-combat quickbar-info lookup must show the localized name and description");
     }

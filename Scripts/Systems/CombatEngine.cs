@@ -22023,22 +22023,18 @@ public partial class CombatEngine
         monster.HP = Math.Max(0, monster.HP - thornsDamage); // hq-armory: out (equipment thorns)
         EvHit(companion, thornsDamage, CombatEventKind.Basic);
         UIHelper.WriteRow(terminal, Loc.Get("combat.thorns_reflect", thornsDamage, MonsterNames.Display(monster)), "yellow");
-        SendReflection(companion, lang => Loc.GetIn(lang, "combat.thorns_reflect", thornsDamage, MonsterNames.DisplayIn(lang, monster)));
+        SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[33m", "combat.thorns_reflect", thornsDamage, MonsterNames.DisplayIn(lang, monster)));
         if (monster.HP <= 0)
         {
             if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster)), "bright_yellow");
-            if (!IsNpcDuel) SendReflection(companion, lang => Loc.GetIn(lang, "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
+            if (!IsNpcDuel) SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;33m", "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
             if (!result.DefeatedMonsters.Contains(monster))
                 result.DefeatedMonsters.Add(monster);
         }
     }
 
-    private static void SendReflection(Character companion, Func<string, string> line)
-    {
-        if (!companion.IsGroupedPlayer) return;
-        string Wrapped(string lang) => string.Join("\n", UIHelper.MessageRows(line(lang)));
-        SendAllyLines(companion, Wrapped, Wrapped);
-    }
+    private static void SendReflection(Character companion, Func<string, string> line) =>
+        SendAllyLines(companion, line, line);
 
     /// <summary>
     /// 1.3.6 G6 (CP4): a monster's hit on an invulnerable teammate, companion or grouped follower does no damage, as
@@ -22490,7 +22486,7 @@ public partial class CombatEngine
                 if (monster.HP <= 0 && !result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 UIHelper.WriteRow(terminal, Loc.Get("combat.divine_mandate_reflect", MonsterNames.Display(monster), reflect), "bright_magenta");
-                SendReflection(companion, lang => Loc.GetIn(lang, "combat.divine_mandate_reflect", MonsterNames.DisplayIn(lang, monster), reflect));
+                SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;35m", "combat.divine_mandate_reflect", MonsterNames.DisplayIn(lang, monster), reflect));
             }
         }
 
@@ -22503,12 +22499,12 @@ public partial class CombatEngine
             EvHit(companion, reflectDamage, CombatEventKind.Basic);   // 1.2.6
             terminal.SetColor("bright_cyan");
             UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.Display(monster))}");
-            SendReflection(companion, lang => Loc.GetIn(lang, "combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.DisplayIn(lang, monster)));
+            SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;36m", "combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.DisplayIn(lang, monster)));
             if (monster.HP <= 0)
             {
                 terminal.SetColor("bright_white");
                 if (!IsNpcDuel) terminal.WriteLine($"  {Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster))}");
-                if (!IsNpcDuel) SendReflection(companion, lang => Loc.GetIn(lang, "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
+                if (!IsNpcDuel) SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;33m", "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
