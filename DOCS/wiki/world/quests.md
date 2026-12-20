@@ -48,6 +48,8 @@ Online, joining a dungeon group records the floor you reach for your expeditions
 
 **Floors credited** in your statistics counts up to the deepest floor you completed alone or with a group. If you jump from floor 16 to 21, clearing 21 gives you credit through 21. Just visiting a floor, joining a group or repeating a clear adds nothing.
 
+When you first load an older save, the game rebuilds this count from saved clears and paid completion bonuses. Earlier clears still count if the travel limit has since dropped. Your total may go down because repeat visits and past group clears missing from your save no longer count.
+
 ## Quest reward by tier
 
 A quest's reward tier follows its difficulty: low for difficulty 1, medium for 2, high for 3 and 4. Its kind is one of five at random:

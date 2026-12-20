@@ -39,7 +39,11 @@ public sealed class CombatCharges1321Tests : IDisposable
         var save = (PlayerData)typeof(SaveSystem).GetMethod("SerializePlayer", Private)!
             .Invoke(SaveSystem.Instance, new object[] { player })!;
         var data = JsonSerializer.SerializeToNode(save)!.AsObject();
-        if (legacy) data.Remove(nameof(PlayerData.SmiteChargesRemaining));
+        if (legacy)
+        {
+            data.Remove(nameof(PlayerData.SmiteChargesRemaining));
+            data[nameof(PlayerData.Statistics)]?.AsObject().Remove(nameof(PlayerStatistics.DungeonFloorsCountedByClear));
+        }
         // Login copies the saved display preferences into GameConfig. A test loading
         // another language must leave the next test's screen and session alone.
         var preferences = (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
@@ -82,6 +86,26 @@ public sealed class CombatCharges1321Tests : IDisposable
         // A follower's own map has no evidence of later clears in a group.
         loaded.Statistics.TotalDungeonFloorsCovered = 31;
         Assert.Equal(31, Reconnect(loaded).Statistics.TotalDungeonFloorsCovered);
+    }
+
+    [Fact]
+    public void FloorCredit1321_SavedClearSurvivesALowerTravelLimit()
+    {
+        var hero = Hero();
+        hero.Statistics.TotalDungeonFloorsCovered = 147;
+        hero.Statistics.DeepestDungeonLevel = 38;
+        hero.DungeonFloorStates[21] = new DungeonFloorState { FloorLevel = 21, EverCleared = true };
+        hero.DungeonFloorStates[101] = new DungeonFloorState { FloorLevel = 101, EverCleared = true };
+
+        int previous = GameConfig.MaxDungeonLevel;
+        try
+        {
+            GameConfig.MaxDungeonLevel = 20;
+            var loaded = Reconnect(hero, legacy: true);
+            Assert.Equal(21, loaded.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(20, GameConfig.MaxDungeonLevel);
+        }
+        finally { GameConfig.MaxDungeonLevel = previous; }
     }
 
     [Fact]

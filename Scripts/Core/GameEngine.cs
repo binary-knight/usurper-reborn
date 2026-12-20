@@ -6623,7 +6623,7 @@ public partial class GameEngine
                 .Where(pair => pair.Value.EverCleared || pair.Value.CompletionBonusAwarded)
                 .Select(pair => pair.Key)
                 .Concat(player.ClearedSpecialFloors)
-                .Where(level => level > 0 && level <= GameConfig.MaxDungeonLevel)
+                .Where(level => level > 0 && level <= GameConfig.LastStoryFloor)
                 .DefaultIfEmpty(0).Max();
             player.Statistics.TotalDungeonFloorsCovered = deepest;
             player.Statistics.DungeonFloorsCountedByClear = true;

@@ -590,10 +590,13 @@ public static partial class GameConfig
         }
     }
 
+    // A SysOp can limit travel without changing which floors exist in old saves.
+    internal const int LastStoryFloor = 100;
+
     /// <summary>
-    /// Maximum dungeon level (default: 100)
+    /// Maximum dungeon level available for travel.
     /// </summary>
-    public static int MaxDungeonLevel { get; set; } = 100;
+    public static int MaxDungeonLevel { get; set; } = LastStoryFloor;
     
     // Item limits
     public const int MaxItems = 325;             // maxitems

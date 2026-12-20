@@ -135,7 +135,7 @@ namespace UsurperRemake.Systems
             GameConfig.MonsterDamageMultiplier = Math.Clamp(_config.MonsterDamageMultiplier, 0.1f, 10.0f);
 
             // MaxDungeonLevel: 1-100 (can't exceed story content)
-            GameConfig.MaxDungeonLevel = Math.Clamp(_config.MaxDungeonLevel, 1, 100);
+            GameConfig.MaxDungeonLevel = Math.Clamp(_config.MaxDungeonLevel, 1, GameConfig.LastStoryFloor);
 
             // SysOp security level: 1-255 (0 would let everyone in)
             DoorMode.SysOpSecurityLevel = Math.Clamp(_config.SysOpSecurityLevel, 1, 255);
@@ -169,7 +169,7 @@ namespace UsurperRemake.Systems
             if (_config.GoldMultiplier < 0.1f || _config.GoldMultiplier > 10.0f) wasClamped = true;
             if (_config.MonsterHPMultiplier < 0.1f || _config.MonsterHPMultiplier > 10.0f) wasClamped = true;
             if (_config.MonsterDamageMultiplier < 0.1f || _config.MonsterDamageMultiplier > 10.0f) wasClamped = true;
-            if (_config.MaxDungeonLevel < 1 || _config.MaxDungeonLevel > 100) wasClamped = true;
+            if (_config.MaxDungeonLevel < 1 || _config.MaxDungeonLevel > GameConfig.LastStoryFloor) wasClamped = true;
             if (_config.SysOpSecurityLevel < 1 || _config.SysOpSecurityLevel > 255) wasClamped = true;
 
             if (wasClamped)
@@ -230,7 +230,7 @@ namespace UsurperRemake.Systems
         public float GoldMultiplier { get; set; } = 1.0f;
         public float MonsterHPMultiplier { get; set; } = 1.0f;
         public float MonsterDamageMultiplier { get; set; } = 1.0f;
-        public int MaxDungeonLevel { get; set; } = 100;
+        public int MaxDungeonLevel { get; set; } = GameConfig.LastStoryFloor;
 
         // SysOp settings
         public int SysOpSecurityLevel { get; set; } = 100;
