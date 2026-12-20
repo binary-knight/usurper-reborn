@@ -476,6 +476,7 @@ public class CombatLocC122Tests
         var player = Warrior();
         string text = await WithLanguage(lang, () => RenderAbilityMenu(player));
         Capture($"combat-c-ability-names-{lang}.txt", text);
+        text = System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
         var strike = ClassAbilitySystem.GetAbility("power_strike")!;
         text.Should().Contain(Loc.GetIn(lang, "ability.power_strike.name")).And.Contain(Loc.GetIn(lang, "ability.power_strike.desc"));
         var other = ClassAbilitySystem.GetAvailableAbilities(player).First(a => a.Id != "power_strike");

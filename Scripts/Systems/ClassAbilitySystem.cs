@@ -380,7 +380,7 @@ public static class ClassAbilitySystem
         {
             Id = "intimidate",
             Name = "Intimidating Roar",
-            Description = "A terrifying roar that may freeze an enemy in fear for 3 rounds (70% chance, 35% vs bosses). Feared enemies skip their turns.",
+            Description = "70% chance to frighten a foe for 3 rounds. Against champions and bosses, 35% for at most 1 round. Hold immunity applies.",
             LevelRequired = 24,
             StaminaCost = 30,
             Cooldown = 4,
@@ -2935,13 +2935,9 @@ public static class ClassAbilitySystem
                             terminal.Write($"  [{i + 1}] ");
                             terminal.SetColor("yellow");
                             string costDisplay = CostTag(ability);
-                            terminal.Write($"{ability.DisplayName,-24} {costDisplay}");
+                            terminal.WriteLine($"{ability.DisplayName,-24} {costDisplay}");
                             if (!string.IsNullOrEmpty(ability.DisplayDescription))
-                            {
-                                terminal.SetColor("gray");
-                                terminal.Write($"  {ability.DisplayDescription}");
-                            }
-                            terminal.WriteLine("");
+                                UIHelper.WriteRow(terminal, $"      {ability.DisplayDescription}", "gray");
                         }
                         else
                         {
@@ -2978,13 +2974,9 @@ public static class ClassAbilitySystem
                     terminal.SetColor("darkgray");
                     terminal.Write("] ");
                     terminal.SetColor("green");
-                    terminal.Write($"{unequipped[i].DisplayName,-24} {Loc.Get("ability.cost_st", GetEffectiveStaminaCost(unequipped[i]))} {Loc.Get("ability.level_tag", unequipped[i].LevelRequired)}");
+                    terminal.WriteLine($"{unequipped[i].DisplayName,-24} {Loc.Get("ability.cost_st", GetEffectiveStaminaCost(unequipped[i]))} {Loc.Get("ability.level_tag", unequipped[i].LevelRequired)}");
                     if (!string.IsNullOrEmpty(unequipped[i].DisplayDescription))
-                    {
-                        terminal.SetColor("gray");
-                        terminal.Write($"  {unequipped[i].DisplayDescription}");
-                    }
-                    terminal.WriteLine("");
+                        UIHelper.WriteRow(terminal, $"      {unequipped[i].DisplayDescription}", "gray");
                 }
             }
 
@@ -2999,10 +2991,9 @@ public static class ClassAbilitySystem
                 {
                     terminal.SetColor("darkgray");
                     string lCostDisplay = CostTag(ability);
-                    terminal.Write($"      {ability.DisplayName,-24} {lCostDisplay} {Loc.Get("ability.requires_lv", ability.LevelRequired)}");
+                    terminal.WriteLine($"      {ability.DisplayName,-24} {lCostDisplay} {Loc.Get("ability.requires_lv", ability.LevelRequired)}");
                     if (!string.IsNullOrEmpty(ability.DisplayDescription))
-                        terminal.Write($"  {ability.DisplayDescription}");
-                    terminal.WriteLine("");
+                        UIHelper.WriteRow(terminal, $"      {ability.DisplayDescription}", "darkgray");
                 }
             }
 

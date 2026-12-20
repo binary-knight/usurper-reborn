@@ -16744,7 +16744,7 @@ public partial class CombatEngine
                     result.TotalDamageDealt += holyBonusDmg;
                     result.Player?.Statistics.RecordDamageDealt(holyBonusDmg, false);
                     terminal.SetColor("bright_yellow");
-                    terminal.WriteLine(Loc.Get("combat.ability_holy_smite", holyBonusDmg));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.ability_holy_hit", MonsterNames.Display(target), holyBonusDmg));
                     if (target.HP <= 0)
                     {
                         target.HP = 0;
@@ -18695,7 +18695,7 @@ public partial class CombatEngine
             terminal.SetColor(color);
             terminal.WriteLine($"  {displayIndex}. {ability.DisplayName} - {costDisplay}{statusText}");
             terminal.SetColor(ColorRole.Narration);
-            terminal.WriteLine($"     {ability.DisplayDescription}");
+            UIHelper.WriteRow(terminal, $"     {ability.DisplayDescription}");
 
             selectableAbilities.Add(ability);
             displayIndex++;
@@ -28695,7 +28695,7 @@ public partial class CombatEngine
                 terminal.SetColor(color);
                 terminal.WriteLine($"  {displayIndex}. {ability.DisplayName} - {costDisplayPvP}{statusText}");
                 terminal.SetColor(ColorRole.Narration);
-                terminal.WriteLine($"     {ability.DisplayDescription}");
+                UIHelper.WriteRow(terminal, $"     {ability.DisplayDescription}");
 
                 selectableAbilities.Add(ability);
                 displayIndex++;
@@ -31486,7 +31486,7 @@ public partial class CombatEngine
         terminal.SetColor("bright_cyan");
         terminal.WriteLine($"  {name}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {desc}");
+        UIHelper.WriteRow(terminal, $"  {desc}");
         terminal.SetColor("white");
         return true;
     }
