@@ -1,7 +1,7 @@
 ---
 title: Shopping, magic services and auctions
 path: /wiki/en/items/shops/
-checked: 1.3.19
+checked: 1.3.20
 sources: Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Core/King.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/MarketplaceSystem.cs
 history: 1.3.19 | none
 history: 1.3.18 | Curse removal shows the item's power before and after purification before you pay, and a refused swap in weapon auto-buy or slot by slot armor buying costs no gold and does not count as a purchase.
@@ -87,7 +87,7 @@ Enchant costs, limits, failure chances and the materials each enchant needs are 
 
 - Identification (I) costs 100 + level x 50 gold. New dungeon drops are always identified, so this is for older items.
 - Curse removal (C) costs twice the item's value plus 100 gold for every point of negative Strength, Defense, Dexterity and Wisdom, at least 500 gold, plus tax.
-- The list shows the penalties purification affects. On a backpack item it removes negative Constitution, Intelligence and All Stats effects separately and keeps the positive ones. On worn gear those effects are already combined and stay in place.
+- The list shows the penalties purification removes, including losses to maximum HP and magic resistance. A Defense penalty on worn gear affects the price and stays on the item. On a backpack item it removes negative Constitution, Intelligence and All Stats effects separately and keeps the positive ones. On worn gear those effects are already combined and stay in place.
 - Before you pay, the shop shows the selected item's current power and what it will be after purification. This also works for gear worn by a companion or NPC teammate. Decline to keep your gold and leave the item cursed.
 - Purification leaves about 64 percent of cursed weapon or armor power, rounded down. For example, 30 armor power becomes 19. A worn shield also loses part of its shield bonus. A shield in your backpack keeps its separate shield bonus.
 - For rings and necklaces, check the Strength and maximum HP bonuses in the preview. The results depend on whether the item is worn or in your backpack.

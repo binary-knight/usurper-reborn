@@ -79,6 +79,8 @@ A companion can train a skill up to Superb; an NPC ally stops at Expert. At the 
 
 ## Companion gear in a fight
 
+The Inn roster and the companion detail screen both show current and maximum HP. Equipping gear that raises the maximum leaves current HP unchanged.
+
 When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately. If a saved piece of gear is missing when you load the game, its slot opens up for a replacement.
 
 A companion fights with its own gear. Thorns on it return their summed percent of the damage a monster's normal attack did to the companion, at least 1, as yours do, and a monster the thorns kill counts as killed. Its own HP and mana regeneration gear restores a share each round (see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat)), and Titan's Resolve raises its maximum HP as it does yours.
@@ -142,8 +144,6 @@ A loyalty gain of {{balance:TeamBetrayalKindnessMinGain}} or more, counted befor
 A companion who left cannot be recruited again in the usual way. The Faith room of the [Temple](/wiki/en/world/temple/) can settle it; a forgiven companion waits at the Inn with loyalty {{balance:TeamBetrayalRejoinLoyalty}}.
 
 ## Companion potions and rest
-
-The Inn roster and the companion detail screen both show current and maximum HP. Equipping gear that raises the maximum leaves current HP unchanged.
 
 Your companions keep their current HP, mana and remaining potions when you return to town or reload a save. Camping and sanctuary rest restore HP and mana for companions with you. Both use the same rest for that floor. Resting at Home (E) or sleeping at the Inn in single-player restores the whole party to full HP and mana. Online, renting a room at the Inn or sleeping behind the Reinforced Door at Home restores you and your active companions. Their potion counts stay the same.
 

@@ -27,9 +27,13 @@ Favor is your relationship with the god you worship: a number from {{balance:God
 
 {{table:favor}}
 
+## Choose a god at the Temple
+
+Press A to enter the Nave, then W to choose a god. Type the god's name and confirm. See [gods and faith](/wiki/en/gods/#choose-a-god-at-the-temple) for the other altars.
+
 ## How to gain Favor
 
-First choose a god at the Temple; the [gods and faith](/wiki/en/gods/#choose-a-god-at-the-temple) page gives the steps. Favor comes from four sources, each with its own daily cap:
+Favor comes from four sources, each with its own daily cap:
 
 - **Daily prayer:** {{balance:GodFavorPrayerGain}} Favor, once a day, with Y in the Nave.
 - **Gold offerings:** up to {{balance:GodFavorGoldDailyCap}} Favor a day.
