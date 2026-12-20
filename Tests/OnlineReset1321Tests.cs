@@ -15,11 +15,13 @@ public sealed class OnlineReset1321Tests : IDisposable
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private static readonly FieldInfo Online = typeof(DoorMode).GetField("_onlineMode", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly FieldInfo DoorSession = typeof(DoorMode).GetField("_sessionInfo", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly FieldInfo Mail = typeof(MailSystem).GetField("mailDatabase", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly FieldInfo Maintenance = typeof(DailySystemManager).GetField("maintenanceSystem", Private)!;
     private readonly Economy1310Tests.SharedState shared = new();
     private readonly Character? prior = GameEngine.Instance.CurrentPlayer;
     private readonly object? online = Online.GetValue(null);
+    private readonly object? doorSession = DoorSession.GetValue(null);
     private readonly object? mail = Mail.GetValue(null);
     private readonly DailySystemManager daily = DailySystemManager.Instance;
     private readonly MaintenanceSystem world = new(new TerminalUI());
@@ -43,6 +45,7 @@ public sealed class OnlineReset1321Tests : IDisposable
         foreach (var npc in hires) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
         Pacing.Disabled = pacing;
         Online.SetValue(null, online);
+        DoorSession.SetValue(null, doorSession);
         Mail.SetValue(null, mail);
         GameEngine.Instance.CurrentPlayer = prior!;
         Maintenance.SetValue(daily, previousMaintenance);
@@ -99,6 +102,75 @@ public sealed class OnlineReset1321Tests : IDisposable
             Assert.Equal(44, player.ManaPotions);
             Assert.Equal((6, 6), (player.ChivNr, player.DarkNr));
         }
+    }
+
+    private static void EnterDoor()
+    {
+        Online.SetValue(null, false);
+        DoorSession.SetValue(null, new BBSSessionInfo
+        {
+            SourceType = DropFileType.Door32Sys, UserName = "Door", UserAlias = "Door", BBSName = "Test BBS"
+        });
+        Assert.True(DoorMode.IsInDoorMode);
+        Assert.False(DoorMode.IsOnlineMode);
+    }
+
+    private static DailySystemManager DoorDay(Character player, DateTime lastReset, MaintenanceSystem? maintenance)
+    {
+        GameEngine.Instance.CurrentPlayer = player;
+        var day = new DailySystemManager();
+        Maintenance.SetValue(day, maintenance);
+        day.LoadFromSaveData(new SaveGameData
+        {
+            CurrentDay = 7, LastDailyReset = lastReset, DailyCycleMode = DailyCycleMode.RealTime24Hour,
+            Settings = { AutoSaveEnabled = false }
+        });
+        return day;
+    }
+
+    [Fact]
+    public async Task DoorReset1321_EachCharacterResetsOnceAcrossOneWorldPass()
+    {
+        EnterDoor();
+        DateTime? firstPass = null;
+        foreach (var (name, before, after) in new[] { ("First", 44, 32), ("Second", 54, 37) })
+        {
+            var hero = Player(name, before);
+            var day = DoorDay(hero, DateTime.Today.AddDays(-1), world);
+            Assert.True(day.ShouldPerformDailyReset());
+            await day.CheckDailyReset();
+            Assert.NotEqual(DateTime.MinValue, world.LastMaintenanceDate);
+            firstPass ??= world.LastMaintenanceDate;
+            Assert.Equal(firstPass.Value, world.LastMaintenanceDate);
+            Assert.Equal((6, 6, (long)after, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
+
+            hero.ChivNr--;
+            var reloaded = DoorDay(hero, day.LastResetTime, world);
+            Assert.False(reloaded.ShouldPerformDailyReset());
+            await reloaded.CheckDailyReset();
+            Assert.Equal((5, 6, (long)after), (hero.ChivNr, hero.DarkNr, hero.Healing));
+        }
+    }
+
+    [Fact]
+    public async Task DoorReset1321_LatePlayerNeedsNoSharedMaintenance()
+    {
+        EnterDoor();
+        var hero = Player("Late", 23);
+        var day = DoorDay(hero, DateTime.Today.AddDays(-3), null);
+        await day.CheckDailyReset();
+        Assert.Equal((6, 6, 22L, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
+    }
+
+    [Fact]
+    public async Task DoorReset1321_SharedPassAloneLeavesDeedsAndPotionsAlone()
+    {
+        EnterDoor();
+        var hero = Player("Current", 44);
+        var day = DoorDay(hero, DateTime.Now, world);
+        Assert.False(day.ShouldPerformDailyReset());
+        Assert.True(await world.CheckAndRunMaintenance());
+        Assert.Equal((0, 3, 44L, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
     }
 
     [Fact]

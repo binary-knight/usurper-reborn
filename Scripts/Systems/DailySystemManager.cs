@@ -227,48 +227,35 @@ public class DailySystemManager
         // Log the daily reset
         DebugLogger.Instance.LogDailyReset(currentDay);
 
-        // Online mode: silent daily reset (counters only, no banner, no mode-specific processing)
-        // The MUD server's world sim handles world-level resets; players just need counter refreshes.
-        if (DoorMode.IsOnlineMode)
+        // Online resets are silent. For local and BBS play show a forced reset now,
+        // or wait for the next location boundary to avoid interrupting a prompt.
+        if (!DoorMode.IsOnlineMode)
         {
-            await RunBasicDailyReset();
-            // 1.3.10 (D1): team wages at this player's own reset; the shared maintenance pass below runs once
-            // per server day for whichever session gets there first, so it charges no wages online
+            if (forced)
+                await DisplayDailyResetMessage();
+            else
+                PendingDailyResetDisplay = true;
+        }
+
+        await RunBasicDailyReset();
+
+        // Only online sessions pay team wages here. Other modes pay in maintenance.
+        if (DoorMode.IsOnlineMode)
             await MaintenanceSystem.ProcessTeamWages(player);
+
+        // Several characters can reach their own day boundary after the world pass.
+        if (MaintenanceSystem.UsesPersonalDeedAndPotionReset)
+        {
             MaintenanceSystem.ResetDailyDeeds(player);
             MaintenanceSystem.SpoilExcessPotions(player);
-            if (maintenanceSystem != null)
-            {
-                await maintenanceSystem.CheckAndRunMaintenance(forced);
-            }
         }
-        else
-        {
-            // Display reset message: if forced (manual from settings menu), show immediately.
-            // Otherwise, defer display to next location boundary to avoid mid-interaction interruption.
-            if (forced)
-            {
-                await DisplayDailyResetMessage();
-            }
-            else
-            {
-                PendingDailyResetDisplay = true;
-            }
 
-            // Always run basic daily reset (counters, turns, daily flags)
-            await RunBasicDailyReset();
+        if (maintenanceSystem != null)
+            await maintenanceSystem.CheckAndRunMaintenance(forced);
 
-            // Run MaintenanceSystem for additional Pascal-compatible processing
-            // (alive bonus, team wages, class maintenance, healing spoilage, etc.)
-            if (maintenanceSystem != null)
-            {
-                await maintenanceSystem.CheckAndRunMaintenance(forced);
-            }
-
-            // Process mode-specific resets (single-player only)
+        if (!DoorMode.IsOnlineMode)
             await ProcessModeSpecificReset();
-        }
-        
+
         // Clean up old mail
         MailSystem.CleanupOldMail();
         

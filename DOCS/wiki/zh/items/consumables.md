@@ -2,7 +2,7 @@
 title: 药剂、草药与补给
 path: /wiki/zh/items/consumables/
 checked: 1.3.16
-sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/PotionBonus.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/OldGodBossSystem.cs
+sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/PotionBonus.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/OldGodBossSystem.cs
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -60,7 +60,7 @@ history: 1.2.4 | none
 
 ## 治疗药剂价格与携带数量
 
-一瓶治疗药剂在税前花费 {{balance:HealingPotionBaseCost}} + 等级平方 / 2 金币：20 级时为 300，50 级时为 1,350，100 级时为 5,100。你可携带 20 +（等级 - 1）瓶治疗药剂：20 级时为 39 瓶。这也是治疗师和魔法商店允许你购买的上限。每日维护时，若你携带的治疗药剂比 20 多出 2 瓶或更多，超出 20 的部分会有一半腐坏。治疗师（B）和魔法商店（H）都出售它们；魔法商店会在相同基础价格上应用自己的价格修正。购买治疗药剂、法力药剂或解毒剂时，治疗师按整笔订单计算税费并取整。如果总价与单价乘以数量的结果不同，付款前会显示实际总价，你可以取消购买。
+一瓶治疗药剂在税前花费 {{balance:HealingPotionBaseCost}} + 等级平方 / 2 金币：20 级时为 300，50 级时为 1,350，100 级时为 5,100。你可携带 20 +（等级 - 1）瓶治疗药剂：20 级时为 39 瓶。这也是治疗师和魔法商店允许你购买的上限。每日维护时，若你携带至少 22 瓶治疗药剂，超出 20 瓶的部分会有一半腐坏，数量向下取整。在线或通过 BBS 游玩时，药剂只在你的角色每日重置时结算一次，侠义和黑暗的行动次数也会同时补满。治疗师（B）和魔法商店（H）都出售它们；魔法商店会在相同基础价格上应用自己的价格修正。购买治疗药剂、法力药剂或解毒剂时，治疗师按整笔订单计算税费并取整。如果总价与单价乘以数量的结果不同，付款前会显示实际总价，你可以取消购买。
 
 ## 法力药剂
 

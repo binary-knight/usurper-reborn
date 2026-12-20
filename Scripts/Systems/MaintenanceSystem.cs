@@ -245,8 +245,8 @@ public class MaintenanceSystem
         // Reset daily parameters (Pascal: "resetting all kinds of daily parameters")
         ResetDailyParameters(player, config);
         
-        // Online these belong to each character's reset, never the world pass.
-        if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
+        // Online and BBS characters already handle these at their own day boundary.
+        if (!UsesPersonalDeedAndPotionReset)
         {
             ResetDailyDeeds(player);
             ProcessHealingSpoilage(player);
@@ -456,6 +456,9 @@ public class MaintenanceSystem
         if (spoiled > 0)
             WriteIfNotSilent($"  {Loc.Get("maint.potions_spoiled", player.Name2, spoiled)}", "yellow");
     }
+
+    internal static bool UsesPersonalDeedAndPotionReset =>
+        UsurperRemake.BBS.DoorMode.IsOnlineMode || UsurperRemake.BBS.DoorMode.IsInDoorMode;
 
     internal static void ResetDailyDeeds(Character player)
     {
