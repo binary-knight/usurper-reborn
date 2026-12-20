@@ -143,6 +143,8 @@ A companion who left cannot be recruited again in the usual way. The Faith room 
 
 ## Companion potions and rest
 
+The Inn roster and the companion detail screen both show current and maximum HP. Equipping gear that raises the maximum leaves current HP unchanged.
+
 Your companions keep their current HP, mana and remaining potions when you return to town or reload a save. Camping and sanctuary rest restore HP and mana for companions with you. Both use the same rest for that floor. Resting at Home (E) or sleeping at the Inn in single-player restores the whole party to full HP and mana. Online, renting a room at the Inn or sleeping behind the Reinforced Door at Home restores you and your active companions. Their potion counts stay the same.
 
 In the dungeon potion menu, G uses your mana potions on a living ally with you. F uses up to the number shown and stops when the ally reaches full mana. You keep any unused potions.

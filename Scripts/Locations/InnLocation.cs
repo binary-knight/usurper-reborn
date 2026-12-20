@@ -3041,7 +3041,7 @@ public class InnLocation : BaseLocation
                     terminal.SetColor("gray");
                     terminal.WriteLine($"  {companion.Name} - {companion.LocTitle}");
                     terminal.SetColor("dark_gray");
-                    WriteUnder("    ", Loc.Get("inn.died_label", CompanionSystem.CircumstanceLabel(death.Circumstance)));   // v1.2.5: stored English, shown translated
+                    WriteUnder("    ", CompanionSystem.CircumstanceLabel(death.Circumstance));
                 }
                 terminal.WriteLine("");
             }
@@ -3296,7 +3296,7 @@ public class InnLocation : BaseLocation
         terminal.WriteLine(Loc.Get("inn.stats"));
         terminal.SetColor("white");
         terminal.WriteLine($"  {Loc.Get("inn.level_role", companion.Level, RoleName(companion.CombatRole))}");
-        terminal.WriteLine($"  {Loc.Get("inn.hp_atk_def", tempChar.MaxHP, tempChar.Strength, tempChar.Defence)}");
+        WriteUnder("  ", Loc.Get("inn.hp_atk_def", $"{tempChar.HP}/{tempChar.MaxHP}", tempChar.Strength, tempChar.Defence));
         terminal.WriteLine("  " + Loc.Get("inn.stat_row_physical", tempChar.Strength, tempChar.Dexterity, tempChar.Agility, tempChar.Constitution));
         terminal.WriteLine("  " + Loc.Get("inn.stat_row_mental", tempChar.Intelligence, tempChar.Wisdom, tempChar.Charisma, tempChar.Stamina));
         if (companion.EquippedItems.Count > 0)

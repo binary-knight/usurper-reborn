@@ -221,7 +221,7 @@ public class CompanionGear1318Tests : IDisposable
         if (geared) c.EquippedItems[EquipmentSlot.Body] = Armor();
         var fighter = CompanionSystem.BuildCombatCharacter(c);
         var text = await Inn("TalkToRecruitedCompanion", c, "0");
-        text.Should().Contain(Loc.Get("inn.hp_atk_def", fighter.MaxHP, fighter.Strength, fighter.Defence));
+        text.Should().Contain(Loc.Get("inn.hp_atk_def", $"{fighter.MaxHP}/{fighter.MaxHP}", fighter.Strength, fighter.Defence));
         companions.GetCompanionMaxHP(c).Should().Be((int)fighter.MaxHP);
     }
 
