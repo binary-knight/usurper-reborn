@@ -10,7 +10,7 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public sealed class CompanionDrops1318Tests : IDisposable
+public sealed partial class CompanionDrops1318Tests : IDisposable
 {
     private const BindingFlags Hidden = BindingFlags.NonPublic | BindingFlags.Instance;
     private static readonly FieldInfo Fallback = typeof(CompanionSystem).GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!;

@@ -12351,7 +12351,7 @@ public partial class CombatEngine
         {
             equipment.ArmorType = ArmorType.Chain;
             if (inferArmorWeight)
-                equipment.WeightClass = ShopItemGenerator.InferArmorWeightClass(lootItem.Name);
+                equipment.WeightClass = ShopItemGenerator.InferArmorWeightClass(GearSetFamilyResolver.ArmorTemplateOf(lootItem));
         }
         equipment.EnforceMinLevelFromPower();
         return equipment;

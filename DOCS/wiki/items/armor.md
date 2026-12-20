@@ -32,6 +32,8 @@ A shield can support a shield-required ability. An accessory can add attributes 
 
 Server-generated stock can differ from the fixed reference. Read the shop inspection before buying, and check Status after equipping.
 
+The base piece determines armor weight. Titan's Cloth Leggings and Cloth Leggings of the Colossus are both light. Titan's Legplates and Titan's Greathelm are heavy.
+
 ## Gear sets
 
 There are 8 gear sets: Leather, Chain, Silk, Shadow, Steel, Reinforced, Forged and Mithril. Wearing pieces of one set gives bonuses at 2, 4 and 6 pieces (Silk at 2, 4 and 5), and every tier you reach adds up. A piece belongs to a set by its base name, so a shop piece and a dungeon drop of the same name both count, whatever their rarity or enchants.

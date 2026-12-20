@@ -11973,7 +11973,7 @@ public abstract class BaseLocation
         // Infer weight class for armor pieces
         var weightClass = ArmorWeightClass.None;
         if (slot.IsArmorSlot() && invItem.Type != ObjType.Weapon && invItem.Type != ObjType.Shield)
-            weightClass = ShopItemGenerator.InferArmorWeightClass(invItem.Name);
+            weightClass = ShopItemGenerator.InferArmorWeightClass(GearSetFamilyResolver.ArmorTemplateOf(invItem));
 
         // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
         var equipment = Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);
