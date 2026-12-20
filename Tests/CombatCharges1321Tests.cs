@@ -61,6 +61,29 @@ public sealed class CombatCharges1321Tests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(147, 24)]
+    [InlineData(3, 21)]
+    [InlineData(72, 15)]
+    [InlineData(41, 0)]
+    public void FloorCredit1321_ReconstructsOldVisitCountsOnce(int visits, int completed)
+    {
+        var hero = Hero();
+        hero.Statistics.TotalDungeonFloorsCovered = visits;
+        hero.Statistics.DeepestDungeonLevel = 38;
+        hero.DungeonFloorStates[38] = new DungeonFloorState { FloorLevel = 38, BossDefeated = true };
+        if (completed >= 15) hero.ClearedSpecialFloors.Add(15);
+        if (completed >= 21) hero.DungeonFloorStates[21] = new DungeonFloorState { FloorLevel = 21, EverCleared = true };
+        if (completed >= 24) hero.DungeonFloorStates[24] = new DungeonFloorState { FloorLevel = 24, CompletionBonusAwarded = true };
+
+        var loaded = Reconnect(hero);
+        Assert.Equal(38, loaded.Statistics.DeepestDungeonLevel);
+        Assert.Equal(completed, loaded.Statistics.TotalDungeonFloorsCovered);
+        // A follower's own map has no evidence of later clears in a group.
+        loaded.Statistics.TotalDungeonFloorsCovered = 31;
+        Assert.Equal(31, Reconnect(loaded).Statistics.TotalDungeonFloorsCovered);
+    }
+
     [Fact]
     public void Reconnect1321_AnotherCharactersSettingsStayOffTheNextScreen()
     {

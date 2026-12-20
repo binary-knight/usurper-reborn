@@ -17,6 +17,7 @@ public class FloorJournal1318Tests : IDisposable
     private readonly DungeonRoom boss = new() { Id = "boss", HasMonsters = true, IsBossRoom = true };
     private readonly DungeonRoom guard = new() { Id = "guard", HasMonsters = true };
     private readonly DungeonFloor floor = new();
+    private readonly DungeonLocation dungeon = new();
 
     public FloorJournal1318Tests()
     {
@@ -34,6 +35,32 @@ public class FloorJournal1318Tests : IDisposable
         return objective;
     }
 
+    [Fact]
+    public void FloorCredit1321_JumpCountsThroughTheLastCompletedFloorOnlyOnce()
+    {
+        var stats = hero.Statistics;
+        void Clear(int level)
+        {
+            boss.IsCleared = guard.IsCleared = false;
+            var previous = stats.TotalDungeonFloorsCovered;
+            dungeon.RecordRoomVictory(hero, floor, level, guard, 1);
+            Assert.Equal(previous, stats.TotalDungeonFloorsCovered);
+            dungeon.RecordRoomVictory(hero, floor, level, boss, 1);
+        }
+
+        Clear(16);
+        Assert.Equal(16, stats.TotalDungeonFloorsCovered);
+        stats.RecordDungeonLevel(21);
+        Assert.Equal(16, stats.TotalDungeonFloorsCovered);
+        Clear(21);
+        Assert.Equal(21, stats.TotalDungeonFloorsCovered);
+        Clear(21);
+        Clear(18);
+        stats.RecordDungeonLevel(26);
+        Assert.Equal(26, stats.DeepestDungeonLevel);
+        Assert.Equal(21, stats.TotalDungeonFloorsCovered);
+    }
+
     [Theory]
     [InlineData(16, false)]
     [InlineData(23, true)]
@@ -45,9 +72,9 @@ public class FloorJournal1318Tests : IDisposable
         var next = Objective(level + 1);
         var counted = Objective(level, 5);
         long gold = hero.Gold, xp = hero.Experience;
-        DungeonLocation.RecordRoomVictory(hero, floor, level, bossLast ? guard : boss, 2);
+        dungeon.RecordRoomVictory(hero, floor, level, bossLast ? guard : boss, 2);
         single.IsComplete.Should().BeFalse();
-        DungeonLocation.RecordRoomVictory(hero, floor, level, bossLast ? boss : guard, 1);
+        dungeon.RecordRoomVictory(hero, floor, level, bossLast ? boss : guard, 1);
         single.IsComplete.Should().BeTrue();
         next.IsComplete.Should().BeFalse();
         counted.CurrentProgress.Should().Be(0);
@@ -75,7 +102,7 @@ public class FloorJournal1318Tests : IDisposable
     {
         var single = Objective(level);
         boss.IsCleared = true;
-        DungeonLocation.RecordRoomVictory(hero, floor, level, guard, 1);
+        dungeon.RecordRoomVictory(hero, floor, level, guard, 1);
         single.IsComplete.Should().BeFalse();
     }
 }

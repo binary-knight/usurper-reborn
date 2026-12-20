@@ -196,7 +196,7 @@ public sealed class RoomFeatures1318Tests : IDisposable
             room.IsExplored = room.EventCompleted = room.TreasureLooted = true;
             room.IsCleared = !room.IsBossRoom;
         }
-        DungeonLocation.RecordRoomVictory(hero, floor, level, floor.GetRoom(floor.BossRoomId), 1);
+        dungeon.RecordRoomVictory(hero, floor, level, floor.GetRoom(floor.BossRoomId), 1);
         if (level == Level) Cavern(floor).Features.First().IsInteracted = true;
         Call("CopyFloorState", hero);
         hero.DungeonFloorStates[level].RestedOnThisFloor = true;

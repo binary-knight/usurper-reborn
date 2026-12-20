@@ -22,16 +22,8 @@ public partial class GroupCombat1318Tests
         {
             var captain = result.Player;
             var late = result.Teammates[1];
-            var dungeon = new DungeonLocation();
-            lead.Context!.Player = captain;
-            lead.Context.InitializeSystems();
-            actor.Context!.InitializeSystems();
-            observer.Context!.InitializeSystems();
-            typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(dungeon, captain);
+            var dungeon = TravelDungeon1321(new DungeonFloor { Level = 20 });
             typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, path == "MysteriousPortalEncounter" ? new PortalDown() : new Random(1321));
-            typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, 20);
-            typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, new DungeonFloor { Level = 20 });
-            group.CurrentFloor = 20;
             var main = TravelObjective(captain, QuestTarget.SurviveDungeon);
             QuestSystem.OnDungeonFloorReached(captain, 20);
             var survive = TravelObjective(follower, QuestTarget.SurviveDungeon);
@@ -44,6 +36,7 @@ public partial class GroupCombat1318Tests
             TravelJoin(dungeon, follower, actor);
             Assert.Equal((2, "20", 20), (survive.CurrentProgress, survive.TargetId, reach.CurrentProgress));
             Assert.Equal(20, follower.Statistics.DeepestDungeonLevel);
+            Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(0, late.Statistics.DeepestDungeonLevel);
 
             await TravelMove(dungeon, path, path == "MysteriousPortalEncounter" ? "E" : "24");
@@ -52,10 +45,10 @@ public partial class GroupCombat1318Tests
             Assert.Equal(end - 20 + 2, survive.CurrentProgress);
             Assert.Equal(end, reach.CurrentProgress);
             Assert.Equal(end, follower.Statistics.DeepestDungeonLevel);
-            Assert.Equal(2, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(9, follower.LastDungeonFloor);
             Assert.Empty(follower.ClearedSpecialFloors);
-            Assert.False(actor.Context.Story.IsGodResolved(OldGodType.Maelketh));
+            Assert.False(actor.Context!.Story.IsGodResolved(OldGodType.Maelketh));
             Assert.Equal(0, after.CurrentProgress);
 
             TravelJoin(dungeon, late, observer);
@@ -65,7 +58,7 @@ public partial class GroupCombat1318Tests
             {
                 await TravelMove(dungeon, "DescendStairs", "");
                 Assert.Equal(25, group.CurrentFloor);
-                Assert.Equal(2, follower.Statistics.TotalDungeonFloorsCovered);
+                Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             }
             await TravelMove(dungeon, "ChangeDungeonLevel", "-1");
             Assert.Equal(0, after.CurrentProgress);
@@ -76,10 +69,78 @@ public partial class GroupCombat1318Tests
             await TravelMove(dungeon, "ChangeDungeonLevel", "+1");
             Assert.Equal(1, after.CurrentProgress);
             Assert.Equal(end - 20 + 2, survive.CurrentProgress);
-            Assert.Equal(3, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, captain.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, late.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(end - 20 + 1, main.CurrentProgress);
         }
         finally { shared.Restore(); }
+    }
+
+    [Fact]
+    public async Task FloorCredit1321_ResolvedGodCountsForActiveTravelersOnly()
+    {
+        var shared = new Economy1310Tests.SharedState();
+        try
+        {
+            var captain = result.Player;
+            var dungeon = TravelDungeon1321(new DungeonFloor { Level = 100 });
+            TravelJoin(dungeon, follower, actor);
+            TravelJoin(dungeon, result.Teammates[1], observer);
+            observer.IsGroupFollower = false;
+            var resolve = typeof(DungeonLocation).GetMethod("HandleGodEncounterResult", Private)!;
+            Task Outcome(BossOutcome outcome) => (Task)resolve.Invoke(dungeon, new object[]
+            {
+                new BossEncounterResult { God = OldGodType.Manwe, Outcome = outcome, Success = true },
+                captain, lead.Context!.Terminal
+            })!;
+            await Outcome(BossOutcome.Fled);
+            Assert.Equal(0, captain.Statistics.TotalDungeonFloorsCovered);
+            lead.Context!.Story.OldGodStates[OldGodType.Manwe].Status = GodStatus.Allied;
+            await Outcome(BossOutcome.Allied);
+            Assert.Equal(100, captain.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(100, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, result.Teammates[1].Statistics.TotalDungeonFloorsCovered);
+            Assert.False(actor.Context!.Story.IsGodResolved(OldGodType.Manwe));
+        }
+        finally { shared.Restore(); }
+    }
+
+    [Fact]
+    public async Task FloorCredit1321_SealCountsOnlyWhenCollected()
+    {
+        var shared = new Economy1310Tests.SharedState();
+        try
+        {
+            var room = new DungeonRoom { Id = "seal", IsExplored = true };
+            var floor = new DungeonFloor { Level = 15, HasUncollectedSeal = true, SealType = SealType.FirstWar };
+            floor.Rooms.Add(room);
+            var dungeon = TravelDungeon1321(floor);
+            var term = new TerminalEmulator(new LineStream(Enumerable.Repeat("", 50)), Stream.Null);
+            typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, term);
+            TravelJoin(dungeon, follower, actor);
+            Assert.Equal(0, result.Player.Statistics.TotalDungeonFloorsCovered);
+            var collect = typeof(DungeonLocation).GetMethod("TryDiscoverSeal", Private)!;
+            Assert.True(await (Task<bool>)collect.Invoke(dungeon, new object[] { result.Player, room })!);
+            Assert.Equal(15, result.Player.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(15, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Empty(follower.ClearedSpecialFloors);
+        }
+        finally { shared.Restore(); }
+    }
+
+    private DungeonLocation TravelDungeon1321(DungeonFloor floor)
+    {
+        var dungeon = new DungeonLocation();
+        lead.Context!.Player = result.Player;
+        lead.Context.InitializeSystems();
+        actor.Context!.InitializeSystems();
+        observer.Context!.InitializeSystems();
+        typeof(BaseLocation).GetField("currentPlayer", Private)!.SetValue(dungeon, result.Player);
+        typeof(DungeonLocation).GetField("currentDungeonLevel", Private)!.SetValue(dungeon, floor.Level);
+        typeof(DungeonLocation).GetField("currentFloor", Private)!.SetValue(dungeon, floor);
+        group.CurrentFloor = floor.Level;
+        return dungeon;
     }
 
     private sealed class PortalDown : Random
