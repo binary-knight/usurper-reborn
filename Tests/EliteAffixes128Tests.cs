@@ -876,7 +876,8 @@ public class EliteAffixes128Tests
         // 1.3.2: the basic attack improves by use, which changes this fight's draws
         // 1.3.3: monsters past floor 50 grow a full level a floor (the hero has more HP), which changes this fight's draws
         // 1.3.3: monsters from floor 25 grow with the deep ramp, which changes this fight's draws (the hero has more HP)
-        ["floor 80 five, level 80 cleric, ambush"] = "751:53EAFC4300DD0AA1:Victory in 37",
+        // A Treant blocked by the five-monster cap in round 9 now rolls a normal attack.
+        ["floor 80 five, level 80 cleric, ambush"] = "689:6A266026D7B618FF:Victory in 36",
         // 1.3.2: the basic attack improves by use, which changes this fight's draws
         ["floor 3 single"] = "51:25D2351E15E63BF7:Victory in 6",
     };
