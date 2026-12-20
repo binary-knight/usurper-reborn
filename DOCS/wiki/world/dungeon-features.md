@@ -127,6 +127,8 @@ A singing crystal can recall an earlier failed attempt in the same room. Tracing
 
 A room has no features 50% of the time, one feature 37% of the time and two features 13% of the time. Each feature is a scripted discovery with its own scene 70% of the time when the floor's theme has any; otherwise it is a plain feature whose result is rolled when you use it.
 
+The drowned lantern and the marrow geode grant Well-Rested. Lifting the lantern gives 8% more damage and defense. Splitting the geode successfully gives 11%. Each lasts three fights. If you already have Well-Rested, you keep the higher percentage and the longer duration.
+
 ### What a plain feature does
 
 A roll of 0 to 99 is checked against the result kinds in this order, each taking the next share: lore 15 + floor / 10, skill check 20, moral choice 10 + floor / 20, class bonus 15, risk and reward 20, memory 5 + floor / 15, insight 5 + floor / 25, and anything left is a plain result. Reading adds 30 to lore and 15 to insight, examining adds 10 to lore and 10 to memory, and opening or breaking adds 20 to risk and 10 to skill check. Because the shares are taken in order, a large lore share leaves little room for the kinds after it.

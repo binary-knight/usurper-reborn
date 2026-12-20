@@ -251,14 +251,14 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "risk.success", o.SuccessLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.SuccessEffects, player, floor, terminal, outcome, teammates);
             }
             else
             {
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "risk.fail", o.FailLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 long before = player.HP;
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
                 if (def.Id == "cav_blind_fish_shoal" && player.HP < before)
@@ -342,12 +342,10 @@ namespace UsurperRemake.Systems
                     break;
                 }
                 case DiscEffectType.TempAtk:
-                    GrantCombatBlessing(player, e.A);
-                    Msg(terminal, "bright_red", Loc.Get("discovery.effect.tempatk", e.A));
-                    break;
                 case DiscEffectType.TempDef:
                     GrantCombatBlessing(player, e.A);
-                    Msg(terminal, "bright_cyan", Loc.Get("discovery.effect.tempdef", e.A));
+                    UIHelper.WriteRow(terminal, "  " + Loc.Get("discovery.effect.rested",
+                        Math.Round(player.WellRestedBonus * 100), player.WellRestedCombats), "bright_cyan");
                     break;
                 case DiscEffectType.Potion:
                 {
