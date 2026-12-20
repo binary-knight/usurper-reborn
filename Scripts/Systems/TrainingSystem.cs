@@ -1262,6 +1262,18 @@ public static class TrainingSystem
         await Pacing.Wait(1500);
     }
 
+    internal static bool CanTrainAnySkill(Character player)
+    {
+        if (player.TrainingPoints <= 0) return false;
+        foreach (var (id, _) in GetTrainableSkills(player))
+        {
+            var proficiency = GetSkillProficiency(player, id);
+            if (proficiency < ProficiencyLevel.Legendary && player.TrainingPoints >= GetTrainingCostPerPoint(proficiency))
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>
     /// Get all trainable skills for a character
     /// </summary>

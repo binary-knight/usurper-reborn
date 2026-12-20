@@ -304,6 +304,18 @@ public abstract class BaseLocation
         await LocationLoop();
     }
 
+    internal static void ShowWageReceipt(Character player, TerminalEmulator term)
+    {
+        if (player.PendingWageReceipts is not { } receipts) return;
+        foreach (var receipt in receipts)
+        {
+            string line = Loc.GetIn(MaintenanceSystem.RecipientLanguage(player), "maint.wage_receipt",
+                receipt.Hires, receipt.Due.ToString("N0"), receipt.Paid.ToString("N0"), receipt.Remaining.ToString("N0"));
+            UIHelper.WriteRow(term, line, "yellow");
+        }
+        player.PendingWageReceipts = null;
+    }
+
     /// <summary>
     /// Show any pending game notifications (team events, important world events, etc.)
     /// </summary>
@@ -790,46 +802,7 @@ public abstract class BaseLocation
                 int levelsGained = LevelMasterLocation.CheckAutoLevelUp(currentPlayer);
                 if (levelsGained > 0)
                 {
-                    terminal.WriteLine("");
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine($"  {Loc.Get("base.level_up", currentPlayer.Level)}");
-
-                    // v0.65.4: announce what unlocked and what's next, so progression is visible
-                    // instead of new abilities silently appearing in the quickbar.
-                    int fromLevel = currentPlayer.Level - levelsGained + 1;
-                    var justUnlocked = UsurperRemake.Systems.ProgressionRoadmap.GetAllUnlocks(currentPlayer)
-                        .Where(u => u.Level >= fromLevel && u.Level <= currentPlayer.Level).ToList();
-                    foreach (var u in justUnlocked)
-                    {
-                        terminal.SetColor("bright_cyan");
-                        terminal.WriteLine($"  {Loc.Get(u.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", u.Name)}");
-                    }
-                    var nextUnlock = UsurperRemake.Systems.ProgressionRoadmap.GetNextUnlocks(currentPlayer, 1);
-                    if (nextUnlock.Count > 0)
-                    {
-                        terminal.SetColor("gray");
-                        terminal.WriteLine($"  {Loc.Get("base.next_unlock", nextUnlock[0].Name, nextUnlock[0].Level)}");
-                    }
-
-                    terminal.SetColor("yellow");
-                    if (currentPlayer.TrainingPoints > 0)
-                        terminal.WriteLine($"  {Loc.Get(MainStreetLocation.StreetTextKey("base.training_points_hint", currentPlayer))}");
-                    // v1.1.13: level 10 is a milestone worth a line of its own
-                    if (ReachedLevelTenWithPoints(fromLevel, currentPlayer.Level, currentPlayer.TrainingPoints))
-                    {
-                        terminal.SetColor("bright_yellow");
-                        terminal.WriteLine($"  {Loc.Get("base.level_ten_milestone", currentPlayer.TrainingPoints)}");
-                    }
-                    terminal.SetColor("white");
-                    terminal.WriteLine("");
-
-                    // Show Level Master hint on first level-up
-                    HintSystem.Instance.TryShowHint(HintSystem.HINT_LEVEL_MASTER, terminal, currentPlayer);
-
-                    // v0.60.3: GMCP Char.Skills.List re-emit on level-up so MUD clients
-                    // see newly-unlocked abilities and spells without manual refresh.
-                    UsurperRemake.Server.GmcpBridge.EmitSkillsList(currentPlayer);
-
+                    ShowLocalLevelUp(currentPlayer, levelsGained);
                     await terminal.PressAnyKey();
                 }
             }
@@ -958,6 +931,8 @@ public abstract class BaseLocation
             {
                 OnlineChatSystem.Instance!.DisplayPendingMessages(terminal);
             }
+
+            ShowWageReceipt(currentPlayer, terminal);
 
             // MUD mode: drain incoming room/system messages (arrival/departure, chat, etc.)
             if (UsurperRemake.Server.SessionContext.IsActive)
@@ -1182,6 +1157,19 @@ public abstract class BaseLocation
             terminal.WriteLine(indent + rows[i]);
     }
 
+    private async Task<StrangerResponseOption?> ReadStrangerChoice(List<StrangerResponseOption> options)
+    {
+        while (true)
+        {
+            string choice = (await terminal.GetInput(Loc.Get("base.your_response"))).Trim();
+            // Stream EOF throws. A closed door or redirected input can return an empty line.
+            if (choice.Length == 0 && DoorMode.IsDisconnected) return null;
+            var selected = options.FirstOrDefault(o => o.Key.Equals(choice, StringComparison.OrdinalIgnoreCase));
+            if (selected != null) return selected;
+            UIHelper.WriteRow(terminal, Loc.Get("ui.invalid_choice_retry"), "yellow");
+        }
+    }
+
     /// <summary>
     /// Display a contextual random Stranger (Noctura) encounter with response tracking
     /// </summary>
@@ -1211,72 +1199,42 @@ public abstract class BaseLocation
 
         await Pacing.Wait(500);
 
-        // Display response options from the encounter's ResponseOptions
-        var responseType = StrangerResponseType.Silent;
-        int receptivityChange = 0;
-
-        if (encounter.ResponseOptions != null && encounter.ResponseOptions.Count > 0)
+        var options = encounter.ResponseOptions;
+        if (options == null || options.Count == 0)
         {
-            terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("base.how_respond"));
-            terminal.WriteLine("");
-
-            foreach (var opt in encounter.ResponseOptions)
-                WriteStrangerOption(opt.Key, opt.Text);
-
-            terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
-
-            var selectedOpt = encounter.ResponseOptions
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
-            {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                // Two replies can be reflective. Only the first found comfort in waking up.
-                if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selectedOpt.Key == "1")
-                    StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
-
-                terminal.WriteLine("");
-                foreach (var replyLine in selectedOpt.StrangerReply)
+            // Legacy encounters have replies but no tracked response type or receptivity.
+            options = StrangerEncounterSystem.Instance.GetResponseOptions(encounter, currentPlayer)
+                .Select(o => new StrangerResponseOption
                 {
-                    terminal.SetColor("magenta");
-                    UIHelper.WriteRow(terminal, $"  {replyLine}");
-                    await Pacing.Wait(800);
-                }
-                terminal.WriteLine("");
-            }
+                    Key = o.key, Text = o.text, StrangerReply = [o.response],
+                    ResponseType = StrangerResponseType.Silent
+                }).ToList();
         }
-        else
+
+        terminal.SetColor("cyan");
+        terminal.WriteLine(Loc.Get("base.how_respond"));
+        terminal.WriteLine("");
+        foreach (var opt in options)
+            WriteStrangerOption(opt.Key, opt.Text);
+
+        terminal.WriteLine("");
+        var selected = await ReadStrangerChoice(options);
+        if (selected == null) return;
+
+        // Two replies can be reflective. Only the first found comfort in waking up.
+        if (encounter.ContextualDialogueId == "ctx_mid_sleep" && selected.Key == "1")
+            StoryProgressionSystem.Instance?.SetStoryFlag(StrangerEncounterSystem.ComfortInSleep, true);
+
+        terminal.WriteLine("");
+        foreach (var replyLine in selected.StrangerReply)
         {
-            // Fallback for encounters without structured response options
-            var options = StrangerEncounterSystem.Instance.GetResponseOptions(encounter, currentPlayer);
-
-            terminal.SetColor("cyan");
-            terminal.WriteLine(Loc.Get("base.how_respond"));
-            terminal.WriteLine("");
-
-            foreach (var (key, text, _) in options)
-                WriteStrangerOption(key, text);
-
-            terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
-
-            var selectedOption = options.FirstOrDefault(o => o.key.Equals(choice, StringComparison.OrdinalIgnoreCase));
-            if (selectedOption.response != null)
-            {
-                terminal.WriteLine("");
-                terminal.SetColor("magenta");
-                UIHelper.WriteRow(terminal, $"  {selectedOption.response}");
-                terminal.WriteLine("");
-            }
+            terminal.SetColor("magenta");
+            UIHelper.WriteRow(terminal, $"  {replyLine}");
+            await Pacing.Wait(800);
         }
+        terminal.WriteLine("");
 
-        // Record the encounter with response tracking
-        StrangerEncounterSystem.Instance.RecordEncounterWithResponse(encounter, responseType, receptivityChange);
-
+        StrangerEncounterSystem.Instance.RecordEncounterWithResponse(encounter, selected.ResponseType, selected.ReceptivityChange);
         await terminal.PressAnyKey();
     }
 
@@ -1366,26 +1324,20 @@ public abstract class BaseLocation
             }
 
             terminal.WriteLine("");
-            var choice = await terminal.GetInput(Loc.Get("base.your_response"));
+            var selectedOpt = await ReadStrangerChoice(encounter.Responses);
+            if (selectedOpt == null) return;
+            responseType = selectedOpt.ResponseType;
+            receptivityChange = selectedOpt.ReceptivityChange;
 
-            var selectedOpt = encounter.Responses
-                .FirstOrDefault(o => o.Key.Equals(choice?.Trim(), StringComparison.OrdinalIgnoreCase));
-
-            if (selectedOpt != null)
+            terminal.WriteLine("");
+            for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
             {
-                responseType = selectedOpt.ResponseType;
-                receptivityChange = selectedOpt.ReceptivityChange;
-
-                terminal.WriteLine("");
-                for (int i = 0; i < selectedOpt.StrangerReply.Length; i++)
-                {
-                    terminal.SetColor("magenta");
-                    UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
-                    await Pacing.Wait(1000);
-                }
-                terminal.WriteLine("");
-                await Pacing.Wait(500);
+                terminal.SetColor("magenta");
+                UIHelper.WriteRow(terminal, $"  {SLoc($"response.{selectedOpt.Key}.reply.{i + 1}", selectedOpt.StrangerReply[i])}");
+                await Pacing.Wait(1000);
             }
+            terminal.WriteLine("");
+            await Pacing.Wait(500);
         }
 
         // Closing narration
@@ -1509,22 +1461,11 @@ public abstract class BaseLocation
                     terminal.WriteLine(Loc.Get("base.you_paid_gold", selected.GoldCost), "yellow");
                 }
                 if (selected.Chivalry > 0)
-                {
-                    // v0.60.0 alignment audit: route through ChangeAlignment for DR + paired movement.
-                    long chivBefore = currentPlayer.Chivalry;
-                    AlignmentSystem.Instance.ChangeAlignment(currentPlayer, selected.Chivalry, isGood: true, "base.stage_choice");
-                    long chivActual = currentPlayer.Chivalry - chivBefore;
-                    if (chivActual > 0)
-                        terminal.WriteLine(Loc.Get("base.plus_chivalry", chivActual), "bright_green");
-                }
+                    AlignmentSystem.Instance.ChangeAndReport(currentPlayer, selected.Chivalry,
+                        isGood: true, "base.stage_choice", terminal, "bright_green");
                 if (selected.Darkness > 0)
-                {
-                    long darkBefore = currentPlayer.Darkness;
-                    AlignmentSystem.Instance.ChangeAlignment(currentPlayer, selected.Darkness, isGood: false, "base.stage_choice");
-                    long darkActual = currentPlayer.Darkness - darkBefore;
-                    if (darkActual > 0)
-                        terminal.WriteLine(Loc.Get("base.plus_darkness", darkActual), "dark_red");
-                }
+                    AlignmentSystem.Instance.ChangeAndReport(currentPlayer, selected.Darkness,
+                        isGood: false, "base.stage_choice", terminal, "dark_red");
             }
         }
 
@@ -1536,9 +1477,8 @@ public abstract class BaseLocation
 
             if (stage.Reward.ChivalryBonus > 0)
             {
-                // v0.57.12: paired movement — stage reward chivalry also lowers darkness by half
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, stage.Reward.ChivalryBonus, isGood: true, "base.stage_reward");
-                terminal.WriteLine(Loc.Get("base.reward_chivalry", stage.Reward.ChivalryBonus));
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, stage.Reward.ChivalryBonus,
+                    isGood: true, "base.stage_reward", terminal, "bright_green");
             }
             if (stage.Reward.Wisdom > 0)
             {
@@ -2959,6 +2899,49 @@ public abstract class BaseLocation
         }
         terminal.WriteLine($"  {Loc.Get(MainStreetLocation.StreetTextKey("base.train_how", currentPlayer))}", "yellow");
         await Pacing.Wait(1500);
+    }
+
+    protected void ShowLocalLevelUp(Character currentPlayer, int levelsGained)
+    {
+        terminal.WriteLine("");
+        terminal.SetColor("bright_green");
+        UIHelper.WriteRow(terminal, $"  {Loc.Get("base.level_up", currentPlayer.Level)}");
+
+        // v0.65.4: announce what unlocked and what's next, so progression is visible
+        // instead of new abilities silently appearing in the quickbar.
+        int fromLevel = currentPlayer.Level - levelsGained + 1;
+        var justUnlocked = UsurperRemake.Systems.ProgressionRoadmap.GetAllUnlocks(currentPlayer)
+            .Where(u => u.Level >= fromLevel && u.Level <= currentPlayer.Level).ToList();
+        foreach (var u in justUnlocked)
+        {
+            terminal.SetColor("bright_cyan");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(u.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", u.Name)}");
+        }
+        var nextUnlock = UsurperRemake.Systems.ProgressionRoadmap.GetNextUnlocks(currentPlayer, 1);
+        if (nextUnlock.Count > 0)
+        {
+            terminal.SetColor("gray");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("base.next_unlock", nextUnlock[0].Name, nextUnlock[0].Level)}");
+        }
+
+        terminal.SetColor("yellow");
+        if (currentPlayer.TrainingPoints > 0)
+            UIHelper.WriteRow(terminal, $"  {Loc.Get(MainStreetLocation.StreetTextKey("base.training_points_hint", currentPlayer))}");
+        // v1.1.13: level 10 is a milestone worth a line of its own
+        if (ReachedLevelTenWithPoints(fromLevel, currentPlayer.Level, currentPlayer.TrainingPoints))
+        {
+            terminal.SetColor("bright_yellow");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("base.level_ten_milestone", currentPlayer.TrainingPoints)}");
+        }
+        terminal.SetColor("white");
+        terminal.WriteLine("");
+
+        // Show Level Master hint on first level-up
+        HintSystem.Instance.TryShowHint(HintSystem.HINT_LEVEL_MASTER, terminal, currentPlayer);
+
+        // v0.60.3: GMCP Char.Skills.List re-emit on level-up so MUD clients
+        // see newly-unlocked abilities and spells without manual refresh.
+        UsurperRemake.Server.GmcpBridge.EmitSkillsList(currentPlayer);
     }
 
     /// <summary>v1.1.13: true when a level-up took the player to level 10 (or past it) with points to spend.</summary>
@@ -7233,7 +7216,8 @@ public abstract class BaseLocation
         if (UsurperRemake.BBS.DoorMode.IsOnlineMode) TeamHQBonus.RefreshLevels(currentPlayer);
         bool hasTeamHQBonus = TeamHQBonus.Armory(currentPlayer) > 0 || TeamHQBonus.Barracks(currentPlayer) > 0
             || TeamHQBonus.Training(currentPlayer) > 0 || TeamHQBonus.Infirmary(currentPlayer) > 0;
-        bool hasAnyBuff = hasTeamHQBonus   // v1.1.11: a class with no other buff never saw them
+        var timed = DivineBlessingSystem.Instance?.GetBlessings(currentPlayer);
+        bool hasAnyBuff = timed?.HasTemporaryBlessing == true || hasTeamHQBonus   // v1.1.11: a class with no other buff never saw them
             || currentPlayer.IsKnighted
             || currentPlayer.ArenaChampionTier >= (int)UsurperRemake.Data.GauntletChampionData.ArenaTier.GrandChampion
             || currentPlayer.HasActiveShrineAttunement
@@ -7260,6 +7244,7 @@ public abstract class BaseLocation
             terminal.WriteLine(Loc.Get("base.stat_active_buffs"));
             // v1.2.5: a buff row past 79 columns wraps, its later rows under the text after "  - ".
             void WriteBuff(string row) { foreach (var r in BuffRows(row)) terminal.WriteLine(r); }
+            static string Fights(int left) => Loc.Get(left == 1 ? "base.buff_one_combat" : "base.buff_combats", left);
 
             // Blood Price debuffs (murder weight consequences). 1.3.2: the lines name only the damage cut the
             // live swing applies; no shop or healer reads the murder weight, so no markup is listed
@@ -7393,17 +7378,18 @@ public abstract class BaseLocation
             if (currentPlayer.HasGodSlayerBuff)
             {
                 terminal.SetColor("bright_yellow");
-                WriteBuff(Loc.Get("base.buff_god_slayer", (int)(currentPlayer.GodSlayerDamageBonus * 100), (int)(currentPlayer.GodSlayerDefenseBonus * 100), currentPlayer.GodSlayerCombats));
+                WriteBuff(Loc.Get("base.buff_god_slayer", (int)(currentPlayer.GodSlayerDamageBonus * 100), (int)(currentPlayer.GodSlayerDefenseBonus * 100), Fights(currentPlayer.GodSlayerCombats)));
             }
             if (currentPlayer.HasDarkPactBuff)
             {
                 terminal.SetColor("dark_red");
-                WriteBuff(Loc.Get("base.buff_dark_pact", (int)(currentPlayer.DarkPactDamageBonus * 100), currentPlayer.DarkPactCombats));
+                WriteBuff(Loc.Get("base.buff_dark_pact", (int)(currentPlayer.DarkPactDamageBonus * 100), Fights(currentPlayer.DarkPactCombats)));
             }
             if (currentPlayer.HasSettlementBuff && currentPlayer.SettlementBuffType == (int)UsurperRemake.Systems.SettlementBuffType.Militia)
             {
                 terminal.SetColor("bright_green");   // 1.3.10 (P6): the Barracks militia is an ally, not a percent
-                WriteBuff(Loc.Get("base.buff_settlement_militia", currentPlayer.SettlementBuffCombats));
+                WriteBuff(currentPlayer.SettlementBuffCombats == 1 ? Loc.Get("base.buff_settlement_militia_one") :
+                    Loc.Get("base.buff_settlement_militia", currentPlayer.SettlementBuffCombats));
             }
             else if (currentPlayer.HasSettlementBuff)
             {
@@ -7418,7 +7404,7 @@ public abstract class BaseLocation
                     _ => Loc.Get("base.buff_settlement_default")
                 };
                 terminal.SetColor("bright_green");
-                WriteBuff(Loc.Get("base.buff_settlement", buffName, (int)(currentPlayer.SettlementBuffValue * 100), currentPlayer.SettlementBuffCombats));
+                WriteBuff(Loc.Get("base.buff_settlement", buffName, (int)(currentPlayer.SettlementBuffValue * 100), Fights(currentPlayer.SettlementBuffCombats)));
             }
             if (currentPlayer.SmugglersCachePurchases > 0)
             {
@@ -7428,7 +7414,7 @@ public abstract class BaseLocation
             if (currentPlayer.WellRestedCombats > 0)
             {
                 terminal.SetColor("green");
-                WriteBuff(Loc.Get("base.buff_well_rested", (int)(currentPlayer.WellRestedBonus * 100), currentPlayer.WellRestedCombats));
+                WriteBuff(Loc.Get("base.buff_well_rested", (int)(currentPlayer.WellRestedBonus * 100), Fights(currentPlayer.WellRestedCombats)));
             }
             if (currentPlayer.HasActiveSongBuff)
             {
@@ -7453,13 +7439,13 @@ public abstract class BaseLocation
                 };
                 int songPct = (int)(currentPlayer.SongBuffValue * 100);
                 terminal.SetColor("magenta");
-                WriteBuff(Loc.Get("base.buff_song", songName, songPct, songEffect, currentPlayer.SongBuffCombats));
+                WriteBuff(Loc.Get("base.buff_song", songName, songPct, songEffect, Fights(currentPlayer.SongBuffCombats)));
             }
             if (currentPlayer.HasActiveHerbBuff)
             {
                 string herbName = HerbData.LocName((HerbType)currentPlayer.HerbBuffType);
                 terminal.SetColor("green");
-                WriteBuff(Loc.Get("base.buff_named_combats", herbName, currentPlayer.HerbBuffCombats));
+                WriteBuff(Loc.Get("base.buff_named_combats", herbName, Fights(currentPlayer.HerbBuffCombats)));
             }
             if (currentPlayer.HasActiveFoodBuff)
             {
@@ -7474,17 +7460,28 @@ public abstract class BaseLocation
                 };
                 string foodColor = currentPlayer.FoodBuffType == 5 ? "dark_red" : "bright_yellow";
                 terminal.SetColor(foodColor);
-                WriteBuff(Loc.Get("base.buff_named_combats", foodName, currentPlayer.FoodBuffCombats));
+                WriteBuff(Loc.Get("base.buff_named_combats", foodName, Fights(currentPlayer.FoodBuffCombats)));
             }
             if (currentPlayer.LoversBlissCombats > 0)
             {
                 terminal.SetColor("bright_magenta");
-                WriteBuff(Loc.Get("base.buff_lovers_bliss", currentPlayer.LoversBlissCombats));
+                WriteBuff(Loc.Get("base.buff_lovers_bliss", Fights(currentPlayer.LoversBlissCombats)));
+            }
+            if (timed?.HasTemporaryBlessing == true)
+            {
+                terminal.SetColor("bright_cyan");
+                WriteBuff("  - " + timed.TimedName());
+                if (timed.TemporaryXPBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.personal_xp", timed.TemporaryXPBonus));
+                if (timed.TemporaryDamageBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.swing_damage", timed.TemporaryDamageBonus));
+                if (timed.TemporaryDefenseBonus > 0)
+                    WriteBuff("    " + Loc.Get("blessing.hit_cut", timed.TemporaryDefenseBonus));
             }
             if (currentPlayer.DivineBlessingCombats > 0)
             {
                 terminal.SetColor("bright_cyan");
-                WriteBuff(Loc.Get("base.buff_divine_blessing", currentPlayer.DivineBlessingCombats));
+                WriteBuff(Loc.Get("base.buff_divine_blessing", Fights(currentPlayer.DivineBlessingCombats)));
             }
             // Team HQ upgrade bonuses
             if (hasTeamHQBonus)
@@ -8456,7 +8453,7 @@ public abstract class BaseLocation
             var combatStats = new List<string>();
             if (item.WeaponPower > 0) combatStats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
             if (item.ArmorClass > 0) combatStats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-            if (item.ShieldBonus > 0) combatStats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(combatStats, item);
             if (item.DefenceBonus > 0) combatStats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#;0}");
 
             // Primary stats
@@ -8531,9 +8528,9 @@ public abstract class BaseLocation
         // Combat totals
         terminal.Write("    ");
         if (totalWP > 0) { terminal.SetColor("bright_red"); terminal.Write($"{Loc.Get("ui.stat_wp")}:{totalWP}  "); }
-        if (totalAC > 0) { terminal.SetColor("bright_cyan"); terminal.Write($"{Loc.Get("ui.stat_ac")}:{totalAC}  "); }
         if (totalDef > 0) { terminal.SetColor("bright_cyan"); terminal.Write($"{Loc.Get("ui.stat_def")}:+{totalDef}  "); }
         terminal.WriteLine("");
+        EquipmentComparison.WriteArmorTotals(terminal, totalAC, player);
 
         // Stat totals
         var statLine = new List<string>();
@@ -8694,7 +8691,12 @@ public abstract class BaseLocation
             totals = new
             {
                 heading = SheetLabel(Loc.Get("base.equipment_totals")),
-                rows = new List<object> { Row("base.weapon_power", $"{totalWeapPow}"), Row("base.armor_class", $"{totalArmPow}") },
+                rows = new List<object>
+                {
+                    Row("base.weapon_power", $"{totalWeapPow}"),
+                    Row("inventory.item_armor_power", $"{totalArmPow}"),
+                    Row("inventory.effective_armor", $"{p.ArmPow}")
+                },
                 bonusLabel = bonuses.Count > 0 ? SheetLabel(Loc.Get("base.bonuses")) : null,
                 bonuses,
             },
@@ -8753,7 +8755,7 @@ public abstract class BaseLocation
 
         if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
         if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-        if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+        EquipmentComparison.AddShieldStats(stats, item);
         if (item.DefenceBonus != 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#;0}");
         if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#;0}");
         if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#;0}");
@@ -8805,11 +8807,8 @@ public abstract class BaseLocation
         terminal.SetColor("white");
         terminal.Write("  " + Loc.Get("base.weapon_power"));
         terminal.SetColor("bright_red");
-        terminal.Write($"{totalWeapPow}");
-        terminal.SetColor("white");
-        terminal.Write(Loc.Get("base.armor_class"));
-        terminal.SetColor("bright_cyan");
-        terminal.WriteLine($"{totalArmPow}");
+        terminal.WriteLine($"{totalWeapPow}");
+        EquipmentComparison.WriteArmorTotals(terminal, totalArmPow, currentPlayer);
 
         // Only show stat bonuses if there are any
         bool hasStatBonuses = totalStr != 0 || totalDex != 0 || totalAgi != 0 || totalCon != 0 ||
@@ -11162,7 +11161,7 @@ public abstract class BaseLocation
         var primary = new List<string>();
         if (item.WeaponPower > 0) primary.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
         if (item.ArmorClass > 0) primary.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-        if (item.ShieldBonus > 0) primary.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+        EquipmentComparison.AddShieldStats(primary, item);
 
         var bonuses = new List<string>();
         if (item.DefenceBonus != 0) bonuses.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#}");
@@ -11177,7 +11176,7 @@ public abstract class BaseLocation
         if (item.MaxManaBonus != 0) bonuses.Add($"{Loc.Get("ui.stat_mp")}:{item.MaxManaBonus:+#;-#}");
         if (item.CriticalChanceBonus > 0) bonuses.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
         if (item.LifeSteal > 0) bonuses.Add($"{Loc.Get("ui.stat_leech")}:{item.LifeSteal}%");
-        if (item.MagicResistance > 0) bonuses.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance}%");
+        if (item.MagicResistance != 0) bonuses.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
         if (item.PoisonDamage > 0) bonuses.Add($"{Loc.Get("ui.stat_psn")}:{item.PoisonDamage}");
         bonuses.Sort(System.StringComparer.Ordinal);
 
@@ -11428,11 +11427,12 @@ public abstract class BaseLocation
             currentPlayer.RecalculateStats();
             return true;
         }
-        if (source != null) return currentPlayer.Inventory.Remove(source);
-        var invItem = currentPlayer.Inventory.FirstOrDefault(i =>
+        var invItem = source ?? currentPlayer.Inventory.FirstOrDefault(i =>
             i.Name == selectedItem.Name && i.Attack == selectedItem.WeaponPower && i.Armor == selectedItem.ArmorClass)
             ?? currentPlayer.Inventory.FirstOrDefault(i => i.Name == selectedItem.Name);
-        return invItem != null && currentPlayer.Inventory.Remove(invItem);
+        if (invItem == null || !currentPlayer.Inventory.Remove(invItem)) return false;
+        if (selectedItem.Id <= 0) EquipmentDatabase.RegisterDynamic(selectedItem);
+        return true;
     }
 
     private async Task SaveSharedStateForGear()
@@ -11553,7 +11553,8 @@ public abstract class BaseLocation
             // Track items before equipping so displaced items go to player
             var targetInventoryBefore = target.Inventory.Count;
 
-            // Equip to target
+            // Only register the selected item, once the pack has released it.
+            EquipmentDatabase.RegisterDynamic(bestCandidate.item);
             if (target.EquipItem(bestCandidate.item, slot, out string message))
             {
                 // v1.1.12: displaced items stay in the target's bag until the give is saved (below)
@@ -11854,7 +11855,7 @@ public abstract class BaseLocation
     /// </summary>
     protected void DisplayEquipmentItemList(
         List<(Equipment item, bool isEquipped, EquipmentSlot? fromSlot, Item? source)> items,
-        Character target)
+        Character target, EquipmentSlot targetSlot)
     {
         for (int i = 0; i < items.Count; i++)
         {
@@ -11886,6 +11887,8 @@ public abstract class BaseLocation
                 UIHelper.WriteTail(terminal, nameColumn, ("red", $" [{reason}]"));
 
             terminal.WriteLine("");
+            if (item.IsIdentified)
+                EquipmentComparison.WriteOutfit(terminal, target, targetSlot, item);
         }
     }
 
@@ -11945,13 +11948,10 @@ public abstract class BaseLocation
         // Infer weight class for armor pieces
         var weightClass = ArmorWeightClass.None;
         if (slot.IsArmorSlot() && invItem.Type != ObjType.Weapon && invItem.Type != ObjType.Shield)
-            weightClass = ShopItemGenerator.InferArmorWeightClass(invItem.Name);
+            weightClass = ShopItemGenerator.InferArmorWeightClass(GearSetFamilyResolver.ArmorTemplateOf(invItem));
 
         // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
-        var equipment = Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);
-
-        EquipmentDatabase.RegisterDynamic(equipment);
-        return equipment;
+        return Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);
     }
 
     /// <summary>

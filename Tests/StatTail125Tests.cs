@@ -131,7 +131,7 @@ public class StatTail125Tests
             ["equipment"] = RenderInventory(hero, "DisplayEquipmentOverview"),
             ["equipment totals"] = RenderInventory(hero, "DisplayStatsSummary"),
             ["slot with stats"] = Call(home, hero, "DisplayEquipmentSlotWithStats", hero, copy.Slot, ""),
-            ["item list"] = Call(home, hero, "DisplayEquipmentItemList", list, hero),
+            ["item list"] = Call(home, hero, "DisplayEquipmentItemList", list, hero, copy.Slot),
             ["status slot"] = StatusSlot(home, hero, copy.Slot),
             ["status totals"] = Call(home, hero, "DisplayEquipmentTotals"),
         });
@@ -213,6 +213,29 @@ public class StatTail125Tests
         finally { GameConfig.CompactMode = compact; }
     }
 
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public void Shield1321_TheShopQuotesAnExistingShieldWithNoType(string lang)
+    {
+        using var gear = new GearScope1321();
+        var hero = Hero();
+        var shield = new Equipment { Slot = EquipmentSlot.OffHand, Name = "Hardened Iron Buckler",
+            ShieldBonus = 22, BlockChance = 32, Value = 172, IsIdentified = true };
+        hero.EquippedItems[shield.Slot] = EquipmentDatabase.RegisterDynamic(shield);
+        var shop = new WeaponShopLocation();
+        var s = At(shop, hero);
+        var category = typeof(WeaponShopLocation).GetField("currentCategory", F)!;
+        category.SetValue(shop, Enum.Parse(typeof(WeaponShopLocation).GetNestedType("WeaponCategory", BindingFlags.NonPublic)!, "Shields"));
+        InLang(lang, () =>
+        {
+            typeof(WeaponShopLocation).GetMethod("DisplayLocation", F)!.Invoke(shop, null);
+            var text = Regex.Replace(s.Text, @"\s+", " ");
+            text.Should().Contain(Loc.Get("weapon_shop.current_shield_stats", 22, 32, "172").Trim()).And.NotContain("32%");
+            return true;
+        });
+    }
+
     private static readonly Regex ItemRow = new(@"^[ \d]{3}\. ");
 
     [Theory]
@@ -236,6 +259,8 @@ public class StatTail125Tests
             foreach (var row in rows.Where(r => ItemRow.IsMatch(r)))
             {
                 row.Length.Should().BeGreaterThan(5 + 26, where);
+                if (shop == "weapon" && what == "Shields")
+                    row[..Math.Min(row.Length, bonusColumn)].Should().NotContain("%", "shield ability ratings are points");
                 for (int c = 2; c < cells.Count - 1; c++)
                 {
                     var cell = cells[c];

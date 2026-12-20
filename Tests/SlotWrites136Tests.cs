@@ -23,8 +23,10 @@ public class SlotWrites136Tests
     /// <summary>The helpers' own writes (Character.RecomputeSlot, the one place that sets the shown value and rounds).</summary>
     private static readonly HashSet<string> HelperLines = new()
     {
-        "if (slot == BonusSlot.Attack) { TempAttackBonus = value; TempAttackBonusDuration = rounds; }",
-        "else { TempDefenseBonus = value; TempDefenseBonusDuration = rounds; }",
+        "TempAttackBonus = value;",
+        "TempAttackBonusDuration = rounds;",
+        "TempDefenseBonus = value;",
+        "TempDefenseBonusDuration = rounds;",
     };
     private const string HelperFile = "Scripts/Core/Character.cs";
 
@@ -52,12 +54,20 @@ public class SlotWrites136Tests
             string rel = Path.GetRelativePath(root, path).Replace('\\', '/');
             if (Exceptions.ContainsKey(rel)) continue;
             var lines = File.ReadAllLines(path);
+            // Allow each assignment once, inside RecomputeSlot only.
+            var allowed = rel == HelperFile ? new HashSet<string>(HelperLines) : null;
+            bool inHelper = false;
             for (int i = 0; i < lines.Length; i++)
             {
                 string code = lines[i];
                 int comment = code.IndexOf("//", StringComparison.Ordinal);
                 if (comment >= 0) code = code.Substring(0, comment);
-                if (rel == HelperFile && HelperLines.Contains(lines[i].Trim())) continue;
+                if (allowed != null)
+                {
+                    if (code.Trim() == "private void RecomputeSlot(BonusSlot slot)") inHelper = true;
+                    if (code == "    }") inHelper = false;
+                    if (inHelper && allowed.Remove(lines[i].Trim())) continue;
+                }
                 if (PostWrite.IsMatch(code) || PreWrite.IsMatch(code))
                     hits.Add($"{rel}:{i + 1}: {lines[i].Trim()}");
             }

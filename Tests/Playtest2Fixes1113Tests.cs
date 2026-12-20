@@ -206,8 +206,7 @@ public class AutoCombatHeal1113Tests
 
 /// <summary>
 /// v1.1.13 playtest 2: the victory screen's XP lines. "Experience gained" is what was added; the world event
-/// line says it is already inside that number; one line shows the other multipliers; the share line's
-/// percentage of its pot is the amount gained.
+/// line says it is already inside that number. The pot and rounded share precede the personal adjustment.
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class VictoryXPDisplay1113Tests
@@ -255,11 +254,14 @@ public class VictoryXPDisplay1113Tests
         var (result, shown) = await Win(method, 40, training: 2, withMate: true);
         result.ExperienceGained.Should().BeGreaterThan(0);
         shown.Should().Contain(GainedLine(method, result.ExperienceGained));
-        var share = Regex.Match(shown, Regex.Escape(Loc.Get("combat.xp_share", "§", "¤")).Replace("§", @"(\d+)").Replace("¤", @"(\d+)"));
+        var share = Regex.Match(shown, Regex.Escape(Loc.Get("combat.xp_pool_share", "§", "¤", "¢"))
+            .Replace("§", @"(\d+)").Replace("¤", @"(\d+)").Replace("¢", @"(\d+)"));
         share.Success.Should().BeTrue("a teammate took part of the pot: " + shown);
-        long pct = long.Parse(share.Groups[1].Value), pot = long.Parse(share.Groups[2].Value);
-        ((double)pot * pct / 100.0).Should().BeApproximately(result.ExperienceGained, 2.0, "the share line's percentage of its pot is the amount gained");
-        shown.Should().Contain(Loc.Get("combat.xp_mod.team_hq"), "the Training Grounds bonus is named in the other-modifiers line");
+        long pot = long.Parse(share.Groups[1].Value), pct = long.Parse(share.Groups[2].Value);
+        long before = pot * pct / 100;
+        long.Parse(share.Groups[3].Value).Should().Be(before);
+        TeamHQBonus.ApplyXP(result.Player, before).Should().Be(result.ExperienceGained);
+        shown.Should().Contain(Loc.Get("combat.xp_personal", $"+{result.ExperienceGained - before:N0}", Loc.Get("combat.xp_mod.team_hq")));
         int gained = shown.IndexOf(GainedLine(method, result.ExperienceGained), StringComparison.Ordinal);
         shown.IndexOf(Loc.Get("combat.xp_mod.team_hq"), StringComparison.Ordinal).Should().BeGreaterThan(gained);
     }
@@ -274,7 +276,7 @@ public class VictoryXPDisplay1113Tests
         early.Should().BeGreaterThan(1.0);
         shown.Should().Contain(GainedLine(method, result.ExperienceGained));
         shown.Should().Contain(Loc.Get("combat.xp_mod.early_game"));
-        shown.Should().NotContain(Loc.Get("combat.xp_share", "100", ""), "no teammate, no share line");
+        shown.Should().NotContain(Loc.Get("combat.xp_pool_share", "§", 100, 0).Split('§')[0], "no teammate, no share line");
     }
 
     [Fact]

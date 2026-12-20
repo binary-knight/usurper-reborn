@@ -27,9 +27,13 @@ Favor is your relationship with the god you worship: a number from {{balance:God
 
 {{table:favor}}
 
+## Choose a god at the Temple
+
+Press A to enter the Nave, then W to choose a god. Type the god's name and confirm. See [gods and faith](/wiki/en/gods/#choose-a-god-at-the-temple) for the other altars.
+
 ## How to gain Favor
 
-First choose a god at the Temple; the [gods and faith](/wiki/en/gods/#choose-a-god-at-the-temple) page gives the steps. Favor comes from four sources, each with its own daily cap:
+Favor comes from four sources, each with its own daily cap:
 
 - **Daily prayer:** {{balance:GodFavorPrayerGain}} Favor, once a day, with Y in the Nave.
 - **Gold offerings:** up to {{balance:GodFavorGoldDailyCap}} Favor a day.
@@ -58,10 +62,12 @@ Yes. After more than {{balance:GodNeglectGraceDays}} daily resets in a row witho
 
 Daily Temple prayer gives {{balance:GodFavorPrayerGain}} Favor and, from a Temple god, a timed blessing on top of it. It lasts 120 real minutes, {{balance:GodPrayerBlessingZealotMultiplier}} times as long at Zealot and Chosen, and a member of the Faith faction has it longer again (see [factions](/wiki/en/world/castle/#factions-the-crown-the-shadows-and-the-faith)). While it lasts:
 
-- the damage of each monster hit on you is cut by 3 + 5 x the god's power percent, rounded down;
+- when you fight solo or lead, the damage of each ordinary monster hit on you is cut by 3 + 5 x the god's power percent, rounded down;
 - your experience from a won monster fight rises by 5 + 10 x the god's power percent, rounded down.
 
-A god's power is its divine experience on a scale of 0.1 to 1.0: the logarithm (base 10) of its experience divided by 7. A Temple god starts with 5,000 to 20,000 experience, a power of about 0.53 to 0.61, so its blessing cuts 5 or 6 percent of the damage and adds 10 or 11 percent experience. The blessing also carries a damage bonus of the same size as the cut on your basic swings.
+Each player earns their own active Temple XP bonus on monster victories, including when following another player. It applies before the party and Training Grounds bonuses. Check Active Buffs for the effects and minutes remaining in this session. The Temple warns you before you confirm an offering that would replace a blessing.
+
+A god's power is its divine experience on a scale of 0.1 to 1.0: the logarithm (base 10) of its experience divided by 7. A Temple god starts with 5,000 to 20,000 experience, a power of about 0.53 to 0.61, so its blessing cuts 5 or 6 percent of the damage and adds 10 or 11 percent experience. The blessing also carries a damage bonus of the same size as the cut on your basic swings when solo or leading.
 
 Prayer to a player-god takes the larger of the damage and defense percent of that god's configured Favors, doubles it, and gives it as a blessing that raises both your attack and your defense by that much for {{balance:GodPrayerBlessingCombats}} fights, twice as many at Zealot and Chosen. Favors of 10 percent damage give a 20 percent blessing. A god with no damage or defense Favor gives no blessing. See [player-gods](/wiki/en/gods/player-gods/#favors).
 

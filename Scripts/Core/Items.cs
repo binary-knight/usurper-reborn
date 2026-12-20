@@ -1178,7 +1178,7 @@ public class Equipment
 
         if (WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_pow")}: {WeaponPower}");
         if (ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}: {ArmorClass}");
-        if (ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}: +{ShieldBonus}");
+        EquipmentComparison.AddShieldStats(stats, this, detail: true);
 
         if (StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}: {StrengthBonus:+#;-#;0}");
         if (DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}: {DexterityBonus:+#;-#;0}");

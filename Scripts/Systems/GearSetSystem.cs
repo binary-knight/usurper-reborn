@@ -96,14 +96,16 @@ namespace UsurperRemake.Systems
             => string.IsNullOrEmpty(family) ? null : ByFamily.TryGetValue(family, out var s) ? s : null;
 
         /// <summary>Equipped piece count per set. Counts slots, so two Mithril rings count twice; the 2/4/6 thresholds absorb that.</summary>
-        public static List<(GearSet Set, int Count)> CountEquipped(Character c)
+        public static List<(GearSet Set, int Count)> CountEquipped(Character c) =>
+            CountPieces(c.EquippedItems.Values.Where(id => id > 0).Select(id => EquipmentDatabase.GetById(id)));
+
+        internal static List<(GearSet Set, int Count)> CountPieces(IEnumerable<Equipment?> pieces)
         {
             var counts = new Dictionary<string, int>();
-            foreach (var kvp in c.EquippedItems)
+            foreach (var piece in pieces)
             {
-                if (kvp.Value <= 0) continue;
                 // v1.1.9: the stored family, or for a piece that predates v1.1.0 the one its name resolves to
-                var set = ForFamily(GearSetFamilyResolver.FamilyOf(EquipmentDatabase.GetById(kvp.Value)));
+                var set = ForFamily(GearSetFamilyResolver.FamilyOf(piece));
                 if (set == null) continue;
                 counts[set.Id] = counts.GetValueOrDefault(set.Id) + 1;
             }
@@ -111,9 +113,11 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>Apply every reached tier. Called from Character.RecalculateStats after stats were reset to base and equipment applied.</summary>
-        public static void Apply(Character c)
+        public static void Apply(Character c) => ApplyTiers(c, CountEquipped(c));
+
+        internal static void ApplyTiers(Character c, List<(GearSet Set, int Count)> sets)
         {
-            foreach (var (set, count) in CountEquipped(c))
+            foreach (var (set, count) in sets)
                 foreach (var tier in set.Tiers)
                     if (count >= tier.Pieces)
                         foreach (var b in tier.Bonuses) AddStat(c, b);

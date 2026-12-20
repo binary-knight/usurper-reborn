@@ -1,7 +1,7 @@
 ---
 title: Weapons and restrictions
 path: /wiki/en/items/weapons/
-checked: 1.3.18
+checked: 1.3.20
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs
 history: 1.3.18 | Every bow, including a short bow from loot, needs both hands.
 history: 1.3.17 | none
@@ -18,6 +18,8 @@ Weapon power is only one input to damage. Weapon type, handedness, class compati
 ## Weapon slots
 
 A character has two weapon slots: Main Hand and Off Hand. The off hand takes a second one-handed weapon or a shield. A two-handed weapon fills both slots, so a two-handed weapon and a shield are not a free combination. See [equipment slots](/wiki/en/items/equipment-slots/) for every slot and the handedness rules.
+
+The Weapon Shop shows a shield in the off hand with its Shield Bonus and Ability Rating. See [armor and shields](/wiki/en/items/armor/) for how these affect your defenses and skills.
 
 Bows require both hands, including short bows found as loot. The same rule applies when you equip a companion.
 

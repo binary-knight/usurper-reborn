@@ -79,6 +79,8 @@ A companion can train a skill up to Superb; an NPC ally stops at Expert. At the 
 
 ## Companion gear in a fight
 
+The Inn roster and the companion detail screen both show current and maximum HP. Equipping gear that raises the maximum leaves current HP unchanged.
+
 When you equip a companion with loot, the old gear goes into your backpack. A bow can replace two items at once. If you lack room for either piece, the companion keeps both. You can still transfer the drop to the companion’s bag if it has room. Equipment and set bonuses update immediately. If a saved piece of gear is missing when you load the game, its slot opens up for a replacement.
 
 A companion fights with its own gear. Thorns on it return their summed percent of the damage a monster's normal attack did to the companion, at least 1, as yours do, and a monster the thorns kill counts as killed. Its own HP and mana regeneration gear restores a share each round (see [regeneration in combat](/wiki/en/combat/#regeneration-in-combat)), and Titan's Resolve raises its maximum HP as it does yours.
@@ -97,7 +99,7 @@ Lyris and Melodia are the two companions open to romance. At the Inn, P, the com
 
 ## Companion personal quests
 
-A personal quest can start at loyalty 50, so a new companion can start it at once. At the Inn, P, the companion's number, then Q, and accept: accepting adds 10 loyalty. Its scenes then come only while the companion is in your active party, on a room you enter for the first time, one quest scene per room:
+A personal quest can start at loyalty 50, so a new companion can start it at once. At the Inn, P, the companion's number, then Q, and accept: accepting adds 10 loyalty. Story scenes and quest encounters require the living companion to be with you in the room. Reentering a room gives another chance. Only one scene plays per entry.
 
 - Mira: dungeon floors 40 to 50, 15 percent a room.
 - Melodia: floors 50 to 60, 15 percent a room.

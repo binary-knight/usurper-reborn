@@ -70,18 +70,30 @@ namespace UsurperRemake.Systems
             public int GetHashCode((string, GearSetSlotKind) k) =>
                 HashCode.Combine(StringComparer.OrdinalIgnoreCase.GetHashCode(k.Item1), k.Item2);
         }
-        private static readonly ConcurrentDictionary<(string, GearSetSlotKind), string?> Cache = new();
+        private static readonly ConcurrentDictionary<(string, GearSetSlotKind), Candidate?> Cache = new();
         private const int MaxCached = 20_000;
 
         /// <summary>The stored family if the item has one; otherwise the family inferred from its name, or null.</summary>
         public static string? FamilyOf(string? storedFamily, string? name, GearSetSlotKind kind)
         {
             if (!string.IsNullOrEmpty(storedFamily)) return storedFamily;
+            var found = FindTemplate(name, kind);
+            return found?.IsSet == true ? found.English : null;
+        }
+
+        // Weight needs the original template even for cloth or other gear outside a set.
+        // Resolve a whole generated form before falling back to a decorated name.
+        internal static string ArmorTemplateOf(global::Item item) =>
+            !string.IsNullOrWhiteSpace(item.Family) ? item.Family :
+            FindTemplate(item.Name, KindOf(item))?.English ?? item.Name ?? "";
+
+        private static Candidate? FindTemplate(string? name, GearSetSlotKind kind)
+        {
             if (string.IsNullOrWhiteSpace(name) || kind == GearSetSlotKind.None) return null;
             if (Cache.TryGetValue((name, kind), out var known)) return known;
-            var family = Infer(name, kind);
-            if (Cache.Count < MaxCached) Cache.TryAdd((name, kind), family);   // bounded: names are player-shaped
-            return family;
+            var found = Infer(name, kind);
+            if (Cache.Count < MaxCached) Cache.TryAdd((name, kind), found);
+            return found;
         }
 
         public static string? FamilyOf(Equipment? e) => e == null ? null : FamilyOf(e.Family, e.Name, KindOf(e));
@@ -144,7 +156,7 @@ namespace UsurperRemake.Systems
 
         private static readonly Regex TrailingEnchant = new(@"\s+(?:\([^()]*\)|\+\d+(?:\s+\p{L}{3})?)$", RegexOptions.Compiled);
 
-        private static string? Infer(string name, GearSetSlotKind kind)
+        private static Candidate? Infer(string name, GearSetSlotKind kind)
         {
             // Exact first, then again after peeling each trailing enchant and a leading world boss
             // prefix, so a decorated name is read as exactly the generated name underneath it; only a
@@ -153,11 +165,11 @@ namespace UsurperRemake.Systems
             string probe = name.Trim();
             while (true)
             {
-                if (Exact.Value.TryGetValue((probe, kind), out var exact)) return exact.IsSet ? exact.English : null;
+                if (Exact.Value.TryGetValue((probe, kind), out var exact)) return exact;
                 foreach (var prefix in BossPrefixes.Value)
                     if (probe.Length > prefix.Length + 1 && probe.StartsWith(prefix + " ", StringComparison.OrdinalIgnoreCase)
                         && Exact.Value.TryGetValue((probe.Substring(prefix.Length + 1).TrimStart(), kind), out var underBoss))
-                        return underBoss.IsSet ? underBoss.English : null;
+                        return underBoss;
                 var m = TrailingEnchant.Match(probe);
                 if (!m.Success || m.Index == 0) break;
                 probe = probe.Substring(0, m.Index);
@@ -171,7 +183,7 @@ namespace UsurperRemake.Systems
                     || (c.Form.Length == best.Form.Length && best.IsSet && !c.IsSet))
                     best = c;
             }
-            return best != null && best.IsSet ? best.English : null;
+            return best;
         }
 
         /// <summary>True when needle occurs in haystack with no letter or digit touching either end.</summary>

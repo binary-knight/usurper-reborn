@@ -480,7 +480,7 @@ public class Coverage136Tests : IDisposable
     [InlineData("A")]
     [InlineData("P")]
     [InlineData("E")]
-    [InlineData("X")]   // any other key is the standard attack
+    [InlineData("")]   // Enter is the other standard attack key
     public void Coverage136_WorldBoss_TheWeaponAttacksAddTheProcsToThePooledHit(string input)
     {
         long plain = BossAction(input, Blade("wb act", "plain"));

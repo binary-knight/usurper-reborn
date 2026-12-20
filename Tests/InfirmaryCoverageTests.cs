@@ -40,7 +40,7 @@ public class InfirmaryCoverageTests
     // "File.Method" -> why a potion is used up there without a heal to boost.
     private static readonly Dictionary<string, string> ExcludedMethods = new()
     {
-        ["MaintenanceSystem.ProcessHealingSpoilage"] = "surplus potions spoil; nothing is drunk",
+        ["MaintenanceSystem.SpoilExcessPotions"] = "surplus potions spoil; nothing is drunk",
         ["TempleLocation.SacrificePotions"] = "potions are destroyed as an offering; any heal is divine and to full",
         ["DungeonLocation.WoundedManEncounter"] = "the potion goes to a stranger; no Character's HP rises",
         ["DungeonLocation.IssuePotionToTeammateStash"] = "moves potions into a teammate's stock; they are drunk later through TeammateHealWithPotion",

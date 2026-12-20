@@ -575,15 +575,7 @@ public partial class CombatEngine
                 c.HerbExtraAttacks = 0;
             }
         }
-        if (c.GodSlayerCombats > 0)
-        {
-            c.GodSlayerCombats--;
-            if (c.GodSlayerCombats <= 0)
-            {
-                c.GodSlayerDamageBonus = 0f;
-                c.GodSlayerDefenseBonus = 0f;
-            }
-        }
+        ConsumeGodSlayer(c);
         if (c.DarkPactCombats > 0)
         {
             c.DarkPactCombats--;
@@ -623,6 +615,15 @@ public partial class CombatEngine
         }
     }
 
+    // Each ordinary hit rolls the targeted player's armor, whether leading or following.
+    internal long RollPlayerDefense(Character target)
+    {
+        if (target.ArmPow <= 0) return target.Defence;
+        long minimum = target.ArmPow * 3 / 4;
+        int variance = (int)Math.Max(1, target.ArmPow / 4);
+        return target.Defence + minimum + random.Next(0, variance + 1);
+    }
+
     private static long ApplyRestedDefense(Character player, long playerDefense)
     {
         // Well-Rested defense bonus (Home Hearth buff)
@@ -657,6 +658,15 @@ public partial class CombatEngine
 
     // A leader may apply these counters to a follower without running a
     // stat rebuild or reading another session's progression or save data.
+    private static void ConsumeGodSlayer(Character c)
+    {
+        if (c.GodSlayerCombats <= 0) return;
+        c.GodSlayerCombats--;
+        if (c.GodSlayerCombats > 0) return;
+        c.GodSlayerDamageBonus = 0f;
+        c.GodSlayerDefenseBonus = 0f;
+    }
+
     private static void ConsumeMealAndRest(Character c)
     {
         if (c.WellRestedCombats > 0) c.WellRestedCombats--;
@@ -1710,7 +1720,7 @@ public partial class CombatEngine
                 LocRecording? ambushRecording = null;
                 if (hasGroupAmbush) { terminal.StartCapture(); ambushRecording = Loc.BeginRecording(); }
 
-                try { await ProcessMonsterAction(ambushMonster, player, result); }
+                try { await ProcessMonsterAction(ambushMonster, player, result, monsters); }
                 finally { if (ambushRecording != null) Loc.EndRecording(ambushRecording); }
 
                 if (hasGroupAmbush)
@@ -1772,6 +1782,7 @@ public partial class CombatEngine
                 foreach (var fight in followerFights.Values) fight.Tick();
             }
 
+            AdvancePartyWards(result);
             // Display combat status at start of each round
             DisplayCombatStatus(monsters, player, roundNumber);
 
@@ -1879,7 +1890,7 @@ public partial class CombatEngine
             if (hasGroup) { terminal.StartCapture(); statusRecording = Loc.BeginRecording(); }
 
             // Process status effects for player and display messages (skip if dead from boss mechanics)
-            var statusMessages = player.IsAlive ? player.ProcessStatusEffects() : new List<(string message, string color)>();
+            var statusMessages = player.IsAlive ? player.ProcessStatusEffects(tickWard: false) : new List<(string message, string color)>();
             if (statusMessages.Count > 0) EvHurt(player, player.StatusTickDamage, CombatEventKind.Dot);   // 1.2.6: poison, bleed, burn and the like
             TickPvPControl(player); // v1.1.13: a hold that ended starts the player's immunity
             if (statusMessages.Count > 0)
@@ -2087,6 +2098,9 @@ public partial class CombatEngine
                     if (followerFights.ContainsKey(teammate) || teammate.IsGroupedPlayer)
                     {
                         await ProcessGroupedPlayerTurn(teammate, player, monsters, result);
+                        // The follower's turn restores the leader's terminal before returning.
+                        // Drain output here, before the next actor, without reading any input.
+                        terminal.FlushIncomingMessages();
                     }
                     else
                     {
@@ -5857,16 +5871,7 @@ public partial class CombatEngine
 
         // Player defense: Defence stat + ArmPow (75-100% variance) + MagicACBonus
         // This should match the DEF number shown on the combat status bar
-        long playerDefense = player.Defence;
-        playerDefense += player.MagicACBonus;
-
-        if (player.ArmPow > 0)
-        {
-            // Armor provides 75-100% of its value (same formula as player-attacks-monster path)
-            long armBase = player.ArmPow * 3 / 4;
-            int armVariance = (int)Math.Max(1, player.ArmPow / 4);
-            playerDefense += armBase + random.Next(0, armVariance + 1);
-        }
+        long playerDefense = RollPlayerDefense(player) + player.MagicACBonus;
 
         double defenseModifier = GetWeaponConfigDefenseModifier(player);
         playerDefense = (long)(playerDefense * defenseModifier);
@@ -6233,10 +6238,34 @@ public partial class CombatEngine
         }
     }
 
-    /// <summary>
-    /// Try to use a monster special ability instead of normal attack
-    /// Returns true if ability was used (skip normal attack), false otherwise
-    /// </summary>
+    // Self moves and summons have no player target. Only announce a successful summon.
+    // When the nominal target is a follower, the outer capture is suppressed to avoid
+    // duplicating direct hits. Send these party events through the follower route too.
+    private void ReportMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
+        Character? follower = null, LocRecording? recording = null)
+    {
+        int arrivals = TrySpawnSummonReinforcements(monster, move, live, result);
+        if (move.SummonMonsters && arrivals == 0) return;
+        if (!string.IsNullOrEmpty(move.Message))
+        {
+            terminal.SetColor(move.MessageColor ?? "red");
+            UIHelper.WriteRow(terminal, move.Message);
+            if (follower != null && recording != null && (move.IsSelfOnly || move.SummonMonsters))
+            {
+                string Message(string lang) => string.Join("\n", UIHelper.MessageRows(recording.Render(move.Message, lang)));
+                SendAllyLines(follower, Message, Message);
+            }
+        }
+        if (arrivals <= 0) return;
+        terminal.SetColor("red");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.reinforcements_arrive", arrivals));
+        if (follower != null)
+        {
+            string Arrival(string lang) => GroupLineWrapped(lang, "\u001b[31m", "combat.reinforcements_arrive", arrivals);
+            SendAllyLines(follower, Arrival, Arrival);
+        }
+    }
+
     /// <summary>
     /// v0.65.0 (1.0-prep SR, combat-review F1/F3): shared handler for the
     /// generic AbilityResult.SummonMonsters flag -- called from BOTH the
@@ -6245,13 +6274,13 @@ public partial class CombatEngine
     /// monster was swinging at. Respects the ability's own SummonCount and
     /// caps the fight at 5 active monsters so summon-spam can't snowball.
     /// </summary>
-    private void TrySpawnSummonReinforcements(Monster monster, AbilityResult abilityResult,
+    private int TrySpawnSummonReinforcements(Monster monster, AbilityResult abilityResult,
         List<Monster>? monsterList, CombatResult result)
     {
-        if (!abilityResult.SummonMonsters || monsterList == null) return;
+        if (!abilityResult.SummonMonsters || monsterList == null) return 0;
 
         int aliveNow = monsterList.Count(m => m.IsAlive);
-        if (aliveNow >= 5) return;
+        if (aliveNow >= 5) return 0;
 
         int desired = Math.Max(1, abilityResult.SummonCount > 0 ? abilityResult.SummonCount : 1 + random.Next(2));
         int summonCount = Math.Min(5 - aliveNow, desired);
@@ -6275,10 +6304,9 @@ public partial class CombatEngine
             }));
         }
         monsterList.AddRange(summons);
-        result.Monsters?.AddRange(summons);
-        terminal.SetColor("red");
-        terminal.WriteLine(Loc.Get("combat.reinforcements_arrive", summonCount));
+        if (!ReferenceEquals(result.Monsters, monsterList)) result.Monsters?.AddRange(summons);
         result.CombatLog.Add($"{monster.Name} summons {summonCount} reinforcements");
+        return summonCount;
     }
 
     /// <summary>
@@ -6480,24 +6508,7 @@ public partial class CombatEngine
         var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null);
         var monKind = MonsterAbilityEventKind(abilityType);   // 1.2.6
 
-        // Display ability message
-        if (!string.IsNullOrEmpty(abilityResult.Message))
-        {
-            terminal.SetColor(abilityResult.MessageColor ?? "red");
-            UIHelper.WriteRow(terminal, abilityResult.Message);
-        }
-
-        // v0.65.0 (1.0-prep SR): the generic SummonMonsters flag, set by 7
-        // ability handlers (SummonMinions and friends) since the ability
-        // system shipped, was read by NOTHING -- "calls for reinforcements"
-        // flavor printed and no monsters ever appeared (flagged by the
-        // v0.62.0 combat review; Vex's Gauntlet kit was swapped to Curse as
-        // a workaround). Spawn 1-2 weaker reinforcements into the live
-        // fight, mirroring the boss-summon shape. Capped at 5 active
-        // monsters so summon-spam can't snowball; skipped entirely when the
-        // live list isn't available (defensive -- both real combat paths now
-        // pass it).
-        TrySpawnSummonReinforcements(monster, abilityResult, monsterList, result);
+        ReportMonsterMove(monster, abilityResult, monsterList, result);
 
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
@@ -9474,7 +9485,8 @@ public partial class CombatEngine
             if (lifestealBudget <= 0 || requested <= 0) return 0;
             long applied = Math.Min(requested, lifestealBudget);
             lifestealBudget -= applied;
-            return applied;
+            // Preserve each source's charge against the shared budget. Report only HP recovered.
+            return Math.Min(applied, Math.Max(0, attacker.MaxHP - attacker.HP));
         }
 
         // Equipment lifesteal (Lifedrinker enchant), gear-wide, skip for spells.
@@ -9927,6 +9939,34 @@ public partial class CombatEngine
         var alive = party.Where(c => c.IsAlive).ToList();
         return alive.Where(IsPartyTank).OrderByDescending(c => c.MaxHP).FirstOrDefault()
             ?? alive.OrderByDescending(c => c.MaxHP).FirstOrDefault();
+    }
+
+    // Tick a ward before any of this round's casts. It covers the enemy
+    // phase of the casting round even if the recipient has yet to act.
+    internal void AdvancePartyWards(CombatResult result)
+    {
+        void Advance(Character target)
+        {
+            if (!target.IsAlive || DetachedFollower(target) ||
+                !target.ActiveStatuses.TryGetValue(StatusEffect.Blessed, out int rounds)) return;
+            if (rounds > 1)
+            {
+                target.ActiveStatuses[StatusEffect.Blessed] = rounds - 1;
+                return;
+            }
+
+            target.RemoveStatus(StatusEffect.Blessed);
+            string name = target.DisplayName;
+            string effect = StatusEffect.Blessed.GetShortName();
+            UIHelper.WriteRow(terminal, Loc.Get("status.end_effect_fades", name, effect), ColorRole.Notice);
+            BroadcastGroupLocalized(result, lang => GroupLineWrapped(lang, "\u001b[33m",
+                "status.end_effect_fades", name, effect));
+        }
+
+        Advance(result.Player);
+        if (result.Teammates != null)
+            foreach (var ally in result.Teammates)
+                if (ally != null && !ReferenceEquals(ally, result.Player)) Advance(ally);
     }
 
     /// <summary>
@@ -10503,13 +10543,13 @@ public partial class CombatEngine
                 long manaRestored = Math.Max(1, damage * manaStealPct / 100);
                 double siphonShare = OldGodBossSystem.ManweRiderShare(target);   // 1.3.7: the Creator's Ward stops a share on Manwe
                 if (siphonShare != 1.0) manaRestored = (long)(manaRestored * siphonShare);
+                manaRestored = Math.Min(manaRestored, Math.Max(0, attacker.MaxMana - attacker.Mana));
                 if (manaRestored > 0)
                 {
-                    attacker.Mana = Math.Min(attacker.MaxMana, attacker.Mana + (int)manaRestored);
-                    terminal.SetColor("blue");
-                    terminal.WriteLine(isPlayer
+                    attacker.Mana += manaRestored;
+                    UIHelper.WriteRow(terminal, isPlayer
                         ? Loc.Get("combat.enchant_siphon", manaRestored)
-                        : Loc.Get("combat.tm_enchant_siphon", name, manaRestored));
+                        : Loc.Get("combat.tm_enchant_siphon", name, manaRestored), "blue");
                 }
             }
         }
@@ -12050,7 +12090,7 @@ public partial class CombatEngine
         var stats = new List<string>();
         if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
         if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-        if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+        EquipmentComparison.AddShieldStats(stats, item);
         if (item.DefenceBonus != 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#}");
         if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#}");
         if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#}");
@@ -12066,7 +12106,7 @@ public partial class CombatEngine
         if (item.StaminaBonus != 0) stats.Add($"{Loc.Get("ui.stat_sta")}:{item.StaminaBonus:+#;-#}");
         if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
         if (item.ManaSteal > 0) stats.Add($"{Loc.Get("ui.stat_siphon")}:{item.ManaSteal}%");
-        if (item.MagicResistance > 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance}%");
+        if (item.MagicResistance != 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
         // v0.62.1 stat-order consistency.
         stats.Sort(System.StringComparer.Ordinal);
         return stats.Count > 0 ? $"[{string.Join(" ", stats)}]" : "";
@@ -12122,6 +12162,8 @@ public partial class CombatEngine
 
         if (EquipmentComparison.ReplacesOffHand(teammate, candidateEquip))
             EquipmentComparison.Write(terminal, teammate, slot, currentEquip, candidateEquip);
+        else
+            EquipmentComparison.WriteOutfit(terminal, teammate, slot, candidateEquip);
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
@@ -12311,7 +12353,7 @@ public partial class CombatEngine
         {
             equipment.ArmorType = ArmorType.Chain;
             if (inferArmorWeight)
-                equipment.WeightClass = ShopItemGenerator.InferArmorWeightClass(lootItem.Name);
+                equipment.WeightClass = ShopItemGenerator.InferArmorWeightClass(GearSetFamilyResolver.ArmorTemplateOf(lootItem));
         }
         equipment.EnforceMinLevelFromPower();
         return equipment;
@@ -12335,8 +12377,9 @@ public partial class CombatEngine
     internal sealed class XPModifierTally
     {
         public double Multiplier { get; private set; } = 1.0;
-        /// <summary>The part of Multiplier applied to the player's own share, after the party split.</summary>
-        public double PostShareMultiplier { get; private set; } = 1.0;
+        public long ShareBeforeBonuses { get; private set; }
+        public long PersonalAdjustment { get; private set; }
+        public List<string> PersonalSources { get; } = new();
         public List<string> Sources { get; } = new();
 
         public long Note(long before, long after, string source)
@@ -12351,34 +12394,30 @@ public partial class CombatEngine
 
         public void NoteTeamHQ(Character player, long before, long after)
         {
-            if (before <= 0 || after == before) return;
-            double m = (double)after / before;
-            Multiplier *= m;
-            PostShareMultiplier *= m;
-            if (TeamHQBonus.XPMultiplier(player) > 1.0 && !Sources.Contains("team_hq")) Sources.Add("team_hq");
-            if (AwakeningBonus.XPMultiplier(player) != 1.0 && !Sources.Contains("awakening")) Sources.Add("awakening");
-            if (WeeklyGodSystem.XpMultiplier(player) > 1.0 && !Sources.Contains("god_week")) Sources.Add("god_week");
+            ShareBeforeBonuses = before;
+            PersonalAdjustment = after - before;
+            if (PersonalAdjustment == 0) return;
+            if (TeamHQBonus.XPMultiplier(player) > 1.0) PersonalSources.Add("team_hq");
+            if (AwakeningBonus.XPMultiplier(player) != 1.0) PersonalSources.Add("awakening");
+            if (WeeklyGodSystem.XpMultiplier(player) > 1.0) PersonalSources.Add("god_week");
         }
     }
 
-    /// <summary>
-    /// v1.1.13: one line for the multipliers with no line of their own (only when their combined effect is not
-    /// 1.0), then the player's share. The share line's pot includes what applies after the split, so the
-    /// percentage of it is what the player got.
-    /// </summary>
+    // Slot percentages use the actual pot. Only the player's rounded share receives personal bonuses.
     internal static void ShowXPModifiersAndShare(TerminalEmulator terminal, XPModifierTally mods, int sharePercent, long pot, bool showShare)
     {
         if (Math.Abs(mods.Multiplier - 1.0) >= 0.005 && mods.Sources.Count > 0)
         {
             string names = string.Join(", ", mods.Sources.Select(k => Loc.Get("combat.xp_mod." + k)));
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}");
         }
         if (showShare)
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_pool_share", pot, sharePercent, mods.ShareBeforeBonuses)}", "cyan");
+        if (mods.PersonalAdjustment != 0)
         {
-            long shownPot = (long)Math.Round(pot * mods.PostShareMultiplier);
-            terminal.SetColor("cyan");
-            terminal.WriteLine($"  {Loc.Get("combat.xp_share", sharePercent.ToString(), shownPot.ToString())}");
+            string names = string.Join(", ", mods.PersonalSources.Select(k => Loc.Get("combat.xp_mod." + k)));
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_personal", mods.PersonalAdjustment.ToString("+#,0;-#,0;0"), names)}", "cyan");
         }
     }
 
@@ -12522,6 +12561,10 @@ public partial class CombatEngine
                 terminal.SetColor("green");
                 terminal.WriteLine(Loc.Get("combat.slot_empty_upgrade"));
             }
+            if (lootItem.Type == global::ObjType.Shield)
+                EquipmentComparison.Write(terminal, character, targetSlot, currentEquip, offered);
+            else
+                EquipmentComparison.WriteOutfit(terminal, character, targetSlot, offered);
         }
         else
         {
@@ -12918,13 +12961,14 @@ public partial class CombatEngine
         string buffSummary = BuildPlayerBuffSummary(player);
         if (!string.IsNullOrEmpty(buffSummary))
         {
-            terminal.SetColor("bright_cyan");
-            terminal.Write($"║ ");
-            terminal.SetColor("bright_green");
-            terminal.Write($"{Loc.Get("combat.buffs_label")} ");
-            terminal.SetColor("green");
-            terminal.Write(buffSummary);
-            EndRow();
+            foreach (var row in UIHelper.WordWrap($"{Loc.Get("combat.buffs_label")} {buffSummary}", 57))
+            {
+                terminal.SetColor("bright_cyan");
+                terminal.Write("║ ");
+                terminal.SetColor("green");
+                terminal.Write(row);
+                EndRow();
+            }
         }
 
         // Combat stats line
@@ -13160,10 +13204,7 @@ public partial class CombatEngine
         string bbsBuffs = BuildPlayerBuffSummary(player);
         if (!string.IsNullOrEmpty(bbsBuffs))
         {
-            terminal.SetColor("bright_green");
-            terminal.Write($" {Loc.Get("combat.buffs_label")} ");
-            terminal.SetColor("green");
-            terminal.WriteLine(bbsBuffs);
+            UIHelper.WriteRow(terminal, $"{Loc.Get("combat.buffs_label")} {bbsBuffs}", "green");
         }
 
         // Show teammate status (one line each, compact)
@@ -13322,7 +13363,7 @@ public partial class CombatEngine
         if (!string.IsNullOrEmpty(srBuffs))
         {
             terminal.SetColor("green");
-            terminal.WriteLine($"  {Loc.Get("combat.buffs_label")} {srBuffs}");
+            UIHelper.WriteRow(terminal, $"{Loc.Get("combat.buffs_label")} {srBuffs}", "green");
         }
 
         // Teammates
@@ -13416,11 +13457,13 @@ public partial class CombatEngine
     /// </summary>
     internal static string BuildPlayerBuffSummary(Character p)
     {
+        static string Duration(int turns, bool wholeFight) =>
+            wholeFight || turns >= 999 ? Loc.Get("combat.whole_fight") : turns.ToString();
         var b = new List<string>();
         if (p.TempAttackBonusDuration > 0 && p.TempAttackBonus != 0)
-            b.Add($"{Loc.Get("ui.stat_atk").ToUpperInvariant()}{p.TempAttackBonus:+#;-#;0}({p.TempAttackBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_atk").ToUpperInvariant()}{p.TempAttackBonus:+#;-#;0}({Duration(p.TempAttackBonusDuration, p.FightLongAttack)})");
         if (p.TempDefenseBonusDuration > 0 && p.TempDefenseBonus != 0)
-            b.Add($"{Loc.Get("ui.stat_def").ToUpperInvariant()}{p.TempDefenseBonus:+#;-#;0}({p.TempDefenseBonusDuration})");
+            b.Add($"{Loc.Get("ui.stat_def").ToUpperInvariant()}{p.TempDefenseBonus:+#;-#;0}({Duration(p.TempDefenseBonusDuration, p.FightLongDefense)})");
         if (p.TempDamageReductionPercent > 0)
             b.Add($"DR{p.TempDamageReductionPercent}%");
         if (p.HasActiveSongBuff)
@@ -16304,24 +16347,22 @@ public partial class CombatEngine
                     // GetInput would freeze the whole party. Route them to the AI targeting.
                     if (isPlayer && !player.IsGroupedPlayer)
                     {
-                        // Player chooses: show teammate HP and prompt
-                        var candidates = new List<(int idx, Character c, double pct)>();
-                        candidates.Add((0, player, (double)player.HP / Math.Max(1, player.MaxHP)));
-                        for (int ti = 0; ti < aliveTeammates.Count; ti++)
-                            candidates.Add((ti + 1, aliveTeammates[ti], (double)aliveTeammates[ti].HP / Math.Max(1, aliveTeammates[ti].MaxHP)));
-
-                        terminal.SetColor("bright_green");
-                        terminal.WriteLine(Loc.Get("combat.target_healing_elixir"));
-                        foreach (var (idx, c, pct) in candidates)
+                        string targetInput = await terminal.PrivateChoice(async () =>
                         {
-                            string hpColor = pct > 0.5 ? "bright_green" : pct > 0.25 ? "yellow" : "red";
-                            terminal.SetColor(hpColor);
-                            // v0.65.1: show HP% here too, matching the spell heal-target menu
-                            // (SelectHealTarget) -- player asked for the at-a-glance percentage.
-                            terminal.WriteLine(Loc.Get("combat.heal_target_option", idx, idx == 0 ? Loc.Get("combat.yourself") : c.DisplayName, c.HP, c.MaxHP, DisplayHpPercent(c.HP, c.MaxHP)));
-                        }
-                        terminal.SetColor("gray");
-                        string targetInput = await terminal.GetInput("  " + Loc.Get("combat.heal_target_prompt"));
+                            terminal.SetColor("bright_green");
+                            terminal.WriteLine(Loc.Get("combat.heal_ability_target", ability.DisplayName));
+                            for (int i = 0; i <= aliveTeammates.Count; i++)
+                            {
+                                var candidate = i == 0 ? player : aliveTeammates[i - 1];
+                                double pct = (double)candidate.HP / Math.Max(1, candidate.MaxHP);
+                                terminal.SetColor(pct > 0.5 ? "bright_green" : pct > 0.25 ? "yellow" : "red");
+                                UIHelper.WriteRow(terminal, Loc.Get("combat.heal_target_option", i,
+                                    i == 0 ? Loc.Get("combat.yourself") : candidate.DisplayName,
+                                    candidate.HP, candidate.MaxHP, DisplayHpPercent(candidate.HP, candidate.MaxHP)));
+                            }
+                            terminal.SetColor("gray");
+                            return await terminal.GetInput("  " + Loc.Get("combat.heal_target_prompt"));
+                        });
                         if (int.TryParse(targetInput, out int tidx) && tidx > 0 && tidx <= aliveTeammates.Count)
                         {
                             healTarget = aliveTeammates[tidx - 1];
@@ -16556,10 +16597,10 @@ public partial class CombatEngine
                 break;
 
             case "rally":
-                // Restore 50 stamina (net +10 after the 40 cost)
-                player.CurrentCombatStamina = Math.Min(player.MaxCombatStamina, player.CurrentCombatStamina + 50);
+                long regained = player.RestoreRallyStamina();
                 terminal.SetColor("bright_green");
-                terminal.WriteLine(Loc.Get(isPlayer ? "combat.ability_rally_stamina" : "combat.ability_rally_stamina_npc", actorName, 50));
+                terminal.WriteLine(isPlayer ? Loc.Get("combat.rally_self", regained)
+                    : Loc.Get("combat.ability_rally_stamina_npc", actorName, regained));
                 break;
 
             case "inspire":
@@ -16710,7 +16751,7 @@ public partial class CombatEngine
                     result.TotalDamageDealt += holyBonusDmg;
                     result.Player?.Statistics.RecordDamageDealt(holyBonusDmg, false);
                     terminal.SetColor("bright_yellow");
-                    terminal.WriteLine(Loc.Get("combat.ability_holy_smite", holyBonusDmg));
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.ability_holy_hit", MonsterNames.Display(target), holyBonusDmg));
                     if (target.HP <= 0)
                     {
                         target.HP = 0;
@@ -18661,7 +18702,7 @@ public partial class CombatEngine
             terminal.SetColor(color);
             terminal.WriteLine($"  {displayIndex}. {ability.DisplayName} - {costDisplay}{statusText}");
             terminal.SetColor(ColorRole.Narration);
-            terminal.WriteLine($"     {ability.DisplayDescription}");
+            UIHelper.WriteRow(terminal, $"     {ability.DisplayDescription}");
 
             selectableAbilities.Add(ability);
             displayIndex++;
@@ -20150,7 +20191,7 @@ public partial class CombatEngine
 
         // v0.60.0: tick the teammate's status durations (and poison or bleed), then skip the turn when a control
         // effect (Stun, Paralyze, Sleep, Freeze) prevents acting, as the player's turn does.
-        foreach (var (msg, color) in teammate.ProcessStatusEffects())
+        foreach (var (msg, color) in teammate.ProcessStatusEffects(tickWard: false))
         {
             terminal.WriteLine(msg, color);
         }
@@ -21982,13 +22023,18 @@ public partial class CombatEngine
         monster.HP = Math.Max(0, monster.HP - thornsDamage); // hq-armory: out (equipment thorns)
         EvHit(companion, thornsDamage, CombatEventKind.Basic);
         UIHelper.WriteRow(terminal, Loc.Get("combat.thorns_reflect", thornsDamage, MonsterNames.Display(monster)), "yellow");
+        SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[33m", "combat.thorns_reflect", thornsDamage, MonsterNames.DisplayIn(lang, monster)));
         if (monster.HP <= 0)
         {
             if (!IsNpcDuel) UIHelper.WriteRow(terminal, Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster)), "bright_yellow");
+            if (!IsNpcDuel) SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;33m", "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
             if (!result.DefeatedMonsters.Contains(monster))
                 result.DefeatedMonsters.Add(monster);
         }
     }
+
+    private static void SendReflection(Character companion, Func<string, string> line) =>
+        SendAllyLines(companion, line, line);
 
     /// <summary>
     /// 1.3.6 G6 (CP4): a monster's hit on an invulnerable teammate, companion or grouped follower does no damage, as
@@ -22080,19 +22126,17 @@ public partial class CombatEngine
                     && Enum.TryParse<MonsterAbilities.AbilityType>(abilityName, true, out var abilityType)
                     && !MonsterAbilities.FallsBackToNormalAttack(abilityType, monster, companion)) // v1.1.14: else the normal attack below
                 {
-                    var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null);
-                    // Show "attacks companion!" only if ability targets them (not self-only like Regeneration)
-                    if (!abilityResult.IsSelfOnly)
+                    var recording = companion.IsGroupedPlayer ? Loc.BeginRecording() : null;
+                    AbilityResult abilityResult;
+                    try { abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null); }
+                    finally { if (recording != null) Loc.EndRecording(recording); }
+                    if (!abilityResult.IsSelfOnly && !abilityResult.SummonMonsters)
                     {
                         terminal.SetColor("red");
                         terminal.WriteLine(Loc.Get("combat.monster_attacks_companion", MonsterNames.TheName(monster), companion.DisplayName));
                         shownAttackMessage = true;
                     }
-                    if (!string.IsNullOrEmpty(abilityResult.Message))
-                    {
-                        terminal.SetColor(abilityResult.MessageColor ?? "red");
-                        UIHelper.WriteRow(terminal, abilityResult.Message);
-                    }
+                    ReportMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
                     // 1.3.6 G6 (CP4): an invulnerable ally takes no damage from the ability, as on the leader's path;
                     // its status and mana drain still land
                     bool abilityBlocked = (abilityResult.DirectDamage > 0 || abilityResult.DamageMultiplier > 0)
@@ -22235,12 +22279,6 @@ public partial class CombatEngine
                     // resolved, so companions took zero damage from a monster that used a
                     // self-buff ability that turn while the player took the followup hit.
                     // Mirror the player-path "did the ability consume the turn?" check:
-                    // v0.65.0 (combat-review F1): summons fire on the companion-target
-                    // path too -- pre-fix the flag was only handled when the monster
-                    // targeted the player, so with a full party (monsters mostly
-                    // target companions) the summon abilities stayed silently inert.
-                    TrySpawnSummonReinforcements(monster, abilityResult, liveMonsterList, result);
-
                     bool abilityConsumedTurn = abilityResult.SkipNormalAttack
                         || abilityResult.DirectDamage > 0
                         || abilityResult.ManaDrain > 0
@@ -22328,13 +22366,20 @@ public partial class CombatEngine
             monsterAttack = (long)(monsterAttack * 0.80);
         }
 
-        // Calculate companion defense — use same diminishing returns as player defense (v0.41.4)
-        // Without sqrt scaling, high-level bodyguards become untouchable (damage always = 1)
-        long companionDefense = companion.Defence + random.Next(0, (int)Math.Max(1, companion.Defence / 8));
-        if (companion.ArmPow > 0)
+        long companionDefense;
+        if (companion.IsGroupedPlayer && !companion.IsNPC)
         {
-            int armAbsorbMax = (int)(Math.Sqrt(companion.ArmPow) * 5);
-            companionDefense += random.Next(0, armAbsorbMax + 1);
+            companionDefense = RollPlayerDefense(companion);
+        }
+        else
+        {
+            // Keep the bodyguard roll, including its extra Defence variance, for NPC allies.
+            companionDefense = companion.Defence + random.Next(0, (int)Math.Max(1, companion.Defence / 8));
+            if (companion.ArmPow > 0)
+            {
+                int armAbsorbMax = (int)(Math.Sqrt(companion.ArmPow) * 5);
+                companionDefense += random.Next(0, armAbsorbMax + 1);
+            }
         }
         // Apply buff spell bonuses (protection spells, Time Stop, etc.)
         companionDefense += companion.MagicACBonus;
@@ -22425,6 +22470,8 @@ public partial class CombatEngine
         if (actualDamage > 0 && companion.IsAlive && EliteVenomLands(monster, companion))   // 1.2.8
             ApplyEliteVenom(companion, isLeader: false);
 
+        SendFollowerHit(monster, companion, actualDamage);
+
         // 1.3.6: the companion's own equipment thorns answer the basic attack, as the player's do
         ApplyCompanionEquipmentThorns(monster, companion, actualDamage, result);
 
@@ -22439,6 +22486,7 @@ public partial class CombatEngine
                 if (monster.HP <= 0 && !result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
                 UIHelper.WriteRow(terminal, Loc.Get("combat.divine_mandate_reflect", MonsterNames.Display(monster), reflect), "bright_magenta");
+                SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;35m", "combat.divine_mandate_reflect", MonsterNames.DisplayIn(lang, monster), reflect));
             }
         }
 
@@ -22451,16 +22499,16 @@ public partial class CombatEngine
             EvHit(companion, reflectDamage, CombatEventKind.Basic);   // 1.2.6
             terminal.SetColor("bright_cyan");
             UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.Display(monster))}");
+            SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;36m", "combat.tidal_barrier_reflects", companion.DisplayName, reflectDamage, MonsterNames.DisplayIn(lang, monster)));
             if (monster.HP <= 0)
             {
                 terminal.SetColor("bright_white");
                 if (!IsNpcDuel) terminal.WriteLine($"  {Loc.Get("combat.destroyed_by_reflect", MonsterNames.Display(monster))}");
+                if (!IsNpcDuel) SendReflection(companion, lang => GroupLineWrapped(lang, "\u001b[1;33m", "combat.destroyed_by_reflect", MonsterNames.DisplayIn(lang, monster)));
                 if (!result.DefeatedMonsters.Contains(monster))
                     result.DefeatedMonsters.Add(monster);
             }
         }
-
-        SendFollowerHit(monster, companion, actualDamage);
 
         result.CombatLog.Add($"{monster.Name} attacks {companion.DisplayName} for {actualDamage} damage");
 
@@ -23116,13 +23164,9 @@ public partial class CombatEngine
             }
         }
 
-        long adjustedDivineXP = 0;
-        int divineXPBonusMulti = DivineBlessingSystem.Instance.GetXPBonus(result.Player);
-        if (divineXPBonusMulti > 0)
-        {
-            adjustedDivineXP = (long)(adjustedExp * divineXPBonusMulti / 100f);
-            adjustedExp += adjustedDivineXP;
-        }
+        var blessingMm = DivineBlessingSystem.Instance.GetBlessings(result.Player);
+        long adjustedDivineXP = blessingMm.CombatXPBonus(adjustedExp);
+        adjustedExp += adjustedDivineXP;
 
         // Apply child XP bonus
         float childXPMult = FamilySystem.Instance?.GetChildXPMultiplier(result.Player) ?? 1.0f;
@@ -23299,7 +23343,6 @@ public partial class CombatEngine
         }
         if (adjustedDivineXP > 0)
         {
-            var blessingMm = DivineBlessingSystem.Instance.GetBlessings(result.Player);
             terminal.SetColor("bright_cyan");
             terminal.WriteLine($"  {Loc.Get("combat.divine_favor", blessingMm.GodName, adjustedDivineXP.ToString())}");
         }
@@ -23319,7 +23362,6 @@ public partial class CombatEngine
             terminal.WriteLine($"  {Loc.Get("combat.team_bonus", teamXPBonus.ToString(), teamGoldBonus.ToString())}");
         }
 
-        // v1.1.13: the other multipliers in one line, then the share of the pot as it counts for the player
         ShowXPModifiersAndShare(terminal, xpMods, xpSharesMM[0], totalXPPotMM,
             result.Teammates != null && result.Teammates.Count > 0 && xpSharesMM[0] < 100);
 
@@ -23903,7 +23945,6 @@ public partial class CombatEngine
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get("combat.team_penalty", xpLost.ToString(), ((int)(teamXPMult * 100)).ToString())}");
         }
-        // v1.1.13: the other multipliers in one line, then the share of the pot as it counts for the player
         ShowXPModifiersAndShare(terminal, xpMods, xpSharesPV[0], totalXPPotPV,
             result.Teammates != null && result.Teammates.Count > 0 && xpSharesPV[0] < 100);
         terminal.WriteLine(Loc.Get("combat.gold_gained", $"{adjustedGold:N0}"));
@@ -28657,7 +28698,7 @@ public partial class CombatEngine
                 terminal.SetColor(color);
                 terminal.WriteLine($"  {displayIndex}. {ability.DisplayName} - {costDisplayPvP}{statusText}");
                 terminal.SetColor(ColorRole.Narration);
-                terminal.WriteLine($"     {ability.DisplayDescription}");
+                UIHelper.WriteRow(terminal, $"     {ability.DisplayDescription}");
 
                 selectableAbilities.Add(ability);
                 displayIndex++;
@@ -31448,7 +31489,7 @@ public partial class CombatEngine
         terminal.SetColor("bright_cyan");
         terminal.WriteLine($"  {name}");
         terminal.SetColor("gray");
-        terminal.WriteLine($"  {desc}");
+        UIHelper.WriteRow(terminal, $"  {desc}");
         terminal.SetColor("white");
         return true;
     }
@@ -33116,7 +33157,7 @@ public partial class CombatEngine
         string remoteLang = LanguageOf(teammate);
         var tickRecording = Loc.BeginRecording();
         List<(string message, string color)> tickMessages;
-        try { tickMessages = teammate.ProcessStatusEffects(); }
+        try { tickMessages = teammate.ProcessStatusEffects(tickWard: false); }
         finally { Loc.EndRecording(); }
         foreach (var (msg, color) in tickMessages)
         {
@@ -33192,54 +33233,9 @@ public partial class CombatEngine
 
             PreviewFollowerAid(teammate, aid);
 
-            // Show available spells so followers know their C# options
+            // Only show numbers for spells this player can cast, in parser order.
             if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
-            {
-                var availSpells = SpellSystem.GetAvailableSpells(teammate)
-                    .Where(s => teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                    .ToList();
-                if (availSpells.Count > 0)
-                {
-                    string followerLang = LanguageOf(teammate);   // v1.2.2: the follower's terminal
-                    terminal.SetColor("darkgray");
-                    terminal.Write($" {Loc.GetIn(followerLang, "combat.spells_label")}");
-                    for (int si = 0; si < availSpells.Count; si++)
-                    {
-                        var sp = availSpells[si];
-                        int cost = SpellSystem.CalculateManaCost(sp, teammate);
-                        terminal.SetColor("bright_yellow");
-                        terminal.Write($"C{si + 1}");
-                        terminal.SetColor("darkgray");
-                        terminal.Write($"={Loc.GetIn(followerLang, "combat.follower_spell_cost", sp.DisplayName, cost)} ");
-                    }
-                    terminal.WriteLine("");
-                }
-            }
-
-            // v0.65.1: show the heal-target numbers (T#) so a healer follower can aim a heal/buff
-            // with C#T#. Same BuildFollowerHealTargets ordering the parser uses, so numbers match.
-            if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0
-                && SpellSystem.GetAvailableSpells(teammate).Any(s =>
-                    (s.SpellType == "Heal" || s.SpellType == "Buff")
-                    && teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate)))
-            {
-                var healTargets = _followerHealChoices = BuildFollowerHealTargets(teammate, leader);
-                terminal.SetColor("darkgray");
-                terminal.Write($" {Loc.Get("combat.follower_heal_targets_label")} ");
-                for (int ti = 0; ti < healTargets.Count; ti++)
-                {
-                    var tgt = healTargets[ti];
-                    string hpPct = DisplayHpPercent(tgt.HP, tgt.MaxHP);
-                    string label = ti == 0 ? Loc.Get("combat.follower_heal_target_self") : tgt.DisplayName;
-                    terminal.SetColor("bright_yellow");
-                    terminal.Write($"T{ti + 1}");
-                    terminal.SetColor("darkgray");
-                    terminal.Write($"={label}({hpPct}%) ");
-                }
-                terminal.WriteLine("");
-                terminal.SetColor("darkgray");
-                terminal.WriteLine($"  {Loc.Get("combat.follower_heal_target_hint")}");
-            }
+                ShowFollowerSpells(teammate, leader, monsters);
 
             CombatAction action;
             try
@@ -33261,6 +33257,7 @@ public partial class CombatEngine
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
                 string input;
+                CombatAction? cast = null;
                 try
                 {
                     // Keep the original deadline when a potion is not ready.
@@ -33286,6 +33283,16 @@ public partial class CombatEngine
                         else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
                                  && BossPotionWait(teammate) is string wait)
                             terminal.WriteLine(wait, "yellow");
+                        else if (input.TrimStart().StartsWith("C", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var choice = ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                            if (choice.Type != CombatActionType.None)
+                            {
+                                cast = choice;
+                                break;
+                            }
+                            UIHelper.WriteRow(terminal, Loc.Get("combat.follower_turn_no_target"), "yellow");
+                        }
                         else break;
                         terminal.SetFollowerPrompt(Prompt);
                     }
@@ -33316,7 +33323,7 @@ public partial class CombatEngine
                 }
                 PruneDetachedFollowers();
                 action = input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase)
-                    ? aid : ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                    ? aid : cast ?? ParseGroupCombatInput(input, teammate, leader, monsters, result);
             }
             finally
             {
@@ -33441,6 +33448,80 @@ public partial class CombatEngine
     // Keep T# bound to the actual menu during a follower's turn, even if someone leaves.
     private List<Character>? _followerHealChoices;
 
+    private static List<SpellSystem.SpellInfo> FollowerSpells(Character who) =>
+        SpellSystem.GetAvailableSpells(who).Where(spell => who.Mana >= SpellSystem.CalculateManaCost(spell, who)).ToList();
+
+    private void ShowFollowerSpells(Character who, Character leader, List<Monster> monsters)
+    {
+        var spells = FollowerSpells(who);
+        if (spells.Count == 0) return;
+
+        void Option(string key, string text)
+        {
+            if (terminal.Column + key.Length + text.Length + 2 > 79) terminal.WriteLine("");
+            terminal.SetColor("bright_yellow");
+            terminal.Write(key);
+            terminal.SetColor("darkgray");
+            terminal.Write($"={text} ");
+        }
+
+        terminal.SetColor("darkgray");
+        terminal.Write($" {Loc.Get("combat.spells_label")}");
+        for (int i = 0; i < spells.Count; i++)
+        {
+            var spell = spells[i];
+            Option($"C{i + 1}", Loc.Get("combat.follower_spell_cost", spell.DisplayName, SpellSystem.CalculateManaCost(spell, who)));
+        }
+        terminal.WriteLine("");
+
+        if (spells.Any(s => s.SpellType is "Heal" or "Buff"))
+        {
+            var allies = _followerHealChoices = BuildFollowerHealTargets(who, leader);
+            terminal.Write($" {Loc.Get("combat.follower_heal_targets_label")} ");
+            for (int i = 0; i < allies.Count; i++)
+            {
+                var ally = allies[i];
+                string label = i == 0 ? Loc.Get("combat.follower_heal_target_self") : ally.DisplayName;
+                Option($"T{i + 1}", $"{label}({DisplayHpPercent(ally.HP, ally.MaxHP)}%)");
+            }
+            terminal.WriteLine("");
+        }
+
+        // Use a real enemy slot and affordable spell. A missing spell can shift every C number.
+        int enemy = monsters.FindIndex(TurnUndeadBites);
+        int attack = enemy < 0 ? -1 : spells.FindIndex(s => s.Name == "Turn Undead");
+        if (attack < 0)
+        {
+            enemy = monsters.FindIndex(m => m.IsAlive);
+            attack = spells.FindIndex(s => s.SpellType == "Attack" && !s.IsMultiTarget && s.Name != "Turn Undead");
+        }
+        int heal = spells.FindIndex(s => s.SpellType == "Heal" && !s.IsMultiTarget && SpellSystem.RestoresHitPoints(who.Class, s));
+        var examples = new List<string>();
+        if (attack >= 0 && enemy >= 0)
+            examples.Add(Loc.Get("combat.follower_aim_enemy", attack + 1, enemy + 1));
+        if (heal >= 0) examples.Add(Loc.Get("combat.follower_aim_self", heal + 1));
+        if (examples.Count > 0) UIHelper.WriteRow(terminal, "  " + string.Join(" ", examples), "darkgray");
+    }
+
+    // A specified, living target is binding, even when it can resist the spell entirely.
+    // Without a target only Turn Undead narrows the automatic choice.
+    private static CombatAction AimFollowerSpell(CombatAction action, SpellSystem.SpellInfo spell,
+        List<Monster> monsters, int? requested)
+    {
+        if (requested is int number && number >= 1 && number <= monsters.Count && monsters[number - 1].IsAlive)
+        {
+            action.TargetIndex = number - 1;
+            return action;
+        }
+
+        bool turn = spell.Name == "Turn Undead";
+        var target = monsters.Where(m => turn ? TurnUndeadBites(m) : m.IsAlive).MaxBy(m => m.HP);
+        if (turn && (requested.HasValue || target == null))
+            return new CombatAction { Type = CombatActionType.None };
+        action.TargetIndex = target != null ? monsters.IndexOf(target) : 0;
+        return action;
+    }
+
     /// <summary>
     /// v0.65.1: the ordered heal/buff target list a group FOLLOWER can reference with T#:
     /// T1 = self, T2 = leader (who is NOT in currentTeammates), T3+ = other living teammates.
@@ -33509,9 +33590,7 @@ public partial class CombatEngine
         // Cast spell: C = cast best offensive, C# = cast spell by number, C#T# = spell # on target #
         if (trimmed.StartsWith("C"))
         {
-            var spells = SpellSystem.GetAvailableSpells(teammate)
-                .Where(s => teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                .ToList();
+            var spells = FollowerSpells(teammate);
 
             if (spells.Count == 0)
             {
@@ -33560,13 +33639,8 @@ public partial class CombatEngine
                             action.HealTargetOverride = PickDefaultHealTarget(healTargets, spell.SpellType == "Heal");
                         action.TargetIndex = null;
                     }
-                    else if (targetNum >= 1 && targetNum <= monsters.Count && monsters[targetNum - 1].IsAlive)
-                        action.TargetIndex = targetNum - 1;
                     else
-                    {
-                        var strongest = monsters.Where(m => m.IsAlive).OrderByDescending(m => m.HP).FirstOrDefault();
-                        action.TargetIndex = strongest != null ? monsters.IndexOf(strongest) : 0;
-                    }
+                        return AimFollowerSpell(action, spell, monsters, rest.Contains('T') ? targetNum : null);
                     return action;
                 }
                 // Invalid C# — fall through to auto-cast best
@@ -33581,10 +33655,8 @@ public partial class CombatEngine
             {
                 action.Type = CombatActionType.CastSpell;
                 action.SpellIndex = bestSpell.Level;
-                var strongest = monsters.Where(m => m.IsAlive).OrderByDescending(m => m.HP).FirstOrDefault();
-                action.TargetIndex = strongest != null ? monsters.IndexOf(strongest) : 0;
                 if (bestSpell.IsMultiTarget) action.TargetAllMonsters = true;
-                return action;
+                return AimFollowerSpell(action, bestSpell, monsters, null);
             }
 
             // v0.65.1: a pure healer (no Attack spell) pressing bare C casts their best heal
@@ -33927,6 +33999,14 @@ public partial class CombatEngine
             if (groupedPlayer.IsBloodMoon)
                 playerExp = (long)(playerExp * GameConfig.BloodMoonXPMultiplier);
 
+            // Personal Temple blessing, in the same position as the leader's. Only the
+            // session that supplied this character can pay it, including on reconnect.
+            var gpSession = GroupSystem.GetSession(groupedPlayer.GroupPlayerUsername ?? "");
+            var blessing = gpSession?.Context is { } owner && owner.Terminal == groupedPlayer.RemoteTerminal
+                ? owner.DivineBlessing?.GetBlessings(groupedPlayer) : null;
+            long divineXP = blessing?.CombatXPBonus(playerExp) ?? 0;
+            playerExp += divineXP;
+
             // Team bonus (+15%)
             playerExp = (long)(playerExp * 1.15);
 
@@ -33934,15 +34014,6 @@ public partial class CombatEngine
             float gpChildXPMult = FamilySystem.Instance?.GetChildXPMultiplier(groupedPlayer) ?? 1.0f;
             if (gpChildXPMult > 1.0f)
                 playerExp = (long)(playerExp * gpChildXPMult);
-
-            // v0.65.5 (T1-2) NOTE: the spouse and divine-blessing XP bonuses are deliberately NOT
-            // applied to grouped followers. Both systems are session-scoped (RomanceTracker.Instance
-            // and DivineBlessingSystem.Instance resolve through SessionContext.Current = the LEADER's
-            // session here), so the follower's marriage/prayer state is not reachable from this
-            // context -- a lookup would either credit the leader's state to the follower or silently
-            // return nothing. Followers get these bonuses on their own solo kills. Wiring them here
-            // needs a cross-session state lookup (post-1.0 work alongside the RelationshipSystem
-            // per-session-fragmentation design call).
 
             // Study/Library XP bonus (Home upgrade)
             if (groupedPlayer.HasStudy)
@@ -34037,7 +34108,6 @@ public partial class CombatEngine
             QuestSystem.OnGoldCollected(groupedPlayer, playerGold);
 
             // Show rewards to the grouped player via EnqueueMessage
-            var gpSession = GroupSystem.GetSession(groupedPlayer.GroupPlayerUsername ?? "");
             if (gpSession != null)
             {
                 // v1.2.2: in the grouped player's own language
@@ -34054,6 +34124,9 @@ public partial class CombatEngine
                 }
 
                 gpSession.EnqueueMessage(rewardMsg);
+                if (divineXP > 0)
+                    gpSession.EnqueueMessage(GroupLineWrapped(gpLang, "\u001b[1;36m", "combat.divine_favor",
+                        blessing!.GodName, divineXP.ToString()));
             }
 
             // Grant god XP share for grouped player's kill (each believer feeds their own god)
@@ -34257,21 +34330,16 @@ public partial class CombatEngine
             if (SecondPersonInEnglish.IsMatch(UIHelper.StripAnsi(englishRows[i]))) localRows[i] = fallbackRows[i];
         return WrapCapture(string.Join("\n", localRows));
 
-        // CombatMessages.Rows writes one or more white rows containing colored spans.
-        // Match those complete rows, including a break inside a long monster name. The
-        // recipient's own breaks are applied after translation by WrapCapture.
-        static (string original, string replacement)? AttackRows(string key, string original, string replacement)
+        // Match colored spans and existing line breaks before wrapping for the recipient.
+        (string original, string replacement)? AttackRows(string key, string original, string replacement)
         {
             if (key.StartsWith("combat.msg.", StringComparison.Ordinal))
-                return (TerminalEmulator.CaptureLines(CombatMessages.Rows(original)),
-                    TerminalEmulator.CaptureLines(new[] { replacement }));
+                return TerminalEmulator.CapturedTranslation(captured, CombatMessages.Rows(original), replacement);
             if (UIHelper.VisibleLength(original) > UIHelper.WrapWidth)
-                return (TerminalEmulator.CaptureLines(UIHelper.MessageRows(original)),
-                    TerminalEmulator.CaptureLines(new[] { replacement }));
+                return TerminalEmulator.CapturedTranslation(captured, UIHelper.MessageRows(original), replacement);
             return null;
         }
 
-        // A name can be considerably wider than a pronoun. Wrap after matching rows across languages.
         static string WrapCapture(string text) => string.Join("\r\n", UIHelper.MessageRows(text));
     }
 
@@ -34283,6 +34351,7 @@ public partial class CombatEngine
         ["combat.you_miss"] = "combat.you_miss_third",
         ["combat.you_hit"] = "combat.group_hits_ally",
         ["combat.you_heal_target_hp"] = "combat.heals_target_hp",
+        ["combat.rally_self"] = "combat.ability_rally_stamina",
         ["combat.taunt_target"] = "combat.taunt_target_third",
         ["combat.taunt_enraged"] = "combat.taunt_enraged_third",
         ["combat.taunt_draw_ire"] = "combat.taunt_draw_ire_third",
@@ -34304,6 +34373,7 @@ public partial class CombatEngine
         ["combat.you_recover_hp"] = "combat.ally_recovers_hp",
         ["combat.critical_miss"] = "combat.critical_miss_third",
         ["combat.lifedrinker"] = "combat.tm_lifedrinker",
+        ["combat.enchant_siphon"] = "combat.tm_enchant_siphon",
         ["combat.afflicted_with"] = "combat.companion_afflicted",
         ["combat.iron_will_resists"] = "combat.companion_iron_will_resists",
         ["combat.probability_negates"] = "combat.companion_probability_negates",
@@ -34354,10 +34424,13 @@ public partial class CombatEngine
         if (key.StartsWith("mability.", StringComparison.Ordinal) && key.EndsWith(".you", StringComparison.Ordinal))
             return Loc.GetIn(lang, key[..^4] + ".ally", args[0], name);
         // The existing monster lines take the attacker first and the defender second.
+        if (key == "combat.taunt_aoe")
+            return Loc.GetIn(lang, "combat.taunt_aoe_npc", name);
         if (key == "combat.monster_attacks")
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
             return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
+        if (key is "combat.ability_stamina" or "combat.ability_mana_display") return "";
         if (key == "combat.ability_you_recover")
             return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
         if (key == "combat.ability_divine_heal")
@@ -34497,7 +34570,7 @@ public partial class CombatEngine
         => UIHelper.WordWrap(Loc.Get("combat.facing", m.GetDisplayInfo()), UIHelper.WrapWidth - indent.Length).Select(r => indent + r).ToList();
 
     /// <summary>v1.2.4: the fight's opening lines for another group member, in the reader's language.</summary>
-    internal static string GroupCombatIntro(string lang, List<Monster> monsters, IEnumerable<Character>? teammates)
+    internal static string GroupCombatIntro(string lang, List<Monster> monsters, IEnumerable<Character>? party)
         => InLanguage(lang, () =>
         {
             var sb = new System.Text.StringBuilder();
@@ -34520,10 +34593,10 @@ public partial class CombatEngine
                 foreach (var m in monsters)
                     sb.AppendLine($"\u001b[37m  - {MonsterNames.DisplayIn(lang, m)} (Lv{m.Level}, {m.HP} HP)\u001b[0m");
             }
-            var alive = teammates?.Where(t => t.IsAlive).ToList() ?? new List<Character>();
+            var alive = party?.Where(t => t.IsAlive).Distinct().ToList() ?? new List<Character>();
             if (alive.Count > 0)
             {
-                sb.AppendLine($"\u001b[37m  {Loc.Get("combat.fighting_alongside")}\u001b[0m");
+                sb.AppendLine($"\u001b[37m  {Loc.Get("combat.party_label")}\u001b[0m");
                 foreach (var tm in alive)
                     sb.AppendLine($"\u001b[37m    - {tm.DisplayName} (Lv{tm.Level})\u001b[0m");
             }
@@ -34641,7 +34714,9 @@ public partial class CombatEngine
 
     internal void BroadcastGroupIntroduction(CombatResult result, List<Monster> monsters)
     {
-        BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, result.Teammates));
+        var party = new List<Character> { result.Player };
+        if (result.Teammates != null) party.AddRange(result.Teammates);
+        BroadcastGroupLocalized(result, lang => GroupCombatIntro(lang, monsters, party));
 
         // The leader enters the room before the dialogue. A follower meets the god
         // when they actually join the battle. No stance, outcome or reward transfers.

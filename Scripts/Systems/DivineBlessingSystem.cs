@@ -355,6 +355,13 @@ namespace UsurperRemake.Systems
         public bool HasTemporaryBlessing { get; set; }
         public string TemporaryBlessingName { get; set; } = "";
         public DateTime TemporaryBlessingExpires { get; set; }
+
+        // Use a single snapshot for both the award and its receipt.
+        internal long CombatXPBonus(long xp) =>
+            HasTemporaryBlessing && TemporaryXPBonus > 0 ? (long)(xp * TemporaryXPBonus / 100f) : 0;
+
+        internal string TimedName() => Loc.Get("blessing.timed", TemporaryBlessingName,
+            Math.Max(1, (int)Math.Ceiling((TemporaryBlessingExpires - DateTime.Now).TotalMinutes)));
     }
 
     /// <summary>

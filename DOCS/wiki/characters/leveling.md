@@ -28,6 +28,8 @@ history: 1.2.5 | The Level Master's description, crystal page navigation and lev
 ---
 Leveling is automatic by default: as soon as you have the experience for the next level, the game raises your level between actions. Each level applies your class growth. Your class page shows the generated base growth, not a complete formula for an equipped character.
 
+Dungeon riddles, discoveries, treasure and floor rewards check each player as soon as the experience is paid. A follower can level up, recover health and mana and use a new spell in the next fight, even while the group stays in the same room.
+
 ## Do I have to visit the Level Master
 
 No, unless you turn automatic leveling off. The Auto-Level Up preference in the Preferences menu is on for a new character. With it off, you gain no level until you choose Level Raise at the Level Master.
@@ -62,6 +64,8 @@ Every ability and spell has its own proficiency, in nine tiers. The effect multi
 When you train a spell that always passes this check, the Level Master shows the current and next effect multipliers and explains that the cast is guaranteed once you meet its requirements. You still need enough mana, the required equipment and a ready spell.
 
 {{table:proficiency}}
+
+The journal shows your unspent points. It recommends the Level Master when you can afford at least one step on a skill in the training menu.
 
 Your basic attack, your class abilities and your spells start at Average. Raising one skill from Average to Legendary costs 165 training points in all.
 

@@ -44,6 +44,8 @@ The board keeps 5 open dungeon quests for your level and refreshes each day; an 
 - **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little. On an ordinary floor, the Journal checks off the objective when you win the last monster fight. Take the stairs down to collect the separate first-clear bonus.
 - **Survive the depths:** after you take it, descend 3 x difficulty + 2 to 4 floors (at most 15; each floor down counts) and defeat 10 monsters.
 
+Online, joining a dungeon group records the floor you reach for your expeditions and deepest floor. It starts the count for your next descent. Going down stairs or choosing a deeper floor together counts for every player who travels. Going up adds nothing. Your own map, return floor, Seals and Old God choices stay yours.
+
 ## Quest reward by tier
 
 A quest's reward tier follows its difficulty: low for difficulty 1, medium for 2, high for 3 and 4. Its kind is one of five at random:

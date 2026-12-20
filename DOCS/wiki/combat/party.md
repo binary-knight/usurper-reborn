@@ -59,6 +59,8 @@ The game shows the fees and asks you to pay them. If you say no, every NPC ally 
 
 ### Team bonus
 
+Discoveries, room features and riddles divide gold among the living players present. Your NPC allies have no share of these finds. The game rounds each share down and drops the remainder. For example, a find of 3,040 gold gives three players 1,013 each. Experience from the same find follows the group level rules separately.
+
 A fight won with at least one living story companion or grouped player in it pays 15 percent more experience and 15 percent more gold. NPC allies, beasts and mercenaries alone do not give the bonus.
 
 ### Experience cut for a stronger ally
@@ -66,6 +68,8 @@ A fight won with at least one living story companion or grouped player in it pay
 Your experience from a fight is cut when the highest level living ally who is not a story companion or a grouped player is above your level: 6 to 10 levels above leaves you 75 percent, 11 to 15 leaves 50 percent, 16 to 20 leaves 25 percent, and 21 or more leaves 10 percent. Up to 5 levels above costs nothing.
 
 ### Experience split
+
+After a fight the party total is the amount before personal bonuses. The game rounds each slot down to whole experience points, then applies your own Training Grounds, Awakening and weekly god bonuses to your share. For example, 70 percent of 1,524 gives 1,066. With a personal bonus of 165, your final gain is 1,231.
 
 By default, combat experience is split evenly between you and every living ally below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
 
@@ -146,7 +150,7 @@ The town keeps a pool of up to {{balance:RecruitPoolSize}} NPCs without a team t
 
 ### Daily wages
 
-Each living NPC on your team costs a daily wage: the lower of {{balance:NpcDailyWagePerLevel}} gold per level and {{balance:NpcDailyWagePerLevelSquared}} gold times the level squared, at least 1. The wages are taken from the gold you carry once a day, at the daily maintenance. If you cannot pay them all, all the gold you carry is taken and nobody leaves the team.
+Each living NPC on your team costs a daily wage: the lower of {{balance:NpcDailyWagePerLevel}} gold per level and {{balance:NpcDailyWagePerLevelSquared}} gold times the level squared, at least 1. The wages are taken from the gold you carry once a day, at the daily maintenance. If you cannot pay them all, all the gold you carry is taken and nobody leaves the team. Online, the next menu shows how many NPCs were owed wages, the total due, the amount paid and the cash left. If you disconnect before that menu, your saved character keeps the receipt for your return.
 
 ## Royal mercenaries
 

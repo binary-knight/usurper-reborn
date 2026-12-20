@@ -272,6 +272,9 @@ namespace UsurperRemake.Systems
         public int PlayerLevel { get; set; }
     }
 
+    // Keep the amounts until the next menu, even if the player disconnects mid-action.
+    public sealed record TeamWageReceipt(int Hires, long Due, long Paid, long Remaining);
+
     /// <summary>
     /// Player data for save system
     /// </summary>
@@ -743,6 +746,8 @@ namespace UsurperRemake.Systems
 
         // Daily tracking (real-world-date based, online mode)
         public DateTime LastDailyResetBoundary { get; set; }
+        public int SmiteChargesRemaining { get; set; }
+        public TeamWageReceipt[]? PendingWageReceipts { get; set; }
         public DateTime LastPrayerRealDate { get; set; }
         public DateTime LastInnerSanctumRealDate { get; set; }
         public DateTime LastBindingOfSoulsRealDate { get; set; }

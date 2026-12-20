@@ -27,9 +27,9 @@ public class FeatureInteractionSystem
         int dungeonLevel,
         DungeonTheme theme,
         TerminalEmulator terminal,
-        List<Character>? teammates = null)
+        List<Character>? teammates = null, bool settleInDungeon = false)
     {
-        var outcome = new FeatureOutcome();
+        var outcome = new FeatureOutcome { SettleInDungeon = settleInDungeon };
 
         // Determine what kind of interaction this will be
         var interactionType = DetermineInteractionType(feature, player, dungeonLevel);
@@ -69,6 +69,7 @@ public class FeatureInteractionSystem
                 break;
         }
 
+        if (!settleInDungeon) await terminal.PressAnyKey();
         return outcome;
     }
 
@@ -208,8 +209,6 @@ public class FeatureInteractionSystem
         // Track for achievements
         outcome.LoreDiscovered = true;
         outcome.Success = true;
-
-        await terminal.PressAnyKey();
     }
 
     // v0.65.0 (druidah report: dungeon feature epitaph / "I've lived before" lore not
@@ -735,7 +734,6 @@ public class FeatureInteractionSystem
         }
 
         outcome.Success = success;
-        await terminal.PressAnyKey();
     }
 
     // v1.2.3: the stat code is the identifier the reward switch reads; the label is shown only.
@@ -796,7 +794,7 @@ public class FeatureInteractionSystem
             long gold = CalculateScaledReward(level, 100, 300);
             player.Gold += gold;
             terminal.SetColor("yellow");
-            terminal.WriteLine(Loc.Get("feature.gold_reward", gold));
+            outcome.GoldLine(terminal, Loc.Get("feature.gold_reward", gold));
             outcome.GoldGained = gold;
         }
         else if (rewardType < 80)
@@ -921,7 +919,6 @@ public class FeatureInteractionSystem
         }
 
         outcome.ChoiceMade = true;
-        await terminal.PressAnyKey();
     }
 
     private static async Task ExamineWound(TerminalEmulator terminal, bool mira)
@@ -967,7 +964,8 @@ public class FeatureInteractionSystem
         {
             player.Gold += option.GoldReward;
             terminal.SetColor(option.GoldReward > 0 ? "yellow" : "red");
-            terminal.WriteLine(option.GoldReward > 0 ? Loc.Get("feature.reward_gold_plus", option.GoldReward) : Loc.Get("feature.reward_gold_minus", option.GoldReward));
+            if (option.GoldReward > 0) outcome.GoldLine(terminal, Loc.Get("feature.reward_gold_plus", option.GoldReward));
+            else terminal.WriteLine(Loc.Get("feature.reward_gold_minus", option.GoldReward));
             outcome.GoldGained = option.GoldReward;
         }
 
@@ -1131,7 +1129,6 @@ public class FeatureInteractionSystem
         await ApplyClassSpecificBonus(player, level, terminal, outcome, teammates);
 
         outcome.Success = true;
-        await terminal.PressAnyKey();
     }
 
     private async Task ApplyClassSpecificBonus(Character player, int level,
@@ -1222,7 +1219,7 @@ public class FeatureInteractionSystem
                 int healing = 1;
                 player.Healing = Math.Min(player.MaxPotions, player.Healing + healing);
                 terminal.SetColor("yellow");
-                terminal.WriteLine(Loc.Get("feature.sellable_materials", gold));
+                outcome.GoldLine(terminal, Loc.Get("feature.sellable_materials", gold));
                 terminal.SetColor("green");
                 terminal.WriteLine(Loc.Get("feature.herbal_remedy"));
                 outcome.GoldGained = gold;
@@ -1245,7 +1242,7 @@ public class FeatureInteractionSystem
                 long defaultGold = CalculateScaledReward(level, 30, 100);
                 player.Gold += defaultGold;
                 terminal.SetColor("yellow");
-                terminal.WriteLine(Loc.Get("feature.plus_gold", defaultGold));
+                outcome.GoldLine(terminal, Loc.Get("feature.plus_gold", defaultGold));
                 outcome.GoldGained = defaultGold;
                 break;
         }
@@ -1297,7 +1294,7 @@ public class FeatureInteractionSystem
                 terminal.WriteLine(Loc.Get("feature.extract_treasure"));
                 player.Gold += potentialGold;
                 terminal.SetColor("yellow");
-                terminal.WriteLine(Loc.Get("feature.plus_gold", potentialGold));
+                outcome.GoldLine(terminal, Loc.Get("feature.plus_gold", potentialGold));
                 outcome.GoldGained = potentialGold;
                 outcome.Success = true;
             }
@@ -1318,7 +1315,7 @@ public class FeatureInteractionSystem
                     long partialGold = potentialGold / 3;
                     player.Gold += partialGold;
                     terminal.SetColor("yellow");
-                    terminal.WriteLine(Loc.Get("feature.grabbed_gold", partialGold));
+                    outcome.GoldLine(terminal, Loc.Get("feature.grabbed_gold", partialGold));
                     outcome.GoldGained = partialGold;
                 }
             }
@@ -1329,8 +1326,6 @@ public class FeatureInteractionSystem
             terminal.WriteLine(Loc.Get("feature.wisdom_leave"));
             terminal.WriteLine(Loc.Get("feature.leave_undisturbed"));
         }
-
-        await terminal.PressAnyKey();
     }
 
     #endregion
@@ -1385,8 +1380,6 @@ public class FeatureInteractionSystem
         outcome.ExperienceGained = xp;
         outcome.MemoryTriggered = true;
         outcome.Success = true;
-
-        await terminal.PressAnyKey();
     }
 
     private FeatureMemoryFragment GetMemoryFragment(int level)
@@ -1498,8 +1491,6 @@ public class FeatureInteractionSystem
         terminal.WriteLine(Loc.Get("feature.plus_xp", xp));
         outcome.ExperienceGained = xp;
         outcome.Success = true;
-
-        await terminal.PressAnyKey();
     }
 
     private FeatureOceanInsight GetOceanInsight(int level)
@@ -1593,7 +1584,7 @@ public class FeatureInteractionSystem
             long gold = CalculateScaledReward(level, 30, 100);
             player.Gold += gold;
             terminal.SetColor("yellow");
-            terminal.WriteLine(Loc.Get("feature.find_gold", gold));
+            outcome.GoldLine(terminal, Loc.Get("feature.find_gold", gold));
             outcome.GoldGained = gold;
         }
         else if (roll < 55)
@@ -1626,7 +1617,6 @@ public class FeatureInteractionSystem
         }
 
         outcome.Success = roll < 85; // Not a trap = success
-        await terminal.PressAnyKey();
     }
 
     #endregion
@@ -1666,6 +1656,17 @@ public class FeatureOutcome
 {
     public bool Success { get; set; }
     public long GoldGained { get; set; }
+
+    // The dungeon prints the receipt after the split and before the final key.
+    // Standalone callers and solo players keep the original encounter text.
+    internal bool SettleInDungeon { get; init; }
+    internal List<string> SoloGoldLines { get; } = new();
+    internal void GoldLine(TerminalEmulator terminal, string text)
+    {
+        if (SettleInDungeon) SoloGoldLines.Add(text);
+        else UIHelper.WriteRow(terminal, text);
+    }
+
     public long ExperienceGained { get; set; }
     public long DamageTaken { get; set; }
     public bool LoreDiscovered { get; set; }

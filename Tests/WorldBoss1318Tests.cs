@@ -18,7 +18,7 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public class WorldBoss1318Tests : IDisposable
+public partial class WorldBoss1318Tests : IDisposable
 {
     private readonly WorldBossSystem _system = new() { SaveHook = _ => Task.FromResult(true) };
     private readonly WorldBossDefinition _def = WorldBossDatabase.GetBossById("shadowlord_malachar")!;

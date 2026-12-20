@@ -327,7 +327,7 @@ public class TeammateHoldRules1114Tests
         {
             int start = src.IndexOf(method, StringComparison.Ordinal);
             start.Should().BeGreaterThan(0, method);
-            int tick = src.IndexOf("teammate.ProcessStatusEffects()", start, StringComparison.Ordinal);
+            int tick = src.IndexOf("teammate.ProcessStatusEffects(tickWard: false)", start, StringComparison.Ordinal);
             tick.Should().BeGreaterThan(start, method);
             src.Substring(tick, 400).Should().Contain("TickPvPControl(teammate);", method);
         }

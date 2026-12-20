@@ -46,6 +46,14 @@ public class Character
     public int MaxPotions => 20 + (Level - 1);      // max potions = 20 + (level - 1)
     public int MaxManaPotions => 20 + (Level - 1);   // max mana potions (scales with level like healing potions)
     public int MaxAntidotes => 5 + Level / 10;       // max antidotes (5-15 based on level)
+    // Capacity scales with level. The fixed spoilage threshold only applies at maintenance.
+    internal long ReceiveHealingPotions(long offered)
+    {
+        long received = Math.Clamp(offered, 0, Math.Max(0, MaxPotions - Healing));
+        Healing += received;
+        return received;
+    }
+
     public int PoisonTurns { get; set; }             // remaining turns of poison (0 = not poisoned)
     public bool Allowed { get; set; }               // allowed to play
     public long MaxHP { get; set; }                 // max hitpoints
@@ -378,10 +386,11 @@ public class Character
         rounds = Math.Max(0, rounds);
         var held = list.Find(e => e.Source == source);
         if (held == null)
-            list.Add(new SlotBonusEntry { Source = source, Value = value, Rounds = rounds });
+            list.Add(new SlotBonusEntry { Source = source, Value = value, Rounds = rounds, WholeFight = rounds >= 999 });
         else
         {
             if (value > held.Value) held.Value = value;
+            if (rounds >= 999) held.WholeFight = true;
             held.Rounds = held.Rounds == 0 || rounds == 0 ? 0 : Math.Max(held.Rounds, rounds);
         }
         RecomputeSlot(slot);
@@ -465,8 +474,11 @@ public class Character
         int value = slot == BonusSlot.Attack ? TempAttackBonus : TempDefenseBonus;
         int rounds = slot == BonusSlot.Attack ? TempAttackBonusDuration : TempDefenseBonusDuration;
         if (value != 0)
-            list.Add(new SlotBonusEntry { Source = RawSlotSource, Value = value, Rounds = Math.Max(0, rounds) });
+            list.Add(new SlotBonusEntry { Source = RawSlotSource, Value = value, Rounds = Math.Max(0, rounds), WholeFight = rounds >= 999 });
     }
+
+    internal bool FightLongAttack { get; private set; }
+    internal bool FightLongDefense { get; private set; }
 
     private void RecomputeSlot(BonusSlot slot)
     {
@@ -488,8 +500,18 @@ public class Character
         }
         int value = (shown?.Value ?? 0) + penalty;
         int rounds = shown != null ? shown.Rounds : penaltyRounds;
-        if (slot == BonusSlot.Attack) { TempAttackBonus = value; TempAttackBonusDuration = rounds; }
-        else { TempDefenseBonus = value; TempDefenseBonusDuration = rounds; }
+        if (slot == BonusSlot.Attack)
+        {
+            TempAttackBonus = value;
+            TempAttackBonusDuration = rounds;
+            FightLongAttack = shown?.WholeFight == true;
+        }
+        else
+        {
+            TempDefenseBonus = value;
+            TempDefenseBonusDuration = rounds;
+            FightLongDefense = shown?.WholeFight == true;
+        }
     }
     public int TempCritChanceBonus { get; set; } = 0;        // v1.1.10: percentage points for this fight (an Old God's dialogue); not saved
     public bool DodgeNextAttack { get; set; } = false;
@@ -608,6 +630,7 @@ public class Character
     /// Temple's hall, where a death lands; run time only, never saved.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public string? PendingLifeNotice { get; set; }
+    internal TeamWageReceipt[]? PendingWageReceipts { get; set; }
 
     // 1.3.10 (G6): the fight stamina is not saved, and it started at a fixed 100 on every new or loaded character,
     // above the maximum of a low level character (100/78 on the status line). Until something sets it, it is now the
@@ -664,6 +687,13 @@ public class Character
     public void InitializeCombatStamina()
     {
         CurrentCombatStamina = MaxCombatStamina;
+    }
+
+    internal long RestoreRallyStamina()
+    {
+        long gained = Math.Clamp(MaxCombatStamina - CurrentCombatStamina, 0, 50);
+        CurrentCombatStamina += gained;
+        return gained;
     }
 
     /// <summary>
@@ -2029,10 +2059,10 @@ public class Character
     /// (a grouped follower in the leader's session) keeps its stamp; an unstamped one (a companion, an
     /// echo, a PvP or group snapshot) gets none.
     /// </summary>
-    private int GriefWisdomNow()
+    private int GriefWisdomNow(Character wearer)
     {
         if (this is NPC) return 0;
-        if (ReferenceEquals(this, GameEngine.Instance?.CurrentPlayer))
+        if (ReferenceEquals(wearer, GameEngine.Instance?.CurrentPlayer))
             GriefWisdom = UsurperRemake.Systems.GriefSystem.Instance.CompletedGriefWisdom;
         return Math.Max(0, GriefWisdom);
     }
@@ -2043,7 +2073,54 @@ public class Character
     /// </summary>
     public void RecalculateStats()
     {
-        // Save current HP/Mana before recalculation — ApplyToCharacter() clamps
+        // Guard: detect and fix equipment corruption (same ID in multiple slots)
+        var worn = new List<Equipment>(EquippedItems.Count);
+        var seenIds = new HashSet<int>();
+        foreach (var slot in EquippedItems.Keys.ToList())
+        {
+            int id = EquippedItems[slot];
+            if (id <= 0) continue;
+            if (!seenIds.Add(id))
+            {
+                EquippedItems.Remove(slot);
+                DebugLogger.Instance?.LogWarning("EQUIP", $"Removed duplicate equipment ID {id} from slot {slot} on {DisplayName}");
+            }
+            else if (EquipmentDatabase.GetById(id) is { } piece) worn.Add(piece);
+        }
+
+        CalculateOutfitStats(this, worn, GearSetRegistry.CountPieces(worn));
+    }
+
+    internal sealed record OutfitPreview(long MaxHP, long MaxMana, long Armor, long Constitution,
+        int Titans, IReadOnlyList<(GearSet Set, int Count)> Sets);
+
+    internal OutfitPreview? PreviewEquip(Equipment item, EquipmentSlot target)
+    {
+        if (!TryPlanEquip(item, target, out var slot, out var extra, out var shiftMain, out _))
+            return null;
+
+        // A first one-hander can move to the other hand and keep its bonuses.
+        // A two-hander, or a shield replacing one, can displace a second piece.
+        var worn = new List<Equipment>(EquippedItems.Count + 1);
+        var seen = new HashSet<int>();
+        foreach (var (at, id) in EquippedItems)
+        {
+            if ((!shiftMain && at == slot) || at == extra || id <= 0 || id == item.Id || !seen.Add(id)) continue;
+            if (EquipmentDatabase.GetById(id) is { } piece) worn.Add(piece);
+        }
+        worn.Add(item);
+        var sets = GearSetRegistry.CountPieces(worn);
+
+        // Only scalar stat fields on the copy are written. The outfit is local
+        // and the original identity selects the session's own player bonuses.
+        var copy = (Character)MemberwiseClone();
+        copy.CalculateOutfitStats(this, worn, sets);
+        return new(copy.MaxHP, copy.MaxMana, copy.ArmPow, copy.Constitution, copy._boonTailTitanItems, sets);
+    }
+
+    private void CalculateOutfitStats(Character wearer, List<Equipment> worn, List<(GearSet Set, int Count)> sets)
+    {
+        // Save current HP/Mana before recalculation, ApplyToCharacter() clamps
         // HP/Mana on each call, but MaxHP isn't final until after Constitution bonus,
         // King bonus, etc. are applied. Without this, HP gets incorrectly clamped to
         // BaseMaxHP + equipment bonuses (missing the Constitution HP bonus).
@@ -2070,32 +2147,13 @@ public class Character
         WeapPow = BaseWeapPow;
         ArmPow = BaseArmPow;
 
-        // Guard: detect and fix equipment corruption (same ID in multiple slots)
-        var seenIds = new HashSet<int>();
-        foreach (var slot in EquippedItems.Keys.ToList())
-        {
-            int id = EquippedItems[slot];
-            if (id <= 0) continue;
-            if (!seenIds.Add(id))
-            {
-                // Duplicate ID — remove from this slot
-                EquippedItems.Remove(slot);
-                DebugLogger.Instance?.LogWarning("EQUIP", $"Removed duplicate equipment ID {id} from slot {slot} on {DisplayName}");
-            }
-        }
-
-        // Add bonuses from all equipped items
-        foreach (var kvp in EquippedItems)
-        {
-            if (kvp.Value <= 0) continue;
-            var item = EquipmentDatabase.GetById(kvp.Value);
-            item?.ApplyToCharacter(this);
-        }
+        foreach (var piece in worn)
+            piece.ApplyToCharacter(this);
 
         // v1.1: gear set bonuses, for every character. NPCs, companions, echoes and PvP
         // snapshots wear the same families and get the same bonuses (maintainer decision,
         // 2026-09-03). Placed before the CON-to-HP line so a set CON bonus flows into MaxHP.
-        UsurperRemake.Systems.GearSetRegistry.Apply(this);
+        GearSetRegistry.ApplyTiers(this, sets);
 
         // 1.2.0: temporary stat buffs, after gear so a buff flows into HP and mana the way gear does.
         // Groggo's Shadow Blessing keeps its own saved field and is added here; a rest clears it.
@@ -2103,17 +2161,17 @@ public class Character
         ApplyTimedStatBuffs();
 
         // v1.1.12: the awakening's Wisdom, added like gear Wisdom so it flows into mana; never stored
-        int awakeningStage = UsurperRemake.Systems.AwakeningBonus.StageOf(this);
+        int awakeningStage = UsurperRemake.Systems.AwakeningBonus.StageOf(wearer);
         Wisdom += UsurperRemake.Systems.AwakeningBonus.WisdomAt(awakeningStage);
 
         // 1.3.1: the Wisdom of completed companion griefs, added the same way; never stored
-        Wisdom += GriefWisdomNow();
+        Wisdom += GriefWisdomNow(wearer);
 
         // 1.3.10: the New Game+ stat unlock (Ocean's Blessing, +15 percent to all stats), the player's only,
         // before the stats feed HP, mana and defence; never stored
         if (IsPlayer)
         {
-            if (!IsGroupedPlayer || ReferenceEquals(this, GameEngine.InstanceIfAny?.CurrentPlayer))
+            if (!IsGroupedPlayer || ReferenceEquals(wearer, GameEngine.InstanceIfAny?.CurrentPlayer))
                 StampMetaStatMultiplier();
             ApplyMetaStatMultiplier(_metaStatMultiplier);
         }
@@ -2168,7 +2226,7 @@ public class Character
         // The inputs are recorded so RecalculateBoonShare carries a boon change through the same steps.
         _boonTailBonusMaxHP = BonusMaxHP;
         _boonTailFountain = HasVitalityFountain;
-        _boonTailTitanItems = EquippedTitanResolveCount();
+        _boonTailTitanItems = worn.Count(piece => piece.HasTitanResolve);
         MaxHP = AfterBoonSegmentMaxHP(MaxHP, _boonTailBonusMaxHP, _boonTailFountain, _boonTailTitanItems);
 
         // Apply permanent weapon/armor power bonuses (Infernal Forge, artifacts, etc.)
@@ -2196,6 +2254,7 @@ public class Character
 
         // Restore saved HP/Mana and clamp to final MaxHP/MaxMana
         // (the per-item ApplyToCharacter clamps were premature since MaxHP wasn't complete)
+        if (!ReferenceEquals(this, wearer)) return; // A preview has no current pools to clamp.
         HP = savedHP;
         Mana = savedMana;
         var hpBefore = HP;
@@ -3017,7 +3076,7 @@ public class Character
     /// Should be called once per combat round.
     /// Returns a list of status effect messages to display.
     /// </summary>
-    public List<(string message, string color)> ProcessStatusEffects()
+    public List<(string message, string color)> ProcessStatusEffects(bool tickWard = true)
     {
         var messages = new List<(string message, string color)>();
         StatusTickDamage = 0;   // 1.2.6: read by the combat event stream after each call
@@ -3028,6 +3087,7 @@ public class Character
 
         foreach (var kvp in ActiveStatuses.ToList())
         {
+            if (!tickWard && kvp.Key == StatusEffect.Blessed) continue;
             int dmg = 0;
             switch (kvp.Key)
             {
@@ -3104,7 +3164,7 @@ public class Character
                 case StatusEffect.Blessed:
                 case StatusEffect.Defending:
                 case StatusEffect.Protected:
-                    MagicACBonus = 0;
+                    if (!HasStatus(StatusEffect.Blessed)) MagicACBonus = 0;
                     messages.Add((Loc.Get("status.end_effect_fades", DisplayName, effectName), ColorRole.Notice));
                     break;
                 case StatusEffect.Stoneskin:
@@ -3258,7 +3318,7 @@ public class Character
                 case StatusEffect.Blessed:
                 case StatusEffect.Defending:
                 case StatusEffect.Protected:
-                    MagicACBonus = 0;
+                    if (!HasStatus(StatusEffect.Blessed)) MagicACBonus = 0;
                     break;
             }
         }
@@ -4155,6 +4215,8 @@ public sealed class SlotBonusEntry
     public int Value { get; set; }
     /// <summary>Round ends left; 0 means until the next clear.</summary>
     public int Rounds { get; set; }
+    // Keep the original duration for display as the combat counter ticks down.
+    internal bool WholeFight { get; set; }
 }
 
 /// <summary>1.3.8 wait here: where an ally waits (Character.WaitingAt). Runtime only.</summary>

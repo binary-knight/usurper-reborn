@@ -45,6 +45,10 @@ A boss alive at the end of its window withdraws and returns the next evening wit
 
 One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then you rest and the game saves. You can come back {{balance:WorldBossRetreatCooldownSeconds}} seconds after a retreat or a rest and {{balance:WorldBossFallCooldownSeconds}} seconds after a fall. If the boss falls or its window closes while you are choosing an action, the visit ends and the action is not spent.
 
+Press Enter or A to attack. For a spell, press C, then choose a number from the spell list. L and the keys 1 to 9 all open the full class ability list. Use the numbers in that list, which can differ from your dungeon quickbar. Q or Enter backs out of either list. A typo at the action prompt gives you another choice, and the shared boss clock keeps running.
+
+Each visit starts with full combat stamina. A successful class ability costs the same stamina as in the dungeon. Rally restores up to 50 after its cost. You recover stamina at the end of each round according to your Stamina and armor weight.
+
 ### World boss damage cap
 
 Your damage in one round counts for at most 0.6 percent of the boss's maximum HP, 1.5 times that (0.9 percent) while it is staggered. If you are below the boss's level, its strength and defense scale down by the ratio N(your level) / N(boss level), where N(L) = 2 x L + 1.5 x L^1.05. Your hit is divided by this ratio and rounded before the cap applies to damage credited against shared HP. At level 30 against a level 40 boss, the ratio is about 0.75.
@@ -59,7 +63,7 @@ Your attack, Power Attack and Precise Strike set off the fire, lightning, poison
 - **Channels:** a telegraphed channel is broken by interrupts (T): it needs as many as the players engaged, at most {{balance:WorldBossInterruptsMax}}. A broken channel staggers the boss for {{balance:WorldBossStaggerSeconds}} seconds. A channel that lands costs everyone {{percent:WorldBossTelegraphUnansweredPercent}} percent of maximum HP, half that for a player who braced.
 - **Unavoidable hits:** one takes at most {{percent:WorldBossUnavoidableCapPercent}} percent of your maximum HP.
 
-Each answer and the Challenge use your round. Daily Miracles do not work in a world boss fight. Your god's damage boons and a prayer blessing's damage bonus do count here (see [boons](/wiki/en/gods/boons/)).
+Each answer and the Challenge use your round. Once you brace or interrupt, your screen shows the answer and the time left. You can act normally while the attack is pending. When the timer runs out, the result can take until the next server update. Daily Miracles do not work in a world boss fight. Your god's damage boons and a prayer blessing's damage bonus do count here (see [boons](/wiki/en/gods/boons/)).
 
 ## How much damage to qualify for world boss loot
 

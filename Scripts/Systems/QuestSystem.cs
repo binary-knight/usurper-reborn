@@ -1010,11 +1010,9 @@ public partial class QuestSystem
                 break;
 
             case QuestRewardType.Potions:
-                int potionRoom = (int)Math.Max(0, GameConfig.MaxHealingPotions - player.Healing);
-                int potionsAwarded = (int)Math.Min(rewardAmount, potionRoom);
-                player.Healing += potionsAwarded;
+                long potionsAwarded = player.ReceiveHealingPotions(rewardAmount);
                 if (potionsAwarded < rewardAmount)
-                    terminal.WriteLine(Loc.Get("quest.reward_potions_capped", potionsAwarded, GameConfig.MaxHealingPotions), "bright_cyan");
+                    terminal.WriteLine(Loc.Get("quest.reward_potions_capped", potionsAwarded, player.MaxPotions), "bright_cyan");
                 else
                     terminal.WriteLine(Loc.Get("quest.reward_potions", potionsAwarded), "bright_cyan");
                 break;
@@ -1760,7 +1758,7 @@ public partial class QuestSystem
     /// Update quest progress when player reaches a dungeon floor
     /// Call this from DungeonLocation when entering a floor
     /// </summary>
-    public static void OnDungeonFloorReached(Character player, int floorNumber)
+    public static void OnDungeonFloorReached(Character player, int floorNumber, bool beginVisit = false)
     {
         var playerQuests = GetPlayerQuests(player.Name2);
 
@@ -1772,7 +1770,9 @@ public partial class QuestSystem
             {
                 if (quest.QuestTarget == QuestTarget.SurviveDungeon)
                 {
-                    CountFloorsDescended(objective, floorNumber);
+                    // A different leader can be many floors away from the personal resume point.
+                    if (beginVisit) objective.TargetId = floorNumber.ToString();
+                    else CountFloorsDescended(objective, floorNumber);
                     continue;
                 }
                 if (floorNumber >= objective.RequiredProgress)

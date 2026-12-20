@@ -4101,7 +4101,9 @@ public partial class GameEngine
         {
             int daysToNext = nextMilestone - streak;
             terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("engine.next_milestone", nextMilestone, daysToNext)}");
+            string hint = daysToNext == 1 ? Loc.Get("engine.next_milestone_tomorrow", nextMilestone)
+                : Loc.Get("engine.next_milestone", nextMilestone, daysToNext);
+            UIHelper.WriteRow(terminal, $"  {hint}");
         }
         terminal.WriteLine("");
 
@@ -6458,6 +6460,10 @@ public partial class GameEngine
 
         // Daily tracking (real-world-date based)
         player.LastDailyResetBoundary = playerData.LastDailyResetBoundary;
+        player.PendingWageReceipts = playerData.PendingWageReceipts;
+        // Only a daily reset grants charges. Older saves have no evidence of unused Smites.
+        player.SmiteChargesRemaining = Math.Clamp(playerData.SmiteChargesRemaining, 0,
+            player.GetClassCombatModifiers().SmiteCharges);
         player.LastPrayerRealDate = playerData.LastPrayerRealDate;
         player.LastInnerSanctumRealDate = playerData.LastInnerSanctumRealDate;
         player.LastBindingOfSoulsRealDate = playerData.LastBindingOfSoulsRealDate;

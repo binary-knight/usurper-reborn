@@ -3041,7 +3041,7 @@ public class InnLocation : BaseLocation
                     terminal.SetColor("gray");
                     terminal.WriteLine($"  {companion.Name} - {companion.LocTitle}");
                     terminal.SetColor("dark_gray");
-                    WriteUnder("    ", Loc.Get("inn.died_label", CompanionSystem.CircumstanceLabel(death.Circumstance)));   // v1.2.5: stored English, shown translated
+                    WriteUnder("    ", CompanionSystem.CircumstanceLabel(death.Circumstance));
                 }
                 terminal.WriteLine("");
             }
@@ -3296,7 +3296,7 @@ public class InnLocation : BaseLocation
         terminal.WriteLine(Loc.Get("inn.stats"));
         terminal.SetColor("white");
         terminal.WriteLine($"  {Loc.Get("inn.level_role", companion.Level, RoleName(companion.CombatRole))}");
-        terminal.WriteLine($"  {Loc.Get("inn.hp_atk_def", tempChar.MaxHP, tempChar.Strength, tempChar.Defence)}");
+        WriteUnder("  ", Loc.Get("inn.hp_atk_def", $"{tempChar.HP}/{tempChar.MaxHP}", tempChar.Strength, tempChar.Defence));
         terminal.WriteLine("  " + Loc.Get("inn.stat_row_physical", tempChar.Strength, tempChar.Dexterity, tempChar.Agility, tempChar.Constitution));
         terminal.WriteLine("  " + Loc.Get("inn.stat_row_mental", tempChar.Intelligence, tempChar.Wisdom, tempChar.Charisma, tempChar.Stamina));
         if (companion.EquippedItems.Count > 0)
@@ -3971,7 +3971,7 @@ public class InnLocation : BaseLocation
                 var stats = new List<string>();
                 if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
                 if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-                if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+                EquipmentComparison.AddShieldStats(stats, item);
                 if (item.DefenceBonus > 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus}");
                 if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#}");
                 if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#}");
@@ -3984,7 +3984,7 @@ public class InnLocation : BaseLocation
                 if (item.MaxManaBonus > 0) stats.Add($"{Loc.Get("ui.stat_mp")}:{item.MaxManaBonus:+#}");
                 if (item.CriticalChanceBonus > 0) stats.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
                 if (item.LifeSteal > 0) stats.Add($"{Loc.Get("ui.stat_leech")}:{item.LifeSteal}%");
-                if (item.MagicResistance > 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance}%");
+                if (item.MagicResistance != 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
                 if (item.PoisonDamage > 0) stats.Add($"{Loc.Get("ui.stat_psn")}:{item.PoisonDamage}");
 
                 // v0.62.1 stat-order consistency.
@@ -4075,7 +4075,7 @@ public class InnLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("inn.available_equipment"));
             terminal.WriteLine("");
-            DisplayEquipmentItemList(equipmentItems, target);
+            DisplayEquipmentItemList(equipmentItems, target, selectedSlot.Value);
 
             terminal.WriteLine("");
             terminal.SetColor("cyan");

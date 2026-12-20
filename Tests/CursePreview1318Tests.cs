@@ -43,6 +43,8 @@ public sealed class CursePreview1318Tests : IDisposable
         return item;
     }
 
+    private string listing = "";
+
     // Capture the screen at the moment the terminal reads the answer, before any receipt.
     private async Task<string> Quote(string answer, int selection = 1)
     {
@@ -54,7 +56,11 @@ public sealed class CursePreview1318Tests : IDisposable
         terminal = new TerminalEmulator(new LineStream(new[] { selection.ToString(), answer }, i =>
         {
             terminal.StreamWriterInternal!.Flush();
-            if (i == 0) output.SetLength(0);
+            if (i == 0)
+            {
+                listing = Town1310Tests.Plain(terminal, output);
+                output.SetLength(0);
+            }
             else
             {
                 Assert.Equal(gold, player.Gold);
@@ -197,6 +203,64 @@ public sealed class CursePreview1318Tests : IDisposable
         {
             if (owner == "npc") NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
         }
+    }
+
+    [Theory]
+    [InlineData("en", false)]
+    [InlineData("hu", true)]
+    [InlineData("zh", true)]
+    public async Task Penalties1321_BackpackListsOnlyNegativeEffectsTheShopRemoves(string lang, bool mixed)
+    {
+        GameConfig.Language = lang;
+        var armor = Pack(ObjType.Body, 92);
+        int con = (int)LootGenerator.SpecialEffect.Constitution;
+        armor.LootEffects.Add((con, -2));
+        armor.LootEffects.Add((con, 9));
+        var expected = new List<string>();
+        if (mixed)
+        {
+            armor.Strength = -2;
+            armor.Wisdom = -1;
+            armor.MagicProperties.MagicResistance = -8;
+            armor.Defence = -3;
+            armor.LootEffects.Add(((int)LootGenerator.SpecialEffect.Intelligence, -4));
+            armor.LootEffects.Add(((int)LootGenerator.SpecialEffect.AllStats, -1));
+            expected.AddRange(new[] { Loc.Get("ui.stat_str") + "-2", Loc.Get("ui.stat_wis") + "-1", Loc.Get("ui.stat_mr") + "-8" });
+        }
+        expected.Add(Loc.Get("ui.stat_con") + "-2");
+        if (mixed)
+        {
+            expected.Add(Loc.Get("ui.stat_int") + "-4");
+            expected.Add(Loc.Get("item.effect.all_stats.name") + "-1");
+        }
+
+        var before = armor.LootEffects.ToArray();
+        await Quote("N");
+        Assert.Contains(Loc.Get("magic_shop.curse_effect", string.Join(", ", expected)), Regex.Replace(listing, @"\s+", " "));
+        Assert.DoesNotContain(Loc.Get("ui.stat_def") + "-3", listing);
+        Assert.All(listing.Split('\n'), row => Assert.True(UIHelper.VisibleLength(row) <= 79, row));
+        Assert.Equal(10000, player.Gold);
+        Assert.True(armor.IsCursed);
+        Assert.Equal(before, armor.LootEffects);
+        await Quote("Y");
+        Assert.Equal((con, 9), Assert.Single(armor.LootEffects));
+        Assert.Equal(mixed ? 4 : 0, armor.MagicProperties.MagicResistance);
+        Assert.Equal(mixed ? -3 : 0, armor.Defence);
+        Assert.Equal(mixed ? 8400 : 9000, player.Gold);
+    }
+
+    [Fact]
+    public async Task Penalties1321_WornArmorListsHPAndResistanceButNotUnaffectedStats()
+    {
+        using var gear = new GearScope1321();
+        var worn = new Equipment { Name = "Cursed Cap", Slot = EquipmentSlot.Head, IsCursed = true,
+            MaxHPBonus = -10, MagicResistance = -6, ConstitutionBonus = -2, DefenceBonus = -1 };
+        player.EquippedItems[worn.Slot] = EquipmentDatabase.RegisterDynamic(worn);
+        await Quote("Y");
+        Assert.Contains(Loc.Get("magic_shop.curse_effect", "HP-10, MR-6"), listing);
+        Assert.DoesNotContain("Con-2", listing);
+        Assert.DoesNotContain("Def-1", listing);
+        Assert.Equal((0, 3, -2, -1), (worn.MaxHPBonus, worn.MagicResistance, worn.ConstitutionBonus, worn.DefenceBonus));
     }
 
     [Fact]

@@ -1511,7 +1511,8 @@ namespace UsurperRemake.Locations
             // Core combat stats
             if (item.Attack != 0) terminal.WriteLine($"  {Loc.Get("ui.stat_pow")}: {item.Attack}", "white");
             if (item.Armor != 0) terminal.WriteLine($"  {Loc.Get("ui.stat_ac")}: {item.Armor}", "white");
-            if (item.ShieldBonus != 0) terminal.WriteLine($"  {Loc.Get("ui.stat_block")}: +{item.ShieldBonus}", "white");
+            if (item.ShieldBonus != 0) terminal.WriteLine(Loc.Get("combat.loot_shield_bonus", item.ShieldBonus), "white");
+            if (item.BlockChance != 0) terminal.WriteLine(Loc.Get("combat.loot_block_chance", item.BlockChance), "white");
 
             // Attribute bonuses
             var bonuses = new List<string>();

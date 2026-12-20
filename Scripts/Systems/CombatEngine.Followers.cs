@@ -55,6 +55,7 @@ public partial class CombatEngine
                 ClearTeammateFightEffects(member);
                 ConsumeMealAndRest(member);
                 ConsumeSong(member);
+                ConsumeGodSlayer(member);
             }
         }
     }

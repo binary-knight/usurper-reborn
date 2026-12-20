@@ -320,7 +320,7 @@ public class DungeonLocation : BaseLocation
         QuestSystem.RefreshBountyBoard(player?.Level ?? 1, player?.Statistics?.DeepestDungeonLevel ?? 0);
 
         // Update quest progress for reaching this floor (dungeon entry)
-        QuestSystem.OnDungeonFloorReached(player!, currentDungeonLevel);
+        QuestSystem.OnDungeonFloorReached(player!, currentDungeonLevel, beginVisit: true);
 
         // Check for story events at milestone floors
         await CheckFloorStoryEvents(player!, term);
@@ -2025,6 +2025,12 @@ public class DungeonLocation : BaseLocation
                s.Status != GodStatus.Consumed && s.Status != GodStatus.Awakened;
     }
 
+    internal static void WriteArtifactReceipt(TerminalEmulator term, ArtifactType type)
+    {
+        if (ArtifactSystem.Instance.GetArtifact(type) is { } artifact)
+            UIHelper.WriteRow(term, Loc.Get("dungeon.obtained_artifact", artifact.LocName()), "bright_magenta");
+    }
+
     private async Task HandleGodEncounterResult(BossEncounterResult result, Character player, TerminalEmulator term)
     {
         if (result == null) return;
@@ -2051,7 +2057,7 @@ public class DungeonLocation : BaseLocation
                 var artifactType = GetArtifactForGod(result.God);
                 if (artifactType.HasValue)
                 {
-                    term.WriteLine(Loc.Get("dungeon.obtained_artifact", artifactType.Value), "bright_magenta");
+                    WriteArtifactReceipt(term, artifactType.Value);
                     // 1.2.0: the artifact's stats too, unless the defeat already collected it
                     ArtifactSystem.Instance.GrantArtifactIfMissing(player, artifactType.Value);
                 }
@@ -2191,17 +2197,17 @@ public class DungeonLocation : BaseLocation
         WriteRows(Loc.Get("dungeon.word_spread"), "gray");
         await Pacing.Wait(1200);
 
-        string outcomeWord = result.Outcome switch
+        string godName = godData.LocName();
+        string outcome = result.Outcome switch
         {
-            BossOutcome.Defeated => Loc.Get("dungeon.outcome_slain"),
-            BossOutcome.Saved => Loc.Get("dungeon.outcome_saved"),
-            BossOutcome.Allied => Loc.Get("dungeon.outcome_allied"),
-            BossOutcome.Spared => Loc.Get("dungeon.outcome_mercy"),
-            _ => Loc.Get("dungeon.outcome_faced")
+            BossOutcome.Defeated => Loc.Get("dungeon.outcome_slain", godName),
+            BossOutcome.Saved => Loc.Get("dungeon.outcome_saved", godName),
+            BossOutcome.Allied => Loc.Get("dungeon.outcome_allied", godName),
+            BossOutcome.Spared => Loc.Get("dungeon.outcome_mercy", godName),
+            _ => Loc.Get("dungeon.outcome_faced", godName)
         };
-        // 1.2.3: two lines, so the longest outcome and god name fit in 79 columns
         WriteRows(Loc.Get("dungeon.they_know_what_you_did"), "gray");
-        WriteRows(Loc.Get("dungeon.they_know_you_outcome", outcomeWord, godData.LocName()), "gray");
+        WriteRows(outcome, "gray");
         await Pacing.Wait(2000);
         term.WriteLine("");
 
@@ -5111,47 +5117,16 @@ public class DungeonLocation : BaseLocation
             {
                 // v0.65.4 companion chains: earlier story beats fire BEFORE the final-quest check so
                 // a beat and a final never stack in one room (the beat returns true when it played).
-                bool beatPlayed = await CheckCompanionChainBeats(player, targetRoom);
+                bool beatPlayed = await CheckCompanionChainBeats(player, Random.Shared);
                 if (!beatPlayed)
                     await CheckCompanionQuestEncounters(player, targetRoom);
             }
 
-            // 15% chance: companion idle comment while exploring
-            if (teammates.Count > 0 && Random.Shared.Next(100) < 15)
+            if (IdleSpeaker(Random.Shared) is CompanionId speaker &&
+                CompanionSystem.GetCompanionIdleComment(speaker, currentDungeonLevel, GetCurrentPlayer(), false) is string comment)
             {
-                var companionChars = PresentTeammates().Where(t =>
-                    t.IsCompanion && t.IsAlive && t.CompanionId.HasValue).ToList();
-                if (companionChars.Count == 0)
-                {
-                    // Try by companion system active companions (1.3.8 H: not one waiting elsewhere)
-                    var activeIds = CompanionSystem.Instance?.GetActiveCompanionIds()?
-                        .Where(id => !WaitingTeammates().Any(w => w.CompanionId == id)).ToList();
-                    if (activeIds != null && activeIds.Count > 0)
-                    {
-                        var pickId = activeIds[Random.Shared.Next(activeIds.Count)];
-                        var comment = CompanionSystem.GetCompanionIdleComment(pickId, currentDungeonLevel, GetCurrentPlayer(), false);
-                        if (comment != null)
-                        {
-                            terminal.SetColor("dark_cyan");
-                            terminal.WriteLine($"  {comment}");
-                            terminal.SetColor("white");
-                        }
-                    }
-                }
-                else
-                {
-                    var pick = companionChars[Random.Shared.Next(companionChars.Count)];
-                    if (pick.CompanionId is CompanionId cId)
-                    {
-                        var comment = CompanionSystem.GetCompanionIdleComment(cId, currentDungeonLevel, GetCurrentPlayer(), false);
-                        if (comment != null)
-                        {
-                            terminal.SetColor("dark_cyan");
-                            terminal.WriteLine($"  {comment}");
-                            terminal.SetColor("white");
-                        }
-                    }
-                }
+                UIHelper.WriteRow(terminal, "  " + comment, "dark_cyan");
+                terminal.SetColor("white");
             }
         }
 
@@ -6580,7 +6555,8 @@ public class DungeonLocation : BaseLocation
         var def = string.IsNullOrEmpty(feature.DiscoveryId) ? null : DiscoveryCatalog.ById(feature.DiscoveryId);
         if (def != null)
         {
-            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal, PresentTeammates(), currentFloor?.CurrentRoomId);   // 1.3.8 H
+            outcome = await DiscoverySystem.Instance.RunDiscovery(def, player!, currentDungeonLevel, terminal,
+                PresentTeammates(), currentFloor?.CurrentRoomId, settleInDungeon: true);
             // One-time set-pieces are recorded so they never re-trigger for this character.
             if (def.OneTime && player != null)
                 player.DiscoveredFeatureIds.Add(def.Id);
@@ -6595,11 +6571,12 @@ public class DungeonLocation : BaseLocation
                 currentDungeonLevel,
                 theme,
                 terminal,
-                PresentTeammates()   // 1.3.8 H: a waiting ally is not at the feature
+                PresentTeammates(), settleInDungeon: true
             );
         }
 
         SplitFeatureOutcome(player!, feature, outcome);
+        await terminal.PressAnyKey();
     }
 
     /// <summary>
@@ -6625,7 +6602,13 @@ public class DungeonLocation : BaseLocation
         // same 0.75x, paid to its own Companion record with its level up check.
         var party = PresentTeammates();
         party.RemoveAll(t => !t.IsAlive);
-        if (party.Count == 0) return;
+        if (!party.Any(t => t.IsGroupedPlayer))
+            foreach (string line in outcome.SoloGoldLines) UIHelper.WriteRow(terminal, line, "bright_yellow");
+        if (party.Count == 0)
+        {
+            FinishExplorationXP(player, outcome.ExperienceGained);
+            return;
+        }
 
         string examiner = player.Name2 ?? "";
         BroadcastDungeonEvent(lang => FeatureExamineBroadcast(lang, examiner, feature,
@@ -6647,6 +6630,7 @@ public class DungeonLocation : BaseLocation
                 player!.Gold -= (outcome.GoldGained - goldPerMember);
                 foreach (var t in groupedPlayers)
                     t.Gold += goldPerMember;
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.shared_find", outcome.GoldGained, goldPerMember), "bright_yellow");
             }
 
             // Split XP and send personalized reward notifications
@@ -6675,6 +6659,7 @@ public class DungeonLocation : BaseLocation
                             $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", ResolveFeatureNameIn(feature, shareLang))} ═══\u001b[0m\n" +
                             $"\u001b[33m  {string.Join("  ", parts)}\u001b[0m");
                     }
+                    FinishExplorationXP(t, xpShare);
                 }
                 else if (t.IsCompanion && !t.IsEcho)
                 {
@@ -6691,6 +6676,7 @@ public class DungeonLocation : BaseLocation
 
             if (outcome.ExperienceGained > 0)
                 CompanionSystem.Instance?.SyncCompanionLevelToWrappers(party);
+            FinishExplorationXP(player, outcome.ExperienceGained);
         }
     }
 
@@ -7282,6 +7268,54 @@ public class DungeonLocation : BaseLocation
         await Pacing.Wait(2500);
     }
 
+    // Joining and changing floors share the roster lock. A new follower either
+    // travels from the old floor or starts on the new one, never both.
+    internal bool TryJoinParty(Character player, TerminalEmulator term, PlayerSession session, PlayerSession leader)
+    {
+        lock (teammates)
+        {
+            if (teammates.Count >= 4 || teammates.Contains(player)) return false;
+            player.StampMetaStatMultiplier();
+            AwakeningBonus.Stamp(player);
+            player.RemoteTerminal = term;
+            player.GroupPlayerUsername = session.Username;
+            player.CombatInputChannel = Channel.CreateBounded<string>(1);
+            session.IsGroupFollower = true;
+            session.GroupLeaderSession = leader;
+            teammates.Add(player);
+            RecordTravel(player, beginVisit: true);
+            return true;
+        }
+    }
+
+    // The personal resume floor, map, Seals and god choices still belong to
+    // the leader. Only the travel record and floor objectives are shared.
+    private void RecordTravel(Character traveler, bool beginVisit = false)
+    {
+        QuestSystem.OnDungeonFloorReached(traveler, currentDungeonLevel, beginVisit);
+        traveler.Statistics?.RecordDungeonLevel(currentDungeonLevel);
+    }
+
+    private void RecordPartyArrival(Character? leader)
+    {
+        if (leader == null) return;
+        RecordTravel(leader);
+        var username = SessionContext.Current?.Username;
+        var group = username == null ? null : GroupSystem.Instance?.GetGroupFor(username);
+        if (group == null || !group.IsLeader(username!) || !group.IsInDungeon) return;
+        group.CurrentFloor = currentDungeonLevel;
+        foreach (var member in teammates)
+        {
+            if (member == null || !member.IsGroupedPlayer || !member.IsAlive || member.IsNPC ||
+                member.IsWaiting || member.PendingGroupDeath != null || member.PendingMentalRescue ||
+                member.GroupPlayerUsername is not { } id || ReferenceEquals(member, leader)) continue;
+            var session = GroupSystem.GetSession(id);
+            if (session?.IsGroupFollower != true || session.Context?.Terminal != member.RemoteTerminal ||
+                GroupSystem.Instance?.GetGroupFor(id) != group) continue;
+            RecordTravel(member);
+        }
+    }
+
     /// <summary>
     /// Descend to the next floor
     /// </summary>
@@ -7371,23 +7405,16 @@ public class DungeonLocation : BaseLocation
         int nextLevel = currentDungeonLevel + 1;
         var floorResult = GenerateOrRestoreFloor(player, nextLevel);
         currentFloor = floorResult.Floor;
-        currentDungeonLevel = nextLevel;
+        lock (teammates)
+        {
+            currentDungeonLevel = nextLevel;
+            RecordPartyArrival(player);
+        }
         if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
         EndAllWaits();   // 1.3.8 H: the stairs end every wait
         roomsExploredThisFloor = floorResult.WasRestored ? currentFloor.Rooms.Count(r => r.IsExplored) : 0;
         hasCampedThisFloor = floorResult.RestedOnThisFloor; // v1.1.12
         consecutiveMonsterRooms = 0;
-
-        // Update quest progress for reaching this floor
-        if (player != null)
-        {
-            QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            // DeepestDungeonLevel was previously only updated at the initial dungeon
-            // entry, so a player who entered at floor N and descended via stairs would
-            // keep DeepestDungeonLevel = N. Bug-report metadata reads this stat as
-            // "current floor" (Zengazu Regret-seal report), so descent must update it.
-            player.Statistics?.RecordDungeonLevel(currentDungeonLevel);
-        }
 
         // Start in entrance room (or restored position)
         if (!floorResult.WasRestored || string.IsNullOrEmpty(currentFloor.CurrentRoomId))
@@ -7411,10 +7438,6 @@ public class DungeonLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dungeon.arrive_at_level", currentDungeonLevel));
         terminal.WriteLine(Loc.Get("dungeon.theme_display", currentFloor.Theme));
         BroadcastDungeonEvent(lang => $"\u001b[34m  {Loc.GetIn(lang, "dungeon.bc_descends", currentDungeonLevel, GetThemeShortNameIn(currentFloor.Theme, lang))}\u001b[0m");
-
-        // Keep group state in sync
-        var descGroup = GroupSystem.Instance?.GetGroupFor(SessionContext.Current?.Username ?? "");
-        if (descGroup != null) descGroup.CurrentFloor = currentDungeonLevel;
 
         // Show followers the entrance room on the new floor
         var newFloorRoom = currentFloor.GetRoom(currentFloor.CurrentRoomId);
@@ -7684,7 +7707,11 @@ public class DungeonLocation : BaseLocation
             int previousLevel = currentDungeonLevel;
             var floorResult = GenerateOrRestoreFloor(player, targetLevel);
             currentFloor = floorResult.Floor;
-            currentDungeonLevel = targetLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = targetLevel;
+                RecordPartyArrival(player);
+            }
             if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
             EndAllWaits();   // 1.3.8 H
             roomsExploredThisFloor = floorResult.WasRestored ? currentFloor.Rooms.Count(r => r.IsExplored) : 0;
@@ -7693,15 +7720,6 @@ public class DungeonLocation : BaseLocation
 
             // Log floor change
             UsurperRemake.Systems.DebugLogger.Instance.LogDungeonFloorChange(player?.Name ?? "Player", previousLevel, currentDungeonLevel);
-
-            // Update quest progress for reaching this floor
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-                // Mirror DescendStairs: keep DeepestDungeonLevel current so bug-report
-                // metadata and DeepestDungeonLevel-gated systems see the real floor.
-                player.Statistics?.RecordDungeonLevel(currentDungeonLevel);
-            }
 
             terminal.WriteLine(Loc.Get("dungeon.level_set_to", currentDungeonLevel), "green");
 
@@ -8337,6 +8355,7 @@ public class DungeonLocation : BaseLocation
                 currentPlayer.Experience += xp;
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("dungeon.notes_teach_something", xp));
+                FinishExplorationXP(currentPlayer, xp);
             }
             else
             {
@@ -8435,6 +8454,7 @@ public class DungeonLocation : BaseLocation
         currentPlayer.Experience += xpGain;
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("dungeon.encounter_wiser", xpGain));
+        FinishExplorationXP(currentPlayer, xpGain);
 
         await terminal.PressAnyKey();   // 1.3.10 (B7): the result stays on screen until Enter
     }
@@ -8467,13 +8487,21 @@ public class DungeonLocation : BaseLocation
                 // Teleport deeper (5-10 floors)
                 int floorsDown = dungeonRandom.Next(5, 11);
                 int newFloor = Math.Min(currentDungeonLevel + floorsDown, GameConfig.MaxDungeonLevel);
+                newFloor = Math.Max(currentDungeonLevel, GetMaxAccessibleFloor(currentPlayer, newFloor));
                 // v1.1.15: Mental before the portal takes the player deeper (Broken refuses, Breaking asks twice)
                 if (newFloor > currentDungeonLevel && !await ConfirmMentalDescent(currentPlayer, portal: true))
                     return;
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("dungeon.portal_whisks_deeper"));
                 terminal.WriteLine(Loc.Get("dungeon.portal_emerge_floor", newFloor));
-                currentDungeonLevel = newFloor;
+                lock (teammates)
+                {
+                    if (currentDungeonLevel != newFloor)
+                    {
+                        currentDungeonLevel = newFloor;
+                        RecordPartyArrival(currentPlayer);
+                    }
+                }
                 if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
                 EndAllWaits();   // 1.3.8 H
             }
@@ -8485,7 +8513,14 @@ public class DungeonLocation : BaseLocation
                 terminal.SetColor("yellow");
                 terminal.WriteLine(Loc.Get("dungeon.portal_carries_upward"));
                 terminal.WriteLine(Loc.Get("dungeon.portal_emerge_floor", newFloor));
-                currentDungeonLevel = newFloor;
+                lock (teammates)
+                {
+                    if (currentDungeonLevel != newFloor)
+                    {
+                        currentDungeonLevel = newFloor;
+                        RecordPartyArrival(currentPlayer);
+                    }
+                }
                 if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
                 EndAllWaits();   // 1.3.8 H
             }
@@ -8536,6 +8571,7 @@ public class DungeonLocation : BaseLocation
                     currentPlayer.Gold += bonusGold;
                     currentPlayer.Experience += bonusXp;
                     UIHelper.WriteRow(terminal, Loc.Get("dungeon.portal_guardian_crystal", bonusGold, bonusXp));
+                    FinishExplorationXP(currentPlayer, bonusXp);
                 }
             }
         }
@@ -8547,6 +8583,7 @@ public class DungeonLocation : BaseLocation
             long xpGain = (long)(Math.Pow(currentDungeonLevel, 1.5) * 8);
             currentPlayer.Experience += xpGain; // hq-training: out (portal study, no fight)
             terminal.WriteLine(Loc.Get("dungeon.portal_learn_magic", xpGain));
+            FinishExplorationXP(currentPlayer, xpGain);
         }
         else
         {
@@ -8698,6 +8735,7 @@ public class DungeonLocation : BaseLocation
                 AlignmentSystem.Instance.ChangeAndReport(currentPlayer, 5, true, "dungeon.duelist_victory", terminal, "white");
 
                 terminal.WriteLine(Loc.Get("dungeon.duelist_rewards", goldReward, xpReward));
+                FinishExplorationXP(currentPlayer, xpReward);
             }
             else if (currentPlayer.IsAlive)
             {
@@ -9517,11 +9555,10 @@ public class DungeonLocation : BaseLocation
             long stolen = currentDungeonLevel * 200 + dungeonRandom.Next(500);
             long darkGain = dungeonRandom.Next(50) + 30;
 
-            terminal.WriteLine(Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
-
             currentPlayer.Gold += stolen;
             AlignmentSystem.Instance.ChangeAndReport(currentPlayer, (int)darkGain, false, "dungeon.shrine_desecrate", terminal, "magenta");
-            ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
+            stolen = ShareEventRewardsWithGroup(currentPlayer, stolen, 0, "dungeon.reward_src_desecrated_shrine");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.shrine_desecrate_gold", stolen), "yellow");
 
             // Chance of angering spirits
             if (dungeonRandom.NextDouble() < 0.3)
@@ -10718,17 +10755,15 @@ public class DungeonLocation : BaseLocation
             int nextLevel = currentDungeonLevel + 1;
             var floorResult = GenerateOrRestoreFloor(player, nextLevel);
             currentFloor = floorResult.Floor;
-            currentDungeonLevel = nextLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = nextLevel;
+                RecordPartyArrival(player);
+            }
             hasCampedThisFloor = floorResult.RestedOnThisFloor; // v1.1.12: this path never reset it
             if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
             EndAllWaits();   // 1.3.8 H
             terminal.WriteLine(Loc.Get("dungeon.descend_to", currentDungeonLevel), "yellow");
-
-            // Update quest progress for reaching this floor
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            }
         }
         else
         {
@@ -10743,16 +10778,13 @@ public class DungeonLocation : BaseLocation
         // No level restrictions for ascending
         if (currentDungeonLevel > 1)
         {
-            currentDungeonLevel--;
+            lock (teammates)
+            {
+                currentDungeonLevel--;
+                RecordPartyArrival(GetCurrentPlayer());
+            }
             terminal.WriteLine(Loc.Get("dungeon.ascend_to", currentDungeonLevel), "green");
             EndAllWaits();   // 1.3.8 H
-
-            // Update quest progress for reaching this floor
-            var player = GetCurrentPlayer();
-            if (player != null)
-            {
-                QuestSystem.OnDungeonFloorReached(player, currentDungeonLevel);
-            }
         }
         else
         {
@@ -11807,7 +11839,7 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine($"  {Loc.Get("dungeon.available_items")}:");
             terminal.WriteLine("");
-            DisplayEquipmentItemList(equipmentItems, target);
+            DisplayEquipmentItemList(equipmentItems, target, selectedSlot.Value);
 
             terminal.WriteLine("");
             terminal.SetColor("cyan");
@@ -14984,12 +15016,12 @@ public class DungeonLocation : BaseLocation
                         long pixieGold = currentDungeonLevel * 100 + dungeonRandom.Next(200);
                         player.Gold += pixieGold;
                         terminal.SetColor("yellow");
-                        terminal.WriteLine(Loc.Get("dungeon.pixie_gold", pixieGold));
+                        pixieGold = ShareEventRewardsWithGroup(player, pixieGold, 0, "dungeon.reward_src_pixie_gift");
+                        UIHelper.WriteRow(terminal, Loc.Get("dungeon.pixie_gold", pixieGold));
 
                         terminal.SetColor("magenta");
                         terminal.WriteLine("");
                         terminal.WriteLine(Loc.Get("dungeon.pixie_vanish"));
-                        ShareEventRewardsWithGroup(player, pixieGold, 0, "dungeon.reward_src_pixie_gift");
                         BroadcastDungeonEvent(lang => $"\u001b[35m  {Loc.GetIn(lang, "dungeon.bc_pixie_blessing", player.Name2)}\u001b[0m");
                     }
                     else
@@ -15160,8 +15192,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
-                    terminal.WriteLine(Loc.Get("dungeon.rob_explorer_gold", reward), "red");
-                    ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", reward), "red");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
                 else if (explorerChoice.ToUpper() != "L")
@@ -15172,8 +15204,8 @@ public class DungeonLocation : BaseLocation
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
-                    terminal.WriteLine(Loc.Get("dungeon.explorer_reward", reward), "yellow");
-                    ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", reward), "yellow");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
                 else
@@ -15257,8 +15289,8 @@ public class DungeonLocation : BaseLocation
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.5));
             player.Gold += goldReward;
             player.Experience += expReward;
-            terminal.WriteLine(Loc.Get("dungeon.puzzle_gold_xp", goldReward, expReward));
-            ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_riddle_solved");
+            goldReward = ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_riddle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gold_xp", goldReward, expReward));
 
             // Chance for Ocean Philosophy fragment on high difficulty riddles
             if (difficulty >= 3 && dungeonRandom.Next(100) < 30)
@@ -15399,11 +15431,10 @@ public class DungeonLocation : BaseLocation
             // Rewards scaled to dungeon level - roughly 2-3 monster kills worth
             long goldReward = currentDungeonLevel * 30 + difficulty * currentDungeonLevel * 15;
             long expReward = (long)(Math.Pow(currentDungeonLevel, 1.5) * 15 * (1 + difficulty * 0.3));
-            long beforeGold = player.Gold;
             player.Gold += goldReward;
             player.Experience += expReward;
-            ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
-            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", player.Gold - beforeGold, expReward));
+            goldReward = ShareEventRewardsWithGroup(player, goldReward, expReward, "dungeon.reward_src_puzzle_solved");
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.puzzle_gain_gold_xp", goldReward, expReward));
 
             PuzzleSystem.Instance.MarkPuzzleSolved(currentDungeonLevel, puzzle.Title);
         }
@@ -16370,8 +16401,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.gold_rains"), "yellow");
                 long goldRain = currentDungeonLevel * 100 + dungeonRandom.Next(500);
                 player.Gold += goldRain;
-                terminal.WriteLine(Loc.Get("dungeon.gather_gold", goldRain));
-                ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                goldRain = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", goldRain));
                 BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_gold_rain", player.Name2, goldRain)}\u001b[0m");
                 break;
         }
@@ -16959,7 +16990,7 @@ public class DungeonLocation : BaseLocation
         int maxAccessible = Math.Min(maxDungeonLevel, playerLevel + GetFloorReachAllowance(playerLevel));
 
         // Jump 10 floors deeper, but capped at player level + 10
-        int targetLevel = Math.Min(currentDungeonLevel + 10, maxAccessible);
+        int targetLevel = Math.Max(currentDungeonLevel, GetMaxAccessibleFloor(GetCurrentPlayer(), Math.Min(currentDungeonLevel + 10, maxAccessible)));
 
         if (targetLevel == currentDungeonLevel)
         {
@@ -16978,16 +17009,14 @@ public class DungeonLocation : BaseLocation
             // v1.1.15: Mental before the jump deeper
             if (!await ConfirmMentalDescent(GetCurrentPlayer()))
                 return;
-            currentDungeonLevel = targetLevel;
+            lock (teammates)
+            {
+                currentDungeonLevel = targetLevel;
+                RecordPartyArrival(currentPlayer);
+            }
             if (currentPlayer != null) { currentPlayer.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; currentPlayer.LastDungeonFloor = currentDungeonLevel; }
             terminal.WriteLine(Loc.Get("dungeon.steel_nerves", currentDungeonLevel), "magenta");
             EndAllWaits();   // 1.3.8 H
-
-            // Update quest progress for reaching this floor
-            if (currentPlayer != null)
-            {
-                QuestSystem.OnDungeonFloorReached(currentPlayer, currentDungeonLevel);
-            }
         }
 
         await Pacing.Wait(1500);
@@ -17266,6 +17295,25 @@ public class DungeonLocation : BaseLocation
         [(UsurperRemake.Systems.CompanionId.Melodia, 2)] = new ChainBeatDef { IntroLines = 4, HasFight = true, PostLines = 6, ChoiceLoyalty = new[] { 12, 9, 8 } },
     };
 
+    // An active companion may have stayed behind to make room for a player.
+    // Check both the story roster and the living party in this room.
+    private List<Companion> RoomCompanions()
+    {
+        var party = PresentTeammates();
+        var system = CompanionSystem.Instance;
+        return system.GetActiveCompanions()
+            .Where(c => c.IsRecruited && !system.IsDeparted(c.Id) &&
+                party.Any(t => t.IsCompanion && t.CompanionId == c.Id && t.IsAlive))
+            .ToList();
+    }
+
+    internal CompanionId? IdleSpeaker(Random random)
+    {
+        if (random.Next(100) >= 15) return null;
+        var speakers = RoomCompanions();
+        return speakers.Count == 0 ? null : speakers[random.Next(speakers.Count)].Id;
+    }
+
     /// <summary>
     /// v0.65.4: fire the next chain beat for an eligible active companion. Beats are the earlier
     /// story episodes that lead into each companion's (untouched) final personal quest -- the fix for
@@ -17275,15 +17323,13 @@ public class DungeonLocation : BaseLocation
     /// God floor, 12% per-room roll, one beat per companion per dungeon visit.
     /// Returns true when a beat scene played (caller skips the final-quest check for this room).
     /// </summary>
-    private async Task<bool> CheckCompanionChainBeats(Character player, DungeonRoom room)
+    private async Task<bool> CheckCompanionChainBeats(Character player, Random chance)
     {
         if (UsurperRemake.Systems.ProgressionRoadmap.OldGodFloors.Contains(currentDungeonLevel))
             return false;
 
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
-        foreach (var companion in companionSystem.GetActiveCompanions())
+        foreach (var companion in RoomCompanions())
         {
-            if (companion == null || companion.IsDead) continue;
             if (companion.PersonalQuestCompleted) continue;      // deliberate cutoff after the final
             if (companion.PersonalQuestBeat >= 2) continue;
             if (chainBeatsFiredThisVisit.Contains(companion.Id)) continue;
@@ -17292,7 +17338,7 @@ public class DungeonLocation : BaseLocation
             int minFloor = UsurperRemake.Systems.CompanionSystem.GetChainBeatMinFloor(companion.Id, nextBeat);
             if (minFloor <= 0 || currentDungeonLevel < minFloor) continue;
             if (!ChainBeats.ContainsKey((companion.Id, nextBeat))) continue;
-            if (Random.Shared.Next(100) >= 12) continue;
+            if (chance.Next(100) >= 12) continue;
 
             chainBeatsFiredThisVisit.Add(companion.Id);
             await RunChainBeat(player, companion, nextBeat);
@@ -17450,13 +17496,10 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private async Task CheckCompanionQuestEncounters(Character player, DungeonRoom room)
     {
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
         var story = UsurperRemake.Systems.StoryProgressionSystem.Instance;
-
-        // Check each companion's quest conditions
-        foreach (var companion in companionSystem.GetActiveCompanions())
+        foreach (var companion in RoomCompanions())
         {
-            if (companion == null || !companion.PersonalQuestStarted || companion.PersonalQuestCompleted)
+            if (!companion.PersonalQuestStarted || companion.PersonalQuestCompleted)
                 continue;
 
             bool triggered = companion.Id switch
@@ -17904,6 +17947,7 @@ public class DungeonLocation : BaseLocation
             long malacharXP = TeamHQBonus.ApplyXP(player, 25000); // v1.1.11: Team HQ Training
             player.Experience += malacharXP;
             terminal.WriteLine(Loc.Get("quest.aldric_ghosts.xp_reward", $"{malacharXP:N0}"), "bright_green");
+            FinishExplorationXP(player, malacharXP);
         }
 
         await terminal.PressAnyKey();
@@ -18894,18 +18938,60 @@ public class DungeonLocation : BaseLocation
         return sb.ToString();
     }
 
+    // The dungeon can start another encounter before the outer location loop runs.
+    // Take the level gap snapshot before paying anyone, then check each live recipient.
+    private void FinishExplorationXP(Character who, long award)
+    {
+        if (award <= 0 || !who.AutoLevelUp || !who.IsAlive || who.AI != CharacterAI.Human ||
+            who.Level >= GameConfig.MaxLevel || who.Experience < GameConfig.GetExperienceForLevel(who.Level + 1))
+            return;
+
+        if (!who.IsGroupedPlayer)
+        {
+            int levels = LevelMasterLocation.CheckAutoLevelUp(who);
+            if (levels > 0) ShowLocalLevelUp(who, levels);
+            return;
+        }
+
+        // Level-up notifications, achievements and the quickbar belong to this session.
+        var session = GroupSystem.GetSession(who.GroupPlayerUsername ?? "");
+        var context = session?.Context;
+        if (context == null || context.Player != who || context.Terminal != who.RemoteTerminal) return;
+        var previous = SessionContext.Current;
+        try
+        {
+            SessionContext.Current = context;
+            using var language = Loc.RenderLanguage(context.Language);
+            int levels = LevelMasterLocation.CheckAutoLevelUp(who);
+            if (levels <= 0) return;
+            var lines = new List<string>
+            {
+                UIHelper.AnsiRows("\u001b[1;35m", $"  {Loc.Get("combat.group_level_up", who.Level)}"),
+                UIHelper.AnsiRows("\u001b[35m", $"  {Loc.Get("combat.group_levelup_restored")}")
+            };
+            foreach (var unlock in ProgressionRoadmap.GetAllUnlocks(who)
+                .Where(u => u.Level > who.Level - levels && u.Level <= who.Level))
+                lines.Add(UIHelper.AnsiRows("\u001b[96m", $"  {Loc.Get(unlock.IsSpell ? "base.new_spell_unlocked" : "base.new_ability_unlocked", unlock.Name)}"));
+            session!.EnqueueMessage(string.Join("\n", lines));
+            GmcpBridge.EmitSkillsList(who);
+        }
+        finally { SessionContext.Current = previous; }
+    }
+
     /// <summary>
     /// Share gold and/or XP from a dungeon event with all grouped players.
     /// The leader has already received the full amount — this gives each grouped player their share
     /// and reduces the leader's gold to their fair share. XP uses level-gap multiplier.
     /// </summary>
-    private void ShareEventRewardsWithGroup(Character leader, long goldAmount, long xpAmount, string sourceKey)
+    private long ShareEventRewardsWithGroup(Character leader, long goldAmount, long xpAmount, string sourceKey)
     {
-        if (teammates == null || teammates.Count == 0) return;
-        if (goldAmount <= 0 && xpAmount <= 0) return;
-
-        var groupedPlayers = teammates.Where(t => t != null && t.IsAlive && t.IsGroupedPlayer).ToList();
-        if (groupedPlayers.Count == 0) return;
+        if (goldAmount <= 0 && xpAmount <= 0) return goldAmount;
+        var groupedPlayers = PresentTeammates().Where(t => t.IsAlive && t.IsGroupedPlayer).ToList();
+        if (groupedPlayers.Count == 0)
+        {
+            FinishExplorationXP(leader, xpAmount);
+            return goldAmount;
+        }
 
         int totalMembers = 1 + groupedPlayers.Count;
 
@@ -18946,14 +19032,14 @@ public class DungeonLocation : BaseLocation
                     $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", Loc.GetIn(shareLang, sourceKey))} ═══\u001b[0m\n" +
                     $"\u001b[33m  {string.Join("  ", parts)}\u001b[0m");
             }
+            FinishExplorationXP(mate, xpShare);
         }
 
-        // Notify leader about the split
+        // The caller's narrative prints only the amount that reached this purse.
         if (goldAmount > 0)
-        {
-            terminal.SetColor("gray");
-            terminal.WriteLine(Loc.Get("dungeon.gold_split", totalMembers, goldPerMember));
-        }
+            UIHelper.WriteRow(terminal, Loc.Get("dungeon.shared_pool", goldAmount, totalMembers), "gray");
+        FinishExplorationXP(leader, xpAmount);
+        return goldPerMember;
     }
 
     /// <summary>
@@ -19151,6 +19237,7 @@ public class DungeonLocation : BaseLocation
                         $"\u001b[1;32m  ═══ {Loc.GetIn(shareLang, "dungeon.feature_your_share", Loc.GetIn(shareLang, sourceKey))} ═══\u001b[0m\n" +
                         $"\u001b[33m  {Loc.GetIn(shareLang, "dungeon.share_gold_xp", $"{goldPerMember:N0}", $"{memberXP:N0}", penalty)}\u001b[0m");
                 }
+                FinishExplorationXP(teammate, memberXP);
             }
             else if (teammate.IsCompanion && !teammate.IsEcho)
             {
@@ -19189,6 +19276,7 @@ public class DungeonLocation : BaseLocation
         if (fromCombat) leaderXP = TeamHQBonus.ApplyXP(player, leaderXP);
         player.Gold += leaderGold;
         player.Experience += leaderXP;
+        FinishExplorationXP(player, leaderXP);
         return (leaderXP, leaderGold);
     }
 
@@ -19270,36 +19358,13 @@ public class DungeonLocation : BaseLocation
             return;
         }
 
-        // Check if leader's party is full (4 teammates max)
-        bool partyFull;
-        lock (leaderDungeon.teammates)
-        {
-            partyFull = leaderDungeon.teammates.Count >= 4;
-        }
-        if (partyFull)
+        if (!leaderDungeon.TryJoinParty(player, term, mySession, leaderSession))
         {
             term.SetColor("yellow");
             term.WriteLine($"  {Loc.Get("dungeon.grp_party_full")}");
             await term.PressAnyKey();
             return;
         }
-
-        // Set up this player's Character for group combat
-        player.RemoteTerminal = term;
-        player.GroupPlayerUsername = ctx.Username;
-        player.CombatInputChannel = System.Threading.Channels.Channel.CreateBounded<string>(1);
-        player.StampMetaStatMultiplier();
-        AwakeningBonus.Stamp(player);   // v1.1.12: stamped here, in the follower's own session, before the leader's party uses it
-
-        // Add to leader's teammates list
-        lock (leaderDungeon.teammates)
-        {
-            leaderDungeon.teammates.Add(player);
-        }
-
-        // Mark this session as a group follower
-        mySession.IsGroupFollower = true;
-        mySession.GroupLeaderSession = leaderSession;
 
         // v1.0.5: every player-visible string here uses character names. The
         // footer already did; the join notices and the /who location string

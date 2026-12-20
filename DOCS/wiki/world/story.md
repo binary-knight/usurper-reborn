@@ -33,6 +33,8 @@ The main story runs alongside ordinary adventuring. You can play at your own pac
 
 Your character wakes with no memory and finds a letter written by a past self. It speaks of seals hidden below the town and warns you to trust no one. From level 3, a stranger may approach you as you enter a place in town, once per character, and the answer you give matters later. As you gain levels, townsfolk such as a Temple priest and a veteran at the Inn give further hints about where to look.
 
+When the Stranger asks for a reply, enter one of the numbers shown. If silence is an option, choose it explicitly. Other keys leave the choice open. The Stranger only brings up a fallen companion, a defeated Old God or a newly collected Seal when that event is recent.
+
 The Stranger can also find you deep in the dungeon. In the last lesson, you can use the Stranger's name if you've learned it.
 
 ## Seals and artifacts

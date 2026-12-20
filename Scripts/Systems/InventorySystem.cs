@@ -624,7 +624,7 @@ namespace UsurperRemake.Systems
 
             if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
             if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-            if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(stats, item);
             if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#;0}");
             if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#;0}");
             if (item.ConstitutionBonus != 0) stats.Add($"{Loc.Get("ui.stat_con")}:{item.ConstitutionBonus:+#;-#;0}");
@@ -639,6 +639,7 @@ namespace UsurperRemake.Systems
             if (item.MagicResistance != 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
             if (item.CriticalChanceBonus != 0) stats.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.stat_ls")}:{item.LifeSteal}%");
+            if (item.ManaSteal != 0) stats.Add($"{Loc.Get("ui.stat_siphon")}:{item.ManaSteal}%");
 
             if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
 
@@ -685,11 +686,8 @@ namespace UsurperRemake.Systems
             terminal.SetColor("white");
             terminal.Write($"{Loc.Get("ui.weapon_power")}: ");
             terminal.SetColor("bright_red");
-            terminal.Write($"{totalWeapPow}");
-            terminal.SetColor("white");
-            terminal.Write($"  |  {Loc.Get("ui.armor_class")}: ");
-            terminal.SetColor("bright_cyan");
-            terminal.WriteLine($"{totalArmPow}");
+            terminal.WriteLine($"{totalWeapPow}");
+            EquipmentComparison.WriteArmorTotals(terminal, totalArmPow, player);
 
             // Stat bonuses
             if (totalStr != 0 || totalDex != 0 || totalAgi != 0 || totalCon != 0 ||
@@ -1019,8 +1017,15 @@ namespace UsurperRemake.Systems
             EquipmentSlot compareSlot = finalSlot ?? targetSlot;
             var currentEquip = player.GetEquipment(compareSlot);
 
-            if (currentEquip != null || EquipmentComparison.ReplacesOffHand(player, equipment))
+            bool replacesMain = compareSlot == EquipmentSlot.OffHand && player.IsTwoHanding &&
+                equipment.Handedness == WeaponHandedness.OffHandOnly;
+            if (currentEquip != null || replacesMain || EquipmentComparison.ReplacesOffHand(player, equipment))
             {
+                if (replacesMain)
+                {
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.two_handed_unequip_warning"), "yellow");
+                    currentEquip ??= player.GetEquipment(EquipmentSlot.MainHand);
+                }
                 string slotDisplayName = GetSlotDisplayName(compareSlot);
 
                 terminal.WriteLine("");
@@ -1419,7 +1424,7 @@ namespace UsurperRemake.Systems
             // Combat stats
             if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.weapon_power")}: {item.WeaponPower}");
             if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.armor_class")}: {item.ArmorClass}");
-            if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.shield_block")}: {item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(stats, item, detail: true);
 
             // Attribute bonuses
             if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_strength")}: {item.StrengthBonus:+#;-#;0}");
@@ -1439,6 +1444,7 @@ namespace UsurperRemake.Systems
             if (item.CriticalChanceBonus != 0) stats.Add($"{Loc.Get("ui.crit_chance")}: {item.CriticalChanceBonus}%");
             if (item.CriticalDamageBonus != 0) stats.Add($"{Loc.Get("ui.crit_damage")}: {item.CriticalDamageBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.life_steal")}: {item.LifeSteal}%");
+            if (item.ManaSteal != 0) stats.Add($"{Loc.Get("item.effect.mana_steal.name")}: {item.ManaSteal}%");
 
             if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
             stats.Sort(System.StringComparer.Ordinal);

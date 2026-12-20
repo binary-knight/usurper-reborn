@@ -200,7 +200,13 @@ public class GodWeeklyBonus1115Tests : IDisposable
         {
             GameConfig.GodWeeklyXpBonusPct.Should().Be(5);
             WeeklyGodSystem.XpMultiplier(follower).Should().Be(1.05);
-            TeamHQBonus.ApplyXP(follower, 1000).Should().Be(1050);
+            long award = TeamHQBonus.ApplyXP(follower, 1000);
+            award.Should().Be(1050);
+            var tally = new CombatEngine.XPModifierTally();
+            tally.NoteTeamHQ(follower, 1000, award);
+            tally.PersonalAdjustment.Should().Be(50);
+            tally.PersonalSources.Should().Equal("god_week");
+            tally.Sources.Should().NotContain("god_week");
 
             GodRegistry.SetWorshippedGod(follower, "Amara", gods);   // at the time XP is awarded
             follower.WeeklyGodWeek = 20;
@@ -226,7 +232,7 @@ public class GodWeeklyBonus1115Tests : IDisposable
         int uses = Directory.GetFiles(Path.Combine(dir!.FullName, "Scripts"), "*.cs", SearchOption.AllDirectories)
             .Sum(p => File.ReadAllText(p).Split("WeeklyGodSystem.XpMultiplier(").Length - 1);
         uses.Should().Be(2, "ApplyXP multiplies it once, and the XP tally names it");
-        Source("Systems", "CombatEngine.cs").Should().Contain("if (WeeklyGodSystem.XpMultiplier(player) > 1.0 && !Sources.Contains(\"god_week\")) Sources.Add(\"god_week\");");
+        Source("Systems", "CombatEngine.cs").Should().Contain("if (WeeklyGodSystem.XpMultiplier(player) > 1.0) PersonalSources.Add(\"god_week\");");
     }
 
     // ---------------- The Temple ranking ----------------

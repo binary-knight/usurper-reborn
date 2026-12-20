@@ -938,7 +938,12 @@ public partial class TempleLocation : BaseLocation
             return;
         }
 
-        // v1.1.15: yesno-convert-a, strict (Y/N)
+        string playerGod = godSystem.GetPlayerGod(currentPlayer.Name2);
+        bool grantsBlessing = !wrongGod && playerGod == god.Name && goldAmount >= 100;
+        if (grantsBlessing && DivineBlessingSystem.Instance.GetBlessings(currentPlayer, godSystem)
+            is { HasTemporaryBlessing: true } active)
+            Say(Loc.Get("temple.replace_timed", active.TimedName()), "yellow");
+
         if (!await terminal.AskYesNoAsync(Loc.Get("temple.confirm_sacrifice_gold", goldAmount, god.Name))) return;
 
         // Process sacrifice
@@ -950,12 +955,10 @@ public partial class TempleLocation : BaseLocation
         terminal.WriteLine(Loc.Get("temple.reward_will_come"), "white");
         terminal.WriteLine(Loc.Get("temple.power_increased", powerGained), "cyan");
 
-        // Grant temporary blessing from sacrifice (if worshipping this god)
-        string playerGod = godSystem.GetPlayerGod(currentPlayer.Name2);
         // 1.2.0 Temple gods piece 3: gold given to your own god is Favor (capped per day)
         if (!wrongGod && playerGod == god.Name)
             FavorUi.ReportGain(terminal, currentPlayer, FavorSystem.GoldSacrifice(currentPlayer, goldAmount, godSystem), godSystem);
-        if (!wrongGod && playerGod == god.Name && goldAmount >= 100)
+        if (grantsBlessing)
         {
             var tempBlessing = UsurperRemake.Systems.DivineBlessingSystem.Instance.GrantSacrificeBlessing(
                 currentPlayer, goldAmount, god.Name);

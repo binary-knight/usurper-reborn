@@ -34,6 +34,8 @@ Three acts of charity move you toward Chivalry, each priced by your level:
 - **The orphanage (O):** {{balance:OrphanageGoldPerLevel}} gold x your level, {{balance:MaxOrphanageGiftsPerDay}} time a day, {{balance:OrphanageChivalryReward}} toward Chivalry.
 - **The hospice (H):** {{balance:HospiceGoldPerLevel}} gold x your level, {{balance:MaxHospiceTithesPerDay}} time a day, {{balance:HospiceChivalryReward}} toward Chivalry.
 
+The receipt shows the changes to Chivalry, Darkness and Faith standing separately, including a zero when a meter cannot move.
+
 A member of the Faith pays {{percent:SanctumFaithMemberDiscount}} percent less. At level 20 alms cost 1,000 gold, the orphanage 4,000 and the hospice 3,000. The Chivalry follows the usual rule for alignment gains, so it shrinks once your Chivalry is high (see [alignment](/wiki/en/characters/stats/#alignment)). A charitable gift is not a shop purchase and returns no equipment.
 
 ## How do I unlock the honor tournament

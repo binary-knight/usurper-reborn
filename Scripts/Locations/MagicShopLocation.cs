@@ -939,10 +939,7 @@ public partial class MagicShopLocation : BaseLocation
             targetItem.Dexterity += penalty / 3;
             targetItem.Wisdom += penalty / 3;
             // Remove all negative stat LootEffects from curse (ApplyCursePenalties adds negative CON)
-            targetItem.LootEffects.RemoveAll(e => e.Item2 < 0 && (
-                e.Item1 == (int)LootGenerator.SpecialEffect.Constitution ||
-                e.Item1 == (int)LootGenerator.SpecialEffect.Intelligence ||
-                e.Item1 == (int)LootGenerator.SpecialEffect.AllStats));
+            targetItem.LootEffects.RemoveAll(e => PurifiedEffect(e) != null);
 
             // Value partially restored (curse halved it, purification recovers most but not all)
             targetItem.Value = (long)(targetItem.Value * 1.6); // 80% of original value (was halved, now x1.6)
@@ -1092,13 +1089,38 @@ public partial class MagicShopLocation : BaseLocation
         return Math.Max(500, baseCost);
     }
 
-    private void DisplayEquipmentCurseDetails(Equipment equip)
+    private void DisplayEquipmentCurseDetails(Equipment equip) =>
+        DisplayCurseStats(equip.StrengthBonus, equip.DexterityBonus, equip.WisdomBonus,
+            equip.MaxHPBonus, equip.MagicResistance);
+
+    // Only the backpack path strips separate negative effects. Worn bonuses
+    // are already combined, and purification does not touch their Constitution.
+    private static string? PurifiedEffect((int EffectType, int Value) effect) =>
+        effect.Value >= 0 ? null : (LootGenerator.SpecialEffect)effect.EffectType switch
+        {
+            LootGenerator.SpecialEffect.Constitution => "ui.stat_con",
+            LootGenerator.SpecialEffect.Intelligence => "ui.stat_int",
+            LootGenerator.SpecialEffect.AllStats => "item.effect.all_stats.name",
+            _ => null
+        };
+
+    private void DisplayCurseStats(int strength, int dexterity, int wisdom, int hp, int resistance,
+        List<(int EffectType, int Value)>? effects = null)
     {
         var negatives = new List<string>();
-        if (equip.StrengthBonus < 0) negatives.Add($"{Loc.Get("ui.stat_str")}{equip.StrengthBonus}");
-        if (equip.DefenceBonus < 0) negatives.Add($"{Loc.Get("ui.stat_def")}{equip.DefenceBonus}");
-        if (equip.DexterityBonus < 0) negatives.Add($"{Loc.Get("ui.stat_dex")}{equip.DexterityBonus}");
-        if (equip.WisdomBonus < 0) negatives.Add($"{Loc.Get("ui.stat_wis")}{equip.WisdomBonus}");
+        void Add(string key, int value)
+        {
+            if (value < 0) negatives.Add($"{Loc.Get(key)}{value}");
+        }
+        Add("ui.stat_str", strength);
+        Add("ui.stat_dex", dexterity);
+        Add("ui.stat_wis", wisdom);
+        Add("ui.stat_hp", hp);
+        Add("ui.stat_mr", resistance);
+        if (effects != null)
+            foreach (var effect in effects)
+                if (PurifiedEffect(effect) is string key) Add(key, effect.Value);
+
         if (negatives.Count > 0)
             DisplayMessage($"     {Loc.Get("magic_shop.curse_effect", string.Join(", ", negatives))}", "darkred");
     }
@@ -1123,14 +1145,9 @@ public partial class MagicShopLocation : BaseLocation
 
     private void DisplayCurseDetails(Item item)
     {
-        var negatives = new List<string>();
-        if (item.Strength < 0) negatives.Add($"{Loc.Get("ui.stat_str")}{item.Strength}");
-        if (item.Defence < 0) negatives.Add($"{Loc.Get("ui.stat_def")}{item.Defence}");
-        if (item.Dexterity < 0) negatives.Add($"{Loc.Get("ui.stat_dex")}{item.Dexterity}");
-        if (item.Wisdom < 0) negatives.Add($"{Loc.Get("ui.stat_wis")}{item.Wisdom}");
-
-        if (negatives.Count > 0)
-            DisplayMessage($"     {Loc.Get("magic_shop.curse_effect", string.Join(", ", negatives))}", "darkred");
+        DisplayCurseStats(item.Strength, item.Dexterity, item.Wisdom,
+            item.Type is ObjType.Fingers or ObjType.Neck ? item.HP : 0,
+            item.MagicProperties.MagicResistance, item.LootEffects);
 
         if (HasLoreDescription(item))
             DisplayMessage($"     \"{LootGenerator.DescriptionLine(item.Description[0])}\"", "gray");   // v1.2.5: in the reader's language

@@ -55,7 +55,7 @@ namespace UsurperRemake.Systems
                     { "Intelligence", 20 },
                     { "Dexterity", 15 }
                 },
-                SpecialAbility = "True Sight - Immune to illusions and blindness. +50% critical hit chance.",
+                SpecialAbility = $"True Sight adds up to {GameConfig.CreatorsEyeCritBonus} percentage points to your critical hit chance. The bonus doubles against Manwe if you have the Void Key.",
                 IconColor = "bright_yellow"
             };
 
@@ -337,9 +337,9 @@ namespace UsurperRemake.Systems
             await Pacing.Wait(500);
 
             terminal.WriteLine($"  --- {Loc.Get("artifact.powers_granted")} ---", "bright_green");
-            foreach (var bonus in artifact.StatBonuses)
+            foreach (var (stat, amount) in DisplayGrants(artifact, MetaProgressionSystem.Instance.GetArtifactMultiplier()))
             {
-                terminal.WriteLine($"  +{bonus.Value} {ArtifactData.StatLabel(bonus.Key)}", "green");
+                UIHelper.WriteRow(terminal, $"  {amount:+#;-#;0} {ArtifactData.StatLabel(stat)}", "green");
                 await Pacing.Wait(100);
             }
             terminal.WriteLine("");
@@ -395,6 +395,19 @@ namespace UsurperRemake.Systems
         /// AllStats covers seven attributes, as the collection code always intended. Weapon power,
         /// Chivalry and Darkness are not stats here; they are saved fields that were never lost.
         /// </summary>
+        // Show each final stat once, after the same per-source rounding and
+        // conversion used by the award and the one-time save migration.
+        internal static IEnumerable<(string Stat, long Amount)> DisplayGrants(ArtifactData artifact, float mult)
+        {
+            foreach (var group in ArtifactStatGrants(artifact, mult).GroupBy(grant => grant.stat))
+                yield return (group.Key.ToString(), group.Sum(grant => grant.amount));
+
+            // These three are awarded separately from permanent stats.
+            foreach (var (key, value) in artifact.StatBonuses)
+                if (key is "WeapPow" or "Chivalry" or "Darkness")
+                    yield return (key, (int)(value * mult));
+        }
+
         internal static (StatKind stat, long amount)[] ArtifactStatGrants(ArtifactData artifact, float mult)
         {
             var grants = new List<(StatKind, long)>();
@@ -633,13 +646,15 @@ namespace UsurperRemake.Systems
         // (StoryProgressionSystem.CollectedArtifacts), so no name or text here is saved or compared.
         private string KeyId => System.Text.RegularExpressions.Regex.Replace(Type.ToString(), "([a-z])([A-Z])", "$1_$2").ToLowerInvariant();
 
-        private string Keyed(string field, string english) =>
-            Loc.HasIn("en", $"artifact.{KeyId}.{field}") && Loc.GetIn("en", $"artifact.{KeyId}.{field}") == english
-                ? Loc.Get($"artifact.{KeyId}.{field}") : english;
+        private string Keyed(string field, string english, params object[] args) =>
+            Loc.HasIn("en", $"artifact.{KeyId}.{field}") && Loc.GetIn("en", $"artifact.{KeyId}.{field}", args) == english
+                ? Loc.Get($"artifact.{KeyId}.{field}", args) : english;
 
         public string LocName() => Keyed("name", Name);
         public string LocDescription() => Keyed("desc", Description);
-        public string LocAbility() => Keyed("ability", SpecialAbility);
+        public string LocAbility() => Type == ArtifactType.CreatorsEye
+            ? Keyed("ability", SpecialAbility, GameConfig.CreatorsEyeCritBonus)
+            : Keyed("ability", SpecialAbility);
 
         /// <summary>The lore as shown: each paragraph of LoreText (rows split by a blank row) through
         /// artifact.{id}.lore.{n}, whose text keeps its own line breaks; blank rows stay.</summary>

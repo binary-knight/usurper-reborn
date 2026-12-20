@@ -562,6 +562,7 @@ public partial class MainStreetLocation
     {
         "church.marriage_step1", "church.marriage_step3",
         "journal.next_heal", "journal.next_level_up", "journal.next_turn_in", "journal.next_merc_turn_in", "journal.next_training",
+        "journal.next_training_one", "journal.line_training_points_one",
         "journal.line_training_points", "journal.line_level_ready", "journal.line_free_blessing",
         "base.training_points_hint", "base.train_how", "base.stat_awakening_hint",
         "hint.awakening.msg", "hint.low_hp.msg", "hint.first_level_up.msg", "hint.level_master.msg", "hint.mana_spells.msg",

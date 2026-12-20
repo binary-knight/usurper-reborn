@@ -667,7 +667,7 @@ public class DataCombat125Tests
         {
             InLang(lang, god.LocTitle).Length.Should().BeLessOrEqualTo(58, "the title is centred in the 58 wide box");
             InLang(lang, god.LocName).Length.Should().BeLessOrEqualTo(58);
-            InLang(lang, () => L(lang, "dungeon.they_know_you_outcome", L(lang, "dungeon.outcome_allied"), god.LocName())).Length.Should().BeLessOrEqualTo(MaxWidth);
+            InLang(lang, () => L(lang, "dungeon.outcome_allied", god.LocName())).Length.Should().BeLessOrEqualTo(MaxWidth);
         }
     }
 

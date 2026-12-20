@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using UsurperRemake.BBS;
 using UsurperRemake.Utils;
+using UsurperRemake.UI;
 using UsurperRemake.Systems;
 
 namespace UsurperRemake.Locations
@@ -331,12 +332,22 @@ namespace UsurperRemake.Locations
         /// (so the cascade fires -- Faith work auto-dings Shadows). Also tracks the lifetime gold
         /// donation milestone for future achievement hooks.
         /// </summary>
-        private void AwardCharityRenown(long goldSpent, int chivalryReward, int faithReward, string reason)
+        private void AwardCharityRenown(long goldSpent, int chivalryReward, int faithReward, string reason, string thanks)
         {
-            UsurperRemake.Systems.AlignmentSystem.Instance.ChangeAlignment(currentPlayer, chivalryReward, isGood: true, reason);
-            UsurperRemake.Systems.FactionSystem.Instance?.ModifyReputation(Faction.TheFaith, faithReward);
+            var factions = FactionSystem.Instance;
+            int standing = factions?.FactionStanding.GetValueOrDefault(Faction.TheFaith) ?? 0;
+            long chivalry = currentPlayer.Chivalry, darkness = currentPlayer.Darkness;
+            AlignmentSystem.Instance.ChangeAlignment(currentPlayer, chivalryReward, isGood: true, reason);
+            factions?.ModifyReputation(Faction.TheFaith, faithReward);
             currentPlayer.LifetimeCharityGoldDonated += goldSpent;
             currentPlayer.Statistics?.RecordGoldSpent(goldSpent);
+
+            long faithGain = (factions?.FactionStanding.GetValueOrDefault(Faction.TheFaith) ?? 0) - (long)standing;
+            UIHelper.WriteRow(terminal, "  " + thanks, "bright_green");
+            UIHelper.WriteRow(terminal, "  " + Loc.Get("sanctum.charity_reward",
+                (currentPlayer.Chivalry - chivalry).ToString("+0;-0;0"),
+                (currentPlayer.Darkness - darkness).ToString("+0;-0;0"),
+                faithGain.ToString("+0;-0;0")), "gray");
         }
 
         // ════════════════════════════════════════════════════════════════════════
@@ -374,12 +385,8 @@ namespace UsurperRemake.Locations
 
             currentPlayer.Gold -= cost;
             currentPlayer.AlmsGivenToday++;
-            AwardCharityRenown(cost, GameConfig.AlmsChivalryReward, GameConfig.AlmsFaithStandingReward, "alms to the poor");
-
-            terminal.SetColor("bright_green");
-            terminal.WriteLine($"  {Loc.Get("sanctum.alms_flavor")}");
-            terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("sanctum.alms_reward", GameConfig.AlmsChivalryReward, GameConfig.AlmsFaithStandingReward)}");
+            AwardCharityRenown(cost, GameConfig.AlmsChivalryReward, GameConfig.AlmsFaithStandingReward, "alms to the poor",
+                Loc.Get("sanctum.alms_flavor"));
             await Pacing.Wait(1800);
         }
 
@@ -413,12 +420,8 @@ namespace UsurperRemake.Locations
 
             currentPlayer.Gold -= cost;
             currentPlayer.OrphanageGiftsToday++;
-            AwardCharityRenown(cost, GameConfig.OrphanageChivalryReward, GameConfig.OrphanageFaithStandingReward, "funded the orphanage");
-
-            terminal.SetColor("bright_green");
-            terminal.WriteLine($"  {Loc.Get("sanctum.orphanage_flavor")}");
-            terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("sanctum.orphanage_reward", GameConfig.OrphanageChivalryReward, GameConfig.OrphanageFaithStandingReward)}");
+            AwardCharityRenown(cost, GameConfig.OrphanageChivalryReward, GameConfig.OrphanageFaithStandingReward, "funded the orphanage",
+                Loc.Get("sanctum.orphanage_flavor"));
             await Pacing.Wait(1800);
         }
 
@@ -452,12 +455,8 @@ namespace UsurperRemake.Locations
 
             currentPlayer.Gold -= cost;
             currentPlayer.HospiceTithesToday++;
-            AwardCharityRenown(cost, GameConfig.HospiceChivalryReward, GameConfig.HospiceFaithStandingReward, "tithed the hospice");
-
-            terminal.SetColor("bright_green");
-            terminal.WriteLine($"  {Loc.Get("sanctum.hospice_flavor")}");
-            terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("sanctum.hospice_reward", GameConfig.HospiceChivalryReward, GameConfig.HospiceFaithStandingReward)}");
+            AwardCharityRenown(cost, GameConfig.HospiceChivalryReward, GameConfig.HospiceFaithStandingReward, "tithed the hospice",
+                Loc.Get("sanctum.hospice_flavor"));
             await Pacing.Wait(1800);
         }
 

@@ -39,6 +39,8 @@ Minor, Standard, Greater, Superior, Mythic, Legendary and Godforged each add the
 
 Divine Blessing adds +3 to Strength, Dexterity, Defense and Wisdom, and +3 weapon power and armor class. Ocean's Touch adds +6 Intelligence and +4 Wisdom, and needs Awakening level 2 or more as well as character level 20. Ward adds +20 magic resistance and +2 Defense. Predator adds +5 percent critical hit chance and +10 percent critical damage. Lifedrinker adds +6 percent life steal.
 
+In a dungeon, Lifedrinker and Siphon count gear on other slots too. When you wield two weapons, each swing excludes the other weapon. Demons yield no life to Lifedrinker and angels yield no mana to Siphon. You see only the health or mana you actually recover. Siphon gives no stamina.
+
 ### Magic resistance
 
 Magic resistance on your gear (Ward gives 20, and found gear may carry it too) cuts a magical hit by MR / (MR + 100), at most half: Ward's 20 takes a sixth off, and 100 or more takes half. It comes last, after your Defense and every other cut, even below the usual minimum, and a hit still does at least 1. It protects you and each ally in your party by the magic resistance of their own gear.

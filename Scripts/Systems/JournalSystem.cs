@@ -105,9 +105,13 @@ public static class JournalSystem
         }
         catch { }
 
-        // 5. Unspent training points.
-        if (player.TrainingPoints > 0)
-            return new JournalNextStep { LocKey = "journal.next_training", Args = new object[] { player.TrainingPoints } };
+        // 5. The Level Master sells a single step, even before a full tier is affordable.
+        if (TrainingSystem.CanTrainAnySkill(player))
+            return new JournalNextStep
+            {
+                LocKey = player.TrainingPoints == 1 ? "journal.next_training_one" : "journal.next_training",
+                Args = new object[] { player.TrainingPoints }
+            };
 
         // 6. A companion's personal quest is waiting.
         try
@@ -223,7 +227,14 @@ public static class JournalSystem
         if (player == null) return lines;
 
         if (player.TrainingPoints > 0)
-            lines.Add((Loc.Get(MainStreetLocation.StreetTextKey("journal.line_training_points", player), player.TrainingPoints), "bright_green"));
+        {
+            bool ready = TrainingSystem.CanTrainAnySkill(player);
+            bool single = player.TrainingPoints == 1;
+            string key = ready
+                ? (single ? "journal.line_training_points_one" : "journal.line_training_points")
+                : (single ? "journal.training_saved_one" : "journal.training_saved");
+            lines.Add((Loc.Get(MainStreetLocation.StreetTextKey(key, player), player.TrainingPoints), ready ? "bright_green" : "gray"));
+        }
 
         try
         {

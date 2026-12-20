@@ -67,9 +67,10 @@ namespace UsurperRemake.Systems
         }
 
         public async Task<FeatureOutcome> RunDiscovery(DiscoveryDefinition def, Character player, int floor,
-            TerminalEmulator terminal, List<Character> teammates = null, string? roomId = null)
+            TerminalEmulator terminal, List<Character> teammates = null, string? roomId = null,
+            bool settleInDungeon = false)
         {
-            var outcome = new FeatureOutcome { Success = true };
+            var outcome = new FeatureOutcome { Success = true, SettleInDungeon = settleInDungeon };
             if (def == null || player == null || terminal == null) return outcome;
 
             var o = def.Root;
@@ -102,7 +103,7 @@ namespace UsurperRemake.Systems
                     break;
             }
 
-            await terminal.PressAnyKey();
+            if (!settleInDungeon) await terminal.PressAnyKey();
             return outcome;
         }
 
@@ -250,14 +251,14 @@ namespace UsurperRemake.Systems
             {
                 terminal.SetColor("bright_green");
                 foreach (var line in ResolveArray(def.Id, "risk.success", o.SuccessLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 await ApplyEffects(def.Id, o.SuccessEffects, player, floor, terminal, outcome, teammates);
             }
             else
             {
                 terminal.SetColor("red");
                 foreach (var line in ResolveArray(def.Id, "risk.fail", o.FailLines))
-                    terminal.WriteLine("  " + line);
+                    UIHelper.WriteRow(terminal, "  " + line);
                 long before = player.HP;
                 await ApplyEffects(def.Id, o.FailEffects, player, floor, terminal, outcome, teammates);
                 if (def.Id == "cav_blind_fish_shoal" && player.HP < before)
@@ -306,7 +307,7 @@ namespace UsurperRemake.Systems
                     // gold/xp payout is bumped to make the ones you do find feel worth examining.
                     long amt = (long)(Scaled(floor, e.A, e.B) * GameConfig.DungeonFeatureRewardMultiplier);
                     player.Gold += amt; outcome.GoldGained += amt;
-                    Msg(terminal, "bright_yellow", Loc.Get("discovery.effect.gold", amt));
+                    outcome.GoldLine(terminal, "  " + Loc.Get("discovery.effect.gold", amt));
                     break;
                 }
                 case DiscEffectType.Xp:
@@ -341,12 +342,10 @@ namespace UsurperRemake.Systems
                     break;
                 }
                 case DiscEffectType.TempAtk:
-                    GrantCombatBlessing(player, e.A);
-                    Msg(terminal, "bright_red", Loc.Get("discovery.effect.tempatk", e.A));
-                    break;
                 case DiscEffectType.TempDef:
                     GrantCombatBlessing(player, e.A);
-                    Msg(terminal, "bright_cyan", Loc.Get("discovery.effect.tempdef", e.A));
+                    UIHelper.WriteRow(terminal, "  " + Loc.Get("discovery.effect.rested",
+                        Math.Round(player.WellRestedBonus * 100), player.WellRestedCombats), "bright_cyan");
                     break;
                 case DiscEffectType.Potion:
                 {
@@ -463,7 +462,7 @@ namespace UsurperRemake.Systems
             // Fallback: pack full or loot gen failed -> scaled gold so the reward is never lost.
             long gold = Scaled(floor, 80, 160);
             player.Gold += gold; outcome.GoldGained += gold;
-            Msg(terminal, "bright_yellow", Loc.Get("discovery.effect.loot_gold", gold));
+            outcome.GoldLine(terminal, "  " + Loc.Get("discovery.effect.loot_gold", gold));
         }
 
         /// <summary>

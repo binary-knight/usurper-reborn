@@ -29,6 +29,7 @@ internal static class EquipmentComparison
         if (item.MaxHPBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_hp")} {item.MaxHPBonus:+#;-#;0}");
         if (item.MaxManaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mana")} {item.MaxManaBonus:+#;-#;0}");
         if (item.StaminaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_sta")} {item.StaminaBonus:+#;-#;0}");
+        if (item.MagicResistance != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mr")} {item.MagicResistance:+#;-#;0}");
         if (item.CriticalChanceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.crit_chance")} {item.CriticalChanceBonus}%");
         if (item.LifeSteal != 0) list.Add($"{Loc.GetIn(lang, "ui.life_steal")} {item.LifeSteal}%");
         if (item.HasTitanResolve) list.Add(TitanLabel(lang));
@@ -46,11 +47,46 @@ internal static class EquipmentComparison
             : diff < 0 ? Loc.Get("combat.downgrade", diff) : Loc.Get("combat.same"));
     }
 
+    internal static void AddShieldStats(List<string> stats, Equipment item, bool detail = false)
+    {
+        string separator = detail ? ": " : ":";
+        if (item.ShieldBonus != 0) stats.Add($"{Loc.Get("magic_shop.shield_bonus")}{separator}{item.ShieldBonus}");
+        if (item.BlockChance != 0) stats.Add($"{Loc.Get("ui.shield_rating")}{separator}{item.BlockChance}");
+    }
+
+    private static bool IsShield(Equipment? item) => item != null &&
+        (item.Handedness == WeaponHandedness.OffHandOnly || item.ShieldBonus != 0 || item.BlockChance != 0);
+
+    internal static void WriteArmorTotals(TerminalEmulator terminal, int items, Character wearer) =>
+        UIHelper.WriteRow(terminal, Loc.Get("inventory.armor_totals", Loc.Get("inventory.item_armor_power"),
+            items, Loc.Get("inventory.effective_armor"), wearer.ArmPow), "bright_cyan");
+
+    private static void Change(TerminalEmulator terminal, string label, long before, long after)
+    {
+        UIHelper.WriteRow(terminal, Loc.Get("inventory.compare_property", label, before, after,
+            (after - before).ToString("+#;-#;0")), after > before ? "bright_green" : after < before ? "red" : "gray");
+    }
+
+    // ShieldBonus is armor. BlockChance powers abilities. The normal block roll
+    // is separate. Include a shield displaced by a two-handed weapon.
+    private static void CompareShield(TerminalEmulator terminal, Equipment? current, Equipment? other, Equipment next)
+    {
+        if (!IsShield(current) && !IsShield(other) && !IsShield(next)) return;
+        int bonus = (current?.ShieldBonus ?? 0) + (other?.ShieldBonus ?? 0);
+        int rating = (current?.BlockChance ?? 0) + (other?.BlockChance ?? 0);
+        int armor = (current?.ArmorClass ?? 0) + (other?.ArmorClass ?? 0);
+        Change(terminal, Loc.Get("magic_shop.shield_bonus"), bonus, next.ShieldBonus);
+        Change(terminal, Loc.Get("ui.shield_rating"), rating, next.BlockChance);
+        Change(terminal, Loc.Get("inventory.item_armor_power"), armor + bonus, next.ArmorClass + next.ShieldBonus);
+    }
+
     internal static bool ReplacesOffHand(Character wearer, Equipment next) =>
         next.Handedness == WeaponHandedness.TwoHanded && wearer.GetEquipment(EquipmentSlot.OffHand) != null;
 
     internal static void Write(TerminalEmulator terminal, Character wearer, EquipmentSlot slot, Equipment? current, Equipment next)
     {
+        if (slot == EquipmentSlot.OffHand && wearer.IsTwoHanding && next.Handedness == WeaponHandedness.OffHandOnly)
+            current ??= wearer.GetEquipment(EquipmentSlot.MainHand);
         Equipment? removed = null;
         if (next.Handedness is WeaponHandedness.OneHanded or WeaponHandedness.TwoHanded)
         {
@@ -75,7 +111,7 @@ internal static class EquipmentComparison
             }
             else if (next.Handedness == WeaponHandedness.OffHandOnly)
             {
-                if (current.WeaponPower > 0)
+                if (current.WeaponPower > 0 && !wearer.IsTwoHanding)
                     UIHelper.WriteRow(terminal, Loc.Get("combat.offhand_replaced_by_shield", current.WeaponPower, next.ShieldBonus), "yellow");
                 else
                     Compare(terminal, "combat.compare_stat_total", StatTotal(current) + current.ShieldBonus + current.BlockChance,
@@ -87,7 +123,11 @@ internal static class EquipmentComparison
                 Compare(terminal, "combat.compare_armor", current.ArmorClass, next.ArmorClass);
         }
 
+        CompareShield(terminal, current, removed, next);
+
         var oldBonuses = current == null ? new List<string>() : BonusesIn(GameConfig.Language, current);
+        if (removed != null && removed.MagicResistance != 0)
+            oldBonuses.Add($"{Loc.Get("ui.stat_mr")} {removed.MagicResistance:+#;-#;0} ({Loc.Get("inventory.slot_off_hand")})");
         var newBonuses = BonusesIn(GameConfig.Language, next);
         if (oldBonuses.Count > 0 || newBonuses.Count > 0)
         {
@@ -100,9 +140,47 @@ internal static class EquipmentComparison
                 : $"  {Loc.Get("combat.new_bonuses_none")}");
         }
 
-        int lost = (current?.HasTitanResolve == true ? 1 : 0) + (removed?.HasTitanResolve == true ? 1 : 0);
+        WriteOutfit(terminal, wearer, slot, next);
+    }
+
+    // Run the exact slot plan before the player commits. Nothing here moves
+    // gear, allocates an equipment ID, or changes the wearer's current pools.
+    internal static void WriteOutfit(TerminalEmulator terminal, Character wearer, EquipmentSlot slot, Equipment next)
+    {
+        if (!next.IsIdentified || wearer.PreviewEquip(next, slot) is not { } preview) return;
+
+        var current = GearSetRegistry.CountEquipped(wearer);
+        var offeredSet = GearSetRegistry.ForFamily(GearSetFamilyResolver.FamilyOf(next));
+        bool showMaxima = false;
+        foreach (var set in GearSetRegistry.Sets)
+        {
+            int before = current.FirstOrDefault(x => x.Set == set).Count;
+            int after = preview.Sets.FirstOrDefault(x => x.Set == set).Count;
+            if (before == after && (set != offeredSet || before < set.Tiers[0].Pieces)) continue;
+
+            UIHelper.WriteRow(terminal, Loc.Get("inventory.set_change", GearSetRegistry.SetName(set), before, after), "cyan");
+            foreach (var tier in set.Tiers)
+            {
+                if ((before >= tier.Pieces) == (after >= tier.Pieces)) continue;
+                showMaxima = true;
+                var bonus = Loc.Get("item.set.tier", tier.Pieces, GearSetRegistry.DescribeTier(tier));
+                UIHelper.WriteRow(terminal, after > before ? Loc.Get("inventory.set_gained", bonus)
+                    : Loc.Get("inventory.set_lost", bonus), after > before ? "bright_green" : "red");
+            }
+        }
+
+        int lost = wearer.EquippedTitanResolveCount() + (next.HasTitanResolve ? 1 : 0) - preview.Titans;
         if ((lost > 0 || next.HasTitanResolve) && wearer.TitanResolveChange(lost, next.HasTitanResolve) is long change)
             UIHelper.WriteRow(terminal, Loc.Get("inventory.titan_change", Loc.Get("item.effect.titan_resolve.name"),
                 change.ToString("+#;-#;0")), "cyan");
+
+        if (showMaxima || wearer.MaxHP != preview.MaxHP || wearer.MaxMana != preview.MaxMana || lost > 0 || next.HasTitanResolve)
+        {
+            Change(terminal, Loc.Get("ui.max_hp"), wearer.MaxHP, preview.MaxHP);
+            if (wearer.MaxMana != 0 || preview.MaxMana != 0)
+                Change(terminal, Loc.Get("ui.max_mana"), wearer.MaxMana, preview.MaxMana);
+        }
+        if (showMaxima || wearer.ArmPow != preview.Armor || IsShield(next) || IsShield(wearer.GetEquipment(slot)))
+            Change(terminal, Loc.Get("inventory.effective_armor"), wearer.ArmPow, preview.Armor);
     }
 }

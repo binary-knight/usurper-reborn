@@ -2773,10 +2773,12 @@ namespace UsurperRemake.Systems
             terminal.WriteLine(Loc.Get("encounter.dwarven.desc_1"), "white");
             terminal.WriteLine(Loc.Get("encounter.dwarven.desc_2"));
 
-            player.Healing = Math.Min(player.MaxPotions, player.Healing + 3);
+            long received = player.ReceiveHealingPotions(3);
             terminal.SetColor("green");
             terminal.WriteLine(Loc.Get("encounter.dwarven.reward_1"));
-            terminal.WriteLine(Loc.Get("encounter.dwarven.reward_2"));
+            terminal.WriteLine(received > 0
+                ? Loc.Get("encounter.dwarven.reward_2", received)
+                : Loc.Get("dungeon.merchant_full_potions"));
             await terminal.PressAnyKey();
         }
 
