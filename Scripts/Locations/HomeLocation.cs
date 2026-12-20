@@ -4809,7 +4809,7 @@ public class HomeLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("home.available_equipment"));
             terminal.WriteLine("");
-            DisplayEquipmentItemList(equipmentItems, target);
+            DisplayEquipmentItemList(equipmentItems, target, selectedSlot.Value);
 
             terminal.WriteLine("");
             terminal.SetColor("cyan");

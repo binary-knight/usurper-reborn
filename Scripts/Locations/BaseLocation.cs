@@ -11458,11 +11458,12 @@ public abstract class BaseLocation
             currentPlayer.RecalculateStats();
             return true;
         }
-        if (source != null) return currentPlayer.Inventory.Remove(source);
-        var invItem = currentPlayer.Inventory.FirstOrDefault(i =>
+        var invItem = source ?? currentPlayer.Inventory.FirstOrDefault(i =>
             i.Name == selectedItem.Name && i.Attack == selectedItem.WeaponPower && i.Armor == selectedItem.ArmorClass)
             ?? currentPlayer.Inventory.FirstOrDefault(i => i.Name == selectedItem.Name);
-        return invItem != null && currentPlayer.Inventory.Remove(invItem);
+        if (invItem == null || !currentPlayer.Inventory.Remove(invItem)) return false;
+        if (selectedItem.Id <= 0) EquipmentDatabase.RegisterDynamic(selectedItem);
+        return true;
     }
 
     private async Task SaveSharedStateForGear()
@@ -11583,7 +11584,8 @@ public abstract class BaseLocation
             // Track items before equipping so displaced items go to player
             var targetInventoryBefore = target.Inventory.Count;
 
-            // Equip to target
+            // Only register the selected item, once the pack has released it.
+            EquipmentDatabase.RegisterDynamic(bestCandidate.item);
             if (target.EquipItem(bestCandidate.item, slot, out string message))
             {
                 // v1.1.12: displaced items stay in the target's bag until the give is saved (below)
@@ -11884,7 +11886,7 @@ public abstract class BaseLocation
     /// </summary>
     protected void DisplayEquipmentItemList(
         List<(Equipment item, bool isEquipped, EquipmentSlot? fromSlot, Item? source)> items,
-        Character target)
+        Character target, EquipmentSlot targetSlot)
     {
         for (int i = 0; i < items.Count; i++)
         {
@@ -11916,6 +11918,8 @@ public abstract class BaseLocation
                 UIHelper.WriteTail(terminal, nameColumn, ("red", $" [{reason}]"));
 
             terminal.WriteLine("");
+            if (item.IsIdentified)
+                EquipmentComparison.WriteOutfit(terminal, target, targetSlot, item);
         }
     }
 
@@ -11978,10 +11982,7 @@ public abstract class BaseLocation
             weightClass = ShopItemGenerator.InferArmorWeightClass(GearSetFamilyResolver.ArmorTemplateOf(invItem));
 
         // Shared builder (single source of truth; carries every stat + LootEffects -- issue #112).
-        var equipment = Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);
-
-        EquipmentDatabase.RegisterDynamic(equipment);
-        return equipment;
+        return Character.BuildEquipmentFromItem(invItem, slot, handedness, weaponType, weightClass);
     }
 
     /// <summary>

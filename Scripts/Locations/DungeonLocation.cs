@@ -11864,7 +11864,7 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("white");
             terminal.WriteLine($"  {Loc.Get("dungeon.available_items")}:");
             terminal.WriteLine("");
-            DisplayEquipmentItemList(equipmentItems, target);
+            DisplayEquipmentItemList(equipmentItems, target, selectedSlot.Value);
 
             terminal.WriteLine("");
             terminal.SetColor("cyan");

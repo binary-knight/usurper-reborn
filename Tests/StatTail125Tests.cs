@@ -131,7 +131,7 @@ public class StatTail125Tests
             ["equipment"] = RenderInventory(hero, "DisplayEquipmentOverview"),
             ["equipment totals"] = RenderInventory(hero, "DisplayStatsSummary"),
             ["slot with stats"] = Call(home, hero, "DisplayEquipmentSlotWithStats", hero, copy.Slot, ""),
-            ["item list"] = Call(home, hero, "DisplayEquipmentItemList", list, hero),
+            ["item list"] = Call(home, hero, "DisplayEquipmentItemList", list, hero, copy.Slot),
             ["status slot"] = StatusSlot(home, hero, copy.Slot),
             ["status totals"] = Call(home, hero, "DisplayEquipmentTotals"),
         });
