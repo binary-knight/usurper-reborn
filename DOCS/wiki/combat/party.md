@@ -69,6 +69,8 @@ Your experience from a fight is cut when the highest level living ally who is no
 
 ### Experience split
 
+After a fight the party total is the amount before personal bonuses. The game rounds each slot down to whole experience points, then applies your own Training Grounds, Awakening and weekly god bonuses to your share. For example, 70 percent of 1,524 gives 1,066. With a personal bonus of 165, your final gain is 1,231.
+
 By default, combat experience is split evenly between you and every living ally below level 100 in the first 4 ally slots. You take the rounding remainder. Grouped players earn their own experience. They and player echoes skip these slots.
 
 For a custom split, open T on the floor overview, then X. Slot 0 is yours. Percentages stay with slots 1 to 4 when allies change. For example, you give slot 1 to a hired ally at 25 percent and leave slot 2 at 0. If you recruit an active story companion and enter the dungeon again, the companion joins first and gets 25 percent. The hireling moves to slot 2 and gets 0. An ally told to wait skips the fight, so the allies behind it move up until it rejoins.

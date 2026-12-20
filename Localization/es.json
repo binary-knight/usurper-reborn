@@ -30508,6 +30508,8 @@
   "combat.blessed_aura": "Una luz bendita cierra tus heridas (+{0} PV).",
   "combat.rally_self": "¡Recuperas {0} de aguante!",
   "combat.heal_ability_target": "  Elige un objetivo para {0}",
+  "combat.xp_pool_share": "EXP del grupo {0}. Tu parte ({1}%) es de {2} EXP.",
+  "combat.xp_personal": "Bonificación personal de {0} EXP por {1} (ya incluida).",
   "level_master.crystal_nature_header": "  Su Naturaleza:",
   "level_master.crystal_connection_header": "  Su Conexión Contigo:",
   "level_master.crystal_orientation": "    Orientación: {0}",

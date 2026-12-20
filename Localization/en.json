@@ -30997,6 +30997,8 @@
   "combat.blessed_aura": "A blessed light knits your wounds (+{0} HP).",
   "combat.rally_self": "You recover {0} stamina!",
   "combat.heal_ability_target": "  Choose a target for {0}",
+  "combat.xp_pool_share": "Party XP {0}. Your {1}% share is {2} XP.",
+  "combat.xp_personal": "Personal bonus {0} XP from {1} (included above).",
   "level_master.crystal_nature_header": "  Their Nature:",
   "level_master.crystal_connection_header": "  Their Connection to You:",
   "level_master.crystal_orientation": "    Orientation: {0}",

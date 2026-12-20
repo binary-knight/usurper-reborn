@@ -30497,6 +30497,8 @@
   "combat.blessed_aura": "Una luce benedetta rimargina le tue ferite (+{0} PF).",
   "combat.rally_self": "Recuperi {0} punti di resistenza!",
   "combat.heal_ability_target": "  Scegli un bersaglio per {0}",
+  "combat.xp_pool_share": "PE del gruppo {0}. La tua quota del {1}% vale {2} PE.",
+  "combat.xp_personal": "Bonus personale di {0} PE da {1} (già incluso).",
   "level_master.crystal_nature_header": "  La sua natura:",
   "level_master.crystal_connection_header": "  Il suo legame con te:",
   "level_master.crystal_orientation": "    Orientamento: {0}",

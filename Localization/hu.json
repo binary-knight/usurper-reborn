@@ -30803,6 +30803,8 @@
   "combat.blessed_aura": "Áldott fény gyógyítja a sebeidet (+{0} ÉP).",
   "combat.rally_self": "Visszanyertél {0} kitartást!",
   "combat.heal_ability_target": "  Válassz célpontot ehhez: {0}",
+  "combat.xp_pool_share": "A csapat {0} TP-t szerzett. A te részed {1}%, azaz {2} TP.",
+  "combat.xp_personal": "Személyes bónusz {0} TP ({1}), a fenti összegben már benne van.",
   "level_master.crystal_nature_header": "  Lenyuk:",
   "level_master.crystal_connection_header": "  Kapcsolatuk veled:",
   "level_master.crystal_orientation": "    Iranyultsag: {0}",

@@ -12374,8 +12374,9 @@ public partial class CombatEngine
     internal sealed class XPModifierTally
     {
         public double Multiplier { get; private set; } = 1.0;
-        /// <summary>The part of Multiplier applied to the player's own share, after the party split.</summary>
-        public double PostShareMultiplier { get; private set; } = 1.0;
+        public long ShareBeforeBonuses { get; private set; }
+        public long PersonalAdjustment { get; private set; }
+        public List<string> PersonalSources { get; } = new();
         public List<string> Sources { get; } = new();
 
         public long Note(long before, long after, string source)
@@ -12390,34 +12391,29 @@ public partial class CombatEngine
 
         public void NoteTeamHQ(Character player, long before, long after)
         {
-            if (before <= 0 || after == before) return;
-            double m = (double)after / before;
-            Multiplier *= m;
-            PostShareMultiplier *= m;
-            if (TeamHQBonus.XPMultiplier(player) > 1.0 && !Sources.Contains("team_hq")) Sources.Add("team_hq");
-            if (AwakeningBonus.XPMultiplier(player) != 1.0 && !Sources.Contains("awakening")) Sources.Add("awakening");
-            if (WeeklyGodSystem.XpMultiplier(player) > 1.0 && !Sources.Contains("god_week")) Sources.Add("god_week");
+            ShareBeforeBonuses = before;
+            PersonalAdjustment = after - before;
+            if (PersonalAdjustment == 0) return;
+            if (TeamHQBonus.XPMultiplier(player) > 1.0) PersonalSources.Add("team_hq");
+            if (AwakeningBonus.XPMultiplier(player) != 1.0) PersonalSources.Add("awakening");
+            if (WeeklyGodSystem.XpMultiplier(player) > 1.0) PersonalSources.Add("god_week");
         }
     }
 
-    /// <summary>
-    /// v1.1.13: one line for the multipliers with no line of their own (only when their combined effect is not
-    /// 1.0), then the player's share. The share line's pot includes what applies after the split, so the
-    /// percentage of it is what the player got.
-    /// </summary>
+    // Slot percentages use the actual pot. Only the player's rounded share receives personal bonuses.
     internal static void ShowXPModifiersAndShare(TerminalEmulator terminal, XPModifierTally mods, int sharePercent, long pot, bool showShare)
     {
         if (Math.Abs(mods.Multiplier - 1.0) >= 0.005 && mods.Sources.Count > 0)
         {
             string names = string.Join(", ", mods.Sources.Select(k => Loc.Get("combat.xp_mod." + k)));
-            terminal.SetColor("gray");
-            terminal.WriteLine($"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_other_modifiers", mods.Multiplier.ToString("0.##"), names)}", "gray");
         }
         if (showShare)
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_pool_share", pot, sharePercent, mods.ShareBeforeBonuses)}", "cyan");
+        if (mods.PersonalAdjustment != 0)
         {
-            long shownPot = (long)Math.Round(pot * mods.PostShareMultiplier);
-            terminal.SetColor("cyan");
-            terminal.WriteLine($"  {Loc.Get("combat.xp_share", sharePercent.ToString(), shownPot.ToString())}");
+            string names = string.Join(", ", mods.PersonalSources.Select(k => Loc.Get("combat.xp_mod." + k)));
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("combat.xp_personal", mods.PersonalAdjustment.ToString("+#,0;-#,0;0"), names)}", "cyan");
         }
     }
 
@@ -23362,7 +23358,6 @@ public partial class CombatEngine
             terminal.WriteLine($"  {Loc.Get("combat.team_bonus", teamXPBonus.ToString(), teamGoldBonus.ToString())}");
         }
 
-        // v1.1.13: the other multipliers in one line, then the share of the pot as it counts for the player
         ShowXPModifiersAndShare(terminal, xpMods, xpSharesMM[0], totalXPPotMM,
             result.Teammates != null && result.Teammates.Count > 0 && xpSharesMM[0] < 100);
 
@@ -23946,7 +23941,6 @@ public partial class CombatEngine
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get("combat.team_penalty", xpLost.ToString(), ((int)(teamXPMult * 100)).ToString())}");
         }
-        // v1.1.13: the other multipliers in one line, then the share of the pot as it counts for the player
         ShowXPModifiersAndShare(terminal, xpMods, xpSharesPV[0], totalXPPotPV,
             result.Teammates != null && result.Teammates.Count > 0 && xpSharesPV[0] < 100);
         terminal.WriteLine(Loc.Get("combat.gold_gained", $"{adjustedGold:N0}"));

@@ -31335,6 +31335,8 @@
   "combat.deaths_this_playthrough_one": "（本局已死亡 1 次）",
   "combat.rally_self": "你恢复了 {0} 点体力！",
   "combat.heal_ability_target": "  选择{0}的目标",
+  "combat.xp_pool_share": "队伍经验共 {0} 点。你分得 {1}%，即 {2} 点。",
+  "combat.xp_personal": "个人加成 {0} 点经验，来自{1}（已计入上方所得）。",
   "engine.credits_billkinggithub": "    billkinggithub           - 代码贡献",
   "engine.credits_snowblind350": "    Snowblind350             - 代码贡献",
   "engine.credits_evanofficial": "    evanofficial             - 代码贡献",

@@ -30497,6 +30497,8 @@
   "combat.blessed_aura": "Une lumière bénie referme tes blessures (+{0} PV).",
   "combat.rally_self": "Vous récupérez {0} points d'endurance !",
   "combat.heal_ability_target": "  Choisissez la cible de {0}",
+  "combat.xp_pool_share": "Le groupe gagne {0} XP. Ta part de {1} % vaut {2} XP.",
+  "combat.xp_personal": "Bonus personnel de {0} XP grâce à {1} (déjà inclus).",
   "level_master.crystal_nature_header": "  Sa Nature :",
   "level_master.crystal_connection_header": "  Son Lien avec Toi :",
   "level_master.crystal_orientation": "    Orientation : {0}",
