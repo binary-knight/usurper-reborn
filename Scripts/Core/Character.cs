@@ -2059,10 +2059,10 @@ public class Character
     /// (a grouped follower in the leader's session) keeps its stamp; an unstamped one (a companion, an
     /// echo, a PvP or group snapshot) gets none.
     /// </summary>
-    private int GriefWisdomNow()
+    private int GriefWisdomNow(Character wearer)
     {
         if (this is NPC) return 0;
-        if (ReferenceEquals(this, GameEngine.Instance?.CurrentPlayer))
+        if (ReferenceEquals(wearer, GameEngine.Instance?.CurrentPlayer))
             GriefWisdom = UsurperRemake.Systems.GriefSystem.Instance.CompletedGriefWisdom;
         return Math.Max(0, GriefWisdom);
     }
@@ -2073,7 +2073,54 @@ public class Character
     /// </summary>
     public void RecalculateStats()
     {
-        // Save current HP/Mana before recalculation — ApplyToCharacter() clamps
+        // Guard: detect and fix equipment corruption (same ID in multiple slots)
+        var worn = new List<Equipment>(EquippedItems.Count);
+        var seenIds = new HashSet<int>();
+        foreach (var slot in EquippedItems.Keys.ToList())
+        {
+            int id = EquippedItems[slot];
+            if (id <= 0) continue;
+            if (!seenIds.Add(id))
+            {
+                EquippedItems.Remove(slot);
+                DebugLogger.Instance?.LogWarning("EQUIP", $"Removed duplicate equipment ID {id} from slot {slot} on {DisplayName}");
+            }
+            else if (EquipmentDatabase.GetById(id) is { } piece) worn.Add(piece);
+        }
+
+        CalculateOutfitStats(this, worn, GearSetRegistry.CountPieces(worn));
+    }
+
+    internal sealed record OutfitPreview(long MaxHP, long MaxMana, long Armor, long Constitution,
+        int Titans, IReadOnlyList<(GearSet Set, int Count)> Sets);
+
+    internal OutfitPreview? PreviewEquip(Equipment item, EquipmentSlot target)
+    {
+        if (!TryPlanEquip(item, target, out var slot, out var extra, out var shiftMain, out _))
+            return null;
+
+        // A first one-hander can move to the other hand and keep its bonuses.
+        // A two-hander, or a shield replacing one, can displace a second piece.
+        var worn = new List<Equipment>(EquippedItems.Count + 1);
+        var seen = new HashSet<int>();
+        foreach (var (at, id) in EquippedItems)
+        {
+            if ((!shiftMain && at == slot) || at == extra || id <= 0 || id == item.Id || !seen.Add(id)) continue;
+            if (EquipmentDatabase.GetById(id) is { } piece) worn.Add(piece);
+        }
+        worn.Add(item);
+        var sets = GearSetRegistry.CountPieces(worn);
+
+        // Only scalar stat fields on the copy are written. The outfit is local
+        // and the original identity selects the session's own player bonuses.
+        var copy = (Character)MemberwiseClone();
+        copy.CalculateOutfitStats(this, worn, sets);
+        return new(copy.MaxHP, copy.MaxMana, copy.ArmPow, copy.Constitution, copy._boonTailTitanItems, sets);
+    }
+
+    private void CalculateOutfitStats(Character wearer, List<Equipment> worn, List<(GearSet Set, int Count)> sets)
+    {
+        // Save current HP/Mana before recalculation, ApplyToCharacter() clamps
         // HP/Mana on each call, but MaxHP isn't final until after Constitution bonus,
         // King bonus, etc. are applied. Without this, HP gets incorrectly clamped to
         // BaseMaxHP + equipment bonuses (missing the Constitution HP bonus).
@@ -2100,32 +2147,13 @@ public class Character
         WeapPow = BaseWeapPow;
         ArmPow = BaseArmPow;
 
-        // Guard: detect and fix equipment corruption (same ID in multiple slots)
-        var seenIds = new HashSet<int>();
-        foreach (var slot in EquippedItems.Keys.ToList())
-        {
-            int id = EquippedItems[slot];
-            if (id <= 0) continue;
-            if (!seenIds.Add(id))
-            {
-                // Duplicate ID — remove from this slot
-                EquippedItems.Remove(slot);
-                DebugLogger.Instance?.LogWarning("EQUIP", $"Removed duplicate equipment ID {id} from slot {slot} on {DisplayName}");
-            }
-        }
-
-        // Add bonuses from all equipped items
-        foreach (var kvp in EquippedItems)
-        {
-            if (kvp.Value <= 0) continue;
-            var item = EquipmentDatabase.GetById(kvp.Value);
-            item?.ApplyToCharacter(this);
-        }
+        foreach (var piece in worn)
+            piece.ApplyToCharacter(this);
 
         // v1.1: gear set bonuses, for every character. NPCs, companions, echoes and PvP
         // snapshots wear the same families and get the same bonuses (maintainer decision,
         // 2026-09-03). Placed before the CON-to-HP line so a set CON bonus flows into MaxHP.
-        UsurperRemake.Systems.GearSetRegistry.Apply(this);
+        GearSetRegistry.ApplyTiers(this, sets);
 
         // 1.2.0: temporary stat buffs, after gear so a buff flows into HP and mana the way gear does.
         // Groggo's Shadow Blessing keeps its own saved field and is added here; a rest clears it.
@@ -2133,17 +2161,17 @@ public class Character
         ApplyTimedStatBuffs();
 
         // v1.1.12: the awakening's Wisdom, added like gear Wisdom so it flows into mana; never stored
-        int awakeningStage = UsurperRemake.Systems.AwakeningBonus.StageOf(this);
+        int awakeningStage = UsurperRemake.Systems.AwakeningBonus.StageOf(wearer);
         Wisdom += UsurperRemake.Systems.AwakeningBonus.WisdomAt(awakeningStage);
 
         // 1.3.1: the Wisdom of completed companion griefs, added the same way; never stored
-        Wisdom += GriefWisdomNow();
+        Wisdom += GriefWisdomNow(wearer);
 
         // 1.3.10: the New Game+ stat unlock (Ocean's Blessing, +15 percent to all stats), the player's only,
         // before the stats feed HP, mana and defence; never stored
         if (IsPlayer)
         {
-            if (!IsGroupedPlayer || ReferenceEquals(this, GameEngine.InstanceIfAny?.CurrentPlayer))
+            if (!IsGroupedPlayer || ReferenceEquals(wearer, GameEngine.InstanceIfAny?.CurrentPlayer))
                 StampMetaStatMultiplier();
             ApplyMetaStatMultiplier(_metaStatMultiplier);
         }
@@ -2198,7 +2226,7 @@ public class Character
         // The inputs are recorded so RecalculateBoonShare carries a boon change through the same steps.
         _boonTailBonusMaxHP = BonusMaxHP;
         _boonTailFountain = HasVitalityFountain;
-        _boonTailTitanItems = EquippedTitanResolveCount();
+        _boonTailTitanItems = worn.Count(piece => piece.HasTitanResolve);
         MaxHP = AfterBoonSegmentMaxHP(MaxHP, _boonTailBonusMaxHP, _boonTailFountain, _boonTailTitanItems);
 
         // Apply permanent weapon/armor power bonuses (Infernal Forge, artifacts, etc.)
@@ -2226,6 +2254,7 @@ public class Character
 
         // Restore saved HP/Mana and clamp to final MaxHP/MaxMana
         // (the per-item ApplyToCharacter clamps were premature since MaxHP wasn't complete)
+        if (!ReferenceEquals(this, wearer)) return; // A preview has no current pools to clamp.
         HP = savedHP;
         Mana = savedMana;
         var hpBefore = HP;
