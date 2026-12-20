@@ -40,8 +40,48 @@ public sealed class CombatCharges1321Tests : IDisposable
             .Invoke(SaveSystem.Instance, new object[] { player })!;
         var data = JsonSerializer.SerializeToNode(save)!.AsObject();
         if (legacy) data.Remove(nameof(PlayerData.SmiteChargesRemaining));
-        return (Character)typeof(GameEngine).GetMethod("RestorePlayerFromSaveData", Private)!
-            .Invoke(GameEngine.Instance, new object[] { data.Deserialize<PlayerData>()! })!;
+        // Login copies the saved display preferences into GameConfig. A test loading
+        // another language must leave the next test's screen and session alone.
+        var preferences = (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
+            GameConfig.CompactMode, GameConfig.MenuKeysNeedEnter, GameConfig.AutoLook,
+            GameConfig.DisableCharacterMonsterArt, ColorTheme.Current);
+        bool existingTeam = WorldSimulator.IsPlayerTeam(player.Team);
+        try
+        {
+            return (Character)typeof(GameEngine).GetMethod("RestorePlayerFromSaveData", Private)!
+                .Invoke(GameEngine.Instance, new object[] { data.Deserialize<PlayerData>()! })!;
+        }
+        finally
+        {
+            (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
+                GameConfig.CompactMode, GameConfig.MenuKeysNeedEnter, GameConfig.AutoLook,
+                GameConfig.DisableCharacterMonsterArt, ColorTheme.Current) = preferences;
+            if (!existingTeam && !string.IsNullOrEmpty(player.Team))
+                WorldSimulator.UnregisterPlayerTeam(player.Team);
+        }
+    }
+
+    [Fact]
+    public void Reconnect1321_AnotherCharactersSettingsStayOffTheNextScreen()
+    {
+        var before = (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
+            GameConfig.CompactMode, GameConfig.MenuKeysNeedEnter, GameConfig.AutoLook,
+            GameConfig.DisableCharacterMonsterArt, ColorTheme.Current);
+        var hero = Hero();
+        hero.Team = "Reconnect1321";
+        hero.Language = GameConfig.Language == "hu" ? "en" : "hu";
+        hero.ScreenReaderMode = !GameConfig.ScreenReaderMode;
+        hero.MenuKeysNeedEnter = !GameConfig.MenuKeysNeedEnter;
+        bool registered = WorldSimulator.IsPlayerTeam(hero.Team);
+
+        var loaded = Reconnect(hero);
+
+        Assert.Equal(hero.Language, loaded.Language);
+        Assert.Equal(hero.ScreenReaderMode, loaded.ScreenReaderMode);
+        Assert.Equal(before, (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
+            GameConfig.CompactMode, GameConfig.MenuKeysNeedEnter, GameConfig.AutoLook,
+            GameConfig.DisableCharacterMonsterArt, ColorTheme.Current));
+        Assert.Equal(registered, WorldSimulator.IsPlayerTeam(hero.Team));
     }
 
     [Fact]
