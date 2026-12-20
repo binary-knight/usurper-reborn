@@ -12324,7 +12324,7 @@
   "artifact.creators_eye.desc": "Kristálygömb, amely átlát minden illúzión, és feltárja a rejtett igazságokat.",
   "artifact.creators_eye.lore.0": "A teremtés első fényéből kovácsolt ereklye\nManwe ajándéka volt a halandóknak: az igazság látásának képessége.\nMaelketh megrontotta, és arra használta, hogy előre lássa\nellenségei minden támadását, tervét és reményét.",
   "artifact.creators_eye.lore.1": "Most, hogy megtisztult, halandót meghaladó belátást ad viselőjének.",
-  "artifact.creators_eye.ability": "Igaz Látás: immunis az illúziókra és a vakságra. +50% kritikus találati esély.",
+  "artifact.creators_eye.ability": "Az Igaz Látás legfeljebb {0} százalékponttal növeli a kritikus találat esélyét. Manwe ellen az Űr Kulcsa megduplázza ezt a bónuszt.",
   "artifact.soulweavers_loom.name": "A Lélekszövő Szövőszéke",
   "artifact.soulweavers_loom.desc": "Finom szerkezet, amely még a legromlottabb lelkeket is kibogozza.",
   "artifact.soulweavers_loom.lore.0": "Mielőtt az időnek értelme lett volna, a Lélekszövő Szövőszéke\nformálta a lét lényegét. Vele írták és írták újra\na sorsokat, vele alkották és csiszolták a lelkeket.",

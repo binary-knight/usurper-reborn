@@ -12316,7 +12316,7 @@
   "artifact.creators_eye.desc": "Un orbe cristallin qui perce toutes les illusions et révèle les vérités cachées.",
   "artifact.creators_eye.lore.0": "Forgé dans la première lumière de la création, cet artefact\nfut le don de Manwe aux mortels : le pouvoir de percevoir la vérité.\nMaelketh le corrompit et s'en servit pour anticiper\nchaque attaque, chaque stratégie, chaque espoir de ses ennemis.",
   "artifact.creators_eye.lore.1": "Désormais purifié, il accorde à son porteur une clairvoyance surhumaine.",
-  "artifact.creators_eye.ability": "Vision Véritable : immunité aux illusions et à la cécité. +50 % de chances de critique.",
+  "artifact.creators_eye.ability": "La Vision Véritable ajoute jusqu’à {0} points de pourcentage à vos chances de coup critique. Face à Manwe, la Clé du Néant double ce bonus.",
   "artifact.soulweavers_loom.name": "Le Métier du Tisseur d'Âmes",
   "artifact.soulweavers_loom.desc": "Un mécanisme délicat capable de démêler les âmes les plus corrompues.",
   "artifact.soulweavers_loom.lore.0": "Avant que le temps n'ait un sens, le Métier du Tisseur d'Âmes\nfaçonna l'essence même de l'être. Grâce à lui, les destins\nfurent écrits et réécrits, les âmes façonnées et affinées.",

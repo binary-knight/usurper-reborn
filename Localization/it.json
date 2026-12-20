@@ -12316,7 +12316,7 @@
   "artifact.creators_eye.desc": "Una sfera cristallina che vede oltre ogni illusione e rivela verità nascoste.",
   "artifact.creators_eye.lore.0": "Forgiato dalla prima luce della creazione, questo artefatto\nfu il dono di Manwe ai mortali: il potere di vedere la verità.\nMaelketh lo corruppe e lo usò per prevedere\nogni attacco, ogni strategia, ogni speranza dei suoi nemici.",
   "artifact.creators_eye.lore.1": "Ora purificato, dona a chi lo porta una visione oltre i limiti mortali.",
-  "artifact.creators_eye.ability": "Vista Vera: immune a illusioni e cecità. +50% di probabilità di critico.",
+  "artifact.creators_eye.ability": "La Vista Vera aggiunge fino a {0} punti percentuali alla probabilità di colpo critico. Contro Manwe, la Chiave del Vuoto raddoppia il bonus.",
   "artifact.soulweavers_loom.name": "Il Telaio del Tessianime",
   "artifact.soulweavers_loom.desc": "Un congegno delicato capace di sbrogliare anche le anime più corrotte.",
   "artifact.soulweavers_loom.lore.0": "Prima che il tempo avesse un senso, il Telaio del Tessianime\nplasmò l'essenza stessa dell'essere. Con esso si scrissero\ne riscrissero destini, si forgiarono e affinarono anime.",

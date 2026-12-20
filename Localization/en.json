@@ -12554,7 +12554,7 @@
   "artifact.creators_eye.desc": "A crystalline orb that sees through all illusions and reveals hidden truths.",
   "artifact.creators_eye.lore.0": "Forged from the first light of creation, this artifact\nwas Manwe's gift to mortals - the ability to perceive truth.\nIt was corrupted by Maelketh, who used it to anticipate\nevery attack, every strategy, every hope of his enemies.",
   "artifact.creators_eye.lore.1": "Now cleansed, it grants the bearer insight beyond mortal ken.",
-  "artifact.creators_eye.ability": "True Sight - Immune to illusions and blindness. +50% critical hit chance.",
+  "artifact.creators_eye.ability": "True Sight adds up to {0} percentage points to your critical hit chance. The bonus doubles against Manwe if you have the Void Key.",
   "artifact.soulweavers_loom.name": "The Soulweaver's Loom",
   "artifact.soulweavers_loom.desc": "A delicate device that can untangle even the most corrupted souls.",
   "artifact.soulweavers_loom.lore.0": "Before time had meaning, the Soulweaver's Loom shaped\nthe very essence of being. With it, destinies were written\nand rewritten, souls crafted and refined.",

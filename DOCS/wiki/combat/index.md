@@ -99,7 +99,7 @@ Your critical hit chance on a basic swing is 5 percent plus 1 percent per 10 Dex
 
 ### Other crit chance bonuses
 
-Besides Dexterity and gear: a drug's crit bonus, a player-god's crit boon, the Noctura shrine attunement (+5), the Cave Spider as active pet (+5), alignment (Dark or Good +3, Evil or Holy +5), and Umbrath's boon on a basic swing. The Creator's Eye artifact adds {{balance:CreatorsEyeCritBonus}}.
+Besides Dexterity and gear: a drug's crit bonus, a player-god's crit boon, the Noctura shrine attunement (+5), the Cave Spider as active pet (+5), alignment (Dark or Good +3, Evil or Holy +5), and Umbrath's boon on a basic swing. The Creator's Eye adds up to {{balance:CreatorsEyeCritBonus}} percentage points before the Dexterity cap. Its standard award is 35 Wisdom and 25 Dexterity. The conversion of Intelligence into those two stats is already included.
 
 :::spoiler Spoiler: the Creator's Eye late in the story
 The Creator's Eye bonus doubles in the fight with Manwe while you hold the Void Key.

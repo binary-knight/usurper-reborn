@@ -12316,7 +12316,7 @@
   "artifact.creators_eye.desc": "Un orbe cristalino que atraviesa toda ilusión y revela verdades ocultas.",
   "artifact.creators_eye.lore.0": "Forjado con la primera luz de la creación, este artefacto\nfue el regalo de Manwe a los mortales: el poder de ver la verdad.\nMaelketh lo corrompió y lo usó para anticipar\ncada ataque, cada estrategia, cada esperanza de sus enemigos.",
   "artifact.creators_eye.lore.1": "Ya purificado, concede a su portador una visión más allá de lo mortal.",
-  "artifact.creators_eye.ability": "Visión Verdadera: inmune a ilusiones y ceguera. +50% de probabilidad de crítico.",
+  "artifact.creators_eye.ability": "Visión Verdadera añade hasta {0} puntos porcentuales a tu probabilidad de crítico. Con la Llave del Vacío, la bonificación se duplica contra Manwe.",
   "artifact.soulweavers_loom.name": "El Telar del Tejealmas",
   "artifact.soulweavers_loom.desc": "Un delicado artilugio capaz de desenredar hasta las almas más corruptas.",
   "artifact.soulweavers_loom.lore.0": "Antes de que el tiempo tuviera sentido, el Telar del Tejealmas\nmoldeó la esencia misma del ser. Con él se escribieron\ny reescribieron destinos, y se forjaron y pulieron almas.",

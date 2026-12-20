@@ -12504,7 +12504,7 @@
   "artifact.creators_eye.desc": "一颗水晶球，能看穿一切幻象，显出隐藏的真相。",
   "artifact.creators_eye.lore.0": "它由创世的第一缕光锻成，是曼威给凡人的礼物 --\n看见真相的能力。\n梅尔凯斯腐化了它，用它预判敌人的\n每一次攻击、每一条计策、每一线希望。",
   "artifact.creators_eye.lore.1": "如今它已被净化，赐予持有者超越凡人的洞察。",
-  "artifact.creators_eye.ability": "真实之视 -- 免疫幻象与失明。暴击几率 +50%。",
+  "artifact.creators_eye.ability": "真实之视使暴击率最多提高 {0} 个百分点。持有虚空之钥与曼威战斗时，此加成翻倍。",
   "artifact.soulweavers_loom.name": "织魂之机",
   "artifact.soulweavers_loom.desc": "一件精巧的器具，能解开最腐坏灵魂里的结。",
   "artifact.soulweavers_loom.lore.0": "在时间还没有意义之前，织魂之机就塑造过\n存在的本质。命运用它书写、重写，\n灵魂被它纺出、被它修整。",
