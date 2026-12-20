@@ -9485,7 +9485,8 @@ public partial class CombatEngine
             if (lifestealBudget <= 0 || requested <= 0) return 0;
             long applied = Math.Min(requested, lifestealBudget);
             lifestealBudget -= applied;
-            return applied;
+            // Preserve each source's charge against the shared budget. Report only HP recovered.
+            return Math.Min(applied, Math.Max(0, attacker.MaxHP - attacker.HP));
         }
 
         // Equipment lifesteal (Lifedrinker enchant), gear-wide, skip for spells.
@@ -10542,13 +10543,13 @@ public partial class CombatEngine
                 long manaRestored = Math.Max(1, damage * manaStealPct / 100);
                 double siphonShare = OldGodBossSystem.ManweRiderShare(target);   // 1.3.7: the Creator's Ward stops a share on Manwe
                 if (siphonShare != 1.0) manaRestored = (long)(manaRestored * siphonShare);
+                manaRestored = Math.Min(manaRestored, Math.Max(0, attacker.MaxMana - attacker.Mana));
                 if (manaRestored > 0)
                 {
-                    attacker.Mana = Math.Min(attacker.MaxMana, attacker.Mana + (int)manaRestored);
-                    terminal.SetColor("blue");
-                    terminal.WriteLine(isPlayer
+                    attacker.Mana += manaRestored;
+                    UIHelper.WriteRow(terminal, isPlayer
                         ? Loc.Get("combat.enchant_siphon", manaRestored)
-                        : Loc.Get("combat.tm_enchant_siphon", name, manaRestored));
+                        : Loc.Get("combat.tm_enchant_siphon", name, manaRestored), "blue");
                 }
             }
         }
@@ -34338,6 +34339,7 @@ public partial class CombatEngine
         ["combat.you_recover_hp"] = "combat.ally_recovers_hp",
         ["combat.critical_miss"] = "combat.critical_miss_third",
         ["combat.lifedrinker"] = "combat.tm_lifedrinker",
+        ["combat.enchant_siphon"] = "combat.tm_enchant_siphon",
         ["combat.afflicted_with"] = "combat.companion_afflicted",
         ["combat.iron_will_resists"] = "combat.companion_iron_will_resists",
         ["combat.probability_negates"] = "combat.companion_probability_negates",

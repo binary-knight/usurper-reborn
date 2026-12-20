@@ -639,6 +639,7 @@ namespace UsurperRemake.Systems
             if (item.MagicResistance != 0) stats.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
             if (item.CriticalChanceBonus != 0) stats.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.stat_ls")}:{item.LifeSteal}%");
+            if (item.ManaSteal != 0) stats.Add($"{Loc.Get("ui.stat_siphon")}:{item.ManaSteal}%");
 
             if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
 
@@ -1439,6 +1440,7 @@ namespace UsurperRemake.Systems
             if (item.CriticalChanceBonus != 0) stats.Add($"{Loc.Get("ui.crit_chance")}: {item.CriticalChanceBonus}%");
             if (item.CriticalDamageBonus != 0) stats.Add($"{Loc.Get("ui.crit_damage")}: {item.CriticalDamageBonus}%");
             if (item.LifeSteal != 0) stats.Add($"{Loc.Get("ui.life_steal")}: {item.LifeSteal}%");
+            if (item.ManaSteal != 0) stats.Add($"{Loc.Get("item.effect.mana_steal.name")}: {item.ManaSteal}%");
 
             if (item.HasTitanResolve) stats.Add(EquipmentComparison.TitanLabel(GameConfig.Language));
             stats.Sort(System.StringComparer.Ordinal);

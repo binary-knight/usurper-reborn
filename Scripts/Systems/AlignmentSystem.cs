@@ -672,8 +672,12 @@ namespace UsurperRemake.Systems
                     terminal.WriteLine(Loc.Get("alignment.event_warm_light"));
                     terminal.SetColor("white");
                     terminal.WriteLine(Loc.Get("alignment.event_gods_smile"));
-                    player.HP = Math.Min(player.MaxHP, player.HP + player.MaxHP / 10);
-                    terminal.WriteLine(Loc.Get("alignment.event_hp_restored", player.MaxHP / 10));
+                    long healed = Math.Min(player.MaxHP / 10, player.MaxHP - player.HP);
+                    if (healed > 0)
+                    {
+                        player.HP += healed;
+                        terminal.WriteLine(Loc.Get("alignment.event_hp_restored", healed));
+                    }
                     // v0.62.x Phase 3 (Renown reward loop): at Hero+ Renown, an admirer presses
                     // a gift item into the player's hand on top of the HP restoration. Mirror of
                     // the Dread bounty-hunter loot-roll on the Light side.
