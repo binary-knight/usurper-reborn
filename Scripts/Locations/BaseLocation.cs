@@ -1457,22 +1457,11 @@ public abstract class BaseLocation
                     terminal.WriteLine(Loc.Get("base.you_paid_gold", selected.GoldCost), "yellow");
                 }
                 if (selected.Chivalry > 0)
-                {
-                    // v0.60.0 alignment audit: route through ChangeAlignment for DR + paired movement.
-                    long chivBefore = currentPlayer.Chivalry;
-                    AlignmentSystem.Instance.ChangeAlignment(currentPlayer, selected.Chivalry, isGood: true, "base.stage_choice");
-                    long chivActual = currentPlayer.Chivalry - chivBefore;
-                    if (chivActual > 0)
-                        terminal.WriteLine(Loc.Get("base.plus_chivalry", chivActual), "bright_green");
-                }
+                    AlignmentSystem.Instance.ChangeAndReport(currentPlayer, selected.Chivalry,
+                        isGood: true, "base.stage_choice", terminal, "bright_green");
                 if (selected.Darkness > 0)
-                {
-                    long darkBefore = currentPlayer.Darkness;
-                    AlignmentSystem.Instance.ChangeAlignment(currentPlayer, selected.Darkness, isGood: false, "base.stage_choice");
-                    long darkActual = currentPlayer.Darkness - darkBefore;
-                    if (darkActual > 0)
-                        terminal.WriteLine(Loc.Get("base.plus_darkness", darkActual), "dark_red");
-                }
+                    AlignmentSystem.Instance.ChangeAndReport(currentPlayer, selected.Darkness,
+                        isGood: false, "base.stage_choice", terminal, "dark_red");
             }
         }
 
@@ -1484,9 +1473,8 @@ public abstract class BaseLocation
 
             if (stage.Reward.ChivalryBonus > 0)
             {
-                // v0.57.12: paired movement — stage reward chivalry also lowers darkness by half
-                AlignmentSystem.Instance.ChangeAlignment(currentPlayer, stage.Reward.ChivalryBonus, isGood: true, "base.stage_reward");
-                terminal.WriteLine(Loc.Get("base.reward_chivalry", stage.Reward.ChivalryBonus));
+                AlignmentSystem.Instance.ChangeAndReport(currentPlayer, stage.Reward.ChivalryBonus,
+                    isGood: true, "base.stage_reward", terminal, "bright_green");
             }
             if (stage.Reward.Wisdom > 0)
             {

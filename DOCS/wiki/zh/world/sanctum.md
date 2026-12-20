@@ -30,6 +30,8 @@ history: 1.2.5 | 荣誉比武大会冠军及其掉落物会以每位玩家的语
 - **孤儿院（O）：** {{balance:OrphanageGoldPerLevel}} 金币 x 你的等级，每天 {{balance:MaxOrphanageGiftsPerDay}} 次，{{balance:OrphanageChivalryReward}} 点侠义。
 - **济贫院（H）：** {{balance:HospiceGoldPerLevel}} 金币 x 你的等级，每天 {{balance:MaxHospiceTithesPerDay}} 次，{{balance:HospiceChivalryReward}} 点侠义。
 
+收据会分别列出侠义、黑暗和信仰地位的实际变化。某项数值无法再变化时，该项会显示为零。
+
 信仰会成员少付 {{percent:SanctumFaithMemberDiscount}}%。20 级时，施舍花费 1,000 金币，孤儿院 4,000，济贫院 3,000。侠义遵循通常的阵营增益规则，因此你的侠义变高后，增加量会减少（见[阵营](/wiki/zh/characters/stats/)）。慈善赠礼不是商店购买，不会给予装备。
 
 ## 如何解锁荣誉比武大会

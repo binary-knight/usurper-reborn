@@ -1114,34 +1114,27 @@ public class StreetEncounterSystem
 
         string choice = (await terminal.GetKeyInput()).ToUpperInvariant();
 
-        if (choice == "G" && player.Gold >= 10)
+        bool large = choice == "L";
+        int cost = large ? 50 : 10;
+        if ((large || choice == "G") && player.Gold >= cost)
         {
-            player.Gold -= 10;
-            player.Chivalry += 5;
-            terminal.SetColor("green");
-            terminal.WriteLine(Loc.Get("street_encounter.beggar.thanks"));
-            terminal.WriteLine(Loc.Get("street_encounter.beggar.plus_chivalry", 5));
-            result.GoldLost = 10;
-            result.Message = Loc.Get("street_encounter.beggar.msg_gave");
-        }
-        else if (choice == "L" && player.Gold >= 50)
-        {
-            player.Gold -= 50;
-            player.Chivalry += 20;
-            terminal.SetColor("bright_green");
-            terminal.WriteLine(Loc.Get("street_encounter.beggar.bless_you"));
-            terminal.WriteLine(Loc.Get("street_encounter.beggar.plus_chivalry", 20));
+            player.Gold -= cost;
+            long before = player.Chivalry;
+            player.Chivalry += large ? 20 : 5;
+            terminal.SetColor(large ? "bright_green" : "green");
+            terminal.WriteLine(large ? Loc.Get("street_encounter.beggar.bless_you") : Loc.Get("street_encounter.beggar.thanks"));
+            terminal.WriteLine(Loc.Get("street_encounter.beggar.plus_chivalry", player.Chivalry - before));
 
             // The amulet is a blessing, then the beggar takes it back.
-            if (_random.Next(100) < 20)
+            if (large && _random.Next(100) < 20)
             {
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.strange_amulet"));
                 terminal.WriteLine(Loc.Get("street_encounter.beggar.luck_amulet"));
             }
 
-            result.GoldLost = 50;
-            result.Message = Loc.Get("street_encounter.beggar.msg_large_donation");
+            result.GoldLost = cost;
+            result.Message = large ? Loc.Get("street_encounter.beggar.msg_large_donation") : Loc.Get("street_encounter.beggar.msg_gave");
         }
         else if (choice == "R")
         {

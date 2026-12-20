@@ -31,7 +31,7 @@ public sealed partial class AppliedReceipts1318Tests : IDisposable
     {
         // Gift purchases can reduce team grievances. Use fresh records for the entire receipt.
         foreach (var type in new[] { typeof(CompanionSystem), typeof(BetrayalSystem), typeof(StoryProgressionSystem),
-                     typeof(AlignmentSystem) })
+                     typeof(AlignmentSystem), typeof(FactionSystem), typeof(TownNPCStorySystem), typeof(OceanPhilosophySystem) })
         {
             var field = type.GetField("_fallbackInstance", BindingFlags.Static | BindingFlags.NonPublic)!;
             systems.Add((field, field.GetValue(null)));
