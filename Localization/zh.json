@@ -30519,6 +30519,7 @@
   "street_encounter.news.turf_paid": "{0}花钱打发『{1}』，避免了一场地盘之争。",
   "street_encounter.news.turf_surrendered": "{0}不战而降，把地盘让给了『{1}』。",
   "street_encounter.news.murdered": "{0}冷血地杀害了{1}！死者会回来，并记住这一切。",
+  "street_encounter.romance.lamps": "  你们聊得投机，一直聊到街灯亮起。",
   "alignment.event_renown_gift": "一个感激的市民把礼物塞进你手里：{0}。",
   "alignment.news_noble_deed": "{0}行了一件善举：{1}",
   "alignment.news_dark_act": "{0}做了一件恶事：{1}",

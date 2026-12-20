@@ -30719,6 +30719,7 @@
   "street_encounter.news.turf_paid": "{0} paid off '{1}' to avoid a turf war.",
   "street_encounter.news.turf_surrendered": "{0} surrendered turf to '{1}' without a fight.",
   "street_encounter.news.murdered": "{0} murdered {1} in cold blood! The victim will be back, and will remember.",
+  "street_encounter.romance.lamps": "  You end up talking until the lamps come on.",
   "alignment.event_renown_gift": "A grateful citizen presses a gift into your hand: {0}.",
   "alignment.news_noble_deed": "{0} performed a noble deed: {1}",
   "alignment.news_dark_act": "{0} committed a dark act: {1}",

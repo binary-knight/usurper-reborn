@@ -14,7 +14,7 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public sealed class AppliedReceipts1318Tests : IDisposable
+public sealed partial class AppliedReceipts1318Tests : IDisposable
 {
     private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
     private readonly List<(FieldInfo Field, object? Previous)> systems = new();

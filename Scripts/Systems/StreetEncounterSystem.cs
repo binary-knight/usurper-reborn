@@ -957,9 +957,12 @@ public class StreetEncounterSystem
             int outcome = _random.Next(100);
             if (outcome < 60)
             {
-                terminal.SetColor("green");
-                terminal.WriteLine(Loc.Get("street_encounter.romance.wonderful_conversation"));
-                player.GrantPermanentStat(StatKind.Charisma, 1, cap: 30); // 1.2.0: lasting; the cap of 30 applies to BaseCharisma, not gear
+                long before = player.BaseCharisma;
+                player.GrantPermanentStat(StatKind.Charisma, 1, cap: 30);
+                string line = player.BaseCharisma > before
+                    ? Loc.Get("street_encounter.romance.wonderful_conversation")
+                    : Loc.Get("street_encounter.romance.lamps");
+                UIHelper.WriteRow(terminal, line, "green");
                 result.Message = Loc.Get("street_encounter.romance.msg_connection");
             }
             else if (outcome < 80)

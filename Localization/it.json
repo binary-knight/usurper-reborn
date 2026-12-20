@@ -30216,6 +30216,7 @@
   "street_encounter.news.turf_paid": "{0} ha pagato '{1}' per evitare una guerra per il territorio.",
   "street_encounter.news.turf_surrendered": "{0} ha ceduto il territorio a '{1}' senza combattere.",
   "street_encounter.news.murdered": "{0} ha assassinato {1} a sangue freddo! La vittima tornerà, e se ne ricorderà.",
+  "street_encounter.romance.lamps": "  Continuate a chiacchierare fino a quando si accendono i lampioni.",
   "alignment.event_renown_gift": "Un cittadino riconoscente ti mette in mano un dono: {0}.",
   "alignment.news_noble_deed": "{0} ha compiuto una nobile impresa: {1}",
   "alignment.news_dark_act": "{0} ha commesso un atto oscuro: {1}",

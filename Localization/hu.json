@@ -30525,6 +30525,7 @@
   "street_encounter.news.turf_paid": "{0} lefizette a(z) '{1}' bandát, hogy elkerülje a területi háborút.",
   "street_encounter.news.turf_surrendered": "{0} harc nélkül átadta a területét a(z) '{1}' bandának.",
   "street_encounter.news.murdered": "{0} hidegvérrel meggyilkolta {1} nevű áldozatát! Az áldozat visszatér, és emlékezni fog.",
+  "street_encounter.romance.lamps": "  Addig beszélgettek, míg meg nem gyújtják a lámpásokat.",
   "alignment.event_renown_gift": "Egy hálás polgár ajándékot nyom a kezedbe: {0}.",
   "alignment.news_noble_deed": "{0} nemes tettet hajtott végre: {1}",
   "alignment.news_dark_act": "{0} sötét tettet követett el: {1}",

@@ -30230,6 +30230,7 @@
   "street_encounter.news.turf_paid": "{0} sobornó a '{1}' para evitar una guerra por el territorio.",
   "street_encounter.news.turf_surrendered": "{0} cedió territorio a '{1}' sin luchar.",
   "street_encounter.news.murdered": "¡{0} asesinó a {1} a sangre fría! La víctima volverá, y lo recordará.",
+  "street_encounter.romance.lamps": "  La charla se alarga hasta que se encienden los faroles.",
   "alignment.event_renown_gift": "Un ciudadano agradecido te pone un regalo en la mano: {0}.",
   "alignment.news_noble_deed": "{0} realizó una noble hazaña: {1}",
   "alignment.news_dark_act": "{0} cometió un acto oscuro: {1}",
