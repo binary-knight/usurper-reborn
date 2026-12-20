@@ -109,9 +109,14 @@ The Creator's Eye bonus doubles in the fight with Manwe while you hold the Void 
 
 A basic swing's power is Strength + Strength / 4 + your level, plus the weapon term, plus a random 1 to 20 (from level 44, 1 to level / 2 - 1), plus any temporary attack bonus from an ability, plus a Warrior's level / 5 and a Ranger's 4 on a swing with a bow. A Bard or Jester uses Charisma in place of Strength.
 
-- **Weapon term:** with W = the weapon power of that hand + your level / 10, the swing adds W plus a random 0 to W. A weapon of 100 at level 20 adds 102 to 204.
 - **Statuses** change only the Strength and level part: Rage and Power Attack's stance x1.5, Blessed + level / 5 + 2, the King's blessing x1.10, Weakened - (4 + level / 10).
 - Then the swing is multiplied, in order, by your [weapon setup](#weapon-setup-two-handed-dual-wield-and-shields), your basic attack proficiency (0.50 at Untrained, 1.00 at Average, 2.00 at Legendary: see the [proficiency table](/wiki/en/characters/leveling/)), the crit, difficulty, and the Grief, Mental and Fatigue penalty, then by the King's +10 percent, your god's damage boons and a Temple blessing's damage bonus, your buffs (well-rested, herbs, food, songs, blessings, poison coating, Knight +5 percent, Grand Champion +3 percent and others), a Blood Price or divine wrath cut, a boss slayer item's +10 percent against a boss or mini-boss (+4.5 percent against Manwe), and your god's boon.
+
+### Weapon damage
+
+How much can weapon power add to a swing? At level 20, a weapon with 100 power contributes 102 to 204 damage before multipliers.
+
+Use the hand that swings. For a weapon with positive power, W is its power after the cap below plus one tenth of your level, rounded down. Then the swing adds W plus a random 0 to W.
 
 ### Weapon power cap
 
