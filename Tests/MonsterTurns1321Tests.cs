@@ -19,6 +19,15 @@ public partial class GroupCombat1318Tests
         public override int Next(int maxValue) => maxValue == 100 ? 0 : base.Next(maxValue);
     }
 
+    // A 30 passes this level 31 monster's ability check without forcing a dodge.
+    private sealed class SummonRoll1321 : Random
+    {
+        public SummonRoll1321() : base(1321) { }
+        public override int Next(int maxValue) => maxValue == 100 ? 30 : base.Next(maxValue);
+        public override int Next(int minValue, int maxValue) =>
+            minValue == 1 && maxValue == 21 ? 20 : base.Next(minValue, maxValue);
+    }
+
     private Monster Caster1321(string move, string aim, int count)
     {
         lead.Context!.InitializeSystems();
@@ -108,6 +117,35 @@ public partial class GroupCombat1318Tests
             string arrivals = Loc.GetIn(lang, "combat.reinforcements_arrive", 1);
             Assert.True(view.Split(arrivals).Length - 1 == (room ? 1 : 0), view);
         }
+    }
+
+    [Theory]
+    [InlineData("leader", 5, true)]
+    [InlineData("follower", 5, false)]
+    [InlineData("leader", 0, false)]
+    [InlineData("follower", 0, true)]
+    [InlineData("leader", 4, true)]
+    [InlineData("follower", 4, false)]
+    public async Task SummonTurn1321_AttacksOnlyIfNoOneArrives(string aim, int liveCount, bool tactics)
+    {
+        var slime = Caster1321("Split", aim, Math.Max(1, liveCount));
+        slime.Strength = 100;
+        var target = aim == "leader" ? result.Player : follower;
+        long hp = target.HP;
+        bool previous = GameConfig.MonsterTacticsEnabled;
+        try
+        {
+            GameConfig.MonsterTacticsEnabled = tactics;
+            typeof(CombatEngine).GetField("random", Private)!.SetValue(engine, new SummonRoll1321());
+            await Combat("ProcessMonsterAction", slime, result.Player, result, liveCount == 0 ? null! : result.Monsters);
+        }
+        finally { GameConfig.MonsterTacticsEnabled = previous; }
+
+        bool arrived = liveCount == 4;
+        Assert.Equal(liveCount == 0 ? 1 : 5, result.Monsters.Count);
+        Assert.Equal(arrived, Plain(leaderScreen).Contains(Loc.Get("mability.splits", MonsterNames.Display(slime))));
+        if (arrived) Assert.Equal(hp, target.HP);
+        else Assert.True(target.HP < hp, Plain(leaderScreen));
     }
 
     [Theory]

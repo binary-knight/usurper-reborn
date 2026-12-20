@@ -46,6 +46,10 @@ The board keeps 5 open dungeon quests for your level and refreshes each day; an 
 
 Online, joining a dungeon group records the floor you reach for your expeditions and deepest floor. It starts the count for your next descent. Going down stairs or choosing a deeper floor together counts for every player who travels. Going up adds nothing. Your own map, return floor, Seals and Old God choices stay yours.
 
+**Floors credited** in your statistics counts up to the deepest floor you completed alone or with a group. If you jump from floor 16 to 21, clearing 21 gives you credit through 21. Just visiting a floor, joining a group or repeating a clear adds nothing.
+
+When you first load an older save, the game rebuilds this count from saved clears and paid completion bonuses. Earlier clears still count if the travel limit has since dropped. Your total may go down because repeat visits and past group clears missing from your save no longer count.
+
 ## Quest reward by tier
 
 A quest's reward tier follows its difficulty: low for difficulty 1, medium for 2, high for 3 and 4. Its kind is one of five at random:

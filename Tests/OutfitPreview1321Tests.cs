@@ -162,6 +162,31 @@ public partial class LootStats1318Tests
         }
     }
 
+    [Theory]
+    [InlineData("en", true)]
+    [InlineData("hu", true)]
+    [InlineData("en", false)]
+    public async Task ShieldLoss1321_PlayerAndAllyLootWarnOnceOnlyForATwoHander(string lang, bool twoHands)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var who = TeamCornerRig.Hero();
+        var held = Wear1321(who, EquipmentSlot.MainHand, twoHands ? "Greatsword" : "Dagger",
+            hand: twoHands ? WeaponHandedness.TwoHanded : WeaponHandedness.OneHanded);
+        var shield = new Item { Name = "Leather Shield", Type = ObjType.Shield, ShieldBonus = 8 };
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(new LineStream(new[] { "N" }), output);
+        var fight = Engine(term, TeamCornerRig.Hero(), who);
+        Assert.False(await (Task<bool>)Call(fight, "ConfirmTeammateAutoEquip", who, shield, 10, EquipmentSlot.OffHand)!);
+        var warning = Loc.Get("combat.two_handed_unequip_warning").Trim();
+        foreach (var screen in new[] { LootPreview1321(who, shield), Read(term, output) })
+        {
+            Assert.Equal(twoHands ? 1 : 0, screen.Split(warning).Length - 1);
+            Fits1321(screen);
+        }
+        Assert.Same(held, who.GetEquipment(EquipmentSlot.MainHand));
+    }
+
     [Fact]
     public async Task OutfitScreens1321_ShieldOverTwoHanderShowsTheLossBeforeSwapping()
     {
@@ -175,6 +200,7 @@ public partial class LootStats1318Tests
         var shield = new Item { Type = ObjType.Shield, Name = "Leather Shield", ShieldBonus = 5 };
         who.Inventory.Add(shield);
         string screen = await Bag(who, "EquipFromBackpack", new object?[] { 0, null }, "N");
+        Assert.Equal(2, screen.Split(Loc.Get("combat.two_handed_unequip_warning").Trim()).Length);
         Assert.Contains(GearChange1321("ui.max_hp", 525, 500), Flat(screen));
         Assert.Same(sword, who.GetEquipment(EquipmentSlot.MainHand));
         Assert.Same(shield, Assert.Single(who.Inventory));

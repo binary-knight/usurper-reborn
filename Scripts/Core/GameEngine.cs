@@ -6615,6 +6615,20 @@ public partial class GameEngine
             DebugLogger.Instance?.LogDebug("LOAD", "No dungeon floor states in save data - starting fresh");
         }
 
+        // Older saves counted visits. Rebuild once from proven clears. Later group
+        // clears count even though a follower never receives the leader's map.
+        if (!player.Statistics.DungeonFloorsCountedByClear)
+        {
+            int deepest = player.DungeonFloorStates
+                .Where(pair => pair.Value.EverCleared || pair.Value.CompletionBonusAwarded)
+                .Select(pair => pair.Key)
+                .Concat(player.ClearedSpecialFloors)
+                .Where(level => level > 0 && level <= GameConfig.LastStoryFloor)
+                .DefaultIfEmpty(0).Max();
+            player.Statistics.TotalDungeonFloorsCovered = deepest;
+            player.Statistics.DungeonFloorsCountedByClear = true;
+        }
+
         // Restore player's active quests directly from save data into the quest database.
         // This runs BEFORE RestoreWorldState, so we merge player quests into the database here.
         // RestoreWorldState will then add unclaimed board quests. Both paths are needed because

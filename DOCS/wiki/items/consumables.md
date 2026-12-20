@@ -2,7 +2,7 @@
 title: Potions, herbs and supplies
 path: /wiki/en/items/consumables/
 checked: 1.3.20
-sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/PotionBonus.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/OldGodBossSystem.cs
+sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/PotionBonus.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/OldGodBossSystem.cs
 history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | The Healer works out how many potions and antidotes you can afford with tax on the whole order and asks before charging a total that differs from the quoted price, and each player's potion wait in an Old God fight shows in the menu and no longer costs a turn when you press I.
@@ -64,7 +64,7 @@ Willow Draught stops at your ordinary Mental cap and is kept if there is nothing
 
 ## Healing potion price and how many you can carry
 
-A healing potion costs {{balance:HealingPotionBaseCost}} + level squared / 2 gold before tax: 300 at level 20, 1,350 at level 50 and 5,100 at level 100. You can carry 20 + (level - 1) healing potions: 39 at level 20. That is also how many the Healer and the Magic Shop let you buy up to. At the daily maintenance, when you carry 2 or more healing potions above 20, half of those above 20 spoil. The Healer (B) and the Magic Shop (H) both sell them; the Magic Shop puts its own price modifiers on the same base price. The Healer rounds tax on the whole order of healing potions, mana potions or antidotes. If the total differs from the quoted price times the quantity, you see the exact cost and can decline before paying.
+A healing potion costs {{balance:HealingPotionBaseCost}} + level squared / 2 gold before tax: 300 at level 20, 1,350 at level 50 and 5,100 at level 100. You can carry 20 + (level - 1) healing potions: 39 at level 20. That is also how many the Healer and the Magic Shop let you buy up to. At daily maintenance, if you have at least 22 healing potions, half the excess over 20 spoils, rounded down. Online and in BBS door games this happens once at your own daily reset, when your Chivalry and Darkness deed counters also refill. The Healer (B) and the Magic Shop (H) both sell them; the Magic Shop puts its own price modifiers on the same base price. The Healer rounds tax on the whole order of healing potions, mana potions or antidotes. If the total differs from the quoted price times the quantity, you see the exact cost and can decline before paying.
 
 ## Mana potion
 

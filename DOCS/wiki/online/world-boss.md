@@ -47,7 +47,7 @@ One visit lasts at most {{balance:WorldBossMaxRoundsPerSession}} rounds, then yo
 
 Press Enter or A to attack. For a spell, press C, then choose a number from the spell list. L and the keys 1 to 9 all open the full class ability list. Use the numbers in that list, which can differ from your dungeon quickbar. Q or Enter backs out of either list. A typo at the action prompt gives you another choice, and the shared boss clock keeps running.
 
-Each visit starts with full combat stamina. A successful class ability costs the same stamina as in the dungeon. Rally restores up to 50 after its cost. You recover stamina at the end of each round according to your Stamina and armor weight.
+Each visit starts with full combat stamina. The ability list shows stamina and mana costs. A successful ability spends both as listed, just as in the dungeon. If you lack either resource, you can choose again without losing your turn. Rally restores up to 50 after its cost. You recover stamina at the end of each round according to your Stamina and armor weight.
 
 ### World boss damage cap
 

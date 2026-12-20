@@ -6241,11 +6241,16 @@ public partial class CombatEngine
     // Self moves and summons have no player target. Only announce a successful summon.
     // When the nominal target is a follower, the outer capture is suppressed to avoid
     // duplicating direct hits. Send these party events through the follower route too.
-    private void ReportMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
+    private void ResolveMonsterMove(Monster monster, AbilityResult move, List<Monster>? live, CombatResult result,
         Character? follower = null, LocRecording? recording = null)
     {
         int arrivals = TrySpawnSummonReinforcements(monster, move, live, result);
-        if (move.SummonMonsters && arrivals == 0) return;
+        if (move.SummonMonsters && arrivals == 0)
+        {
+            // Both target paths can still take their normal swing when the summon failed.
+            move.SkipNormalAttack = false;
+            return;
+        }
         if (!string.IsNullOrEmpty(move.Message))
         {
             terminal.SetColor(move.MessageColor ?? "red");
@@ -6508,7 +6513,7 @@ public partial class CombatEngine
         var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null);
         var monKind = MonsterAbilityEventKind(abilityType);   // 1.2.6
 
-        ReportMonsterMove(monster, abilityResult, monsterList, result);
+        ResolveMonsterMove(monster, abilityResult, monsterList, result);
 
         // v0.56.1 Old God solo adjustment applies to ability damage too (not just basic attacks).
         // Computed once here and reused across all 3 ability-damage branches (direct, life-steal, non-lifesteal multiplier).
@@ -12166,8 +12171,7 @@ public partial class CombatEngine
             EquipmentComparison.WriteOutfit(terminal, teammate, slot, candidateEquip);
 
         terminal.WriteLine("");
-        terminal.SetColor("yellow");
-        terminal.Write(Loc.Get("combat.loot_ally_confirm_prompt", tname));
+        UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_confirm_prompt", tname), "yellow");
 
         bool approved = await terminal.AskYesNoKeyAsync();
 
@@ -12550,11 +12554,10 @@ public partial class CombatEngine
         if (currentEquip == null && !EquipmentComparison.ReplacesOffHand(character, offered))
         {
             // Warn if equipping a shield/off-hand item would conflict with two-handed weapon
-            if (targetSlot == EquipmentSlot.OffHand && character.IsTwoHanding)
+            if (EquipmentComparison.ReplacesTwoHander(character, targetSlot, offered))
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine(Loc.Get("combat.two_handed_warning"));
-                terminal.WriteLine(Loc.Get("combat.two_handed_unequip_warning"));
             }
             else
             {
@@ -15904,7 +15907,7 @@ public partial class CombatEngine
             if (ability.ManaCost > 0)
             {
                 player.Mana -= ability.ManaCost;
-                terminal.WriteLine(Loc.Get("combat.shaman_mana_cost", ability.ManaCost, player.Mana, player.MaxMana), "dark_gray");
+                terminal.WritePrivateLine(Loc.Get("combat.shaman_mana_cost", ability.ManaCost, player.Mana, player.MaxMana), "dark_gray");
             }
 
             // Execute the ability
@@ -15917,19 +15920,19 @@ public partial class CombatEngine
             }
 
             // Display ability use
-            terminal.WriteLine("");
+            terminal.WritePrivateLine("");
             terminal.SetColor("bright_cyan");
             if (ability.ManaCost > 0)
             {
                 terminal.WriteLine(Loc.Get("combat.ability_use_mana", player.Name2, ability.DisplayName, ability.ManaCost));
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("combat.ability_mana_display", player.Mana, player.MaxMana));
+                terminal.WritePrivateLine(Loc.Get("combat.ability_mana_display", player.Mana, player.MaxMana));
             }
             else
             {
                 terminal.WriteLine(Loc.Get("combat.ability_use", player.Name2, ability.DisplayName, effectiveStamCost));
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("combat.ability_stamina", player.CurrentCombatStamina, player.MaxCombatStamina));
+                terminal.WritePrivateLine(Loc.Get("combat.ability_stamina", player.CurrentCombatStamina, player.MaxCombatStamina));
             }
             await Pacing.Wait(GetCombatDelay(500));
 
@@ -22136,7 +22139,7 @@ public partial class CombatEngine
                         terminal.WriteLine(Loc.Get("combat.monster_attacks_companion", MonsterNames.TheName(monster), companion.DisplayName));
                         shownAttackMessage = true;
                     }
-                    ReportMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
+                    ResolveMonsterMove(monster, abilityResult, liveMonsterList, result, companion, recording);
                     // 1.3.6 G6 (CP4): an invulnerable ally takes no damage from the ability, as on the leader's path;
                     // its status and mana drain still land
                     bool abilityBlocked = (abilityResult.DirectDamage > 0 || abilityResult.DamageMultiplier > 0)
@@ -33651,7 +33654,7 @@ public partial class CombatEngine
                 .Where(s => s.SpellType == "Attack")
                 .OrderByDescending(s => s.Level)
                 .FirstOrDefault();
-            if (bestSpell != null)
+            if (bestSpell != null && (bestSpell.Name != "Turn Undead" || monsters.Any(TurnUndeadBites)))
             {
                 action.Type = CombatActionType.CastSpell;
                 action.SpellIndex = bestSpell.Level;
@@ -33659,8 +33662,7 @@ public partial class CombatEngine
                 return AimFollowerSpell(action, bestSpell, monsters, null);
             }
 
-            // v0.65.1: a pure healer (no Attack spell) pressing bare C casts their best heal
-            // on the most-injured party member -- so "C = cast best spell" is true for healers.
+            // With no usable attack, bare C tries the best heal for the most injured ally.
             var bestHeal = spells
                 .Where(s => SpellSystem.RestoresHitPoints(teammate.Class, s) && !SpellSystem.IsCasterOnly(teammate.Class, s))   // 1.3.6 G6: heals the most injured
                 .OrderByDescending(s => s.Level)
@@ -34430,7 +34432,6 @@ public partial class CombatEngine
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
             return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
-        if (key is "combat.ability_stamina" or "combat.ability_mana_display") return "";
         if (key == "combat.ability_you_recover")
             return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
         if (key == "combat.ability_divine_heal")

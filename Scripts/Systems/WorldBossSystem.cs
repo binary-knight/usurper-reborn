@@ -2064,42 +2064,51 @@ namespace UsurperRemake.Systems
 
             terminal.SetColor("bright_yellow");
             terminal.WriteLine(GameConfig.ScreenReaderMode ? $"  {Loc.Get("world_boss.class_abilities")}" : $"  ─── {Loc.Get("world_boss.class_abilities")} ───");
-            var usable = new List<(int idx, ClassAbilitySystem.ClassAbility ability)>();
+            bool HasMana(ClassAbilitySystem.ClassAbility ability) =>
+                ability.ManaCost <= 0 || player.Mana >= ability.ManaCost;
+
+            bool anyUsable = false;
             for (int i = 0; i < abilities.Count; i++)
             {
                 var ab = abilities[i];
-                bool onCooldown = cooldowns.ContainsKey(ab.Id);
-                bool canUse = ClassAbilitySystem.CanUseAbility(player, ab.Id, cooldowns);
-
-                string cdStr = onCooldown ? Loc.Get("combat.ability_tag_cooldown", cooldowns[ab.Id]) : "";
+                bool enoughMana = HasMana(ab);
+                bool canUse = enoughMana && ClassAbilitySystem.CanUseAbility(player, ab.Id, cooldowns);
+                string status = cooldowns.TryGetValue(ab.Id, out int turns) && turns > 0
+                    ? Loc.Get("combat.ability_tag_cooldown", turns)
+                    : !enoughMana ? Loc.Get("combat.ability_tag_need_mana_have", ab.ManaCost, player.Mana) : "";
                 terminal.SetColor(canUse ? "cyan" : "darkgray");
                 int cost = ClassAbilitySystem.GetEffectiveStaminaCost(ab);
                 string price = cost > 0 ? " " + Loc.Get("ability.cost_st", cost) : "";
-                UIHelper.WriteRow(terminal, $"  [{i + 1}] {ab.DisplayName}{price}{cdStr}");
-                if (canUse) usable.Add((i + 1, ab));
+                if (ab.ManaCost > 0) price += " " + Loc.Get("ability.cost_mp", ab.ManaCost);
+                UIHelper.WriteRow(terminal, $"  [{i + 1}] {ab.DisplayName}{price}{status}");
+                anyUsable |= canUse;
             }
 
-            if (usable.Count == 0)
+            if (!anyUsable)
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine($"  {Loc.Get("world_boss.all_on_cooldown")}");
                 return RetryAction;
             }
 
-            terminal.SetColor("white");
-            terminal.Write($"  {Loc.Get("world_boss.use_which_ability")}");
+            UIHelper.WriteRow(terminal, $"  {Loc.Get("world_boss.use_which_ability")}", "white");
             string abilityInput = (await terminal.ReadLineAsync())?.Trim().ToUpper() ?? "";
 
             if (abilityInput == "Q" || abilityInput == "") return RetryAction;
 
-            if (int.TryParse(abilityInput, out int abIdx))
+            if (int.TryParse(abilityInput, out int abIdx) && abIdx >= 1 && abIdx <= abilities.Count)
             {
-                var selected = usable.FirstOrDefault(u => u.idx == abIdx);
-                if (selected.ability != null)
+                var selected = abilities[abIdx - 1];
+                // Check the current balances again after waiting for input.
+                if (!HasMana(selected))
                 {
-                    int cost = ClassAbilitySystem.GetEffectiveStaminaCost(selected.ability);
-                    if (!player.HasEnoughStamina(cost)) return RetryAction;
-                    var result = ClassAbilitySystem.UseAbility(player, selected.ability.Id, rng);
+                    UIHelper.WriteRow(terminal, Loc.Get("combat.shaman_not_enough_mana", selected.ManaCost, player.Mana), "red");
+                    return RetryAction;
+                }
+                if (ClassAbilitySystem.CanUseAbility(player, selected.Id, cooldowns))
+                {
+                    int cost = ClassAbilitySystem.GetEffectiveStaminaCost(selected);
+                    var result = ClassAbilitySystem.UseAbility(player, selected.Id, rng);
                     if (result.Success)
                     {
                         terminal.SetColor("bright_yellow");
@@ -2111,8 +2120,14 @@ namespace UsurperRemake.Systems
                             UIHelper.WriteRow(terminal, Loc.Get("combat.stamina_spent", cost, player.CurrentCombatStamina, player.MaxCombatStamina));
                         }
 
+                        if (selected.ManaCost > 0)
+                        {
+                            player.Mana -= selected.ManaCost;
+                            UIHelper.WriteRow(terminal, Loc.Get("combat.shaman_mana_cost", selected.ManaCost, player.Mana, player.MaxMana), "dark_gray");
+                        }
+
                         if (result.CooldownApplied > 0)
-                            cooldowns[selected.ability.Id] = result.CooldownApplied;
+                            cooldowns[selected.Id] = result.CooldownApplied;
 
                         // Healing
                         if (result.Healing > 0)

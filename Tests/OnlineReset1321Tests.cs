@@ -15,11 +15,13 @@ public sealed class OnlineReset1321Tests : IDisposable
 {
     private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
     private static readonly FieldInfo Online = typeof(DoorMode).GetField("_onlineMode", BindingFlags.NonPublic | BindingFlags.Static)!;
+    private static readonly FieldInfo DoorSession = typeof(DoorMode).GetField("_sessionInfo", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly FieldInfo Mail = typeof(MailSystem).GetField("mailDatabase", BindingFlags.NonPublic | BindingFlags.Static)!;
     private static readonly FieldInfo Maintenance = typeof(DailySystemManager).GetField("maintenanceSystem", Private)!;
     private readonly Economy1310Tests.SharedState shared = new();
     private readonly Character? prior = GameEngine.Instance.CurrentPlayer;
     private readonly object? online = Online.GetValue(null);
+    private readonly object? doorSession = DoorSession.GetValue(null);
     private readonly object? mail = Mail.GetValue(null);
     private readonly DailySystemManager daily = DailySystemManager.Instance;
     private readonly MaintenanceSystem world = new(new TerminalUI());
@@ -43,6 +45,7 @@ public sealed class OnlineReset1321Tests : IDisposable
         foreach (var npc in hires) NPCSpawnSystem.Instance.ActiveNPCs.Remove(npc);
         Pacing.Disabled = pacing;
         Online.SetValue(null, online);
+        DoorSession.SetValue(null, doorSession);
         Mail.SetValue(null, mail);
         GameEngine.Instance.CurrentPlayer = prior!;
         Maintenance.SetValue(daily, previousMaintenance);
@@ -101,6 +104,75 @@ public sealed class OnlineReset1321Tests : IDisposable
         }
     }
 
+    private static void EnterDoor()
+    {
+        Online.SetValue(null, false);
+        DoorSession.SetValue(null, new BBSSessionInfo
+        {
+            SourceType = DropFileType.Door32Sys, UserName = "Door", UserAlias = "Door", BBSName = "Test BBS"
+        });
+        Assert.True(DoorMode.IsInDoorMode);
+        Assert.False(DoorMode.IsOnlineMode);
+    }
+
+    private static DailySystemManager DoorDay(Character player, DateTime lastReset, MaintenanceSystem? maintenance)
+    {
+        GameEngine.Instance.CurrentPlayer = player;
+        var day = new DailySystemManager();
+        Maintenance.SetValue(day, maintenance);
+        day.LoadFromSaveData(new SaveGameData
+        {
+            CurrentDay = 7, LastDailyReset = lastReset, DailyCycleMode = DailyCycleMode.RealTime24Hour,
+            Settings = { AutoSaveEnabled = false }
+        });
+        return day;
+    }
+
+    [Fact]
+    public async Task DoorReset1321_EachCharacterResetsOnceAcrossOneWorldPass()
+    {
+        EnterDoor();
+        DateTime? firstPass = null;
+        foreach (var (name, before, after) in new[] { ("First", 44, 32), ("Second", 54, 37) })
+        {
+            var hero = Player(name, before);
+            var day = DoorDay(hero, DateTime.Today.AddDays(-1), world);
+            Assert.True(day.ShouldPerformDailyReset());
+            await day.CheckDailyReset();
+            Assert.NotEqual(DateTime.MinValue, world.LastMaintenanceDate);
+            firstPass ??= world.LastMaintenanceDate;
+            Assert.Equal(firstPass.Value, world.LastMaintenanceDate);
+            Assert.Equal((6, 6, (long)after, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
+
+            hero.ChivNr--;
+            var reloaded = DoorDay(hero, day.LastResetTime, world);
+            Assert.False(reloaded.ShouldPerformDailyReset());
+            await reloaded.CheckDailyReset();
+            Assert.Equal((5, 6, (long)after), (hero.ChivNr, hero.DarkNr, hero.Healing));
+        }
+    }
+
+    [Fact]
+    public async Task DoorReset1321_LatePlayerNeedsNoSharedMaintenance()
+    {
+        EnterDoor();
+        var hero = Player("Late", 23);
+        var day = DoorDay(hero, DateTime.Today.AddDays(-3), null);
+        await day.CheckDailyReset();
+        Assert.Equal((6, 6, 22L, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
+    }
+
+    [Fact]
+    public async Task DoorReset1321_SharedPassAloneLeavesDeedsAndPotionsAlone()
+    {
+        EnterDoor();
+        var hero = Player("Current", 44);
+        var day = DoorDay(hero, DateTime.Now, world);
+        Assert.False(day.ShouldPerformDailyReset());
+        Assert.True(await world.CheckAndRunMaintenance());
+        Assert.Equal((0, 3, 44L, 44L), (hero.ChivNr, hero.DarkNr, hero.Healing, hero.ManaPotions));
+    }
+
     [Fact]
     public async Task WorldPassCannotRepeatOnlinePlayerWorkAndOfflineKeepsBothEffects()
     {
@@ -113,6 +185,51 @@ public sealed class OnlineReset1321Tests : IDisposable
             .Invoke(world, new object[] { player, new MaintenanceConfig(), true })!;
         Assert.Equal((6, 6, 32L), (player.ChivNr, player.DarkNr, player.Healing));
     }
+
+    // Drop the connection at the first prompt, before any subsequent command or save.
+    private sealed class ReceiptMenu : BaseLocation
+    {
+        public ReceiptMenu(Character payer, TerminalEmulator term) : base(GameLocation.NoWhere, "", "")
+        {
+            currentPlayer = payer;
+            terminal = term;
+        }
+
+        public Task Run() => LocationLoop();
+        protected override bool ShouldCheckForEncounters() => false;
+        protected override Task CheckNarrativeEncounters() => Task.CompletedTask;
+        protected override void DisplayLocation() { }
+        protected override void ShowImmersionText() { }
+        protected override Task<string> GetUserChoice() => throw new IOException("first prompt");
+    }
+
+    [Fact]
+    public Task WageSave1321_FirstPromptDisconnectLeavesNoReceiptInTheSave() =>
+        TeamCornerRig.Online(async (db, _) =>
+        {
+            var payer = Player("WagePayer", 20);
+            GameEngine.Instance.CurrentPlayer = payer;
+            payer.Gold = 3300;
+            payer.PendingWageReceipts = [new TeamWageReceipt(1, 2700, 2700, payer.Gold)];
+            string key = DoorMode.GetPlayerName();
+            // The normal menu autosave is still throttled after this login save.
+            Assert.True(await SaveSystem.Instance.AutoSave(payer, force: true));
+            Assert.Single((await db.ReadGameData(key))!.Player.PendingWageReceipts!);
+            using var output = new MemoryStream();
+            var term = new TerminalEmulator(new LineStream(Array.Empty<string>()), output);
+            var menu = new ReceiptMenu(payer, term);
+            var drop = await Assert.ThrowsAsync<IOException>(menu.Run);
+            Assert.Equal("first prompt", drop.Message);
+            Assert.Contains(Loc.Get("maint.wage_receipt", 1, "2,700", "2,700", "3,300"), Town1310Tests.Plain(term, output));
+            var saved = (await db.ReadGameData(key))!.Player;
+            Assert.Null(saved.PendingWageReceipts);
+            Assert.Equal(3300, saved.Gold);
+
+            // A redraw without a receipt must not force another save.
+            payer.Gold++;
+            await Assert.ThrowsAsync<IOException>(menu.Run);
+            Assert.Equal(3300, (await db.ReadGameData(key))!.Player.Gold);
+        });
 
     [Fact]
     public async Task Wages1321_ReconnectBeforeMenuPreservesReceiptsWithoutRepeatingCharges()

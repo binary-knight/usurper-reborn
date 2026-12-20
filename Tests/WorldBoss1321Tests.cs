@@ -194,6 +194,76 @@ public partial class WorldBoss1318Tests
         Assert.Contains("rally", state.AbilityCooldowns.Keys);
     }
 
+    [Fact]
+    public async Task BossMana1321_NoAffordableAbilityDoesNotReadAnotherKey()
+    {
+        var hero = Hero();
+        hero.Class = CharacterClass.MysticShaman;
+        hero.Mana = hero.CurrentCombatStamina = 0;
+        var state = new WorldBossCombatState();
+        using var output = new MemoryStream();
+        var input = new Input(0, () => throw new IOException("read past an empty list"), "A");
+        var term = new TerminalEmulator(input, output);
+        long damage = await (Task<long>)Invoke("ProcessPlayerAction", "L", hero, term, _def, new WorldBossRuntimeData(), new Random(33), state)!;
+        Assert.True(damage < 0);
+        Assert.Contains(Loc.Get("world_boss.all_on_cooldown"), Text(output));
+        Assert.DoesNotContain(Loc.Get("world_boss.use_which_ability"), Text(output));
+    }
+
+    [Theory]
+    [InlineData("healing_totem", "en")]
+    [InlineData("lightning_bolt", "hu")]
+    public async Task BossMana1321_SuccessSpendsEachListedResourceOnce(string id, string lang)
+    {
+        GameConfig.Language = lang;
+        var hero = Hero();
+        hero.Class = CharacterClass.MysticShaman;
+        var ability = ClassAbilitySystem.GetAbility(id)!;
+        int stamina = ClassAbilitySystem.GetEffectiveStaminaCost(ability);
+        hero.Mana = ability.ManaCost;
+        var state = new WorldBossCombatState();
+        using var output = new MemoryStream();
+        var term = new TerminalEmulator(WorldKeys(BossPick(hero, id)), output);
+        long damage = await (Task<long>)Invoke("ProcessPlayerAction", "L", hero, term, _def, new WorldBossRuntimeData(), new Random(33), state)!;
+        Assert.True(damage >= 0, Text(output));
+        Assert.Equal(0, hero.Mana);
+        Assert.Equal(500 - stamina, hero.CurrentCombatStamina);
+        Assert.Equal(ability.Cooldown, state.AbilityCooldowns[id]);
+        string shown = Text(output);
+        Assert.Contains(Loc.Get("ability.cost_mp", ability.ManaCost), shown);
+        if (stamina > 0) Assert.Contains(Loc.Get("ability.cost_st", stamina), shown);
+        Assert.Equal(2, shown.Split(Loc.Get("combat.shaman_mana_cost", ability.ManaCost, 0, hero.MaxMana).Trim()).Length);
+        Assert.All(shown.Split('\n'), row => Assert.True(row.Length <= 79, row));
+    }
+
+    [Theory]
+    [InlineData("healing_totem", false)]
+    [InlineData("lightning_bolt", false)]
+    [InlineData("lightning_bolt", true)]
+    public async Task BossMana1321_ShortBeforeOrDuringChoiceRetainsTheTurn(string id, bool during)
+    {
+        var hero = Hero();
+        hero.Class = CharacterClass.MysticShaman;
+        int cost = ClassAbilitySystem.GetAbility(id)!.ManaCost;
+        hero.Mana = during ? cost : cost - 1;
+        var state = new WorldBossCombatState();
+        using var output = new MemoryStream();
+        var input = new Input(during ? 0 : -1, () =>
+        {
+            hero.Mana--;
+            return Task.CompletedTask;
+        }, BossPick(hero, id));
+        var term = new TerminalEmulator(input, output);
+        long damage = await (Task<long>)Invoke("ProcessPlayerAction", "L", hero, term, _def, new WorldBossRuntimeData(), new Random(33), state)!;
+        Assert.True(damage < 0, Text(output));
+        Assert.Equal(cost - 1, hero.Mana);
+        Assert.Equal(500, hero.CurrentCombatStamina);
+        Assert.Equal(0, hero.Statistics.TotalAbilitiesUsed);
+        Assert.Empty(state.AbilityCooldowns);
+        string reason = during ? "combat.shaman_not_enough_mana" : "combat.ability_tag_need_mana_have";
+        Assert.Contains(Loc.Get(reason, cost, cost - 1).Trim(), Text(output));
+    }
+
     [Theory]
     [InlineData("cooldown")]
     [InlineData("empty")]

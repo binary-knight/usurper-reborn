@@ -502,7 +502,9 @@ test('depths: deaths of the last 7 days in the ten bands of floors 1 to 100, cou
     assert.deepStrictEqual(d.bands[9], { band: '91-100', deaths: 2 });
     assert.strictEqual(d.unknown, 8, 'none, 0, 101, huge, fraction, negative and text are unknown');
     assert.strictEqual(O.MAX_FLOOR, 100);
-    assert.match(read('Scripts', 'Core', 'GameConfig.cs'), /public static int MaxDungeonLevel \{ get; set; \} = 100;/, 'the dungeon is 100 floors');
+    const config = read('Scripts', 'Core', 'GameConfig.cs');
+    assert.match(config, /internal const int LastStoryFloor = 100;/, 'the dungeon is 100 floors');
+    assert.match(config, /public static int MaxDungeonLevel \{ get; set; \} = LastStoryFloor;/, 'travel defaults to the last story floor');
   } finally { fx.close(); }
   assert.strictEqual(O.buildDepths(null).bands.length, 10);
 });

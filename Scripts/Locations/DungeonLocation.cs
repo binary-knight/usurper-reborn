@@ -2047,6 +2047,12 @@ public class DungeonLocation : BaseLocation
         }
         if (!result.Success) return;
 
+        // The town return can bypass the stairs and the usual floor save.
+        if (!_resolvingAtTemple && GetOldGodForFloor(currentDungeonLevel) == result.God &&
+            (result.Outcome is BossOutcome.Defeated or BossOutcome.Saved or BossOutcome.Allied or BossOutcome.Spared) &&
+            StoryProgressionSystem.Instance.IsGodResolved(result.God))
+            RecordPartyClear(player, currentDungeonLevel);
+
         switch (result.Outcome)
         {
             case BossOutcome.Defeated:
@@ -7057,9 +7063,9 @@ public class DungeonLocation : BaseLocation
     private static bool AllMonsterRoomsCleared(DungeonFloor floor) =>
         floor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
 
-    // Called once per won fight, before the victory save when possible. Only the
-    // Journal changes here. The stairs still own the one-time completion bonus.
-    internal static void RecordRoomVictory(Character player, DungeonFloor floor, int level, DungeonRoom room, int killed)
+    // Update the Journal and floor credit before the victory save. The stairs
+    // still own the one-time completion bonus.
+    internal void RecordRoomVictory(Character player, DungeonFloor floor, int level, DungeonRoom room, int killed)
     {
         room.IsCleared = true;
         floor.MonstersKilled += killed;
@@ -7070,8 +7076,11 @@ public class DungeonLocation : BaseLocation
                 state.BossDefeated = true;
         }
 
-        if (!AllSpecialFloors.Contains(level) && AllMonsterRoomsCleared(floor))
+        if (!AllMonsterRoomsCleared(floor)) return;
+        if (!AllSpecialFloors.Contains(level))
             QuestSystem.OnLastMonsterRoomWon(player, level);
+        if (!SealFloors.Contains(level) && GetOldGodForFloor(level) == null)
+            RecordPartyClear(player, level);
     }
 
     /// <summary>1.2.8: the clear step of SaveFloorState: the cleared flags and the quest notice.</summary>
@@ -7296,14 +7305,24 @@ public class DungeonLocation : BaseLocation
         traveler.Statistics?.RecordDungeonLevel(currentDungeonLevel);
     }
 
-    private void RecordPartyArrival(Character? leader)
+    private void RecordPartyArrival(Character? leader) =>
+        ForEachTraveler(leader, member => RecordTravel(member), updateFloor: true);
+
+    private void RecordPartyClear(Character leader, int level)
+    {
+        lock (teammates)
+            ForEachTraveler(leader, member => member.Statistics?.RecordDungeonClear(level), updateFloor: false);
+    }
+
+    // Called under the same roster lock on arrival and on completion.
+    private void ForEachTraveler(Character? leader, Action<Character> record, bool updateFloor)
     {
         if (leader == null) return;
-        RecordTravel(leader);
+        record(leader);
         var username = SessionContext.Current?.Username;
         var group = username == null ? null : GroupSystem.Instance?.GetGroupFor(username);
         if (group == null || !group.IsLeader(username!) || !group.IsInDungeon) return;
-        group.CurrentFloor = currentDungeonLevel;
+        if (updateFloor) group.CurrentFloor = currentDungeonLevel;
         foreach (var member in teammates)
         {
             if (member == null || !member.IsGroupedPlayer || !member.IsAlive || member.IsNPC ||
@@ -7312,7 +7331,7 @@ public class DungeonLocation : BaseLocation
             var session = GroupSystem.GetSession(id);
             if (session?.IsGroupFollower != true || session.Context?.Terminal != member.RemoteTerminal ||
                 GroupSystem.Instance?.GetGroupFor(id) != group) continue;
-            RecordTravel(member);
+            record(member);
         }
     }
 
@@ -15192,8 +15211,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
-                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
-                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", reward), "red");
+                    long share = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", share), "red");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
                 else if (explorerChoice.ToUpper() != "L")
@@ -15204,8 +15223,8 @@ public class DungeonLocation : BaseLocation
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
-                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
-                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", reward), "yellow");
+                    long share = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", share), "yellow");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
                 else
@@ -16401,8 +16420,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.gold_rains"), "yellow");
                 long goldRain = currentDungeonLevel * 100 + dungeonRandom.Next(500);
                 player.Gold += goldRain;
-                goldRain = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
-                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", goldRain));
+                long rainShare = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", rainShare));
                 BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_gold_rain", player.Name2, goldRain)}\u001b[0m");
                 break;
         }
@@ -17215,6 +17234,7 @@ public class DungeonLocation : BaseLocation
         // Mark this seal floor as cleared so player can progress to deeper floors
         // This is required because IsFloorCleared() and GetMaxAccessibleFloor() check ClearedSpecialFloors
         player.ClearedSpecialFloors.Add(currentDungeonLevel);
+        RecordPartyClear(player, currentDungeonLevel);
 
         // Also mark the floor as cleared in the persistence system
         if (player.DungeonFloorStates.TryGetValue(currentDungeonLevel, out var floorState))
