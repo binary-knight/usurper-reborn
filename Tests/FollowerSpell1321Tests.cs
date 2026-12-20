@@ -52,8 +52,26 @@ public partial class GroupCombat1318Tests
     }
 
     [Theory]
+    [InlineData(true, 5)]
+    [InlineData(false, 1)]
+    public async Task TurnUndead1321_BareCastHealsWhenNoEnemyCanBeTurned(bool fullBook, int spell)
+    {
+        TurningParty1321(fullBook);
+        result.Monsters[1].HP = result.Monsters[2].HP = 0;
+        result.Player.HP = 40;
+        var action = TurnChoice1321("C");
+        Assert.Equal(CombatActionType.CastSpell, action.Type);
+        Assert.Equal(spell, action.SpellIndex);
+        Assert.Same(result.Player, action.HealTargetOverride);
+        Assert.Null(action.TargetIndex);
+        await TakeFollowerTurn("C");
+        Assert.True(result.Player.HP > 40, Plain(screen));
+        Assert.True(follower.Mana < 500);
+        Assert.Equal(5204, result.Monsters[0].HP);
+    }
+
+    [Theory]
     [InlineData("C6")]
-    [InlineData("C")]
     [InlineData("C6T9")]
     [InlineData("C6T2")]
     public async Task TurnUndead1321_NoTargetRetainsTheTurnAndMana(string key)

@@ -33656,7 +33656,7 @@ public partial class CombatEngine
                 .Where(s => s.SpellType == "Attack")
                 .OrderByDescending(s => s.Level)
                 .FirstOrDefault();
-            if (bestSpell != null)
+            if (bestSpell != null && (bestSpell.Name != "Turn Undead" || monsters.Any(TurnUndeadBites)))
             {
                 action.Type = CombatActionType.CastSpell;
                 action.SpellIndex = bestSpell.Level;
@@ -33664,8 +33664,7 @@ public partial class CombatEngine
                 return AimFollowerSpell(action, bestSpell, monsters, null);
             }
 
-            // v0.65.1: a pure healer (no Attack spell) pressing bare C casts their best heal
-            // on the most-injured party member -- so "C = cast best spell" is true for healers.
+            // With no usable attack, bare C tries the best heal for the most injured ally.
             var bestHeal = spells
                 .Where(s => SpellSystem.RestoresHitPoints(teammate.Class, s) && !SpellSystem.IsCasterOnly(teammate.Class, s))   // 1.3.6 G6: heals the most injured
                 .OrderByDescending(s => s.Level)
