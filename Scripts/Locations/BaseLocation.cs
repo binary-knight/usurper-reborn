@@ -11205,7 +11205,7 @@ public abstract class BaseLocation
         if (item.MaxManaBonus != 0) bonuses.Add($"{Loc.Get("ui.stat_mp")}:{item.MaxManaBonus:+#;-#}");
         if (item.CriticalChanceBonus > 0) bonuses.Add($"{Loc.Get("ui.stat_crit")}:{item.CriticalChanceBonus}%");
         if (item.LifeSteal > 0) bonuses.Add($"{Loc.Get("ui.stat_leech")}:{item.LifeSteal}%");
-        if (item.MagicResistance > 0) bonuses.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance}%");
+        if (item.MagicResistance != 0) bonuses.Add($"{Loc.Get("ui.stat_mr")}:{item.MagicResistance:+#;-#;0}");
         if (item.PoisonDamage > 0) bonuses.Add($"{Loc.Get("ui.stat_psn")}:{item.PoisonDamage}");
         bonuses.Sort(System.StringComparer.Ordinal);
 

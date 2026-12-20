@@ -29,6 +29,7 @@ internal static class EquipmentComparison
         if (item.MaxHPBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_hp")} {item.MaxHPBonus:+#;-#;0}");
         if (item.MaxManaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mana")} {item.MaxManaBonus:+#;-#;0}");
         if (item.StaminaBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_sta")} {item.StaminaBonus:+#;-#;0}");
+        if (item.MagicResistance != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mr")} {item.MagicResistance:+#;-#;0}");
         if (item.CriticalChanceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.crit_chance")} {item.CriticalChanceBonus}%");
         if (item.LifeSteal != 0) list.Add($"{Loc.GetIn(lang, "ui.life_steal")} {item.LifeSteal}%");
         if (item.HasTitanResolve) list.Add(TitanLabel(lang));
@@ -88,6 +89,8 @@ internal static class EquipmentComparison
         }
 
         var oldBonuses = current == null ? new List<string>() : BonusesIn(GameConfig.Language, current);
+        if (removed != null && removed.MagicResistance != 0)
+            oldBonuses.Add($"{Loc.Get("ui.stat_mr")} {removed.MagicResistance:+#;-#;0} ({Loc.Get("inventory.slot_off_hand")})");
         var newBonuses = BonusesIn(GameConfig.Language, next);
         if (oldBonuses.Count > 0 || newBonuses.Count > 0)
         {

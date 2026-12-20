@@ -11,7 +11,7 @@ using Effect = LootGenerator.SpecialEffect;
 namespace UsurperReborn.Tests;
 
 [Collection("SharedGameSingletons")]
-public class LootStats1318Tests
+public partial class LootStats1318Tests
 {
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
 

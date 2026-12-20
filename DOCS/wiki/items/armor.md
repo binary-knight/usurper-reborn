@@ -28,6 +28,8 @@ Use the [full equipment catalog](/wiki/en/items/) to compare slots and open an i
 
 ## Evaluate the whole item
 
+Check both bonus lists before a swap. Magic resistance (MR) is a rating, separate from the attribute total. Losing 20 MR can matter even when the new item has more armor.
+
 A shield can support a shield-required ability. An accessory can add attributes or resource capacity without being body armor. A cursed item can have consequences that a single armor number does not reveal; the [loot guide](/wiki/en/items/) lists what a curse does.
 
 Server-generated stock can differ from the fixed reference. Read the shop inspection before buying, and check Status after equipping.
