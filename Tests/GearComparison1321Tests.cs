@@ -19,6 +19,75 @@ public partial class LootStats1318Tests
     private static void Fits1321(string text) =>
         Assert.All(text.Split('\n'), line => Assert.True(UIHelper.VisibleLength(line) <= 79, line));
 
+    private static string GearChange1321(string key, long before, long after) =>
+        Flat(Loc.Get("inventory.compare_property", Loc.Get(key), before, after, (after - before).ToString("+#;-#;0")));
+
+    [Theory]
+    [InlineData("en", false, 0)]
+    [InlineData("hu", false, 9)]
+    [InlineData("fr", true, 0)]
+    [InlineData("zh", false, 0)]
+    public async Task Shield1321_ItemPowerIncludesBothArmorAndShieldBonus(string lang, bool weapon, int oldArmor)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var hero = TeamCornerRig.Hero();
+        var old = new Equipment
+        {
+            Name = weapon ? "Dagger" : "Buckler", Slot = EquipmentSlot.OffHand, IsIdentified = true,
+            Handedness = weapon ? WeaponHandedness.OneHanded : WeaponHandedness.OffHandOnly,
+            ArmorClass = oldArmor, MagicResistance = 20, WeaponPower = weapon ? 7 : 0,
+            ShieldBonus = weapon ? 0 : 3, BlockChance = weapon ? 0 : 14
+        };
+        hero.EquippedItems[old.Slot] = EquipmentDatabase.RegisterDynamic(old);
+        hero.RecalculateStats();
+        long armor = hero.ArmPow;
+        var offer = new Item { Name = "Iron Buckler", Type = ObjType.Shield,
+            Armor = 9, ShieldBonus = 22, BlockChance = 32, IsIdentified = true };
+        hero.Inventory.Add(offer);
+        var drop = LootPreview1321(hero, offer);
+        var pack = await Bag(hero, "EquipFromBackpack", new object?[] { 0, null }, "Y");
+        foreach (var screen in new[] { drop, pack })
+        {
+            Fits1321(screen);
+            string text = Flat(screen);
+            Assert.Contains(Flat(Loc.Get("combat.compare_armor", oldArmor, 9)), text);
+            Assert.Contains(GearChange1321("magic_shop.shield_bonus", old.ShieldBonus, 22), text);
+            Assert.Contains(GearChange1321("ui.shield_rating", old.BlockChance, 32), text);
+            Assert.Contains(GearChange1321("inventory.item_armor_power", oldArmor + old.ShieldBonus, 31), text);
+            Assert.Contains(Loc.Get("ui.stat_mr") + " +20", text);
+        }
+        Assert.Equal(armor - oldArmor - old.ShieldBonus + 31, hero.ArmPow);
+        Assert.Equal(0, hero.GetEquipmentMagicResistance());
+        Assert.Equal(32, hero.GetEquipment(old.Slot)!.BlockChance);
+    }
+
+    [Theory]
+    [InlineData("en")]
+    [InlineData("hu")]
+    public async Task Shield1321_RatingIsShownAsAbilityPowerAcrossItemViews(string lang)
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage(lang);
+        var hero = TeamCornerRig.Hero();
+        var item = new Equipment { Name = "Iron Buckler", Slot = EquipmentSlot.OffHand, IsIdentified = true,
+            ShieldBonus = 22, BlockChance = 32, ArmorClass = 9, Handedness = WeaponHandedness.OffHandOnly };
+        hero.EquippedItems[item.Slot] = EquipmentDatabase.RegisterDynamic(item);
+        string bag = await Bag(hero, "ManageSlot", new object?[] { item.Slot }, "Q");
+        foreach (var view in new[] { bag, InnGear1321(hero, item, false), InnGear1321(hero, item, true), item.GetDisplayString() })
+        {
+            var text = Flat(view).Replace(": ", ":");
+            Assert.Contains(Loc.Get("magic_shop.shield_bonus") + ":22", text);
+            Assert.Contains(Loc.Get("ui.shield_rating") + ":32", text);
+            Assert.DoesNotContain("32%", text);
+        }
+        string offer = Loc.Get("combat.loot_block_chance", 32);
+        Assert.Contains(Loc.Get("ui.shield_rating"), offer);
+        Assert.DoesNotContain("%", offer);
+        var replacement = new Item { Name = "Greatsword", Type = ObjType.Weapon, Attack = 30 };
+        Assert.Contains(GearChange1321("inventory.item_armor_power", 31, 0), Flat(LootPreview1321(hero, replacement)));
+    }
+
     [Theory]
     [InlineData("en", ObjType.Body, 20, 0)]
     [InlineData("hu", ObjType.Body, 0, 20)]

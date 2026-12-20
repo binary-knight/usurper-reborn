@@ -197,7 +197,12 @@ public class WeaponShopLocation : BaseLocation
         var offHand = currentPlayer.GetEquipment(EquipmentSlot.OffHand);
         terminal.SetColor("white");
         terminal.WriteLine($"{Loc.Get("shop.main_hand")} {(mainHand != null ? $"{ItemNames.Display(mainHand)} {Loc.Get("weapon_shop.pow_tag", mainHand.WeaponPower)}" : Loc.Get("shop.empty"))}");
-        terminal.WriteLine($"{Loc.Get("shop.off_hand")} {(offHand != null ? (offHand.WeaponType == WeaponType.Shield || offHand.WeaponType == WeaponType.Buckler || offHand.WeaponType == WeaponType.TowerShield ? $"{ItemNames.Display(offHand)} {Loc.Get("armor_shop.ac_tag", offHand.ShieldBonus)}" : $"{ItemNames.Display(offHand)} {Loc.Get("weapon_shop.pow_tag", offHand.WeaponPower)}") : (mainHand?.Handedness == WeaponHandedness.TwoHanded ? Loc.Get("shop.using_2h") : Loc.Get("shop.empty")))}");
+        string offHandLabel = offHand == null
+            ? (mainHand?.Handedness == WeaponHandedness.TwoHanded ? Loc.Get("shop.using_2h") : Loc.Get("shop.empty"))
+            : currentPlayer.HasShieldEquipped
+                ? $"{ItemNames.Display(offHand)}{Loc.Get("weapon_shop.stat_shield", offHand.ShieldBonus, offHand.BlockChance)}"
+                : $"{ItemNames.Display(offHand)} {Loc.Get("weapon_shop.pow_tag", offHand.WeaponPower)}";
+        UsurperRemake.UI.UIHelper.WriteRow(terminal, $"{Loc.Get("shop.off_hand")} {offHandLabel}");
         terminal.WriteLine("");
 
         ShowNPCsInLocation();
@@ -291,8 +296,11 @@ public class WeaponShopLocation : BaseLocation
             terminal.SetColor("bright_white");
             terminal.Write(ItemNames.Display(offHand));
             terminal.SetColor("gray");
-            if (offHand.WeaponType == WeaponType.Shield || offHand.WeaponType == WeaponType.Buckler || offHand.WeaponType == WeaponType.TowerShield)
-                terminal.WriteLine(Loc.Get("weapon_shop.stat_shield", offHand.ShieldBonus, offHand.BlockChance));
+            if (currentPlayer.HasShieldEquipped)
+            {
+                UsurperRemake.UI.UIHelper.WriteTail(terminal, 4, ("gray", Loc.Get("weapon_shop.stat_shield", offHand.ShieldBonus, offHand.BlockChance)));
+                terminal.WriteLine("");
+            }
             else
                 terminal.WriteLine(Loc.Get("weapon_shop.stat_1h_pow", offHand.WeaponPower));
         }
@@ -401,9 +409,8 @@ public class WeaponShopLocation : BaseLocation
         Equipment? currentItem = null;
         if (category == WeaponCategory.Shields)
         {
-            currentItem = currentPlayer.GetEquipment(EquipmentSlot.OffHand);
-            if (currentItem != null && currentItem.WeaponType != WeaponType.Shield && currentItem.WeaponType != WeaponType.Buckler && currentItem.WeaponType != WeaponType.TowerShield)
-                currentItem = null;
+            if (currentPlayer.HasShieldEquipped)
+                currentItem = currentPlayer.GetEquipment(EquipmentSlot.OffHand);
         }
         else
         {
@@ -418,7 +425,10 @@ public class WeaponShopLocation : BaseLocation
             terminal.Write(ItemNames.Display(currentItem));
             terminal.SetColor("gray");
             if (category == WeaponCategory.Shields)
-                terminal.WriteLine(Loc.Get("weapon_shop.current_shield_stats", currentItem.ShieldBonus, currentItem.BlockChance, FormatNumber(currentItem.Value)));
+            {
+                UsurperRemake.UI.UIHelper.WriteTail(terminal, 4, ("gray", Loc.Get("weapon_shop.current_shield_stats", currentItem.ShieldBonus, currentItem.BlockChance, FormatNumber(currentItem.Value))));
+                terminal.WriteLine("");
+            }
             else
                 terminal.WriteLine(Loc.Get("weapon_shop.current_weapon_stats", currentItem.WeaponPower, FormatNumber(currentItem.Value)));
             terminal.WriteLine("");
@@ -476,7 +486,7 @@ public class WeaponShopLocation : BaseLocation
             {
                 terminal.SetColor(canBuy ? "bright_cyan" : "darkgray");
                 terminal.Write(cols.Cell(1, $"{item.ShieldBonus}"));
-                terminal.Write(cols.Cell(2, $"{item.BlockChance}%"));
+                terminal.Write(cols.Cell(2, $"{item.BlockChance}"));
             }
             else
             {

@@ -8484,7 +8484,7 @@ public abstract class BaseLocation
             var combatStats = new List<string>();
             if (item.WeaponPower > 0) combatStats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
             if (item.ArmorClass > 0) combatStats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-            if (item.ShieldBonus > 0) combatStats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(combatStats, item);
             if (item.DefenceBonus > 0) combatStats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#;0}");
 
             // Primary stats
@@ -8781,7 +8781,7 @@ public abstract class BaseLocation
 
         if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
         if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-        if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+        EquipmentComparison.AddShieldStats(stats, item);
         if (item.DefenceBonus != 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#;0}");
         if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#;0}");
         if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#;0}");
@@ -11190,7 +11190,7 @@ public abstract class BaseLocation
         var primary = new List<string>();
         if (item.WeaponPower > 0) primary.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
         if (item.ArmorClass > 0) primary.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-        if (item.ShieldBonus > 0) primary.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+        EquipmentComparison.AddShieldStats(primary, item);
 
         var bonuses = new List<string>();
         if (item.DefenceBonus != 0) bonuses.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus:+#;-#}");

@@ -47,6 +47,35 @@ internal static class EquipmentComparison
             : diff < 0 ? Loc.Get("combat.downgrade", diff) : Loc.Get("combat.same"));
     }
 
+    internal static void AddShieldStats(List<string> stats, Equipment item, bool detail = false)
+    {
+        string separator = detail ? ": " : ":";
+        if (item.ShieldBonus != 0) stats.Add($"{Loc.Get("magic_shop.shield_bonus")}{separator}{item.ShieldBonus}");
+        if (item.BlockChance != 0) stats.Add($"{Loc.Get("ui.shield_rating")}{separator}{item.BlockChance}");
+    }
+
+    private static bool IsShield(Equipment? item) => item != null &&
+        (item.Handedness == WeaponHandedness.OffHandOnly || item.ShieldBonus != 0 || item.BlockChance != 0);
+
+    private static void Change(TerminalEmulator terminal, string label, long before, long after)
+    {
+        UIHelper.WriteRow(terminal, Loc.Get("inventory.compare_property", label, before, after,
+            (after - before).ToString("+#;-#;0")), after > before ? "bright_green" : after < before ? "red" : "gray");
+    }
+
+    // ShieldBonus is armor. BlockChance powers abilities. The normal block roll
+    // is separate. Include a shield displaced by a two-handed weapon.
+    private static void CompareShield(TerminalEmulator terminal, Equipment? current, Equipment? other, Equipment next)
+    {
+        if (!IsShield(current) && !IsShield(other) && !IsShield(next)) return;
+        int bonus = (current?.ShieldBonus ?? 0) + (other?.ShieldBonus ?? 0);
+        int rating = (current?.BlockChance ?? 0) + (other?.BlockChance ?? 0);
+        int armor = (current?.ArmorClass ?? 0) + (other?.ArmorClass ?? 0);
+        Change(terminal, Loc.Get("magic_shop.shield_bonus"), bonus, next.ShieldBonus);
+        Change(terminal, Loc.Get("ui.shield_rating"), rating, next.BlockChance);
+        Change(terminal, Loc.Get("inventory.item_armor_power"), armor + bonus, next.ArmorClass + next.ShieldBonus);
+    }
+
     internal static bool ReplacesOffHand(Character wearer, Equipment next) =>
         next.Handedness == WeaponHandedness.TwoHanded && wearer.GetEquipment(EquipmentSlot.OffHand) != null;
 
@@ -87,6 +116,8 @@ internal static class EquipmentComparison
             else
                 Compare(terminal, "combat.compare_armor", current.ArmorClass, next.ArmorClass);
         }
+
+        CompareShield(terminal, current, removed, next);
 
         var oldBonuses = current == null ? new List<string>() : BonusesIn(GameConfig.Language, current);
         if (removed != null && removed.MagicResistance != 0)

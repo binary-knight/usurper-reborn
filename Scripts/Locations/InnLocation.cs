@@ -3971,7 +3971,7 @@ public class InnLocation : BaseLocation
                 var stats = new List<string>();
                 if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
                 if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-                if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+                EquipmentComparison.AddShieldStats(stats, item);
                 if (item.DefenceBonus > 0) stats.Add($"{Loc.Get("ui.stat_def")}:{item.DefenceBonus}");
                 if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#}");
                 if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#}");

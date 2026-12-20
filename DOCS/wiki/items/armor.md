@@ -30,6 +30,10 @@ Use the [full equipment catalog](/wiki/en/items/) to compare slots and open an i
 
 Check both bonus lists before a swap. Magic resistance (MR) is a rating, separate from the attribute total. Losing 20 MR can matter even when the new item has more armor.
 
+A shield's Armor and Shield Bonus both count toward Armor Power. For example, 9 Armor and 22 Shield Bonus contribute 31. Replacing a shield that contributed 3 gains 28 Armor Power before any set change.
+
+Ability Rating adds damage to Shield Bash and Holy Shield Slam and helps certain defensive abilities. The ordinary shield block check uses a fixed 20 percent roll.
+
 A shield can support a shield-required ability. An accessory can add attributes or resource capacity without being body armor. A cursed item can have consequences that a single armor number does not reveal; the [loot guide](/wiki/en/items/) lists what a curse does.
 
 Server-generated stock can differ from the fixed reference. Read the shop inspection before buying, and check Status after equipping.

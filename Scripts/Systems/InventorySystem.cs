@@ -624,7 +624,7 @@ namespace UsurperRemake.Systems
 
             if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.stat_wp")}:{item.WeaponPower}");
             if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.stat_ac")}:{item.ArmorClass}");
-            if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.stat_block")}:{item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(stats, item);
             if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_str")}:{item.StrengthBonus:+#;-#;0}");
             if (item.DexterityBonus != 0) stats.Add($"{Loc.Get("ui.stat_dex")}:{item.DexterityBonus:+#;-#;0}");
             if (item.ConstitutionBonus != 0) stats.Add($"{Loc.Get("ui.stat_con")}:{item.ConstitutionBonus:+#;-#;0}");
@@ -1420,7 +1420,7 @@ namespace UsurperRemake.Systems
             // Combat stats
             if (item.WeaponPower > 0) stats.Add($"{Loc.Get("ui.weapon_power")}: {item.WeaponPower}");
             if (item.ArmorClass > 0) stats.Add($"{Loc.Get("ui.armor_class")}: {item.ArmorClass}");
-            if (item.ShieldBonus > 0) stats.Add($"{Loc.Get("ui.shield_block")}: {item.ShieldBonus}");
+            EquipmentComparison.AddShieldStats(stats, item, detail: true);
 
             // Attribute bonuses
             if (item.StrengthBonus != 0) stats.Add($"{Loc.Get("ui.stat_strength")}: {item.StrengthBonus:+#;-#;0}");
