@@ -97,7 +97,7 @@ Lyris and Melodia are the two companions open to romance. At the Inn, P, the com
 
 ## Companion personal quests
 
-A personal quest can start at loyalty 50, so a new companion can start it at once. At the Inn, P, the companion's number, then Q, and accept: accepting adds 10 loyalty. Its scenes then come only while the companion is in your active party, on a room you enter for the first time, one quest scene per room:
+A personal quest can start at loyalty 50, so a new companion can start it at once. At the Inn, P, the companion's number, then Q, and accept: accepting adds 10 loyalty. Story scenes and quest encounters require the living companion to be with you in the room. Reentering a room gives another chance. Only one scene plays per entry.
 
 - Mira: dungeon floors 40 to 50, 15 percent a room.
 - Melodia: floors 50 to 60, 15 percent a room.

@@ -5117,47 +5117,16 @@ public class DungeonLocation : BaseLocation
             {
                 // v0.65.4 companion chains: earlier story beats fire BEFORE the final-quest check so
                 // a beat and a final never stack in one room (the beat returns true when it played).
-                bool beatPlayed = await CheckCompanionChainBeats(player, targetRoom);
+                bool beatPlayed = await CheckCompanionChainBeats(player, Random.Shared);
                 if (!beatPlayed)
                     await CheckCompanionQuestEncounters(player, targetRoom);
             }
 
-            // 15% chance: companion idle comment while exploring
-            if (teammates.Count > 0 && Random.Shared.Next(100) < 15)
+            if (IdleSpeaker(Random.Shared) is CompanionId speaker &&
+                CompanionSystem.GetCompanionIdleComment(speaker, currentDungeonLevel, GetCurrentPlayer(), false) is string comment)
             {
-                var companionChars = PresentTeammates().Where(t =>
-                    t.IsCompanion && t.IsAlive && t.CompanionId.HasValue).ToList();
-                if (companionChars.Count == 0)
-                {
-                    // Try by companion system active companions (1.3.8 H: not one waiting elsewhere)
-                    var activeIds = CompanionSystem.Instance?.GetActiveCompanionIds()?
-                        .Where(id => !WaitingTeammates().Any(w => w.CompanionId == id)).ToList();
-                    if (activeIds != null && activeIds.Count > 0)
-                    {
-                        var pickId = activeIds[Random.Shared.Next(activeIds.Count)];
-                        var comment = CompanionSystem.GetCompanionIdleComment(pickId, currentDungeonLevel, GetCurrentPlayer(), false);
-                        if (comment != null)
-                        {
-                            terminal.SetColor("dark_cyan");
-                            terminal.WriteLine($"  {comment}");
-                            terminal.SetColor("white");
-                        }
-                    }
-                }
-                else
-                {
-                    var pick = companionChars[Random.Shared.Next(companionChars.Count)];
-                    if (pick.CompanionId is CompanionId cId)
-                    {
-                        var comment = CompanionSystem.GetCompanionIdleComment(cId, currentDungeonLevel, GetCurrentPlayer(), false);
-                        if (comment != null)
-                        {
-                            terminal.SetColor("dark_cyan");
-                            terminal.WriteLine($"  {comment}");
-                            terminal.SetColor("white");
-                        }
-                    }
-                }
+                UIHelper.WriteRow(terminal, "  " + comment, "dark_cyan");
+                terminal.SetColor("white");
             }
         }
 
@@ -17326,6 +17295,25 @@ public class DungeonLocation : BaseLocation
         [(UsurperRemake.Systems.CompanionId.Melodia, 2)] = new ChainBeatDef { IntroLines = 4, HasFight = true, PostLines = 6, ChoiceLoyalty = new[] { 12, 9, 8 } },
     };
 
+    // An active companion may have stayed behind to make room for a player.
+    // Check both the story roster and the living party in this room.
+    private List<Companion> RoomCompanions()
+    {
+        var party = PresentTeammates();
+        var system = CompanionSystem.Instance;
+        return system.GetActiveCompanions()
+            .Where(c => c.IsRecruited && !system.IsDeparted(c.Id) &&
+                party.Any(t => t.IsCompanion && t.CompanionId == c.Id && t.IsAlive))
+            .ToList();
+    }
+
+    internal CompanionId? IdleSpeaker(Random random)
+    {
+        if (random.Next(100) >= 15) return null;
+        var speakers = RoomCompanions();
+        return speakers.Count == 0 ? null : speakers[random.Next(speakers.Count)].Id;
+    }
+
     /// <summary>
     /// v0.65.4: fire the next chain beat for an eligible active companion. Beats are the earlier
     /// story episodes that lead into each companion's (untouched) final personal quest -- the fix for
@@ -17335,15 +17323,13 @@ public class DungeonLocation : BaseLocation
     /// God floor, 12% per-room roll, one beat per companion per dungeon visit.
     /// Returns true when a beat scene played (caller skips the final-quest check for this room).
     /// </summary>
-    private async Task<bool> CheckCompanionChainBeats(Character player, DungeonRoom room)
+    private async Task<bool> CheckCompanionChainBeats(Character player, Random chance)
     {
         if (UsurperRemake.Systems.ProgressionRoadmap.OldGodFloors.Contains(currentDungeonLevel))
             return false;
 
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
-        foreach (var companion in companionSystem.GetActiveCompanions())
+        foreach (var companion in RoomCompanions())
         {
-            if (companion == null || companion.IsDead) continue;
             if (companion.PersonalQuestCompleted) continue;      // deliberate cutoff after the final
             if (companion.PersonalQuestBeat >= 2) continue;
             if (chainBeatsFiredThisVisit.Contains(companion.Id)) continue;
@@ -17352,7 +17338,7 @@ public class DungeonLocation : BaseLocation
             int minFloor = UsurperRemake.Systems.CompanionSystem.GetChainBeatMinFloor(companion.Id, nextBeat);
             if (minFloor <= 0 || currentDungeonLevel < minFloor) continue;
             if (!ChainBeats.ContainsKey((companion.Id, nextBeat))) continue;
-            if (Random.Shared.Next(100) >= 12) continue;
+            if (chance.Next(100) >= 12) continue;
 
             chainBeatsFiredThisVisit.Add(companion.Id);
             await RunChainBeat(player, companion, nextBeat);
@@ -17510,13 +17496,10 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     private async Task CheckCompanionQuestEncounters(Character player, DungeonRoom room)
     {
-        var companionSystem = UsurperRemake.Systems.CompanionSystem.Instance;
         var story = UsurperRemake.Systems.StoryProgressionSystem.Instance;
-
-        // Check each companion's quest conditions
-        foreach (var companion in companionSystem.GetActiveCompanions())
+        foreach (var companion in RoomCompanions())
         {
-            if (companion == null || !companion.PersonalQuestStarted || companion.PersonalQuestCompleted)
+            if (!companion.PersonalQuestStarted || companion.PersonalQuestCompleted)
                 continue;
 
             bool triggered = companion.Id switch
