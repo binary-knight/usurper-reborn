@@ -114,6 +114,51 @@ public sealed class OnlineReset1321Tests : IDisposable
         Assert.Equal((6, 6, 32L), (player.ChivNr, player.DarkNr, player.Healing));
     }
 
+    // Drop the connection at the first prompt, before any subsequent command or save.
+    private sealed class ReceiptMenu : BaseLocation
+    {
+        public ReceiptMenu(Character payer, TerminalEmulator term) : base(GameLocation.NoWhere, "", "")
+        {
+            currentPlayer = payer;
+            terminal = term;
+        }
+
+        public Task Run() => LocationLoop();
+        protected override bool ShouldCheckForEncounters() => false;
+        protected override Task CheckNarrativeEncounters() => Task.CompletedTask;
+        protected override void DisplayLocation() { }
+        protected override void ShowImmersionText() { }
+        protected override Task<string> GetUserChoice() => throw new IOException("first prompt");
+    }
+
+    [Fact]
+    public Task WageSave1321_FirstPromptDisconnectLeavesNoReceiptInTheSave() =>
+        TeamCornerRig.Online(async (db, _) =>
+        {
+            var payer = Player("WagePayer", 20);
+            GameEngine.Instance.CurrentPlayer = payer;
+            payer.Gold = 3300;
+            payer.PendingWageReceipts = [new TeamWageReceipt(1, 2700, 2700, payer.Gold)];
+            string key = DoorMode.GetPlayerName();
+            // The normal menu autosave is still throttled after this login save.
+            Assert.True(await SaveSystem.Instance.AutoSave(payer, force: true));
+            Assert.Single((await db.ReadGameData(key))!.Player.PendingWageReceipts!);
+            using var output = new MemoryStream();
+            var term = new TerminalEmulator(new LineStream(Array.Empty<string>()), output);
+            var menu = new ReceiptMenu(payer, term);
+            var drop = await Assert.ThrowsAsync<IOException>(menu.Run);
+            Assert.Equal("first prompt", drop.Message);
+            Assert.Contains(Loc.Get("maint.wage_receipt", 1, "2,700", "2,700", "3,300"), Town1310Tests.Plain(term, output));
+            var saved = (await db.ReadGameData(key))!.Player;
+            Assert.Null(saved.PendingWageReceipts);
+            Assert.Equal(3300, saved.Gold);
+
+            // A redraw without a receipt must not force another save.
+            payer.Gold++;
+            await Assert.ThrowsAsync<IOException>(menu.Run);
+            Assert.Equal(3300, (await db.ReadGameData(key))!.Player.Gold);
+        });
+
     [Fact]
     public async Task Wages1321_ReconnectBeforeMenuPreservesReceiptsWithoutRepeatingCharges()
     {

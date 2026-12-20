@@ -304,9 +304,9 @@ public abstract class BaseLocation
         await LocationLoop();
     }
 
-    internal static void ShowWageReceipt(Character player, TerminalEmulator term)
+    internal static bool ShowWageReceipt(Character player, TerminalEmulator term)
     {
-        if (player.PendingWageReceipts is not { } receipts) return;
+        if (player.PendingWageReceipts is not { } receipts) return false;
         foreach (var receipt in receipts)
         {
             string line = Loc.GetIn(MaintenanceSystem.RecipientLanguage(player), "maint.wage_receipt",
@@ -314,6 +314,7 @@ public abstract class BaseLocation
             UIHelper.WriteRow(term, line, "yellow");
         }
         player.PendingWageReceipts = null;
+        return receipts.Length > 0;
     }
 
     /// <summary>
@@ -932,7 +933,13 @@ public abstract class BaseLocation
                 OnlineChatSystem.Instance!.DisplayPendingMessages(terminal);
             }
 
-            ShowWageReceipt(currentPlayer, terminal);
+            // The redraw save above still contains these receipts. Persist their
+            // removal before the next prompt, even inside the online throttle.
+            if (ShowWageReceipt(currentPlayer, terminal))
+            {
+                if (!await SaveSystem.Instance.AutoSave(currentPlayer, force: true))
+                    DebugLogger.Instance.LogWarning("SAVE", "Could not save cleared wage receipts.");
+            }
 
             // MUD mode: drain incoming room/system messages (arrival/departure, chat, etc.)
             if (UsurperRemake.Server.SessionContext.IsActive)
