@@ -9,6 +9,42 @@ namespace UsurperReborn.Tests;
 
 public partial class DungeonEventParty1318Tests
 {
+    private sealed class EventGoldRoll1321(bool rain) : Random
+    {
+        public override int Next(int maxValue) => maxValue == 500 ? 137 : rain ? 4 : 3;
+    }
+
+    [Theory]
+    [InlineData("R", "dungeon.rob_explorer_gold", "dungeon.bc_explorer_robbed", 5000)]
+    [InlineData("G", "dungeon.explorer_reward", "dungeon.bc_explorer_rescued", 3750)]
+    [InlineData("", "dungeon.gather_gold", "dungeon.bc_gold_rain", 2637)]
+    public async Task EventGold1321_AnnouncesWholeFindAndPaysOneSharePerPlayer(
+        string key, string receipt, string announcement, int pool)
+    {
+        ReadingParty();
+        lead.Context!.InitializeSystems();
+        lead.Context.Terminal = new TerminalEmulator(new LineStream(new[] { key, "" }), output);
+        typeof(BaseLocation).GetField("terminal", Private)!.SetValue(dungeon, Screen);
+        bool rain = key == "";
+        Set("dungeonRandom", new EventGoldRoll1321(rain));
+        var members = new[] { lead, scout, healer };
+        var before = members.Select(s => s.Context!.Player!.Gold).ToArray();
+        await Run(rain ? "MysteryEventEncounter" : "NPCEncounter");
+
+        long share = pool / members.Length;
+        Assert.Contains(Loc.Get(receipt, share), Report);
+        for (int i = 0; i < members.Length; ++i)
+        {
+            var context = members[i].Context!;
+            Assert.Equal(share, context.Player!.Gold - before[i]);
+            if (i == 0) continue;
+            var messages = Messages(members[i]);
+            Assert.Contains(messages, m => m.Contains(Loc.GetIn(context.Language, "feature.reward_gold_plus", $"{share:N0}")));
+            Assert.Single(messages, m => m.Contains(Loc.GetIn(context.Language, announcement, hero.Name2, pool)));
+        }
+        Assert.Empty(Messages(retired));
+    }
+
     private sealed class FindGold1321 : Random
     {
         private int rolls;

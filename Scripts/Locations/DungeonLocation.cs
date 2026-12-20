@@ -15211,8 +15211,8 @@ public class DungeonLocation : BaseLocation
                     terminal.WriteLine(Loc.Get("dungeon.rob_explorer_cry"), "yellow");
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 25, false, "dungeon.rob_explorer", terminal, "dark_magenta");
-                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
-                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", reward), "red");
+                    long share = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_robbed_explorer");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.rob_explorer_gold", share), "red");
                     BroadcastDungeonEvent(lang => $"\u001b[31m  {Loc.GetIn(lang, "dungeon.bc_explorer_robbed", player.Name2, reward)}\u001b[0m");
                 }
                 else if (explorerChoice.ToUpper() != "L")
@@ -15223,8 +15223,8 @@ public class DungeonLocation : BaseLocation
                     reward = currentDungeonLevel * 150;
                     player.Gold += reward;
                     AlignmentSystem.Instance.ChangeAndReport(player, 20, true, "dungeon.guide_explorer", terminal, "white");
-                    reward = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
-                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", reward), "yellow");
+                    long share = ShareEventRewardsWithGroup(player, reward, 0, "dungeon.reward_src_lost_explorer_rescue");
+                    UIHelper.WriteRow(terminal, Loc.Get("dungeon.explorer_reward", share), "yellow");
                     BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_explorer_rescued", player.Name2, reward)}\u001b[0m");
                 }
                 else
@@ -16420,8 +16420,8 @@ public class DungeonLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("dungeon.gold_rains"), "yellow");
                 long goldRain = currentDungeonLevel * 100 + dungeonRandom.Next(500);
                 player.Gold += goldRain;
-                goldRain = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
-                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", goldRain));
+                long rainShare = ShareEventRewardsWithGroup(player, goldRain, 0, "dungeon.reward_src_treasure_rain");
+                UIHelper.WriteRow(terminal, Loc.Get("dungeon.gather_gold", rainShare));
                 BroadcastDungeonEvent(lang => $"\u001b[33m  {Loc.GetIn(lang, "dungeon.bc_gold_rain", player.Name2, goldRain)}\u001b[0m");
                 break;
         }
