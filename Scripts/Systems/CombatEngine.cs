@@ -33230,54 +33230,9 @@ public partial class CombatEngine
 
             PreviewFollowerAid(teammate, aid);
 
-            // Show available spells so followers know their C# options
+            // Only show numbers for spells this player can cast, in parser order.
             if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0)
-            {
-                var availSpells = SpellSystem.GetAvailableSpells(teammate)
-                    .Where(s => teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                    .ToList();
-                if (availSpells.Count > 0)
-                {
-                    string followerLang = LanguageOf(teammate);   // v1.2.2: the follower's terminal
-                    terminal.SetColor("darkgray");
-                    terminal.Write($" {Loc.GetIn(followerLang, "combat.spells_label")}");
-                    for (int si = 0; si < availSpells.Count; si++)
-                    {
-                        var sp = availSpells[si];
-                        int cost = SpellSystem.CalculateManaCost(sp, teammate);
-                        terminal.SetColor("bright_yellow");
-                        terminal.Write($"C{si + 1}");
-                        terminal.SetColor("darkgray");
-                        terminal.Write($"={Loc.GetIn(followerLang, "combat.follower_spell_cost", sp.DisplayName, cost)} ");
-                    }
-                    terminal.WriteLine("");
-                }
-            }
-
-            // v0.65.1: show the heal-target numbers (T#) so a healer follower can aim a heal/buff
-            // with C#T#. Same BuildFollowerHealTargets ordering the parser uses, so numbers match.
-            if (ClassAbilitySystem.IsSpellcaster(teammate.Class) && teammate.Mana > 0
-                && SpellSystem.GetAvailableSpells(teammate).Any(s =>
-                    (s.SpellType == "Heal" || s.SpellType == "Buff")
-                    && teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate)))
-            {
-                var healTargets = _followerHealChoices = BuildFollowerHealTargets(teammate, leader);
-                terminal.SetColor("darkgray");
-                terminal.Write($" {Loc.Get("combat.follower_heal_targets_label")} ");
-                for (int ti = 0; ti < healTargets.Count; ti++)
-                {
-                    var tgt = healTargets[ti];
-                    string hpPct = DisplayHpPercent(tgt.HP, tgt.MaxHP);
-                    string label = ti == 0 ? Loc.Get("combat.follower_heal_target_self") : tgt.DisplayName;
-                    terminal.SetColor("bright_yellow");
-                    terminal.Write($"T{ti + 1}");
-                    terminal.SetColor("darkgray");
-                    terminal.Write($"={label}({hpPct}%) ");
-                }
-                terminal.WriteLine("");
-                terminal.SetColor("darkgray");
-                terminal.WriteLine($"  {Loc.Get("combat.follower_heal_target_hint")}");
-            }
+                ShowFollowerSpells(teammate, leader, monsters);
 
             CombatAction action;
             try
@@ -33299,6 +33254,7 @@ public partial class CombatEngine
                 using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(seconds));
 
                 string input;
+                CombatAction? cast = null;
                 try
                 {
                     // Keep the original deadline when a potion is not ready.
@@ -33324,6 +33280,16 @@ public partial class CombatEngine
                         else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
                                  && BossPotionWait(teammate) is string wait)
                             terminal.WriteLine(wait, "yellow");
+                        else if (input.TrimStart().StartsWith("C", StringComparison.OrdinalIgnoreCase))
+                        {
+                            var choice = ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                            if (choice.Type != CombatActionType.None)
+                            {
+                                cast = choice;
+                                break;
+                            }
+                            UIHelper.WriteRow(terminal, Loc.Get("combat.follower_turn_no_target"), "yellow");
+                        }
                         else break;
                         terminal.SetFollowerPrompt(Prompt);
                     }
@@ -33354,7 +33320,7 @@ public partial class CombatEngine
                 }
                 PruneDetachedFollowers();
                 action = input.Trim().Equals("H", StringComparison.OrdinalIgnoreCase)
-                    ? aid : ParseGroupCombatInput(input, teammate, leader, monsters, result);
+                    ? aid : cast ?? ParseGroupCombatInput(input, teammate, leader, monsters, result);
             }
             finally
             {
@@ -33479,6 +33445,80 @@ public partial class CombatEngine
     // Keep T# bound to the actual menu during a follower's turn, even if someone leaves.
     private List<Character>? _followerHealChoices;
 
+    private static List<SpellSystem.SpellInfo> FollowerSpells(Character who) =>
+        SpellSystem.GetAvailableSpells(who).Where(spell => who.Mana >= SpellSystem.CalculateManaCost(spell, who)).ToList();
+
+    private void ShowFollowerSpells(Character who, Character leader, List<Monster> monsters)
+    {
+        var spells = FollowerSpells(who);
+        if (spells.Count == 0) return;
+
+        void Option(string key, string text)
+        {
+            if (terminal.Column + key.Length + text.Length + 2 > 79) terminal.WriteLine("");
+            terminal.SetColor("bright_yellow");
+            terminal.Write(key);
+            terminal.SetColor("darkgray");
+            terminal.Write($"={text} ");
+        }
+
+        terminal.SetColor("darkgray");
+        terminal.Write($" {Loc.Get("combat.spells_label")}");
+        for (int i = 0; i < spells.Count; i++)
+        {
+            var spell = spells[i];
+            Option($"C{i + 1}", Loc.Get("combat.follower_spell_cost", spell.DisplayName, SpellSystem.CalculateManaCost(spell, who)));
+        }
+        terminal.WriteLine("");
+
+        if (spells.Any(s => s.SpellType is "Heal" or "Buff"))
+        {
+            var allies = _followerHealChoices = BuildFollowerHealTargets(who, leader);
+            terminal.Write($" {Loc.Get("combat.follower_heal_targets_label")} ");
+            for (int i = 0; i < allies.Count; i++)
+            {
+                var ally = allies[i];
+                string label = i == 0 ? Loc.Get("combat.follower_heal_target_self") : ally.DisplayName;
+                Option($"T{i + 1}", $"{label}({DisplayHpPercent(ally.HP, ally.MaxHP)}%)");
+            }
+            terminal.WriteLine("");
+        }
+
+        // Use a real enemy slot and affordable spell. A missing spell can shift every C number.
+        int enemy = monsters.FindIndex(TurnUndeadBites);
+        int attack = enemy < 0 ? -1 : spells.FindIndex(s => s.Name == "Turn Undead");
+        if (attack < 0)
+        {
+            enemy = monsters.FindIndex(m => m.IsAlive);
+            attack = spells.FindIndex(s => s.SpellType == "Attack" && !s.IsMultiTarget && s.Name != "Turn Undead");
+        }
+        int heal = spells.FindIndex(s => s.SpellType == "Heal" && !s.IsMultiTarget && SpellSystem.RestoresHitPoints(who.Class, s));
+        var examples = new List<string>();
+        if (attack >= 0 && enemy >= 0)
+            examples.Add(Loc.Get("combat.follower_aim_enemy", attack + 1, enemy + 1));
+        if (heal >= 0) examples.Add(Loc.Get("combat.follower_aim_self", heal + 1));
+        if (examples.Count > 0) UIHelper.WriteRow(terminal, "  " + string.Join(" ", examples), "darkgray");
+    }
+
+    // A specified, living target is binding, even when it can resist the spell entirely.
+    // Without a target only Turn Undead narrows the automatic choice.
+    private static CombatAction AimFollowerSpell(CombatAction action, SpellSystem.SpellInfo spell,
+        List<Monster> monsters, int? requested)
+    {
+        if (requested is int number && number >= 1 && number <= monsters.Count && monsters[number - 1].IsAlive)
+        {
+            action.TargetIndex = number - 1;
+            return action;
+        }
+
+        bool turn = spell.Name == "Turn Undead";
+        var target = monsters.Where(m => turn ? TurnUndeadBites(m) : m.IsAlive).MaxBy(m => m.HP);
+        if (turn && (requested.HasValue || target == null))
+            return new CombatAction { Type = CombatActionType.None };
+        action.TargetIndex = target != null ? monsters.IndexOf(target) : 0;
+        return action;
+    }
+
     /// <summary>
     /// v0.65.1: the ordered heal/buff target list a group FOLLOWER can reference with T#:
     /// T1 = self, T2 = leader (who is NOT in currentTeammates), T3+ = other living teammates.
@@ -33547,9 +33587,7 @@ public partial class CombatEngine
         // Cast spell: C = cast best offensive, C# = cast spell by number, C#T# = spell # on target #
         if (trimmed.StartsWith("C"))
         {
-            var spells = SpellSystem.GetAvailableSpells(teammate)
-                .Where(s => teammate.Mana >= SpellSystem.CalculateManaCost(s, teammate))
-                .ToList();
+            var spells = FollowerSpells(teammate);
 
             if (spells.Count == 0)
             {
@@ -33598,13 +33636,8 @@ public partial class CombatEngine
                             action.HealTargetOverride = PickDefaultHealTarget(healTargets, spell.SpellType == "Heal");
                         action.TargetIndex = null;
                     }
-                    else if (targetNum >= 1 && targetNum <= monsters.Count && monsters[targetNum - 1].IsAlive)
-                        action.TargetIndex = targetNum - 1;
                     else
-                    {
-                        var strongest = monsters.Where(m => m.IsAlive).OrderByDescending(m => m.HP).FirstOrDefault();
-                        action.TargetIndex = strongest != null ? monsters.IndexOf(strongest) : 0;
-                    }
+                        return AimFollowerSpell(action, spell, monsters, rest.Contains('T') ? targetNum : null);
                     return action;
                 }
                 // Invalid C# — fall through to auto-cast best
@@ -33619,10 +33652,8 @@ public partial class CombatEngine
             {
                 action.Type = CombatActionType.CastSpell;
                 action.SpellIndex = bestSpell.Level;
-                var strongest = monsters.Where(m => m.IsAlive).OrderByDescending(m => m.HP).FirstOrDefault();
-                action.TargetIndex = strongest != null ? monsters.IndexOf(strongest) : 0;
                 if (bestSpell.IsMultiTarget) action.TargetAllMonsters = true;
-                return action;
+                return AimFollowerSpell(action, bestSpell, monsters, null);
             }
 
             // v0.65.1: a pure healer (no Attack spell) pressing bare C casts their best heal
