@@ -15909,7 +15909,7 @@ public partial class CombatEngine
             if (ability.ManaCost > 0)
             {
                 player.Mana -= ability.ManaCost;
-                terminal.WriteLine(Loc.Get("combat.shaman_mana_cost", ability.ManaCost, player.Mana, player.MaxMana), "dark_gray");
+                terminal.WritePrivateLine(Loc.Get("combat.shaman_mana_cost", ability.ManaCost, player.Mana, player.MaxMana), "dark_gray");
             }
 
             // Execute the ability
@@ -15922,19 +15922,19 @@ public partial class CombatEngine
             }
 
             // Display ability use
-            terminal.WriteLine("");
+            terminal.WritePrivateLine("");
             terminal.SetColor("bright_cyan");
             if (ability.ManaCost > 0)
             {
                 terminal.WriteLine(Loc.Get("combat.ability_use_mana", player.Name2, ability.DisplayName, ability.ManaCost));
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("combat.ability_mana_display", player.Mana, player.MaxMana));
+                terminal.WritePrivateLine(Loc.Get("combat.ability_mana_display", player.Mana, player.MaxMana));
             }
             else
             {
                 terminal.WriteLine(Loc.Get("combat.ability_use", player.Name2, ability.DisplayName, effectiveStamCost));
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("combat.ability_stamina", player.CurrentCombatStamina, player.MaxCombatStamina));
+                terminal.WritePrivateLine(Loc.Get("combat.ability_stamina", player.CurrentCombatStamina, player.MaxCombatStamina));
             }
             await Pacing.Wait(GetCombatDelay(500));
 
@@ -34434,7 +34434,6 @@ public partial class CombatEngine
             return Loc.GetIn(lang, "combat.monster_attacks_companion", args[0], name);
         if (key == "combat.monster_hits")
             return Loc.GetIn(lang, "combat.monster_hits_companion", args[0], name, args[1]);
-        if (key is "combat.ability_stamina" or "combat.ability_mana_display") return "";
         if (key == "combat.ability_you_recover")
             return Loc.GetIn(lang, "combat.ability_npc_recovers", name, args[1]);
         if (key == "combat.ability_divine_heal")

@@ -451,12 +451,17 @@ public partial class TerminalEmulator
         return (captured[start..end], buffer.ToString());
     }
 
-    public void WriteLine(string text, string color = "white")
+    public void WriteLine(string text, string color = "white") => WriteLineCore(text, color, capture: true);
+
+    // Keep the complete row, including color codes and its newline, out of group broadcasts.
+    internal void WritePrivateLine(string text, string color = "white") => WriteLineCore(text, color, capture: false);
+
+    private void WriteLineCore(string text, string color, bool capture)
     {
         Column = 0;
         RowsSinceClear += 1 + (text?.Count(c => c == '\n') ?? 0);
         // Capture output for group combat broadcasting
-        if (_captureBuffer != null)
+        if (capture && _captureBuffer != null)
         {
             AppendCapturedLine(_captureBuffer, text, color);
         }

@@ -102,6 +102,31 @@ public partial class GroupCombat1318Tests
             Assert.Contains(Loc.GetIn(lang, "combat.ability_rally_stamina", "captain", restored).Trim(), seen(lang));
     }
 
+    [Theory]
+    [InlineData("rally", CharacterClass.Warrior)]
+    [InlineData("flametongue", CharacterClass.MysticShaman)]
+    public async Task AbilityRows1321_OnlyActorGetsResourceRowsAndTheirLineBreaks(string id, CharacterClass role)
+    {
+        var hero = result.Player;
+        hero.Class = role;
+        hero.Mana = hero.MaxMana = 533;
+        hero.CurrentCombatStamina = 100;
+        var (self, seen) = await AbilityViews1321(id, hero);
+        bool mana = role == CharacterClass.MysticShaman;
+        int staminaCost = ClassAbilitySystem.GetEffectiveStaminaCost(ClassAbilitySystem.GetAbility(id)!);
+        string balance = mana ? $"{hero.Mana}/{hero.MaxMana}" : $"{100 - staminaCost}/{hero.MaxCombatStamina}";
+        Assert.Contains(balance, self);
+        foreach (string lang in new[] { "en", "es", "fr", "hu", "it", "zh" })
+        {
+            string view = seen(lang).Replace("\r", "");
+            Assert.Contains(hero.DisplayName, view);
+            // Ignore the final newline, but keep empty rows even when they held only ANSI codes.
+            var rows = view.Split('\n');
+            Assert.All(rows.Take(rows.Length - 1), row => Assert.False(string.IsNullOrWhiteSpace(row), view));
+            Assert.DoesNotContain(balance, view);
+        }
+    }
+
     [Fact]
     public async Task PartyRally1321_FollowerOwnRecoveryAndTwoObservers()
     {
