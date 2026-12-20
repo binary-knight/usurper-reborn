@@ -27,6 +27,25 @@ public sealed partial class CompanionDrops1318Tests
 
     private static string Flat1321(string text) => Regex.Replace(text, @"\s+", " ").Trim();
 
+    [Fact]
+    public async Task ShieldLoss1321_CompanionListWarnsBeforeChoosingAndLeavesTheWeaponAlone()
+    {
+        using var gear = new GearScope1321();
+        using var language = Loc.RenderLanguage("hu");
+        var ally = Ally(CompanionId.Vex);
+        var weapon = new Equipment { Name = "Greatsword", Slot = EquipmentSlot.MainHand, Handedness = WeaponHandedness.TwoHanded };
+        ally.EquippedItems[weapon.Slot] = EquipmentDatabase.RegisterDynamic(weapon);
+        owner.Inventory.Add(new Item { Name = "Leather Shield", Type = ObjType.Shield, ShieldBonus = 8 });
+        var (location, method) = GearMenu("Inn");
+        var preview = await Menu(location, method, ally, "2", "0", "Q");
+        string warning = Loc.Get("combat.two_handed_unequip_warning").Trim();
+        Assert.Equal(2, preview.Split(warning).Length);
+        Assert.True(preview.IndexOf(warning, StringComparison.Ordinal) <
+            preview.IndexOf(Loc.Get("inn.select_item").Trim(), StringComparison.Ordinal), preview);
+        Assert.Same(weapon, ally.GetEquipment(EquipmentSlot.MainHand));
+        Assert.Empty(writes);
+    }
+
     [Theory]
     [InlineData("Home", "en")]
     [InlineData("Inn", "hu")]

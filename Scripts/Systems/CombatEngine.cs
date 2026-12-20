@@ -12171,8 +12171,7 @@ public partial class CombatEngine
             EquipmentComparison.WriteOutfit(terminal, teammate, slot, candidateEquip);
 
         terminal.WriteLine("");
-        terminal.SetColor("yellow");
-        terminal.Write(Loc.Get("combat.loot_ally_confirm_prompt", tname));
+        UIHelper.WriteRow(terminal, Loc.Get("combat.loot_ally_confirm_prompt", tname), "yellow");
 
         bool approved = await terminal.AskYesNoKeyAsync();
 
@@ -12555,11 +12554,10 @@ public partial class CombatEngine
         if (currentEquip == null && !EquipmentComparison.ReplacesOffHand(character, offered))
         {
             // Warn if equipping a shield/off-hand item would conflict with two-handed weapon
-            if (targetSlot == EquipmentSlot.OffHand && character.IsTwoHanding)
+            if (EquipmentComparison.ReplacesTwoHander(character, targetSlot, offered))
             {
                 terminal.SetColor("yellow");
                 terminal.WriteLine(Loc.Get("combat.two_handed_warning"));
-                terminal.WriteLine(Loc.Get("combat.two_handed_unequip_warning"));
             }
             else
             {

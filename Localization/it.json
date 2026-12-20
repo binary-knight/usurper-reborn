@@ -24605,7 +24605,7 @@
   "combat.loot_requires_level_too_high": "  Richiede Livello: {0} ({1} è livello {2})",
   "combat.comparison_header": "  CONFRONTO (slot {1} di {0}):",
   "combat.two_handed_warning": "  ATTENZIONE: Stai usando un'arma a due mani.",
-  "combat.two_handed_unequip_warning": "  Equipaggiare questo rimuoverebbe la tua arma principale!",
+  "combat.two_handed_unequip_warning": "  Equipaggiare questo scudo rimuoverebbe l'arma a due mani!",
   "combat.slot_empty_upgrade": "  Lo slot è vuoto - sarebbe un miglioramento!",
   "combat.currently_equipped": "  Attualmente Equipaggiato: {0}",
   "combat.compare_attack": "  Attacco: {0} -> {1} ",

@@ -1017,15 +1017,10 @@ namespace UsurperRemake.Systems
             EquipmentSlot compareSlot = finalSlot ?? targetSlot;
             var currentEquip = player.GetEquipment(compareSlot);
 
-            bool replacesMain = compareSlot == EquipmentSlot.OffHand && player.IsTwoHanding &&
-                equipment.Handedness == WeaponHandedness.OffHandOnly;
+            bool replacesMain = EquipmentComparison.ReplacesTwoHander(player, compareSlot, equipment);
             if (currentEquip != null || replacesMain || EquipmentComparison.ReplacesOffHand(player, equipment))
             {
-                if (replacesMain)
-                {
-                    UIHelper.WriteRow(terminal, Loc.Get("combat.two_handed_unequip_warning"), "yellow");
-                    currentEquip ??= player.GetEquipment(EquipmentSlot.MainHand);
-                }
+                if (replacesMain) currentEquip ??= player.GetEquipment(EquipmentSlot.MainHand);
                 string slotDisplayName = GetSlotDisplayName(compareSlot);
 
                 terminal.WriteLine("");

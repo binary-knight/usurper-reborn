@@ -24921,7 +24921,7 @@
   "combat.loot_requires_level_too_high": "  Szükséges szint: {0} ({1} szintje {2})",
   "combat.comparison_header": "  ÖSSZEHASONLÍTÁS ({0} {1} helye):",
   "combat.two_handed_warning": "  FIGYELEM: Kétkezes fegyvert használsz.",
-  "combat.two_handed_unequip_warning": "  Ennek felszerelése levenné a fő fegyveredet!",
+  "combat.two_handed_unequip_warning": "  A pajzs felvételekor lekerülne a kétkezes fegyver!",
   "combat.slot_empty_upgrade": "  A hely üres - ez fejlesztés lenne!",
   "combat.currently_equipped": "  Jelenleg felszerelve: {0}",
   "combat.compare_attack": "  Támadás: {0} -> {1} ",

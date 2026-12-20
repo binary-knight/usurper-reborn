@@ -80,12 +80,15 @@ internal static class EquipmentComparison
         Change(terminal, Loc.Get("inventory.item_armor_power"), armor + bonus, next.ArmorClass + next.ShieldBonus);
     }
 
+    internal static bool ReplacesTwoHander(Character wearer, EquipmentSlot slot, Equipment next) =>
+        slot == EquipmentSlot.OffHand && next.Handedness == WeaponHandedness.OffHandOnly && wearer.IsTwoHanding;
+
     internal static bool ReplacesOffHand(Character wearer, Equipment next) =>
         next.Handedness == WeaponHandedness.TwoHanded && wearer.GetEquipment(EquipmentSlot.OffHand) != null;
 
     internal static void Write(TerminalEmulator terminal, Character wearer, EquipmentSlot slot, Equipment? current, Equipment next)
     {
-        if (slot == EquipmentSlot.OffHand && wearer.IsTwoHanding && next.Handedness == WeaponHandedness.OffHandOnly)
+        if (ReplacesTwoHander(wearer, slot, next))
             current ??= wearer.GetEquipment(EquipmentSlot.MainHand);
         Equipment? removed = null;
         if (next.Handedness is WeaponHandedness.OneHanded or WeaponHandedness.TwoHanded)
@@ -148,6 +151,9 @@ internal static class EquipmentComparison
     internal static void WriteOutfit(TerminalEmulator terminal, Character wearer, EquipmentSlot slot, Equipment next)
     {
         if (!next.IsIdentified || wearer.PreviewEquip(next, slot) is not { } preview) return;
+
+        if (ReplacesTwoHander(wearer, slot, next))
+            UIHelper.WriteRow(terminal, Loc.Get("combat.two_handed_unequip_warning"), "yellow");
 
         var current = GearSetRegistry.CountEquipped(wearer);
         var offeredSet = GearSetRegistry.ForFamily(GearSetFamilyResolver.FamilyOf(next));

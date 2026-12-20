@@ -24616,7 +24616,7 @@
   "combat.loot_requires_level_too_high": "  Requiere Nivel: {0} ({1} es nivel {2})",
   "combat.comparison_header": "  COMPARACION (ranura {1} de {0}):",
   "combat.two_handed_warning": "  ADVERTENCIA: Estas usando un arma a dos manos.",
-  "combat.two_handed_unequip_warning": "  Equipar esto desequiparia tu arma principal!",
+  "combat.two_handed_unequip_warning": "  ¡Equipar este escudo quitaría el arma de dos manos!",
   "combat.slot_empty_upgrade": "  La ranura esta vacia - esto seria una mejora!",
   "combat.currently_equipped": "  Equipado actualmente: {0}",
   "combat.compare_attack": "  Ataque: {0} -> {1} ",

@@ -24972,7 +24972,7 @@
   "combat.loot_requires_level_too_high": "  需要等级：{0}（{1}为{2}级）",
   "combat.comparison_header": "  对比（{0}的{1}槽位）：",
   "combat.two_handed_warning": "  警告：你正在使用双手武器。",
-  "combat.two_handed_unequip_warning": "  装备此物会卸下你的主手武器！",
+  "combat.two_handed_unequip_warning": "  装备这面盾牌会卸下双手武器！",
   "combat.slot_empty_upgrade": "  槽位为空 -- 这会是升级！",
   "combat.currently_equipped": "  当前装备：{0}",
   "combat.compare_attack": "  攻击：{0} -> {1} ",
