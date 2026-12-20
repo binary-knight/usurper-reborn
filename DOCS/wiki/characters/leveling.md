@@ -65,6 +65,8 @@ When you train a spell that always passes this check, the Level Master shows the
 
 {{table:proficiency}}
 
+The journal shows your unspent points. It recommends the Level Master when you can afford at least one step on a skill in the training menu.
+
 Your basic attack, your class abilities and your spells start at Average. Raising one skill from Average to Legendary costs 165 training points in all.
 
 ### Does using a skill train it
