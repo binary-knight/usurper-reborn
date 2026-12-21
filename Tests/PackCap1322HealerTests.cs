@@ -116,6 +116,7 @@ public sealed class PackCap1322HealerTests : IDisposable
     /// HP is paid, one more is refused with nothing taken, and the refusal names the same number.
     /// </summary>
     [Theory]
+    [InlineData(-1, 0)]
     [InlineData(-1, 3)]
     [InlineData(-1, 100)]
     [InlineData(-1, 517)]
@@ -124,6 +125,7 @@ public sealed class PackCap1322HealerTests : IDisposable
     [InlineData(0, 100)]
     [InlineData(0, 517)]
     [InlineData(0, 905)]
+    [InlineData(8, 0)]
     [InlineData(8, 100)]
     [InlineData(8, 517)]
     [InlineData(8, 690)]
