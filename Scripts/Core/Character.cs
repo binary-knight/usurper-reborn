@@ -2958,7 +2958,7 @@ public class Character
     }
 
     /// <summary>
-    /// 1.3.22: CanEquipWithRoom against this pack, for a purchase put on at once. <paramref name="noRoom"/> is
+    /// 1.3.22: the equip plan and the room in this pack, for a purchase put on at once. <paramref name="noRoom"/> is
     /// true only when the item could be worn but what comes off does not fit; a pack above the cap is then told so.
     /// </summary>
     /// <remarks>
