@@ -19039,7 +19039,7 @@
   "dormitory.fought_off_npc": "{0} vous a repoussé même à moitié endormi!",
   "dormitory.creep_toward_player": "Vous vous glissez vers la couchette de {0}, arme en main...",
   "dormitory.also_take_item": "Vous prenez aussi leur {0}!",
-  "dormitory.steal_pack_full": "Votre sac est plein ; vous laissez leur équipement derrière vous.",
+  "dormitory.steal_pack_full": "Ton sac est plein ; tu laisses leur équipement derrière toi.",
   "dormitory.fought_off_player": "{0} vous a repoussé même en dormant!",
   "dungeon.group_leader_not_entered": "  Votre chef de groupe n’est pas encore entré dans le donjon.",
   "dungeon.wait_for_leader": "  Attendez que votre chef entre en premier, puis suivez-le.",
