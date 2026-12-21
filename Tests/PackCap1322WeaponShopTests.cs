@@ -272,10 +272,11 @@ public class PackCap1322WeaponShopTests
         s.Flat.Should().Contain(Swap(50, 1));
     }
 
+    /// <summary>A guard, not a fail-first test: auto-buy let this through before the 1.3.22 room check too, and must still.</summary>
     [Theory]
     [InlineData(49)]
     [InlineData(50)]
-    public async Task PackCap1322_Weapon_UnknownWornId_AutoBuy_GoesThrough(int pack)
+    public async Task PackCap1322_Weapon_UnknownWornId_AutoBuy_StillGoesThrough(int pack)
     {
         // a resolved off hand, so the main hand cannot shift across and the one-hander lands in the main hand
         var hero = Hero();

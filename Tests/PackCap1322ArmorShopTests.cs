@@ -223,12 +223,16 @@ public class PackCap1322ArmorShopTests
         s.Flat.Should().Contain(Swap(50, 1));
     }
 
-    /// <summary>Only the body slot is worn; every other planned piece goes into an empty slot and needs no room.</summary>
+    /// <summary>
+    /// Only the body slot is worn; every other planned piece goes into an empty slot and needs no room. The unresolved
+    /// rows are a guard, not a fail-first test: auto-buy let them through before the 1.3.22 room check too, and must still.
+    /// The resolved twin at 50 is refused.
+    /// </summary>
     [Theory]
     [InlineData(49, false)]
     [InlineData(50, false)]
     [InlineData(50, true)]
-    public async Task PackCap1322_Armor_UnknownWornId_AutoBuy(int pack, bool twinResolvedBody)
+    public async Task PackCap1322_Armor_UnknownWornId_AutoBuy_StillGoesThrough(int pack, bool twinResolvedBody)
     {
         var hero = Hero();
         if (twinResolvedBody) hero.EquipItem(Piece("Old Body", EquipmentSlot.Body), out var m).Should().BeTrue(m);
