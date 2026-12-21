@@ -615,7 +615,8 @@ public class DormitoryLocation : BaseLocation
             // pre-combat save blob back; running it after the gold deduction used to
             // overwrite the deducted row with the original gold (duplication).
             // Blob write first, atomic json_set deductions after.
-            // 1.3.22: with a full pack nothing is stolen, so the victim keeps the item and their save is not rewritten
+            // 1.3.22: with a full pack nothing is stolen, so the victim keeps the item and the theft does not rewrite
+            // their save (the XP loss below still does)
             bool packFull = currentPlayer.IsInventoryFull;
             (string? stolenItemName, Equipment? stolenEquipment) = (null, null);
             if (!packFull) (stolenItemName, stolenEquipment) = await StealRandomItem(backend, target.Username, victimSave);
