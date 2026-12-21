@@ -36,30 +36,38 @@ public class FloorJournal1318Tests : IDisposable
     }
 
     [Fact]
-    public void FloorCredit1321_JumpCountsThroughTheLastCompletedFloorOnlyOnce()
+    public void FloorsExplored1321_RoomVictoriesAndDepthUpdatesDoNotCount()
     {
         var stats = hero.Statistics;
+        stats.TotalDungeonFloorsCovered = 3;
         void Clear(int level)
         {
             boss.IsCleared = guard.IsCleared = false;
-            var previous = stats.TotalDungeonFloorsCovered;
             dungeon.RecordRoomVictory(hero, floor, level, guard, 1);
-            Assert.Equal(previous, stats.TotalDungeonFloorsCovered);
+            Assert.Equal(3, stats.TotalDungeonFloorsCovered);
             dungeon.RecordRoomVictory(hero, floor, level, boss, 1);
+            Assert.Equal(3, stats.TotalDungeonFloorsCovered);
         }
 
         Clear(16);
-        Assert.Equal(16, stats.TotalDungeonFloorsCovered);
         stats.RecordDungeonLevel(21);
-        Assert.Equal(16, stats.TotalDungeonFloorsCovered);
         Clear(21);
-        Assert.Equal(21, stats.TotalDungeonFloorsCovered);
         Clear(21);
         Clear(18);
         stats.RecordDungeonLevel(26);
         Assert.Equal(26, stats.DeepestDungeonLevel);
-        Assert.Equal(21, stats.TotalDungeonFloorsCovered);
+        Assert.Equal(3, stats.TotalDungeonFloorsCovered);
     }
+
+    [Theory]
+    [InlineData("en", "Floors Explored:")]
+    [InlineData("es", "Pisos Explorados:")]
+    [InlineData("fr", "Étages explorés :")]
+    [InlineData("hu", "Felfedezett szintek:")]
+    [InlineData("it", "Piani Esplorati:")]
+    [InlineData("zh", "探索层数：")]
+    public void FloorsExplored1321_StatisticsLabel(string lang, string label) =>
+        Assert.Equal(label, Loc.GetIn(lang, "main_street.stat_floors_explored"));
 
     [Theory]
     [InlineData(16, false)]

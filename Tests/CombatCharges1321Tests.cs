@@ -39,11 +39,7 @@ public sealed class CombatCharges1321Tests : IDisposable
         var save = (PlayerData)typeof(SaveSystem).GetMethod("SerializePlayer", Private)!
             .Invoke(SaveSystem.Instance, new object[] { player })!;
         var data = JsonSerializer.SerializeToNode(save)!.AsObject();
-        if (legacy)
-        {
-            data.Remove(nameof(PlayerData.SmiteChargesRemaining));
-            data[nameof(PlayerData.Statistics)]?.AsObject().Remove(nameof(PlayerStatistics.DungeonFloorsCountedByClear));
-        }
+        if (legacy) data.Remove(nameof(PlayerData.SmiteChargesRemaining));
         // Login copies the saved display preferences into GameConfig. A test loading
         // another language must leave the next test's screen and session alone.
         var preferences = (GameConfig.Language, GameConfig.DateFormat, GameConfig.ScreenReaderMode,
@@ -66,11 +62,11 @@ public sealed class CombatCharges1321Tests : IDisposable
     }
 
     [Theory]
-    [InlineData(147, 24)]
+    [InlineData(4_294_967_423L, 24)]
     [InlineData(3, 21)]
     [InlineData(72, 15)]
     [InlineData(41, 0)]
-    public void FloorCredit1321_ReconstructsOldVisitCountsOnce(int visits, int completed)
+    public void FloorsExplored1321_ReconnectPreservesVisits(long visits, int completed)
     {
         var hero = Hero();
         hero.Statistics.TotalDungeonFloorsCovered = visits;
@@ -82,14 +78,12 @@ public sealed class CombatCharges1321Tests : IDisposable
 
         var loaded = Reconnect(hero);
         Assert.Equal(38, loaded.Statistics.DeepestDungeonLevel);
-        Assert.Equal(completed, loaded.Statistics.TotalDungeonFloorsCovered);
-        // A follower's own map has no evidence of later clears in a group.
-        loaded.Statistics.TotalDungeonFloorsCovered = 31;
-        Assert.Equal(31, Reconnect(loaded).Statistics.TotalDungeonFloorsCovered);
+        Assert.Equal(visits, loaded.Statistics.TotalDungeonFloorsCovered);
+        Assert.Equal(visits, Reconnect(loaded).Statistics.TotalDungeonFloorsCovered);
     }
 
     [Fact]
-    public void FloorCredit1321_SavedClearSurvivesALowerTravelLimit()
+    public void FloorsExplored1321_VisitsSurviveALowerTravelLimit()
     {
         var hero = Hero();
         hero.Statistics.TotalDungeonFloorsCovered = 147;
@@ -102,7 +96,7 @@ public sealed class CombatCharges1321Tests : IDisposable
         {
             GameConfig.MaxDungeonLevel = 20;
             var loaded = Reconnect(hero, legacy: true);
-            Assert.Equal(21, loaded.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(147, loaded.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(20, GameConfig.MaxDungeonLevel);
         }
         finally { GameConfig.MaxDungeonLevel = previous; }
