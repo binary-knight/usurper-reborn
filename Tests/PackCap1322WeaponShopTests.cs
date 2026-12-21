@@ -238,4 +238,73 @@ public class PackCap1322WeaponShopTests
             s.Flat.Should().Contain(Swap(50, 1));
         }
     }
+
+    // ---------- a worn ID that does not resolve ----------
+    // It never enters the pack (the equip drops it), so it needs no room: a full pack buys as a pack with room does.
+    // Its twin wears a piece that resolves in the same slot and is still refused at 50.
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task PackCap1322_Weapon_UnknownWornId_TwoHander_GoesThrough(int pack)
+    {
+        var hero = Hero();
+        WearUnknown(hero, EquipmentSlot.MainHand);
+        Fill(hero, pack);
+        long gold = hero.Gold;
+        var (_, item) = await Buy(hero, 1, w => Usable(hero, w), "Y", "E");
+        hero.Inventory.Count.Should().Be(pack, "nothing enters the pack");
+        hero.Gold.Should().BeLessThan(gold);
+        hero.GetEquipment(EquipmentSlot.MainHand)!.Name.Should().Be(item.Name);
+    }
+
+    [Fact]
+    public async Task PackCap1322_Weapon_UnknownWornId_Twin_ResolvedMain_At50_IsRefused()
+    {
+        var hero = Hero();
+        hero.EquipItem(Piece("Old Main", EquipmentSlot.MainHand, h: WeaponHandedness.OneHanded), EquipmentSlot.MainHand, out var m).Should().BeTrue(m);
+        Fill(hero, 50);
+        long gold = hero.Gold;
+        var (s, _) = await Buy(hero, 1, w => Usable(hero, w), "Y", "E");
+        hero.Inventory.Count.Should().Be(50);
+        hero.Gold.Should().Be(gold);
+        hero.GetEquipment(EquipmentSlot.MainHand)!.Name.Should().Be("Old Main");
+        s.Flat.Should().Contain(Swap(50, 1));
+    }
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task PackCap1322_Weapon_UnknownWornId_AutoBuy_GoesThrough(int pack)
+    {
+        // a resolved off hand, so the main hand cannot shift across and the one-hander lands in the main hand
+        var hero = Hero();
+        hero.EquipItem(Piece("Old Off", EquipmentSlot.MainHand, h: WeaponHandedness.OneHanded), EquipmentSlot.OffHand, out var m).Should().BeTrue(m);
+        WearUnknown(hero, EquipmentSlot.MainHand);
+        Fill(hero, pack);
+        long gold = hero.Gold;
+        var shop = new WeaponShopLocation();
+        At(shop, hero, "Y", "M", "");
+        await WithSavesResult(() => Call(shop, "AutoBuyBestWeapon"));
+        hero.Inventory.Count.Should().Be(pack, "nothing enters the pack");
+        hero.Gold.Should().BeLessThan(gold);
+        hero.GetEquipment(EquipmentSlot.MainHand).Should().NotBeNull();
+        hero.GetEquipment(EquipmentSlot.OffHand)!.Name.Should().Be("Old Off");
+    }
+
+    [Fact]
+    public async Task PackCap1322_Weapon_UnknownWornId_AutoBuyTwin_ResolvedMain_At50_IsRefused()
+    {
+        var hero = Hero();
+        WearPair(hero);
+        Fill(hero, 50);
+        long gold = hero.Gold;
+        var shop = new WeaponShopLocation();
+        var s = At(shop, hero, "Y", "M", "");
+        await WithSavesResult(() => Call(shop, "AutoBuyBestWeapon"));
+        hero.Inventory.Count.Should().Be(50);
+        hero.Gold.Should().Be(gold);
+        hero.GetEquipment(EquipmentSlot.MainHand)!.Name.Should().Be("Old Main");
+        s.Flat.Should().Contain(Swap(50, 1));
+    }
 }

@@ -973,7 +973,7 @@ public class WeaponShopLocation : BaseLocation
         else
         {
             // 1.3.22: a late equip failure with no room: the gold goes back and nothing is added.
-            // It cannot be reached: EquipItemCore fails only in TryPlanEquip, which CanEquipWithRoom already ran before payment
+            // It cannot be reached: EquipItemCore fails only in TryPlanEquip, which CanEquipIntoPack already ran before payment
             // with the same item and slot, and nothing in between (synchronous, no await) changes what TryPlanEquip reads.
             // It gives back the gold only; the purchase record, the sale tax and the Smugglers' Cache spend are not undone.
             currentPlayer.Gold += totalWithTax;

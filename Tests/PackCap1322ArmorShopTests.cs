@@ -188,4 +188,70 @@ public class PackCap1322ArmorShopTests
         ArmorSlots.All(slot => hero.GetEquipment(slot)!.Name == $"Old {slot}").Should().BeTrue();
         s.Flat.Should().Contain(Swap(50, 1));
     }
+
+    // ---------- a worn ID that does not resolve ----------
+    // It never enters the pack, so it needs no room: a full pack buys as a pack with room does. Each twin wears a piece
+    // that resolves in the same slot and is still refused at 50, nothing paid for it.
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task PackCap1322_Armor_UnknownWornId_GoesThrough(int pack)
+    {
+        var hero = Hero();
+        WearUnknown(hero, EquipmentSlot.Body);
+        Fill(hero, pack);
+        long gold = hero.Gold;
+        var (_, item) = await Buy(hero, EquipmentSlot.Body, a => Usable(hero, a), "Y", "E");
+        hero.Inventory.Count.Should().Be(pack, "nothing enters the pack");
+        hero.Gold.Should().BeLessThan(gold);
+        hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be(item.Name);
+    }
+
+    [Fact]
+    public async Task PackCap1322_Armor_UnknownWornId_Twin_ResolvedBody_At50_IsRefused()
+    {
+        var hero = Hero();
+        hero.EquipItem(Piece("Old Body", EquipmentSlot.Body), out var m).Should().BeTrue(m);
+        Fill(hero, 50);
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
+        var (s, _) = await Buy(hero, EquipmentSlot.Body, a => Usable(hero, a), "Y", "E");
+        hero.Inventory.Count.Should().Be(50);
+        hero.Gold.Should().Be(gold);
+        hero.Statistics.TotalItemsBought.Should().Be(bought);
+        hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be("Old Body");
+        s.Flat.Should().Contain(Swap(50, 1));
+    }
+
+    /// <summary>Only the body slot is worn; every other planned piece goes into an empty slot and needs no room.</summary>
+    [Theory]
+    [InlineData(49, false)]
+    [InlineData(50, false)]
+    [InlineData(50, true)]
+    public async Task PackCap1322_Armor_UnknownWornId_AutoBuy(int pack, bool twinResolvedBody)
+    {
+        var hero = Hero();
+        if (twinResolvedBody) hero.EquipItem(Piece("Old Body", EquipmentSlot.Body), out var m).Should().BeTrue(m);
+        else WearUnknown(hero, EquipmentSlot.Body);
+        Fill(hero, pack);
+        long gold = hero.Gold;
+        var shop = new ArmorShopLocation();
+        var s = At(shop, hero, "Y", "");
+        var plan = shop.PlanAutoBuy();
+        var body = plan.Single(p => p.Slot == EquipmentSlot.Body);
+        long all = plan.Sum(p => p.Total);
+        await WithSaves((_, _) => Call(shop, "AutoBuyBestArmor"));
+        hero.Inventory.Count.Should().Be(pack, "nothing enters the pack");
+        if (!twinResolvedBody)
+        {
+            hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be(body.Armor.Name);
+            (gold - hero.Gold).Should().Be(all);
+        }
+        else
+        {
+            hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be("Old Body");
+            (gold - hero.Gold).Should().Be(all - body.Total, "the body piece is refused, nothing paid for it");
+            s.Flat.Should().Contain(Swap(50, 1));
+        }
+    }
 }

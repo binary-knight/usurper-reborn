@@ -59,6 +59,15 @@ internal static class PackCap1322Rig
         return e;
     }
 
+    /// <summary>A worn ID that does not resolve (EquipmentDatabase has no such piece), as an unloaded dynamic item leaves.</summary>
+    public const int UnknownWornId = 1_999_999_777;
+
+    public static void WearUnknown(Character c, EquipmentSlot slot)
+    {
+        if (EquipmentDatabase.GetById(UnknownWornId) != null) throw new InvalidOperationException("the unknown ID resolves");
+        c.EquippedItems[slot] = UnknownWornId;
+    }
+
     public static readonly EquipmentSlot[] ArmorSlots =
     {
         EquipmentSlot.Head, EquipmentSlot.Body, EquipmentSlot.Arms, EquipmentSlot.Hands, EquipmentSlot.Legs,

@@ -190,4 +190,37 @@ public class PackCap1322MagicShopTests
             s.Flat.Should().Contain(Swap(50, 1));
         }
     }
+
+    // ---------- a worn ID that does not resolve ----------
+    // It never enters the pack, so it needs no room: a full pack buys as a pack with room does. The twin wears a
+    // necklace that resolves and is still refused at 50.
+
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task PackCap1322_Magic_UnknownWornId_GoesThrough(int pack)
+    {
+        var hero = Hero();
+        WearUnknown(hero, EquipmentSlot.Neck);
+        Fill(hero, pack);
+        long gold = hero.Gold;
+        var (_, item) = await Buy(hero, "Necklaces", e => Wearable(hero, e), "Y", "E");
+        hero.Inventory.Count.Should().Be(pack, "nothing enters the pack");
+        hero.Gold.Should().BeLessThan(gold);
+        hero.GetEquipment(EquipmentSlot.Neck)!.Name.Should().Be(item.Name);
+    }
+
+    [Fact]
+    public async Task PackCap1322_Magic_UnknownWornId_Twin_ResolvedNeck_At50_IsRefused()
+    {
+        var hero = Hero();
+        hero.EquipItem(Piece("Old Neck", EquipmentSlot.Neck), out var m).Should().BeTrue(m);
+        Fill(hero, 50);
+        long gold = hero.Gold;
+        var (s, _) = await Buy(hero, "Necklaces", e => Wearable(hero, e), "Y", "E");
+        hero.Inventory.Count.Should().Be(50);
+        hero.Gold.Should().Be(gold);
+        hero.GetEquipment(EquipmentSlot.Neck)!.Name.Should().Be("Old Neck");
+        s.Flat.Should().Contain(Swap(50, 1));
+    }
 }
