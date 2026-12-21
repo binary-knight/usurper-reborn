@@ -742,6 +742,36 @@ public class ArmorShopLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: the equip question comes before payment, and the gold is taken only once what the purchase puts in
+        // the pack is known to fit. A player with room ends each flow as before.
+        bool toPack = !canEquipPersonally || currentPlayer.AutoEquipDisabled;
+        bool askedToPack = false;
+        if (!toPack)
+        {
+            // Ask whether to equip or send to inventory
+            terminal.WriteLine("");
+            terminal.SetColor("cyan");
+            var equipChoice = await terminal.GetInput(Loc.Get("armor_shop.equip_or_inventory"));
+            if (equipChoice.Trim().ToUpper().StartsWith("I")) toPack = askedToPack = true;
+        }
+
+        string refusal = "";
+        if (toPack)
+            currentPlayer.HasPackRoom(1, out refusal);
+        else if (!currentPlayer.CanEquipIntoPack(item, null, out string why, out bool noRoom))
+        {
+            // what comes off does not fit; a failure for another reason keeps the old fallback to the pack when it has room
+            if (noRoom || !currentPlayer.HasPackRoom(1, out _)) refusal = why;
+        }
+        if (refusal.Length > 0)
+        {
+            terminal.WriteLine("");
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, refusal);
+            await Pause();
+            return;
+        }
+
         // Process purchase (total includes tax)
         currentPlayer.Gold -= armorTotalWithTax;
         currentPlayer.Statistics.RecordPurchase(armorTotalWithTax);
@@ -754,53 +784,45 @@ public class ArmorShopLocation : BaseLocation
         CityControlSystem.Instance.ProcessSaleTax(adjustedPrice);
         SmugglersCache.Spend(currentPlayer);   // 1.3.10 (P6)
 
-        if (canEquipPersonally && !currentPlayer.AutoEquipDisabled)
+        if (toPack)
         {
-            // Ask whether to equip or send to inventory
-            terminal.WriteLine("");
-            terminal.SetColor("cyan");
-            var equipChoice = await terminal.GetInput(Loc.Get("armor_shop.equip_or_inventory"));
-            if (equipChoice.Trim().ToUpper().StartsWith("I"))
-            {
-                var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
-                currentPlayer.Inventory.Add(invItem);
-                terminal.SetColor("bright_green");
-                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
-            }
-            else
-            {
-                // Equip the item (will auto-unequip old item)
-                if (currentPlayer.EquipItem(item, out string message))
-                {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("shop.purchased_equipped", ItemNames.Display(item)));
-                    terminal.SetColor("gray");
-                    UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
-
-                    // Recalculate combat stats
-                    currentPlayer.RecalculateStats();
-
-                }
-                else
-                {
-                    // Equip failed — add to inventory instead
-                    var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
-                    currentPlayer.Inventory.Add(invItem);
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("armor_shop.couldnt_equip", ItemNames.Display(item)));
-                }
-            }
-        }
-        else
-        {
-            // Can't equip personally — add to inventory for companions/NPCs
+            // [I]nventory, or a piece the player cannot equip: to the pack for companions/NPCs
             var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
             currentPlayer.Inventory.Add(invItem);
             terminal.SetColor("bright_green");
-            terminal.WriteLine("");
+            if (!askedToPack) terminal.WriteLine("");
             UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
+        }
+        else if (currentPlayer.EquipItem(item, out string message))
+        {
+            // Equip the item (will auto-unequip old item)
+            terminal.SetColor("bright_green");
+            terminal.WriteLine("");
+            terminal.WriteLine(Loc.Get("shop.purchased_equipped", ItemNames.Display(item)));
+            terminal.SetColor("gray");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
+
+            // Recalculate combat stats
+            currentPlayer.RecalculateStats();
+        }
+        else if (currentPlayer.HasPackRoom(1, out string lateMsg))
+        {
+            // Equip failed — add to inventory instead
+            var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
+            currentPlayer.Inventory.Add(invItem);
+            terminal.SetColor("yellow");
+            terminal.WriteLine("");
+            terminal.WriteLine(Loc.Get("armor_shop.couldnt_equip", ItemNames.Display(item)));
+        }
+        else
+        {
+            // 1.3.22: a late equip failure with no room: the gold goes back and nothing is added
+            currentPlayer.Gold += armorTotalWithTax;
+            terminal.SetColor("red");
+            terminal.WriteLine("");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, string.IsNullOrEmpty(message) ? lateMsg : message);
+            await Pause();
+            return;
         }
 
         QuestSystem.OnEquipmentPurchased(currentPlayer, item);
@@ -1094,6 +1116,13 @@ public class ArmorShopLocation : BaseLocation
         foreach (var pick in plan)
         {
             if (pick.Total > currentPlayer.Gold) continue;
+            // 1.3.22: piece by piece; a piece whose worn one does not fit in the pack is skipped, unpaid
+            if (!currentPlayer.CanEquipIntoPack(pick.Armor, null, out string roomMsg, out bool noRoom) && noRoom)
+            {
+                terminal.SetColor("red");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("armor_shop.autobuy_cant_equip", roomMsg));
+                continue;
+            }
             currentPlayer.Gold -= pick.Total;
             if (currentPlayer.EquipItem(pick.Armor, out string equipMsg))
             {
@@ -1235,6 +1264,14 @@ public class ArmorShopLocation : BaseLocation
                 switch (choice.ToUpper().Trim())
                 {
                     case "Y":
+                        // 1.3.22: refused, nothing paid, when the worn piece does not fit in the pack
+                        if (!currentPlayer.CanEquipIntoPack(armor, null, out string roomMsg, out bool noRoom) && noRoom)
+                        {
+                            terminal.SetColor("red");
+                            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("armor_shop.autobuy_cant_equip", roomMsg));
+                            slotHandled = true;
+                            break;
+                        }
                         if (currentPlayer.EquipItem(armor, out string equipMsg))
                         {
                             currentPlayer.Gold -= abItemTotal;

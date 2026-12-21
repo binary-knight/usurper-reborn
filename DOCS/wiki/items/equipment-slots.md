@@ -76,7 +76,7 @@ There are two weapon slots, Main Hand and Off Hand. Each weapon is one-handed, t
 
 ## Pack space
 
-The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces. Gear that a companion or NPC teammate swaps out goes to your pack, so the free spaces must be in yours.
+The backpack holds 50 items. Taking a drop needs one free space in the recipient's pack. Equipping a drop into an empty slot works even with a full pack if nothing comes off. Replacing both weapons with a two-handed drop needs two spaces. Equipping the same drop from your pack frees one of those spaces. Gear that a companion or NPC teammate swaps out goes to your pack, so the free spaces must be in yours. Nothing else pushes the pack past 50 either: a purchase that does not fit is refused before you pay, a trade package is accepted or cancelled only when all of its items fit, and taking gear off a character moves only what fits, so the rest stays on.
 
 With timed party loot, trying to take an item with a full pack passes it along. Unequip All stops when the pack fills.
 

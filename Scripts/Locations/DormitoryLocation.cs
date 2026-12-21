@@ -615,7 +615,10 @@ public class DormitoryLocation : BaseLocation
             // pre-combat save blob back; running it after the gold deduction used to
             // overwrite the deducted row with the original gold (duplication).
             // Blob write first, atomic json_set deductions after.
-            var (stolenItemName, stolenEquipment) = await StealRandomItem(backend, target.Username, victimSave);
+            // 1.3.22: with a full pack nothing is stolen, so the victim keeps the item and their save is not rewritten
+            bool packFull = currentPlayer.IsInventoryFull;
+            (string? stolenItemName, Equipment? stolenEquipment) = (null, null);
+            if (!packFull) (stolenItemName, stolenEquipment) = await StealRandomItem(backend, target.Username, victimSave);
 
             // Steal 50% of their gold
             long stolenGold = (long)(victimGold * GameConfig.SleeperGoldTheftPercent);
@@ -633,6 +636,10 @@ public class DormitoryLocation : BaseLocation
                 var legacyItem = currentPlayer.ConvertEquipmentToLegacyItem(stolenEquipment);
                 currentPlayer.Inventory.Add(legacyItem);
                 terminal.WriteLine(Loc.Get("dormitory.also_take_item", ItemNames.Display(stolenEquipment)), "yellow");
+            }
+            else if (packFull)
+            {
+                terminal.WriteLine(Loc.Get("dormitory.steal_pack_full"), "gray");
             }
 
             // Apply XP loss to victim

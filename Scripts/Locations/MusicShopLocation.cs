@@ -596,6 +596,14 @@ public class MusicShopLocation : BaseLocation
 
         // A bound main hand can prevent even a Bard from wearing the purchase.
         bool canEquipInstrument = CanEquipInstrument(currentPlayer.Class);
+        // 1.3.22: refused, nothing paid, when the weapons that come off do not fit in the pack
+        if (canEquipInstrument && !currentPlayer.CanEquipIntoPack(item, null, out string roomMsg, out bool noRoom) && noRoom)
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, roomMsg);
+            await terminal.PressAnyKey();
+            return;
+        }
         string message = "";
         bool equipped = canEquipInstrument && currentPlayer.EquipItem(item, null, out message);
         if (!equipped)

@@ -2926,6 +2926,45 @@ public class Character
     public List<Item> Inventory { get; set; } = new();
     public bool IsInventoryFull => Inventory.Count >= GameConfig.MaxInventoryItems;
 
+    /// <summary>1.3.22: free pack spaces; 0 for a pack already over the cap.</summary>
+    internal int PackFree => Math.Max(0, GameConfig.MaxInventoryItems - Inventory.Count);
+
+    /// <summary>
+    /// 1.3.22: true when <paramref name="pieces"/> more items fit in the pack. Otherwise the message says why: a pack above
+    /// the cap is told to sell or store first, a full pack how many spaces are needed, a pack with some room how much.
+    /// </summary>
+    internal bool HasPackRoom(int pieces, out string message)
+    {
+        message = "";
+        if (pieces <= PackFree) return true;
+        message = PackRoomMessage(pieces);
+        return false;
+    }
+
+    internal string PackRoomMessage(int pieces)
+    {
+        if (Inventory.Count > GameConfig.MaxInventoryItems)
+            return Loc.Get("pack.over_cap", Inventory.Count, GameConfig.MaxInventoryItems);
+        if (PackFree == 0)
+            return Loc.Get(pieces == 1 ? "pack.full_needs_one" : "pack.full_needs", pieces);
+        return Loc.Get("pack.no_room", pieces, PackFree);
+    }
+
+    /// <summary>
+    /// 1.3.22: CanEquipWithRoom against this pack, for a purchase put on at once. <paramref name="noRoom"/> is
+    /// true only when the item could be worn but what comes off does not fit; a pack above the cap is then told so.
+    /// </summary>
+    internal bool CanEquipIntoPack(Equipment item, EquipmentSlot? targetSlot, out string message, out bool noRoom)
+    {
+        noRoom = false;
+        if (CanEquipWithRoom(item, targetSlot, Inventory.Count, out message)) return true;
+        if (!CanEquipWithRoom(item, targetSlot, 0, out _)) return false;
+        noRoom = true;
+        if (Inventory.Count > GameConfig.MaxInventoryItems)
+            message = Loc.Get("pack.over_cap", Inventory.Count, GameConfig.MaxInventoryItems);
+        return false;
+    }
+
     // Current values (convenience properties)
     public long CurrentHP 
     { 
