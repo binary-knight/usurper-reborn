@@ -88,7 +88,7 @@ public class PackCap1322ArmorShopTests
         var hero = Hero();
         hero.EquipItem(Piece("Old Body", EquipmentSlot.Body), out var m).Should().BeTrue(m);
         Fill(hero, pack);
-        long gold = hero.Gold;
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
         var (s, item) = await Buy(hero, EquipmentSlot.Body, a => Usable(hero, a), "Y", "E");
         hero.Inventory.Count.Should().Be(50);
         if (pack == 49)
@@ -99,6 +99,7 @@ public class PackCap1322ArmorShopTests
         else
         {
             hero.Gold.Should().Be(gold);
+            hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
             hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be("Old Body");
             s.Flat.Should().Contain(Swap(50, 1));
         }

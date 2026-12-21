@@ -203,10 +203,11 @@ public class PackCap1322WeaponShopTests
         var hero = Hero();
         WearCursedMain(hero);
         Fill(hero, 50);
-        long gold = hero.Gold;
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
         var (s, _) = await Buy(hero, 1, w => Usable(hero, w), "Y", "E");
         hero.Inventory.Count.Should().Be(50);
         hero.Gold.Should().Be(gold);
+        hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
         s.Flat.Should().Contain(Squash(Loc.Get("inventory.cannot_remove_cursed")));
     }
 

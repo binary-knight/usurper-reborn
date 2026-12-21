@@ -85,7 +85,7 @@ public class PackCap1322MagicShopTests
         var hero = Hero();
         hero.EquipItem(Piece("Old Neck", EquipmentSlot.Neck), out var m).Should().BeTrue(m);
         Fill(hero, pack);
-        long gold = hero.Gold;
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
         var (s, item) = await Buy(hero, "Necklaces", e => Wearable(hero, e), "Y", "E");
         hero.Inventory.Count.Should().Be(50);
         if (pack == 49)
@@ -96,6 +96,7 @@ public class PackCap1322MagicShopTests
         else
         {
             hero.Gold.Should().Be(gold);
+            hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
             hero.GetEquipment(EquipmentSlot.Neck)!.Name.Should().Be("Old Neck");
             s.Flat.Should().Contain(Swap(50, 1));
         }
@@ -140,10 +141,11 @@ public class PackCap1322MagicShopTests
         var hero = Hero();
         WearCursedNeck(hero);
         Fill(hero, 50);
-        long gold = hero.Gold;
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
         var (s, _) = await Buy(hero, "Necklaces", e => Wearable(hero, e), "Y", "E");
         hero.Inventory.Count.Should().Be(50);
         hero.Gold.Should().Be(gold);
+        hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
         s.Flat.Should().Contain(Squash(Loc.Get("inventory.cannot_remove_cursed")));
     }
 
@@ -176,13 +178,14 @@ public class PackCap1322MagicShopTests
         var hero = Hero();
         WearTwoRings(hero);
         Fill(hero, pack);
-        long gold = hero.Gold;
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
         var (s, item) = await Buy(hero, "Rings", e => Wearable(hero, e), "Y", "E", "L");
         hero.Inventory.Count.Should().Be(50);
         if (pack == 49) hero.GetEquipment(EquipmentSlot.LFinger)!.Name.Should().Be(item.Name);
         else
         {
             hero.Gold.Should().Be(gold);
+            hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
             hero.GetEquipment(EquipmentSlot.LFinger)!.Name.Should().Be("Old Left");
             s.Flat.Should().Contain(Swap(50, 1));
         }
