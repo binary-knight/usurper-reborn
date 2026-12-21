@@ -58,7 +58,6 @@ public class PlayerStatistics
     // === EXPLORATION STATISTICS ===
     public int DeepestDungeonLevel { get; set; }
     public long TotalDungeonFloorsCovered { get; set; }
-    public bool DungeonFloorsCountedByClear { get; set; }
     public long TotalRoomsExplored { get; set; }
     public long TotalTrapsTriggered { get; set; }
     public long TotalTrapsDisarmed { get; set; }
@@ -357,7 +356,7 @@ public class PlayerStatistics
     }
 
     /// <summary>
-    /// Record dungeon exploration
+    /// Track the deepest floor reached, including travel as a group follower.
     /// </summary>
     public void RecordDungeonLevel(int level)
     {
@@ -365,14 +364,8 @@ public class PlayerStatistics
             DeepestDungeonLevel = level;
     }
 
-    /// <summary>
-    /// Completing a floor gives credit for every floor above it, once.
-    /// </summary>
-    public void RecordDungeonClear(int level)
-    {
-        DungeonFloorsCountedByClear = true;
-        TotalDungeonFloorsCovered = Math.Max(TotalDungeonFloorsCovered, level);
-    }
+    // Only the player entering, taking the stairs down or changing levels gets a visit.
+    internal void RecordFloorExplored() => TotalDungeonFloorsCovered++;
 
     /// <summary>
     /// Record location visit
@@ -733,7 +726,6 @@ public class PlayerStatistics
         // Exploration stats
         DeepestDungeonLevel = 0;
         TotalDungeonFloorsCovered = 0;
-        DungeonFloorsCountedByClear = true;
         TotalRoomsExplored = 0;
         TotalTrapsTriggered = 0;
         TotalTrapsDisarmed = 0;

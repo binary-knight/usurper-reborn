@@ -56,6 +56,18 @@ public sealed class RoomFeatures1318Tests : IDisposable
     }
 
     [Fact]
+    public void FloorsExplored1321_SavingAClearedFloorLeavesTheCountAlone()
+    {
+        using var quests = new QuestListScope();
+        var floor = Visit();
+        hero.Statistics.TotalDungeonFloorsCovered = 3;
+        foreach (var room in floor.Rooms) room.IsCleared = true;
+        Call("SaveFloorState", hero);
+        Assert.True(State.EverCleared);
+        Assert.Equal(3, hero.Statistics.TotalDungeonFloorsCovered);
+    }
+
+    [Fact]
     public void Revisit_OnlyTheExaminedRoomLosesItsFeatures()
     {
         var floor = Visit();

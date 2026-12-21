@@ -44,11 +44,11 @@ The board keeps 5 open dungeon quests for your level and refreshes each day; an 
 - **Clear a floor:** reach and clear a floor about your level + difficulty, plus or minus a little. On an ordinary floor, the Journal checks off the objective when you win the last monster fight. Take the stairs down to collect the separate first-clear bonus.
 - **Survive the depths:** after you take it, descend 3 x difficulty + 2 to 4 floors (at most 15; each floor down counts) and defeat 10 monsters.
 
-Online, joining a dungeon group records the floor you reach for your expeditions and deepest floor. It starts the count for your next descent. Going down stairs or choosing a deeper floor together counts for every player who travels. Going up adds nothing. Your own map, return floor, Seals and Old God choices stay yours.
+Online, joining a dungeon group records the floor you reach for your expeditions and deepest floor. It starts the count for your next descent. For **Survive the depths**, going down stairs or choosing a deeper floor together counts for every player who travels. Going up adds nothing to that quest. Your own map, return floor, Seals and Old God choices stay yours.
 
-**Floors credited** in your statistics counts up to the deepest floor you completed alone or with a group. If you jump from floor 16 to 21, clearing 21 gives you credit through 21. Just visiting a floor, joining a group or repeating a clear adds nothing.
+**Floors Explored** in your statistics counts your own visits. You gain 1 when you enter the dungeon and the game loads a floor, when you take the stairs down, or when you use L to move to another floor. Moving from 16 to 21 with L adds 1. Using L to go back to 16 adds another 1.
 
-When you first load an older save, the game rebuilds this count from saved clears and paid completion bonuses. Earlier clears still count if the travel limit has since dropped. Your total may go down because repeat visits and past group clears missing from your save no longer count.
+Joining a group, following its leader, taking a portal, walking upstairs and clearing a floor add nothing to this statistic. Loading a saved game keeps your total.
 
 ## Quest reward by tier
 

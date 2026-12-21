@@ -23,7 +23,7 @@ public partial class GroupCombat1318Tests
             var captain = result.Player;
             var late = result.Teammates[1];
             var dungeon = TravelDungeon1321(new DungeonFloor { Level = 20 });
-            typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, path == "MysteriousPortalEncounter" ? new PortalDown() : new Random(1321));
+            typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, path == "MysteriousPortalEncounter" ? new PortalRoll() : new Random(1321));
             var main = TravelObjective(captain, QuestTarget.SurviveDungeon);
             QuestSystem.OnDungeonFloorReached(captain, 20);
             var survive = TravelObjective(follower, QuestTarget.SurviveDungeon);
@@ -56,8 +56,11 @@ public partial class GroupCombat1318Tests
             Assert.Equal(0, after.CurrentProgress);
             if (end == 25)
             {
+                long before = captain.Statistics.TotalDungeonFloorsCovered;
                 await TravelMove(dungeon, "DescendStairs", "");
+                await TravelMove(dungeon, "ChangeDungeonLevel", "+1");
                 Assert.Equal(25, group.CurrentFloor);
+                Assert.Equal(before, captain.Statistics.TotalDungeonFloorsCovered);
                 Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             }
             await TravelMove(dungeon, "ChangeDungeonLevel", "-1");
@@ -70,15 +73,77 @@ public partial class GroupCombat1318Tests
             Assert.Equal(1, after.CurrentProgress);
             Assert.Equal(end - 20 + 2, survive.CurrentProgress);
             Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
-            Assert.Equal(0, captain.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(0, late.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(end - 20 + 1, main.CurrentProgress);
         }
         finally { shared.Restore(); }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FloorsExplored1321_EntryCountsOneFreshOrRestoredFloor(bool restored)
+    {
+        var shared = new Economy1310Tests.SharedState();
+        try
+        {
+            var captain = result.Player;
+            captain.LastDungeonFloor = 18;
+            captain.Statistics.TotalDungeonFloorsCovered = 147;
+            if (restored)
+                captain.DungeonFloorStates[18] = new DungeonFloorState { FloorLevel = 18, LastVisitedAt = DateTime.Now };
+            var dungeon = TravelDungeon1321(new DungeonFloor { Level = 17 });
+            // Stop at the entrance prompt, before any movement or room event.
+            var input = new LineStream([""], _ => throw new IOException("entrance"));
+            var term = new TerminalEmulator(input, Stream.Null);
+            var stop = await Assert.ThrowsAsync<IOException>(() => dungeon.EnterLocation(captain, term));
+            Assert.Equal("entrance", stop.Message);
+            Assert.Equal(18, captain.Statistics.DeepestDungeonLevel);
+            Assert.Equal(148, captain.Statistics.TotalDungeonFloorsCovered);
+        }
+        finally { shared.Restore(); }
+    }
+
+    [Theory]
+    [InlineData("DescendStairs", "", 21, 1)]
+    [InlineData("ChangeDungeonLevel", "25", 25, 1)]
+    [InlineData("ChangeDungeonLevel", "-4", 16, 1)]
+    [InlineData("ChangeDungeonLevel", "20", 20, 0)]
+    [InlineData("ChangeDungeonLevel", "", 20, 0)]
+    [InlineData("MysteriousPortalEncounter", "E", 25, 0)]
+    [InlineData("MysteriousPortalEncounter", "E", 17, 0)]
+    [InlineData("DescendDeeper", "", 21, 0)]
+    [InlineData("AscendToSurface", "", 19, 0)]
+    [InlineData("IncreaseDifficulty", "", 25, 0)]
+    public async Task FloorsExplored1321_OnlyTheActingPlayerCountsTheMove(
+        string path, string answer, int destination, int increase)
+    {
+        var shared = new Economy1310Tests.SharedState();
+        try
+        {
+            var dungeon = TravelDungeon1321(new DungeonFloor { Level = 20 });
+            var captain = result.Player.Statistics;
+            captain.DeepestDungeonLevel = 20;
+            captain.TotalDungeonFloorsCovered = 147;
+            follower.Statistics.TotalDungeonFloorsCovered = 9;
+            TravelJoin(dungeon, follower, actor);
+            Assert.Equal(9, follower.Statistics.TotalDungeonFloorsCovered);
+            if (path == "MysteriousPortalEncounter")
+                typeof(DungeonLocation).GetField("dungeonRandom", Private)!.SetValue(dungeon, new PortalRoll(destination < 20));
+
+            await TravelMove(dungeon, path, answer);
+
+            Assert.Equal(destination, group.CurrentFloor);
+            Assert.Equal(Math.Max(20, destination), captain.DeepestDungeonLevel);
+            Assert.Equal(captain.DeepestDungeonLevel, follower.Statistics.DeepestDungeonLevel);
+            Assert.Equal(9, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(147 + increase, captain.TotalDungeonFloorsCovered);
+        }
+        finally { shared.Restore(); }
+    }
+
     [Fact]
-    public async Task FloorCredit1321_ResolvedGodCountsForActiveTravelersOnly()
+    public async Task FloorsExplored1321_ResolvingAGodAddsNothing()
     {
         var shared = new Economy1310Tests.SharedState();
         try
@@ -98,8 +163,8 @@ public partial class GroupCombat1318Tests
             Assert.Equal(0, captain.Statistics.TotalDungeonFloorsCovered);
             lead.Context!.Story.OldGodStates[OldGodType.Manwe].Status = GodStatus.Allied;
             await Outcome(BossOutcome.Allied);
-            Assert.Equal(100, captain.Statistics.TotalDungeonFloorsCovered);
-            Assert.Equal(100, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, captain.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             Assert.Equal(0, result.Teammates[1].Statistics.TotalDungeonFloorsCovered);
             Assert.False(actor.Context!.Story.IsGodResolved(OldGodType.Manwe));
         }
@@ -107,7 +172,7 @@ public partial class GroupCombat1318Tests
     }
 
     [Fact]
-    public async Task FloorCredit1321_SealCountsOnlyWhenCollected()
+    public async Task FloorsExplored1321_CollectingASealAddsNothing()
     {
         var shared = new Economy1310Tests.SharedState();
         try
@@ -122,8 +187,9 @@ public partial class GroupCombat1318Tests
             Assert.Equal(0, result.Player.Statistics.TotalDungeonFloorsCovered);
             var collect = typeof(DungeonLocation).GetMethod("TryDiscoverSeal", Private)!;
             Assert.True(await (Task<bool>)collect.Invoke(dungeon, new object[] { result.Player, room })!);
-            Assert.Equal(15, result.Player.Statistics.TotalDungeonFloorsCovered);
-            Assert.Equal(15, follower.Statistics.TotalDungeonFloorsCovered);
+            Assert.Contains(15, result.Player.ClearedSpecialFloors);
+            Assert.Equal(0, result.Player.Statistics.TotalDungeonFloorsCovered);
+            Assert.Equal(0, follower.Statistics.TotalDungeonFloorsCovered);
             Assert.Empty(follower.ClearedSpecialFloors);
         }
         finally { shared.Restore(); }
@@ -143,10 +209,15 @@ public partial class GroupCombat1318Tests
         return dungeon;
     }
 
-    private sealed class PortalDown : Random
+    private sealed class PortalRoll(bool upward = false) : Random
     {
-        public override int Next(int maxValue) => maxValue == 100 ? 0 : base.Next(maxValue);
-        public override int Next(int minValue, int maxValue) => minValue == 5 && maxValue == 11 ? 7 : base.Next(minValue, maxValue);
+        public override int Next(int maxValue) => maxValue == 100 ? (upward ? 50 : 0) : base.Next(maxValue);
+        public override int Next(int minValue, int maxValue) => (minValue, maxValue) switch
+        {
+            (5, 11) => 7,
+            (3, 8) => 3,
+            _ => base.Next(minValue, maxValue)
+        };
     }
 
     private static QuestObjective TravelObjective(Character player, QuestTarget target)

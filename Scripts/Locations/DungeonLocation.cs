@@ -219,6 +219,7 @@ public class DungeonLocation : BaseLocation
 
             // Track dungeon exploration statistics
             player.Statistics.RecordDungeonLevel(currentDungeonLevel);
+            player.Statistics.RecordFloorExplored();
 
             // Track archetype - Explorer for dungeon exploration
             UsurperRemake.Systems.ArchetypeTracker.Instance.RecordDungeonExploration(currentDungeonLevel);
@@ -2046,12 +2047,6 @@ public class DungeonLocation : BaseLocation
             }
         }
         if (!result.Success) return;
-
-        // The town return can bypass the stairs and the usual floor save.
-        if (!_resolvingAtTemple && GetOldGodForFloor(currentDungeonLevel) == result.God &&
-            (result.Outcome is BossOutcome.Defeated or BossOutcome.Saved or BossOutcome.Allied or BossOutcome.Spared) &&
-            StoryProgressionSystem.Instance.IsGodResolved(result.God))
-            RecordPartyClear(player, currentDungeonLevel);
 
         switch (result.Outcome)
         {
@@ -7063,8 +7058,8 @@ public class DungeonLocation : BaseLocation
     private static bool AllMonsterRoomsCleared(DungeonFloor floor) =>
         floor.Rooms.All(r => !r.HasMonsters || r.IsCleared);
 
-    // Update the Journal and floor credit before the victory save. The stairs
-    // still own the one-time completion bonus.
+    // Update the Journal before the victory save. The stairs still award the
+    // one-time completion bonus.
     internal void RecordRoomVictory(Character player, DungeonFloor floor, int level, DungeonRoom room, int killed)
     {
         room.IsCleared = true;
@@ -7076,11 +7071,8 @@ public class DungeonLocation : BaseLocation
                 state.BossDefeated = true;
         }
 
-        if (!AllMonsterRoomsCleared(floor)) return;
-        if (!AllSpecialFloors.Contains(level))
+        if (!AllSpecialFloors.Contains(level) && AllMonsterRoomsCleared(floor))
             QuestSystem.OnLastMonsterRoomWon(player, level);
-        if (!SealFloors.Contains(level) && GetOldGodForFloor(level) == null)
-            RecordPartyClear(player, level);
     }
 
     /// <summary>1.2.8: the clear step of SaveFloorState: the cleared flags and the quest notice.</summary>
@@ -7305,24 +7297,14 @@ public class DungeonLocation : BaseLocation
         traveler.Statistics?.RecordDungeonLevel(currentDungeonLevel);
     }
 
-    private void RecordPartyArrival(Character? leader) =>
-        ForEachTraveler(leader, member => RecordTravel(member), updateFloor: true);
-
-    private void RecordPartyClear(Character leader, int level)
-    {
-        lock (teammates)
-            ForEachTraveler(leader, member => member.Statistics?.RecordDungeonClear(level), updateFloor: false);
-    }
-
-    // Called under the same roster lock on arrival and on completion.
-    private void ForEachTraveler(Character? leader, Action<Character> record, bool updateFloor)
+    private void RecordPartyArrival(Character? leader)
     {
         if (leader == null) return;
-        record(leader);
+        RecordTravel(leader);
         var username = SessionContext.Current?.Username;
         var group = username == null ? null : GroupSystem.Instance?.GetGroupFor(username);
         if (group == null || !group.IsLeader(username!) || !group.IsInDungeon) return;
-        if (updateFloor) group.CurrentFloor = currentDungeonLevel;
+        group.CurrentFloor = currentDungeonLevel;
         foreach (var member in teammates)
         {
             if (member == null || !member.IsGroupedPlayer || !member.IsAlive || member.IsNPC ||
@@ -7331,7 +7313,7 @@ public class DungeonLocation : BaseLocation
             var session = GroupSystem.GetSession(id);
             if (session?.IsGroupFollower != true || session.Context?.Terminal != member.RemoteTerminal ||
                 GroupSystem.Instance?.GetGroupFor(id) != group) continue;
-            record(member);
+            RecordTravel(member);
         }
     }
 
@@ -7428,6 +7410,7 @@ public class DungeonLocation : BaseLocation
         {
             currentDungeonLevel = nextLevel;
             RecordPartyArrival(player);
+            player?.Statistics?.RecordFloorExplored();
         }
         if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
         EndAllWaits();   // 1.3.8 H: the stairs end every wait
@@ -7730,6 +7713,7 @@ public class DungeonLocation : BaseLocation
             {
                 currentDungeonLevel = targetLevel;
                 RecordPartyArrival(player);
+                player?.Statistics?.RecordFloorExplored();
             }
             if (player != null) { player.CurrentLocation = $"Dungeon Floor {currentDungeonLevel}"; player.LastDungeonFloor = currentDungeonLevel; }
             EndAllWaits();   // 1.3.8 H
@@ -17234,7 +17218,6 @@ public class DungeonLocation : BaseLocation
         // Mark this seal floor as cleared so player can progress to deeper floors
         // This is required because IsFloorCleared() and GetMaxAccessibleFloor() check ClearedSpecialFloors
         player.ClearedSpecialFloors.Add(currentDungeonLevel);
-        RecordPartyClear(player, currentDungeonLevel);
 
         // Also mark the floor as cleared in the persistence system
         if (player.DungeonFloorStates.TryGetValue(currentDungeonLevel, out var floorState))
