@@ -1,8 +1,9 @@
 ---
 title: Relationships and Love Street
 path: /wiki/en/world/relationships/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Locations/LoveStreetLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs
+history: 1.3.21 | none
 history: 1.3.18 | none
 history: 1.3.17 | none
 history: 1.3.15 | none

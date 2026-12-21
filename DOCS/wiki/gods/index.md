@@ -1,8 +1,9 @@
 ---
 title: Gods and faith
 path: /wiki/en/gods/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Systems/GodSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/FaithSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/Character.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.21 | none
 history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | none

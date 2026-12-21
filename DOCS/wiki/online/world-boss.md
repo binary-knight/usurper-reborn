@@ -1,8 +1,9 @@
 ---
 title: The world boss
 path: /wiki/en/online/world-boss/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Systems/WorldBossSystem.cs, Scripts/Systems/WorldBossMath.cs, Scripts/Data/WorldBossData.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/DivineBlessingSystem.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.21 | Each visit starts with full stamina, abilities spend the stamina and mana they list, a typo gives another choice, and after you brace or interrupt the screen shows your answer and the time left.
 history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | The board shows the current phase's basic attacks and telegraphed abilities, and an action you are choosing when the boss falls or withdraws is not spent.

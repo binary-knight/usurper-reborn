@@ -1,8 +1,9 @@
 ---
 title: Reporting bugs
 path: /wiki/en/getting-started/reporting-bugs/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Systems/BugReportSystem.cs, Scripts/Locations/BaseLocation.cs
+history: 1.3.21 | none
 history: 1.3.19 | none
 history: 1.3.18 | none
 history: 1.3.17 | none
