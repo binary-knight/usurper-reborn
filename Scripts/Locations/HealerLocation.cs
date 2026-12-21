@@ -540,6 +540,9 @@ public class HealerLocation : BaseLocation
         // Calculate effective per-HP cost including taxes for affordability
         long effectivePerHP = hpNeeded > 0 ? maxCostWithTax / hpNeeded : perHp;
         if (effectivePerHP < perHp) effectivePerHP = perHp;
+        // The HP the gold pays for, tax included; the refusal below and (1.3.22) the line before the prompt use it
+        long canAfford = FaithShare < 1m ? FaithAffordableHp(player.Gold, hpNeeded, perHp)
+            : effectivePerHP > 0 ? player.Gold / effectivePerHP : 0;
 
         terminal.WriteLine(Loc.Get("healer.how_much_hp"), "cyan");
         terminal.WriteLine(Loc.Get("healer.asks", Manager), "gray");
@@ -548,6 +551,9 @@ public class HealerLocation : BaseLocation
         if (perHp == 0) terminal.WriteLine(Loc.Get("healer.blessed_rain_free"), "bright_green");
         else terminal.WriteLine(Loc.Get("healer.base_cost_info", HpRateText()), "gray");
         terminal.WriteLine("");
+        // 1.3.22: when the gold does not cover the full heal, say how much it does before asking
+        if (perHp > 0 && player.Gold < maxCostWithTax)
+            terminal.WriteLine(Loc.Get("healer.can_afford_up_to", Math.Min(canAfford, hpNeeded)), "yellow");
 
         var input = await terminal.GetInput(Loc.Get("healer.hp_prompt"));
 
@@ -567,8 +573,6 @@ public class HealerLocation : BaseLocation
 
         if (player.Gold < healTotalWithTax)
         {
-            long canAfford = FaithShare < 1m ? FaithAffordableHp(player.Gold, hpNeeded, perHp)
-                : effectivePerHP > 0 ? player.Gold / effectivePerHP : 0;
             terminal.WriteLine(Loc.Get("healer.cant_afford_healing"), "red");
             terminal.WriteLine(Loc.Get("healer.can_afford_up_to", canAfford), "yellow");
             await terminal.PressAnyKey();
