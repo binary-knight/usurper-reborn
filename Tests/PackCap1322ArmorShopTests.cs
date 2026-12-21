@@ -80,6 +80,38 @@ public class PackCap1322ArmorShopTests
         }
     }
 
+    /// <summary>
+    /// A cursed piece worn in the slot: the equip fails for that reason. From 49 the bought piece falls back to the pack
+    /// as before, paid; at 50 the buy is refused before payment with the reason, and no purchase is recorded.
+    /// </summary>
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    public async Task PackCap1322_Armor_CursedPieceWorn(int pack)
+    {
+        var hero = Hero();
+        var cursed = Piece("Cursed Body", EquipmentSlot.Body);
+        cursed.IsCursed = true;
+        hero.EquipItem(cursed, out var m).Should().BeTrue(m);
+        Fill(hero, pack);
+        long gold = hero.Gold, bought = hero.Statistics.TotalItemsBought;
+        var (s, item) = await Buy(hero, EquipmentSlot.Body, a => Usable(hero, a), "Y", "E");
+        hero.Inventory.Count.Should().Be(50);
+        hero.GetEquipment(EquipmentSlot.Body)!.Name.Should().Be("Cursed Body");
+        if (pack == 49)
+        {
+            Added(hero).Should().ContainSingle().Which.Should().Be(item.Name);
+            hero.Gold.Should().BeLessThan(gold);
+            hero.Statistics.TotalItemsBought.Should().Be(bought + 1);
+        }
+        else
+        {
+            hero.Gold.Should().Be(gold);
+            hero.Statistics.TotalItemsBought.Should().Be(bought, "refused before payment, so no purchase is recorded");
+            s.Flat.Should().Contain(Squash(Loc.Get("inventory.cannot_remove_cursed")));
+        }
+    }
+
     [Theory]
     [InlineData(49)]
     [InlineData(50)]

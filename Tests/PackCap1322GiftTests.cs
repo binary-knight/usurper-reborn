@@ -52,6 +52,16 @@ public class PackCap1322GiftTests
     }
 
     [Fact]
+    public async Task PackCap1322_Gift_Good_From49_GetsTheGift_AndKeepsTheGold()
+    {
+        var (c, gold, _, text) = await Event(49, 700, 200);
+        c.Inventory.Count.Should().Be(50, "the gift fills the last space");
+        Added(c).Should().ContainSingle();
+        c.Gold.Should().BeGreaterThan(gold, "the merchant's gold lands as well");
+        text.Should().NotContain(Loc.Get("alignment.event_renown_gift_full"));
+    }
+
+    [Fact]
     public async Task PackCap1322_Gift_Good_At50_KeepsTheGold_NoItem_AndSaysSo()
     {
         var (c, gold, _, text) = await Event(50, 700, 200);

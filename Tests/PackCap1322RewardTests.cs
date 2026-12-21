@@ -86,6 +86,36 @@ public class PackCap1322RewardTests
         });
     }
 
+    /// <summary>
+    /// A sleeper with XP and a full attacker pack: the item stays with the victim, the XP loss is applied, and the XP
+    /// rewrite (which reads the save again) keeps the gold the theft left.
+    /// </summary>
+    [Fact]
+    public async Task PackCap1322_Dormitory_FullPack_SleeperWithXp()
+    {
+        await WithSaves(async (db, _) =>
+        {
+            var save = Sleeper();
+            save.Player!.Experience = 10_000;
+            (await db.WriteGameData("sleeper", save)).Should().BeTrue();
+            await db.RegisterSleepingPlayer("sleeper", "dormitory", "[]", 0);
+            var hero = Hero();
+            hero.CombatSpeed = CombatSpeed.Instant;
+            Fill(hero, 50);
+            var dorm = new DormitoryLocation();
+            At(dorm, hero, Enumerable.Repeat("A", 30).ToArray());
+            await Call(dorm, "AttackSleepingPlayer", db, "sleeper");
+            long theft = (long)(1000 * GameConfig.SleeperGoldTheftPercent);
+            long xpLoss = (long)(10_000 * GameConfig.SleeperXPLossPercent / 100.0);
+            xpLoss.Should().BeGreaterThan(0);
+            hero.Inventory.Count.Should().Be(50);
+            var after = (await db.ReadGameData("sleeper"))!.Player!;
+            after.DynamicEquipment.Select(d => d.Name).Should().Equal("Sleeper Blade");
+            after.Experience.Should().Be(10_000 - xpLoss);
+            after.Gold.Should().Be(1000 - theft, "the XP rewrite does not bring the stolen gold back");
+        });
+    }
+
     // ---------- Team Corner: sack a member and take the gear ----------
 
     [Theory]

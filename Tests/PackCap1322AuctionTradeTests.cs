@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -73,6 +74,42 @@ public class PackCap1322AuctionTradeTests
             hero.Inventory.Count.Should().Be(50);
             new[] { await Status(db, a), await Status(db, b) }.Count(x => x == "expired").Should().Be(1, "one stays to collect later");
             s.Flat.Should().Contain(TakeSome(1, 1));
+        });
+    }
+
+    /// <summary>Collect all with three expired listings: from 49 one comes back and two stay; at 50 or 60 none comes back.</summary>
+    [Theory]
+    [InlineData(49)]
+    [InlineData(50)]
+    [InlineData(60)]
+    public async Task PackCap1322_Auction_CollectAllExpired_TakesWhatFits(int pack)
+    {
+        await WithSaves(async (db, path) =>
+        {
+            var hero = Hero();
+            Fill(hero, pack);
+            var ids = new List<int>();
+            foreach (var name in new[] { "First Charm", "Second Charm", "Third Charm" })
+                ids.Add(await Listing(db, path, name, "expired"));
+            var loc = new MarketplaceLocation();
+            var s = At(loc, hero, "E", "");
+            await Call(loc, "ShowMyAuctions", db);
+            var statuses = new List<string>();
+            foreach (var id in ids) statuses.Add(await Status(db, id));
+            if (pack == 49)
+            {
+                hero.Inventory.Count.Should().Be(50);
+                Added(hero).Should().ContainSingle();
+                statuses.Count(x => x == "expired").Should().Be(2, "two stay to collect later");
+                s.Flat.Should().Contain(TakeSome(1, 2));
+            }
+            else
+            {
+                hero.Inventory.Count.Should().Be(pack, "nothing is added");
+                Added(hero).Should().BeEmpty();
+                statuses.Should().OnlyContain(x => x == "expired", "every listing keeps its status");
+                s.Flat.Should().Contain(TakeSome(0, 3));
+            }
         });
     }
 
