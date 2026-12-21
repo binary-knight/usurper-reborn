@@ -3,7 +3,7 @@ title: Quests and discoveries
 path: /wiki/en/world/quests/
 checked: 1.3.21
 sources: Scripts/Locations/QuestHallLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Core/Quest.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/GodBoonSystem.cs
-history: 1.3.21 | Online, joining a group or going down stairs together counts toward Survive the depths, and Floors Explored counts your own floor visits.
+history: 1.3.21 | Online, joining a group starts the count for your next descent, going down stairs or choosing a deeper floor together counts toward Survive the depths for every player who travels, and Floors Explored counts your own floor visits.
 history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | A royal quest to clear a floor names one floor you can reach and asks for a single clear of it, the Journal checks off a floor clear at the last monster fight, and a quest that pays Chivalry or Darkness shows both changes at turn-in.

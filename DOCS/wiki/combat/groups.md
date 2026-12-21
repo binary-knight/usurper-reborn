@@ -3,7 +3,7 @@ title: Groups, followers and support
 path: /wiki/en/combat/groups/
 checked: 1.3.21
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
-history: 1.3.21 | With no target, Turn Undead picks an undead or demon foe, Sanctuary protects for three enemy phases whatever the turn order, and Bless Weapon lasts through the fight.
+history: 1.3.21 | Each player rolls their own armor against an ordinary hit, Turn Undead with no target picks an undead or demon foe, Sanctuary protects for three enemy phases whatever the turn order, and Bless Weapon lasts through the fight.
 history: 1.3.20 | none
 history: 1.3.19 | none
 history: 1.3.18 | The follower menu names what H will do and for whom, a follower has 30 seconds from the prompt, a retreat leaves only the current fight, the survivors fight on when the leader falls, and each player gets their own round-start healing and Defense bonuses.
