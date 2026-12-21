@@ -807,7 +807,7 @@ public class ArmorShopLocation : BaseLocation
         }
         else if (currentPlayer.HasPackRoom(1, out string lateMsg))
         {
-            // Equip failed — add to inventory instead
+            // Equip failed: add to inventory instead
             var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
             currentPlayer.Inventory.Add(invItem);
             terminal.SetColor("yellow");

@@ -940,7 +940,7 @@ public class WeaponShopLocation : BaseLocation
         }
         else if (slotCancelled)
         {
-            // Player cancelled slot selection — add to inventory instead
+            // Player cancelled slot selection: add to inventory instead
             var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
             currentPlayer.Inventory.Add(invItem);
             terminal.SetColor("bright_green");
@@ -963,7 +963,7 @@ public class WeaponShopLocation : BaseLocation
         }
         else if (currentPlayer.HasPackRoom(1, out string lateMsg))
         {
-            // Equip failed — add to inventory instead
+            // Equip failed: add to inventory instead
             var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
             currentPlayer.Inventory.Add(invItem);
             terminal.SetColor("yellow");

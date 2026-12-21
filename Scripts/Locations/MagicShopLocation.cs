@@ -3276,7 +3276,7 @@ public partial class MagicShopLocation : BaseLocation
             }
             else if (player.HasPackRoom(1, out string lateMsg))
             {
-                // Equip failed — add to inventory instead
+                // Equip failed: add to inventory instead
                 var invItem = player.ConvertEquipmentToLegacyItem(item);
                 player.Inventory.Add(invItem);
                 terminal.SetColor("yellow");
