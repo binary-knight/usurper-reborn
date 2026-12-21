@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -69,28 +70,84 @@ public sealed class PackCap1322HealerTests : IDisposable
 
     private static readonly Regex Afford = new(Regex.Escape(Loc.Get("healer.can_afford_up_to", 987654)).Replace("987654", @"(\d+)"));
 
+    // Tax 5% + 2% on 500 HP at 2 gold: the full heal is 1,000 + 50 + 20 = 1,070. 100 gold pays for 47 HP
+    // (94 + 4 + 1 = 99; 48 HP would be 101) and 1,069 gold for 499 HP (998 + 49 + 19 = 1,066).
     [Fact]
     public async Task PackCap1322_Healer_ShortOfGold_ShowsWhatTheGoldCovers()
     {
-        long full = FullHealTaxed();
-        long perHp = Math.Max(2, full / 500);
+        FullHealTaxed().Should().Be(1070);
         string text = await Prompt(100);
         var m = Afford.Match(text);
         m.Success.Should().BeTrue("the amount the gold covers is shown before the prompt");
-        long.Parse(m.Groups[1].Value).Should().Be(100 / perHp);
+        long.Parse(m.Groups[1].Value).Should().Be(47);
         text.IndexOf(m.Value).Should().BeLessThan(text.IndexOf(Loc.Get("healer.hp_prompt").Trim()));
     }
 
     [Fact]
     public async Task PackCap1322_Healer_JustShortOfTheFullHeal_ShowsAtMostTheHpMissing()
     {
-        long full = FullHealTaxed();
-        long perHp = Math.Max(2, full / 500);
-        long gold = full - 1;
-        (gold / perHp).Should().BeGreaterThan(500, "the per-HP rate rounds down, so this gold would read as more than is missing");
+        FullHealTaxed().Should().Be(1070);
+        var m = Afford.Match(await Prompt(1069));
+        m.Success.Should().BeTrue();
+        long.Parse(m.Groups[1].Value).Should().Be(499);
+    }
+
+    /// <summary>Opens the HP prompt with the given answer and returns the screen; the gold and HP are left as the heal left them.</summary>
+    private static async Task<(string text, Character hero)> Heal(long gold, long hp)
+    {
+        var hero = Wounded(gold);
+        var healer = new HealerLocation();
+        var s = At(healer, hero, $"{hp}");
+        await WithSaves((_, _) => Call(healer, "HealHP"));
+        return (s.Text, hero);
+    }
+
+    private static void Faith(int rank)
+    {
+        FactionSystem.Instance.Reset();
+        var data = FactionSystem.Instance.Serialize();
+        data.PlayerFaction = (int)Faction.TheFaith;
+        data.FactionRank = rank;
+        FactionSystem.Instance.Deserialize(data);
+    }
+
+    /// <summary>
+    /// The number shown is exact with tax, as a member's always was and now everyone's is: a heal of exactly that many
+    /// HP is paid, one more is refused with nothing taken, and the refusal names the same number.
+    /// </summary>
+    [Theory]
+    [InlineData(-1, 3)]
+    [InlineData(-1, 100)]
+    [InlineData(-1, 517)]
+    [InlineData(-1, 905)]
+    [InlineData(-1, 1069)]
+    [InlineData(0, 100)]
+    [InlineData(0, 517)]
+    [InlineData(0, 905)]
+    [InlineData(8, 100)]
+    [InlineData(8, 517)]
+    [InlineData(8, 690)]
+    public async Task PackCap1322_Healer_ShownNumberIsExact(int faithRank, long gold)
+    {
+        if (faithRank >= 0) Faith(faithRank);
         var m = Afford.Match(await Prompt(gold));
         m.Success.Should().BeTrue();
-        long.Parse(m.Groups[1].Value).Should().Be(500);
+        long shown = long.Parse(m.Groups[1].Value);
+        shown.Should().BeLessThan(500, "the gold in these cases does not cover the full heal");
+
+        if (shown > 0)
+        {
+            var (_, paid) = await Heal(gold, shown);
+            paid.HP.Should().Be(500 + shown, "a heal of exactly the shown number is paid");
+            paid.Gold.Should().BeLessThanOrEqualTo(gold).And.BeGreaterThanOrEqualTo(0);
+        }
+
+        var (text, refused) = await Heal(gold, shown + 1);
+        refused.HP.Should().Be(500, "one HP more than shown is refused");
+        refused.Gold.Should().Be(gold);
+        text.Should().Contain(Loc.Get("healer.cant_afford_healing").Trim());
+        Afford.Matches(text).Select(x => long.Parse(x.Groups[1].Value)).Should().OnlyContain(n => n == shown,
+            "the line before the prompt and the refusal name the same number");
     }
 
     [Fact]
