@@ -1,8 +1,9 @@
 ---
 title: Monsters and bosses
 path: /wiki/en/monsters/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Data/MonsterFamilies.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Systems/MonsterAbilities.cs, Scripts/Systems/MonsterTactics.cs, Scripts/Systems/EliteAffixes.cs, Scripts/Core/Monster.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Data/WildernessData.cs, Scripts/Data/GauntletChampionData.cs, Scripts/Systems/DungeonBalance.cs
+history: 1.3.21 | A summon during an ambush joins the fight at once.
 history: 1.3.20 | Enemy strength follows party size and depth in more fights, solo regular rooms have 130% HP from floor 11 and 160% by floor 27, and help for two to four fighters ends at floor 30.
 history: 1.3.19 | none
 history: 1.3.18 | none

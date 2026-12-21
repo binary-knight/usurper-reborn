@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.20; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.21; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.20. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.21. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -1809,7 +1809,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.20"
+Version = "1.3.21"
 VersionName = "Reckoning"
 ```
 

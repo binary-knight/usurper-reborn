@@ -1,8 +1,9 @@
 ---
 title: Party and allies
 path: /wiki/en/combat/party/
-checked: 1.3.20
+checked: 1.3.21
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/TeamBalanceSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TeammatePolicy.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/MaintenanceSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/CompanionSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.21 | Shared finds split gold among the living players present, the post-fight lines show the party total and your share, and online the next menu shows a receipt for team wages.
 history: 1.3.20 | Party cover in ordinary rooms from floor 20 goes by the Armor Power of the guard and of the fighter hit, and enrage in the later god fights weakens it.
 history: 1.3.19 | none
 history: 1.3.18 | The dungeon names each ally's experience share, shares never pay more than 100 percent, gold from a floor boss bonus, a floor clear or a chest is split like fight gold, a saved NPC who left your team does not rejoin, and a team holds up to 10 members.
