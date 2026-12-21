@@ -80,7 +80,7 @@
 [list]
 [*]Fixed daily deed counters and healing potion spoilage running for only one character per server day online; each player resets at their own boundary (#297)
 [*]Fixed BBS door deed counters and potion spoilage relying on the shared maintenance pass; each player now resets once on their own day (#298)
-[*]Added a team wage receipt online: the next menu shows the number of team NPCs, the total due, the amount paid and cash left, kept through a disconnect (#297)
+[*]Added a team wage receipt online, shown at the next menu with the number of team NPCs, the total due, the amount paid and cash left, kept through a disconnect (#297)
 [*]Improved the guides for party combat, gear, shields, the world boss, Temple blessings and weapon damage (#297)
 [/list]
 

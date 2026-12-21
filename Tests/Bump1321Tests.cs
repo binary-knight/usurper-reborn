@@ -22,8 +22,7 @@ public class Bump1321Tests
     private const string NotesPath = "DOCS/release-notes/RELEASE_NOTES_1.3.21.md";
     private const string SteamPath = "DOCS/release-notes/steam/STEAM_RELEASE_NOTES_1.3.21.txt";
     private static readonly Regex DashOrEmoji = new(@"[\u2013\u2014]|[\u2600-\u27BF]|\uFE0F|[\uD83C-\uD83E][\uDC00-\uDFFF]");
-    // A colon may only lead into a lowercase clause, as in "online: the next menu shows".
-    private static readonly Regex ChangeLine = new(@"^\u2022 (Fixed|Adjusted|Improved|Added) (?:[^:\n]|: (?=[a-z]))+[^.\n]$");
+    private static readonly Regex ChangeLine = new(@"^\u2022 (Fixed|Adjusted|Improved|Added) [^:\n]+[^.\n]$");
 
     private static readonly string[] Groups = { "Party combat", "Combat", "The dungeon", "Gear screens", "World boss", "Town and companions", "Online and BBS" };
 
