@@ -9092,6 +9092,9 @@ public class CastleLocation : BaseLocation
                 message = Loc.Get("inventory.cannot_remove_cursed");
                 return false;
             }
+            // 1.3.22: nor one whose replaced piece does not fit in the pack
+            if (!currentPlayer.CanEquipIntoPack(item, null, out message, out bool noRoom) && noRoom)
+                return false;
 
             EquipmentDatabase.RegisterDynamic(item);
             return currentPlayer.EquipItem(item, null, out message);

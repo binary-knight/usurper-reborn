@@ -2699,6 +2699,14 @@ public class TeamCornerLocation : BaseLocation
                     return;
                 }
                 member = liveForGear;
+                // 1.3.22: the sack is refused when the gear does not fit in the pack; member and gear stay
+                if (!currentPlayer.HasPackRoom(RemovablePieces(member), out string packMsg))
+                {
+                    terminal.SetColor("red");
+                    UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+                    await Pacing.Wait(2000);
+                    return;
+                }
                 // v1.1.12: saved straight after the move, nothing awaited between, so a roster reload in the
                 // pause below loads the NPC without the gear
                 var cursed = new List<string>();
@@ -2790,6 +2798,13 @@ public class TeamCornerLocation : BaseLocation
             .Where(slot => slot != EquipmentSlot.None)
             .Select(c.GetEquipment)
             .Any(item => item != null && !item.IsCursed);
+
+    /// <summary>1.3.22: the worn pieces that are not cursed, the ones taking the gear would move to the pack.</summary>
+    private static int RemovablePieces(Character c) =>
+        Enum.GetValues(typeof(EquipmentSlot)).Cast<EquipmentSlot>()
+            .Where(slot => slot != EquipmentSlot.None)
+            .Select(c.GetEquipment)
+            .Count(item => item != null && !item.IsCursed);
 
     /// <summary>
     /// Resurrect a dead teammate
@@ -3496,6 +3511,15 @@ public class TeamCornerLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: the piece stays on the character when the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(2000);
+            return;
+        }
+
         // Unequip and add to player inventory. v1.1.14: only once this process's claim on the piece lands
         var unequipped = ClaimGearRecovery(target, selectedSlot, selectedItem.Name) ? target.UnequipSlot(selectedSlot) : null;
         if (unequipped != null)
@@ -3546,7 +3570,9 @@ public class TeamCornerLocation : BaseLocation
         var cursedItems = new List<string>();
         int itemsTaken = MoveEquipmentToPlayer(target, cursedItems).Count;
         if (itemsTaken > 0) await SaveGearTakenFromNpc(target);   // v1.1.12: NPC side first, then the player
-        await ReportEquipmentTaken(target, itemsTaken, cursedItems);
+        // 1.3.22: what did not fit in the pack stays on, and the report says how many
+        int itemsLeft = currentPlayer.IsInventoryFull ? RemovablePieces(target) : 0;
+        await ReportEquipmentTaken(target, itemsTaken, cursedItems, itemsLeft);
     }
 
     /// <summary>v1.1.12: moves everything the character wears but the cursed items into the player's pack, with
@@ -3567,6 +3593,7 @@ public class TeamCornerLocation : BaseLocation
                     cursedItems.Add(ItemNames.Display(item));
                     continue;
                 }
+                if (currentPlayer.IsInventoryFull) continue;   // 1.3.22: what does not fit stays on
                 if (!ClaimGearRecovery(target, slot, item.Name)) continue;   // v1.1.14: another process took it first
 
                 int id = target.EquippedItems[slot];
@@ -3587,7 +3614,7 @@ public class TeamCornerLocation : BaseLocation
         return taken;
     }
 
-    private async Task ReportEquipmentTaken(Character target, int itemsTaken, List<string> cursedItems)
+    private async Task ReportEquipmentTaken(Character target, int itemsTaken, List<string> cursedItems, int itemsLeft = 0)
     {
         terminal.WriteLine("");
         if (itemsTaken > 0)
@@ -3605,6 +3632,11 @@ public class TeamCornerLocation : BaseLocation
         {
             terminal.SetColor("red");
             terminal.WriteLine(Loc.Get("team.cursed_not_removed", string.Join(", ", cursedItems)));
+        }
+        if (itemsLeft > 0)
+        {
+            terminal.SetColor("yellow");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("pack.take_some", itemsTaken, itemsLeft));
         }
 
         await Pacing.Wait(2000);

@@ -3173,98 +3173,124 @@ public partial class MagicShopLocation : BaseLocation
             return;
         }
 
-        player.Gold -= totalWithTax;
-
-        if (canEquipPersonally && !player.AutoEquipDisabled)
+        // 1.3.22: the questions come before payment, and the gold is taken only once what the purchase puts in the pack
+        // is known to fit. An accessory for an empty slot needs no room. A player with room ends each flow as before.
+        bool toPack = !canEquipPersonally || player.AutoEquipDisabled;
+        EquipmentSlot? targetSlot = null;
+        if (!toPack)
         {
             // Ask whether to equip or send to inventory
             terminal.SetColor("cyan");
             var equipChoice = await terminal.GetInput($"  {Loc.Get("magic_shop.equip_or_inventory")}");
             if (equipChoice.Trim().ToUpper().StartsWith("I"))
             {
-                var invItem = player.ConvertEquipmentToLegacyItem(item);
-                player.Inventory.Add(invItem);
-                terminal.SetColor("bright_green");
-                UIHelper.WriteRow(terminal, $"  {Loc.Get("shop.purchased_inventory", ItemNames.Display(item))}");
+                toPack = true;
             }
-            else
+            else if (category == AccessoryCategory.Rings)
             {
                 // For rings, prompt which finger if both are occupied
-                EquipmentSlot? targetSlot = null;
-                if (category == AccessoryCategory.Rings)
+                var lf = player.GetEquipment(EquipmentSlot.LFinger);
+                var rf = player.GetEquipment(EquipmentSlot.RFinger);
+                if (lf != null && rf != null)
                 {
-                    var lf = player.GetEquipment(EquipmentSlot.LFinger);
-                    var rf = player.GetEquipment(EquipmentSlot.RFinger);
-                    if (lf != null && rf != null)
+                    terminal.SetColor("cyan");
+                    terminal.WriteLine($"  {Loc.Get("magic_shop.both_rings_occupied")}");
+                    terminal.SetColor("white");
+                    // the two labels share one width so the ring names line up in every language
+                    string leftLabel = Loc.Get("magic_shop.ring_left") + ":";
+                    string rightLabel = Loc.Get("magic_shop.ring_right") + ":";
+                    int labelWidth = Math.Max(leftLabel.Length, rightLabel.Length) + 1;
+                    if (IsScreenReader)
                     {
-                        terminal.SetColor("cyan");
-                        terminal.WriteLine($"  {Loc.Get("magic_shop.both_rings_occupied")}");
-                        terminal.SetColor("white");
-                        // the two labels share one width so the ring names line up in every language
-                        string leftLabel = Loc.Get("magic_shop.ring_left") + ":";
-                        string rightLabel = Loc.Get("magic_shop.ring_right") + ":";
-                        int labelWidth = Math.Max(leftLabel.Length, rightLabel.Length) + 1;
-                        if (IsScreenReader)
-                        {
-                            terminal.WriteLine($"    L. {TextWidth.PadRight(leftLabel, labelWidth)}{lf.Name}");
-                            terminal.WriteLine($"    R. {TextWidth.PadRight(rightLabel, labelWidth)}{rf.Name}");
-                            terminal.WriteLine($"    C. {Loc.Get("magic_shop.cancel_purchase")}");
-                        }
-                        else
-                        {
-                            terminal.WriteLine($"    [L] {TextWidth.PadRight(leftLabel, labelWidth)}{lf.Name}");
-                            terminal.WriteLine($"    [R] {TextWidth.PadRight(rightLabel, labelWidth)}{rf.Name}");
-                            terminal.WriteLine($"    [C] {Loc.Get("magic_shop.cancel_purchase")}");
-                        }
-                        var fingerChoice = await terminal.GetInput($"  {Loc.Get("magic_shop.replace_which_ring")}");
-                        var fc = fingerChoice.Trim().ToUpper();
-                        if (fc.StartsWith("C") || string.IsNullOrEmpty(fc))
-                        {
-                            player.Gold += totalWithTax;
-                            terminal.SetColor("yellow");
-                            terminal.WriteLine($"  {Loc.Get("ui.cancelled")}");
-                            await terminal.WaitForKey();
-                            return;
-                        }
-                        targetSlot = fc == "R"
-                            ? EquipmentSlot.RFinger
-                            : EquipmentSlot.LFinger;
+                        terminal.WriteLine($"    L. {TextWidth.PadRight(leftLabel, labelWidth)}{lf.Name}");
+                        terminal.WriteLine($"    R. {TextWidth.PadRight(rightLabel, labelWidth)}{rf.Name}");
+                        terminal.WriteLine($"    C. {Loc.Get("magic_shop.cancel_purchase")}");
                     }
-                }
-
-                // If this exact item ID is already equipped (e.g., same ring on the other finger),
-                // clone it as a new dynamic equipment entry so both slots have unique IDs.
-                // Without this, the duplicate-ID guard in EquipItem/RecalculateStats removes one.
-                var equipItem = item;
-                if (player.EquippedItems.Values.Contains(item.Id))
-                {
-                    equipItem = item.Clone();
-                    EquipmentDatabase.RegisterDynamic(equipItem);
-                }
-
-                if (player.EquipItem(equipItem, targetSlot, out string msg))
-                {
-                    player.RecalculateStats();
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine($"  {Loc.Get("magic_shop.now_wearing", ItemNames.Display(item))}");
-                }
-                else
-                {
-                    // Equip failed — add to inventory instead
-                    var invItem = player.ConvertEquipmentToLegacyItem(item);
-                    player.Inventory.Add(invItem);
-                    terminal.SetColor("yellow");
-                    UIHelper.WriteRow(terminal, $"  {Loc.Get("shop.purchased_inventory", ItemNames.Display(item))}");
+                    else
+                    {
+                        terminal.WriteLine($"    [L] {TextWidth.PadRight(leftLabel, labelWidth)}{lf.Name}");
+                        terminal.WriteLine($"    [R] {TextWidth.PadRight(rightLabel, labelWidth)}{rf.Name}");
+                        terminal.WriteLine($"    [C] {Loc.Get("magic_shop.cancel_purchase")}");
+                    }
+                    var fingerChoice = await terminal.GetInput($"  {Loc.Get("magic_shop.replace_which_ring")}");
+                    var fc = fingerChoice.Trim().ToUpper();
+                    if (fc.StartsWith("C") || string.IsNullOrEmpty(fc))
+                    {
+                        // nothing was paid yet (before 1.3.22 the price was taken and handed back here)
+                        terminal.SetColor("yellow");
+                        terminal.WriteLine($"  {Loc.Get("ui.cancelled")}");
+                        await terminal.WaitForKey();
+                        return;
+                    }
+                    targetSlot = fc == "R"
+                        ? EquipmentSlot.RFinger
+                        : EquipmentSlot.LFinger;
                 }
             }
         }
-        else
+
+        string refusal = "";
+        if (toPack)
+            player.HasPackRoom(1, out refusal);
+        else if (!player.CanEquipIntoPack(item, targetSlot, out string why, out bool noRoom))
         {
-            // Can't equip personally — add to inventory for companions/NPCs
+            // what comes off does not fit; a failure for another reason (a cursed piece worn) keeps the old fallback
+            // to the pack when it has room
+            if (noRoom || !player.HasPackRoom(1, out _)) refusal = why;
+        }
+        if (refusal.Length > 0)
+        {
+            terminal.SetColor("red");
+            UIHelper.WriteRow(terminal, $"  {refusal}");
+            await terminal.WaitForKey();
+            return;
+        }
+
+        player.Gold -= totalWithTax;
+
+        if (toPack)
+        {
+            // [I]nventory, or above the player's level: to the pack for companions/NPCs
             var invItem = player.ConvertEquipmentToLegacyItem(item);
             player.Inventory.Add(invItem);
             terminal.SetColor("bright_green");
             UIHelper.WriteRow(terminal, $"  {Loc.Get("shop.purchased_inventory", ItemNames.Display(item))}");
+        }
+        else
+        {
+            // If this exact item ID is already equipped (e.g., same ring on the other finger),
+            // clone it as a new dynamic equipment entry so both slots have unique IDs.
+            // Without this, the duplicate-ID guard in EquipItem/RecalculateStats removes one.
+            var equipItem = item;
+            if (player.EquippedItems.Values.Contains(item.Id))
+            {
+                equipItem = item.Clone();
+                EquipmentDatabase.RegisterDynamic(equipItem);
+            }
+
+            if (player.EquipItem(equipItem, targetSlot, out string msg))
+            {
+                player.RecalculateStats();
+                terminal.SetColor("bright_green");
+                terminal.WriteLine($"  {Loc.Get("magic_shop.now_wearing", ItemNames.Display(item))}");
+            }
+            else if (player.HasPackRoom(1, out string lateMsg))
+            {
+                // Equip failed: add to inventory instead
+                var invItem = player.ConvertEquipmentToLegacyItem(item);
+                player.Inventory.Add(invItem);
+                terminal.SetColor("yellow");
+                UIHelper.WriteRow(terminal, $"  {Loc.Get("shop.purchased_inventory", ItemNames.Display(item))}");
+            }
+            else
+            {
+                // 1.3.22: a late equip failure with no room: the gold goes back and nothing is added
+                player.Gold += totalWithTax;
+                terminal.SetColor("red");
+                UIHelper.WriteRow(terminal, $"  {(string.IsNullOrEmpty(msg) ? lateMsg : msg)}");
+                await terminal.WaitForKey();
+                return;
+            }
         }
 
         player.Statistics?.RecordPurchase(totalWithTax);

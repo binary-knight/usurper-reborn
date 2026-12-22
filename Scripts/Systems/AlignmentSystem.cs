@@ -834,6 +834,13 @@ namespace UsurperRemake.Systems
             var band = GetAlignment(player);
             if (band != AlignmentType.Good && band != AlignmentType.Holy) return;
             if (GetRenownTier(player) < RenownTier.Hero) return;
+            // 1.3.22: no gift on a full pack; the gold or the heal above still lands
+            if (player.Inventory != null && player.IsInventoryFull)
+            {
+                terminal.SetColor("gray");
+                terminal.WriteLine(Loc.Get("alignment.event_renown_gift_full"));
+                return;
+            }
 
             try
             {

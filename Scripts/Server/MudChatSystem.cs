@@ -2030,6 +2030,8 @@ public static class MudChatSystem
         var session = MudServer.Instance?.ActiveSessions.TryGetValue(username.ToLowerInvariant(), out var s) == true ? s : null;
         var player = session?.Context?.Engine?.CurrentPlayer;
         if (player == null) { terminal.WriteLine($"  {Systems.Loc.Get("guild.cannot_access_character")}", "red"); return true; }
+        // 1.3.22: the item stays in the guild bank when the pack has no room
+        if (!player.HasPackRoom(1, out string packMsg)) { terminal.WriteLine($"  {packMsg}", "yellow"); return true; }
 
         string? itemJson = guild.WithdrawItem(username, itemId, out string? errorMessage);
         if (itemJson == null) { terminal.WriteLine($"  {errorMessage}", "yellow"); return true; }

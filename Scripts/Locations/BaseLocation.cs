@@ -9653,8 +9653,29 @@ public abstract class BaseLocation
         catch (Exception ex) { DebugLogger.Instance.LogError("LOCATION", $"[ParseTradeItems] Failed to parse trade item JSON: {ex.Message}"); return "items"; }
     }
 
+    /// <summary>1.3.22: the number of items in a trade package (0 for none or JSON that does not read).</summary>
+    private static int TradeItemCount(string itemsJson)
+    {
+        if (string.IsNullOrEmpty(itemsJson) || itemsJson == "[]") return 0;
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<UsurperRemake.Systems.InventoryItemData>>(
+                itemsJson, new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase })?.Count ?? 0;
+        }
+        catch { return 0; }
+    }
+
     private async Task AcceptTradeOffer(SqlSaveBackend backend, TradeOffer offer)
     {
+        // 1.3.22: refused before the offer is resolved when its items do not fit; the package stays pending
+        if (!currentPlayer.HasPackRoom(TradeItemCount(offer.ItemsJson), out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(1500);
+            return;
+        }
+
         // Atomic compare-and-set FIRST so a concurrent cancel/decline/expire on
         // the same offer cannot both fire their gold/item movements (the gold-dupe
         // exploit reported on the live server: a Lv.9 alt accumulated 1.4B gold
@@ -9754,6 +9775,15 @@ public abstract class BaseLocation
 
     private async Task CancelTradeOffer(SqlSaveBackend backend, TradeOffer offer)
     {
+        // 1.3.22: refused before the offer is resolved when its items do not fit back; the package stays pending
+        if (!currentPlayer.HasPackRoom(TradeItemCount(offer.ItemsJson), out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(1500);
+            return;
+        }
+
         // Atomic compare-and-set: if a concurrent accept/decline/expire already
         // resolved this offer, abort BEFORE returning gold to ourselves. That is
         // exactly the gold-dupe race the player reported (cancel-while-accepting
@@ -10685,6 +10715,15 @@ public abstract class BaseLocation
             return;
         }
 
+        // 1.3.22: refused before the listing is bought when the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await terminal.PressAnyKey(Loc.Get("base.auction_press_enter"));
+            return;
+        }
+
         terminal.SetColor("yellow");
         terminal.Write(Loc.Get("base.auction_buy_confirm", listing.Price.ToString("N0")));
         if (!await terminal.AskYesNoAsync("")) return;
@@ -11048,10 +11087,12 @@ public abstract class BaseLocation
         // Collect all expired items
         if (input == "E" && expiredUncollected.Count > 0)
         {
-            int collected = 0;
+            int collected = 0, left = 0;
             foreach (int idx in expiredUncollected)
             {
                 var l = listings[idx];
+                // 1.3.22: what does not fit in the pack stays expired, to collect later
+                if (!currentPlayer.HasPackRoom(1, out _)) { left++; continue; }
                 bool ok = await backend.CollectExpiredAuctionListing(l.Id, currentPlayer.DisplayName.ToLower());
                 if (ok)
                 {
@@ -11068,10 +11109,15 @@ public abstract class BaseLocation
                 terminal.SetColor("bright_green");
                 terminal.WriteLine(Loc.Get("base.auction_items_collected", collected));
             }
-            else
+            else if (left == 0)
             {
                 terminal.SetColor("gray");
                 terminal.WriteLine(Loc.Get("base.auction_no_expired"));
+            }
+            if (left > 0)
+            {
+                terminal.SetColor("yellow");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("pack.take_some", collected, left));
             }
             await Pacing.Wait(2000);
             return;
@@ -11085,6 +11131,14 @@ public abstract class BaseLocation
         // Collect expired item by number
         if (listing.Status == "expired")
         {
+            // 1.3.22: refused when the pack has no room; the listing stays expired
+            if (!currentPlayer.HasPackRoom(1, out string collectPackMsg))
+            {
+                terminal.SetColor("red");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, collectPackMsg);
+                await Pacing.Wait(1500);
+                return;
+            }
             bool ok = await backend.CollectExpiredAuctionListing(listing.Id, currentPlayer.DisplayName.ToLower());
             if (ok)
             {
@@ -11110,6 +11164,15 @@ public abstract class BaseLocation
         {
             terminal.SetColor("red");
             terminal.WriteLine(Loc.Get("base.auction_only_active"));
+            await Pacing.Wait(1500);
+            return;
+        }
+
+        // 1.3.22: refused when the pack has no room for the item; the listing stays up
+        if (!currentPlayer.HasPackRoom(1, out string cancelPackMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, cancelPackMsg);
             await Pacing.Wait(1500);
             return;
         }
