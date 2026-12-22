@@ -372,6 +372,7 @@ public class MudServer
         _listener.Start();
         Console.Error.WriteLine($"[MUD] Game server listening on 0.0.0.0:{_port}");
 
+        var nextAcceptErrorLog = DateTime.MinValue;
         try
         {
             while (!_cts.Token.IsCancellationRequested)
@@ -385,6 +386,23 @@ public class MudServer
                 {
                     break;
                 }
+                catch (Exception ex) when (!_cts.Token.IsCancellationRequested)
+                {
+                    // A failed accept (no file handles left, a client gone before it was accepted) is that one
+                    // connection's problem. It used to end this loop, and with it the server for everybody.
+                    // The wait keeps a lasting failure from using a whole core.
+                    if (DateTime.UtcNow >= nextAcceptErrorLog)
+                    {
+                        nextAcceptErrorLog = DateTime.UtcNow.AddSeconds(10);
+                        Console.Error.WriteLine($"[MUD] Could not accept a connection, still listening: {ex.Message}");
+                    }
+                    try { await Task.Delay(AcceptRetryDelay, _cts.Token); } catch (OperationCanceledException) { break; }
+                    continue;
+                }
+
+                // Refused here, before any work is queued for it, when too many logins are waiting
+                var loginSlot = AdmitConnection(client);
+                if (loginSlot == null) continue;
 
                 // Handle each connection in a tracked task so we can wait for
                 // emergency saves to complete on shutdown
@@ -392,7 +410,7 @@ public class MudServer
                 {
                     try
                     {
-                        await HandleConnectionAsync(client, sqlBackend, _cts.Token);
+                        await HandleAdmittedConnectionAsync(client, sqlBackend, _cts.Token, loginSlot);
                     }
                     catch (Exception ex)
                     {
@@ -414,8 +432,12 @@ public class MudServer
             Console.Error.WriteLine("[MUD] Server stopped.");
 
             // Gracefully disconnect all sessions (closes streams, unblocks ReadLines)
-            var disconnectTasks = ActiveSessions.Values.Select(s => s.DisconnectAsync(lang => Loc.GetIn(lang, "mud.shutdown_default_reason"))).ToArray();
-            await Task.WhenAll(disconnectTasks);
+            // Each on its own task with a common limit: the goodbye lines block on a client that stopped reading,
+            // and one such client used to hold up everyone after it, whose saves then never ran.
+            var online = ActiveSessions.Values.ToArray();
+            var disconnects = Task.WhenAll(online.Select(s => Task.Run(() => s.DisconnectAsync(lang => Loc.GetIn(lang, "mud.shutdown_default_reason")))));
+            await Task.WhenAny(disconnects, Task.Delay(TimeSpan.FromSeconds(5)));
+            foreach (var session in online) session.CloseConnection();
 
             // CRITICAL: Wait for all session task finally blocks to complete (emergency saves).
             // Without this, the process may exit before SaveGame() finishes writing companion
@@ -452,6 +474,31 @@ public class MudServer
 
     private readonly List<Task> _sessionTasks = new();
 
+    private static readonly TimeSpan AcceptRetryDelay = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// The waiting login slot for a connection just accepted, or null when it was refused and closed. The
+    /// address of a loopback peer (a relay or the web proxy) is counted later, once its header names the player's.
+    /// </summary>
+    private LoginGate.Slot? AdmitConnection(TcpClient client)
+    {
+        string? peer = PeerAddressForTests;
+        try { peer ??= (client.Client.RemoteEndPoint as IPEndPoint)?.Address.ToString(); } catch { /* already closed */ }
+        var slot = LoginGate.TryEnter();
+        if (slot != null && LoginGate.TrySetAddress(slot, peer)) return slot;
+
+        slot?.Dispose();
+        LoginGate.LogRefusal(peer);
+        try
+        {
+            // The send buffer of a new connection is empty, so this does not wait. "ERR:" is what the game clients show.
+            client.Client.Send(System.Text.Encoding.UTF8.GetBytes(LoginTokenProtocol.ErrLine(Loc.GetIn(GameConfig.Language, "auth.err_busy")) + "\r\n"));
+        }
+        catch { /* the client is gone */ }
+        client.Close();
+        return null;
+    }
+
     /// <summary>1.2.8, tests only: end each connection right after its login reply lines, before a session starts. Never set by the server.</summary>
     internal bool StopAfterLoginReply;
 
@@ -466,14 +513,29 @@ public class MudServer
     /// </summary>
     private async Task HandleConnectionAsync(TcpClient client, SqlSaveBackend sqlBackend, CancellationToken ct)
     {
+        var slot = AdmitConnection(client);
+        if (slot != null) await HandleAdmittedConnectionAsync(client, sqlBackend, ct, slot);
+    }
+
+    /// <summary>One connection that holds a waiting login slot, until its session starts or it ends.</summary>
+    private async Task HandleAdmittedConnectionAsync(TcpClient client, SqlSaveBackend sqlBackend, CancellationToken serverToken, LoginGate.Slot slot)
+    {
+        // Everything before the session runs on this token. At the limit the socket closes too, which also
+        // ends a write to a client that stopped reading. The session gets the server's own token.
+        using var loginCts = CancellationTokenSource.CreateLinkedTokenSource(serverToken);
+        loginCts.CancelAfter(LoginGate.LoginLimit);
+        using var closeAtLimit = loginCts.Token.Register(() => { try { client.Close(); } catch { } });
+        var ct = loginCts.Token;
         string? username = null;
         string? clientVersion = null; // from the optional AUTH 5th field (v0.65.13)
         PlayerSession? ownSession = null;     // v1.2.4: this connection's session once registered
         PlayerSession? kickedSession = null;  // v1.2.4: the stale session a reconnect kicked
+        NetworkStream? loginStream = null;    // kept: after a cancelled read, client.GetStream() throws
         try
         {
             client.NoDelay = true;
             var rawStream = client.GetStream();
+            loginStream = rawStream;
 
             // v0.64.0 PROXY protocol v2: check for a PROXY header at the
             // very start of the connection. sslh (when configured with
@@ -645,6 +707,15 @@ public class MudServer
                 }
                 catch { /* socket may already be dead */ }
                 Console.Error.WriteLine($"[MUD] Refused banned IP {effectiveIp} (reason: {ipReason ?? "none"})");
+                client.Close();
+                return;
+            }
+
+            // A relayed player's own address is known only now
+            if (!LoginGate.TrySetAddress(slot, effectiveIp))
+            {
+                LoginGate.LogRefusal(effectiveIp);
+                await WriteLineAsync(stream, LoginTokenProtocol.ErrLine(Loc.GetIn(GameConfig.Language, "auth.err_busy")));
                 client.Close();
                 return;
             }
@@ -879,6 +950,11 @@ public class MudServer
             // v1.2.4: let the kicked session's emergency save finish before this one loads.
             await WaitForStaleCleanupAsync(kickedSession);
 
+            // The login is over: its limits must not reach the session
+            closeAtLimit.Dispose();
+            ct.ThrowIfCancellationRequested();
+            slot.Dispose();
+
             // Create and start the player session
             var sessionUsernameKey = username.ToLowerInvariant();
 
@@ -891,7 +967,7 @@ public class MudServer
                     stream: stream,
                     sqlBackend: sqlBackend,
                     server: this,
-                    cancellationToken: ct,
+                    cancellationToken: serverToken,
                     isPlainText: isPlainText,
                     isCp437: isCp437,
                     gmcpEnabled: gmcpEnabled,
@@ -916,7 +992,12 @@ public class MudServer
         }
         catch (OperationCanceledException)
         {
-            // Normal shutdown
+            // Normal shutdown, or a login that ran into one of its limits
+            if (!serverToken.IsCancellationRequested && username == null)
+            {
+                Console.Error.WriteLine("[MUD] Closed a login that was left waiting");
+                try { await WriteLineAsync(loginStream!, $"\r\n  {Loc.GetIn(GameConfig.Language, "auth.login_idle")}"); } catch { /* already closed */ }
+            }
         }
         catch (Exception ex)
         {
@@ -924,6 +1005,8 @@ public class MudServer
         }
         finally
         {
+            slot.Dispose();
+
             // Clean up session
             if (username != null)
                 EndConnection(username, ownSession);
@@ -1437,9 +1520,13 @@ public class MudServer
     /// <param name="echo">If true, echo each typed character back to the stream (for MUD clients
     /// that disabled local echo after receiving IAC WILL ECHO).</param>
     /// <param name="maskChar">If set and echo is true, echo this character instead of the real one (for passwords).</param>
-    private static async Task<string?> ReadLineAsync(Stream stream, CancellationToken ct,
+    /// <remarks>Used only before a session starts. Each byte restarts <see cref="LoginGate.IdleLimit"/>; when it
+    /// runs out this throws OperationCanceledException.</remarks>
+    private static async Task<string?> ReadLineAsync(Stream stream, CancellationToken loginToken,
         bool echo = false, char? maskChar = null)
     {
+        using var idleCts = CancellationTokenSource.CreateLinkedTokenSource(loginToken);
+        var ct = idleCts.Token;
         var buffer = new byte[1];
         // v1.1.1: bytes are collected and decoded as UTF-8 at the end of the line. Each byte
         // used to be cast to a char, so a name like José was stored and echoed as mojibake
@@ -1448,6 +1535,7 @@ public class MudServer
 
         while (!ct.IsCancellationRequested)
         {
+            idleCts.CancelAfter(LoginGate.IdleLimit);
             int read = await stream.ReadAsync(buffer, 0, 1, ct);
             if (read == 0) return null; // Connection closed
 

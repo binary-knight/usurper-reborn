@@ -31466,6 +31466,8 @@
   "auth.prev_session": "Session précédente déconnectée.",
   "auth.too_many": "Trop de tentatives. Au revoir.",
   "auth.err_session_start": "Impossible de démarrer la session. Réessayez.",
+  "auth.err_busy": "Le serveur est occupé. Réessaie dans une minute.",
+  "auth.login_idle": "Connexion fermée faute de réponse.",
   "auth.err_prefix": "Erreur : {0}",
   "auth.relay_title": "Bienvenue sur Usurper Reborn Online",
   "auth.server_unavailable": "Le serveur de jeu n’est pas disponible. Réessayez plus tard.",

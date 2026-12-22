@@ -31468,6 +31468,8 @@
   "auth.prev_session": "Az előző munkamenet megszakadt.",
   "auth.too_many": "Túl sok próbálkozás. Viszlát.",
   "auth.err_session_start": "A munkamenet nem indult el. Próbáld újra.",
+  "auth.err_busy": "A szerver túlterhelt. Próbáld újra egy perc múlva.",
+  "auth.login_idle": "Mivel nem érkezett válasz, a kapcsolat lezárult.",
   "auth.err_prefix": "Hiba: {0}",
   "auth.relay_title": "Üdvözöl az Usurper Reborn Online",
   "auth.server_unavailable": "A játékszerver nem érhető el. Próbáld újra később.",

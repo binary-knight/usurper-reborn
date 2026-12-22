@@ -578,6 +578,8 @@ public class PlayerSession : IDisposable
     /// </summary>
     public async Task DisconnectAsync(Func<string, string> reasonIn)
     {
+        // A client that stopped reading blocks the write below for good; closing the connection ends it.
+        _ = Task.Delay(4000).ContinueWith(_ => CloseConnection());
         try
         {
             if (_tcpClient.Connected && Context?.Terminal != null)
@@ -589,8 +591,12 @@ public class PlayerSession : IDisposable
         catch { }
 
         _sessionCts?.Cancel();
+        CloseConnection();
+    }
 
-        // Close the TCP connection so any blocking ReadLineAsync() unblocks
+    /// <summary>Close the TCP connection, so a session waiting for input or blocked on output ends and saves.</summary>
+    internal void CloseConnection()
+    {
         try { _stream.Close(); } catch { }
         try { _tcpClient.Close(); } catch { }
     }
