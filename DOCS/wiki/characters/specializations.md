@@ -1,8 +1,9 @@
 ---
 title: Specializations
 path: /wiki/en/characters/specializations/
-checked: 1.3.21
+checked: 1.3.22
 sources: Scripts/Locations/LevelMasterLocation.cs, Scripts/Data/SpecializationData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.22 | none
 history: 1.3.21 | none
 history: 1.3.20 | none
 history: 1.3.19 | none

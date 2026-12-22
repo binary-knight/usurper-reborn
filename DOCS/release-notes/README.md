@@ -3,6 +3,7 @@
 One file per version, newest first. Steam-formatted copies (BBCode) are in
 `steam/`. The GitHub release for each tag carries the same text.
 
+- [v1.3.22](RELEASE_NOTES_1.3.22.md)
 - [v1.3.21](RELEASE_NOTES_1.3.21.md)
 - [v1.3.20](RELEASE_NOTES_1.3.20.md)
 - [v1.3.19](RELEASE_NOTES_1.3.19.md)

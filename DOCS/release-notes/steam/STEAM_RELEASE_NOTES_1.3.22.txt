@@ -1,0 +1,9 @@
+[h1]Usurper Reborn 1.3.22[/h1]
+
+[h2]Changelist[/h2]
+[h3]Online and BBS[/h3]
+[list]
+[*]Adjusted five database queries so SQLite no longer calls back into the game for each row, the likely but not proven cause of a fatal error at login on Windows BBS doors (#302)
+[/list]
+
+Full notes: DOCS/release-notes/RELEASE_NOTES_1.3.22.md

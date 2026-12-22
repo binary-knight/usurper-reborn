@@ -1,8 +1,9 @@
 ---
 title: Boss reference
 path: /wiki/en/monsters/bosses/
-checked: 1.3.21
+checked: 1.3.22
 sources: Scripts/Data/WorldBossData.cs, Scripts/Systems/SpellSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Data/SecretBosses.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/MonsterGenerator.cs, Scripts/Core/Monster.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.22 | none
 history: 1.3.21 | none
 history: 1.3.20 | The later Old God fights changed: a tank in any slot, ally Cleric dispels, stronger late blasts, burn and poison from 60% of max HP and Aurelion as a solo trial where Defend clears Doom; from floor 70 floor bosses get more HP and extra actions.
 history: 1.3.19 | none

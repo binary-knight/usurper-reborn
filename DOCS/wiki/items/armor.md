@@ -1,8 +1,9 @@
 ---
 title: Armor and accessories
 path: /wiki/en/items/armor/
-checked: 1.3.21
+checked: 1.3.22
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Systems/GearSetSystem.cs, Scripts/Core/Character.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/InventorySystem.cs
+history: 1.3.22 | none
 history: 1.3.21 | Swap previews show magic resistance, set changes and the final maximum HP and mana, shields show Shield Bonus and Ability Rating, and armor weight comes from the base piece.
 history: 1.3.20 | none
 history: 1.3.19 | none
