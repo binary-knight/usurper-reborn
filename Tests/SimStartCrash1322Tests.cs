@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using UsurperRemake.Systems;
@@ -10,7 +11,8 @@ namespace UsurperReborn.Tests;
 /// <summary>
 /// 1.3.22: a BBS door ended at login with a fatal error in sqlite3_step under CharactersNamed, which the embedded
 /// world sim runs as it starts. The lookup had SQLite call the ulower function in .NET for each row, as the orphan
-/// prune did before 1.3.13. It now folds the names in C# and answers as before. Synthetic names only.
+/// prune did before 1.3.13. The game now gives SQLite no callback at all: this lookup and the four other queries
+/// that called ulower fold the names in C# and answer as before. Synthetic names only.
 /// </summary>
 [Collection("SharedGameSingletons")]
 public class SimStartCrash1322Tests : IDisposable
@@ -41,18 +43,20 @@ public class SimStartCrash1322Tests : IDisposable
     private static string Named(string name2) => "{\"player\":{\"name2\":\"" + name2 + "\"}}";
 
     [Fact]
-    public void TheLookup_RunsNoCallbackFromInsideSqlite()
+    public void TheGame_GivesSqliteNoCallback()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, "Scripts"))) dir = dir.Parent;
-        var source = File.ReadAllText(Path.Combine(dir!.FullName, "Scripts", "Systems", "SqlSaveBackend.cs")).Replace("\r\n", "\n");
-        int start = source.IndexOf("internal List<string> CharactersNamed(string name)", StringComparison.Ordinal);
-        start.Should().BeGreaterThan(0);
-        var code = string.Join("\n", Array.FindAll(source.Substring(start, source.IndexOf("\n    }\n", start, StringComparison.Ordinal) - start).Split('\n'),
-            line => !line.TrimStart().StartsWith("//", StringComparison.Ordinal)));
-        code.Should().Contain("cmd.CommandText");
-        code.Should().NotContain("ulower(", "SQLite must not call back into .NET for each row as a door starts");
-        code.Should().NotContain("OpenConnection()", "OpenConnection registers the ulower callback");
+        int files = 0;
+        foreach (var folder in new[] { "Scripts", "Console" })
+            foreach (var file in Directory.EnumerateFiles(Path.Combine(dir!.FullName, folder), "*.cs", SearchOption.AllDirectories))
+            {
+                files++;
+                var source = File.ReadAllText(file);
+                foreach (var callback in new[] { ".CreateFunction(", ".CreateCollation(", ".CreateAggregate(", "ulower(" })
+                    source.Contains(callback, StringComparison.Ordinal).Should().BeFalse($"SQLite must not call back into .NET ({callback} in {Path.GetFileName(file)})");
+            }
+        files.Should().BeGreaterThan(100);
     }
 
     [Theory]
@@ -115,5 +119,98 @@ public class SimStartCrash1322Tests : IDisposable
             cmd.ExecuteNonQuery();
         }
         ((Action)(() => _db.CharactersNamed("Start Ruler"))).Should().Throw<SqliteException>();
+    }
+
+    // ---------- the four other queries that called ulower ----------
+
+    private void Exec(string sql)
+    {
+        using var c = new SqliteConnection($"Data Source={_path}");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        cmd.ExecuteNonQuery();
+    }
+
+    private string Column(string sql)
+    {
+        using var c = new SqliteConnection($"Data Source={_path}");
+        c.Open();
+        using var cmd = c.CreateCommand();
+        cmd.CommandText = sql;
+        using var reader = cmd.ExecuteReader();
+        var values = new System.Collections.Generic.List<string>();
+        while (reader.Read()) values.Add(reader.GetString(0));
+        return string.Join("|", values);
+    }
+
+    [Fact]
+    public void RememberedLogins_AreRevokedInAnyCase_AndNobodyElses()
+    {
+        int n = 0;
+        foreach (var user in new[] { "\u00e9lan", "\u00c9LAN", "\u00c9LAN", "elan" })
+            Exec($"INSERT INTO login_tokens (selector, verifier_hash, username, pw_stamp, created_at, expires_at, client_label) VALUES ('s{n++}', 'v', '{user}', 'p', 'c', '9999', 'l');");
+
+        _db.RevokeLoginTokens("\u00c9lan").Should().Be(3);
+        Column("SELECT username FROM login_tokens;").Should().Be("elan");
+        _db.RevokeLoginTokens("\u00c9lan").Should().Be(0);
+    }
+
+    [Fact]
+    public async Task ATeamName_IsTakenInAnyCase()
+    {
+        _db.IsTeamNameTaken("\u00c9lite").Should().BeFalse();
+        (await _db.CreatePlayerTeam("\u00c9lite", "x", "a")).Should().BeTrue();
+        _db.IsTeamNameTaken("\u00e9LITE").Should().BeTrue();
+        _db.IsTeamNameTaken("Elite").Should().BeFalse();
+        (await _db.CreatePlayerTeam("\u00e9LITE", "x", "b")).Should().BeFalse();
+        (await _db.CreatePlayerTeam("Elite", "x", "b")).Should().BeTrue();
+        Column("SELECT team_name FROM player_teams ORDER BY rowid;").Should().Be("\u00c9lite|Elite");
+    }
+
+    [Fact]
+    public async Task ATeamMadeWhileAnotherSessionHoldsTheLock_IsSeenByTheCheck()
+    {
+        using var other = new SqliteConnection($"Data Source={_path}");
+        other.Open();
+        Task<bool> second;
+        using (var tx = other.BeginTransaction(deferred: false))
+        {
+            using var cmd = other.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = "INSERT INTO player_teams (team_name, password_hash, created_by) VALUES ('\u00c9lite', 'x', 'a');";
+            cmd.ExecuteNonQuery();
+            second = _db.CreatePlayerTeam("\u00e9lite", "x", "b");
+            await Task.Delay(1000);   // long enough for a check made before the lock to have found nothing
+            second.IsCompleted.Should().BeFalse("it waits for the lock");
+            tx.Commit();
+        }
+        (await second).Should().BeFalse("the name was taken by the time it held the lock");
+        Column("SELECT team_name FROM player_teams;").Should().Be("\u00c9lite");
+    }
+
+    [Fact]
+    public async Task ANewTeam_StartsWithoutAnOldTeamsUpgradesAndVault_InAnyCase()
+    {
+        foreach (var team in new[] { "\u00c9lite", "\u00e9LITE", "Elite" })
+        {
+            Exec($"INSERT INTO team_upgrades (team_name, upgrade_type, level) VALUES ('{team}', 'armory', 3);");
+            Exec($"INSERT INTO team_vault (team_name, gold) VALUES ('{team}', 500);");
+        }
+        (await _db.CreatePlayerTeam("\u00e9lite", "x", "a")).Should().BeTrue();
+        Column("SELECT team_name FROM team_upgrades;").Should().Be("Elite");
+        Column("SELECT team_name FROM team_vault;").Should().Be("Elite");
+    }
+
+    [Fact]
+    public async Task ALeaderKey_MatchesAPlayerInAnyCase_AndItsBequestsAreCounted()
+    {
+        Player("\u00e9lan", "Elan Shown", Named("Elan Shown"));
+        Exec("INSERT INTO player_teams (team_name, password_hash, created_by) VALUES ('Led', 'x', '\u00c9LAN'), ('Zeta', 'x', 'nobody'), ('Lost', 'x', '\u00c9mile');");
+        Exec("INSERT INTO pending_inheritance (player_username, source_npc_name, item_json) VALUES ('\u00e9mile', 'n', '{}'), ('\u00c9MILE', 'n', '{}'), ('emile', 'n', '{}');");
+
+        var teams = await _db.GetTeamsWithUnknownLeader();
+
+        string.Join("|", teams.ConvertAll(t => $"{t.TeamName},{t.OldKey},{t.QueuedBequests}")).Should().Be("Lost,\u00c9mile,2|Zeta,nobody,0");
     }
 }

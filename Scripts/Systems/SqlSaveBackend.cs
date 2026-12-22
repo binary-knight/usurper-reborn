@@ -1119,9 +1119,9 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
-        /// v1.1.14: teams whose names differ only in case (made before 1.1.12 refused them, ulower) stay two
+        /// v1.1.14: teams whose names differ only in case (made before 1.1.12 refused them) stay two
         /// teams; the newer of each pair (created_at, then row order) is renamed "name (2)", or the next free
-        /// number, unique ignoring case as ulower folds it. In one transaction per start: the team row, its
+        /// number, unique ignoring case as C# folds it. In one transaction per start: the team row, its
         /// upgrades, vault, wars and sieges, each member's save ($.player.team, matched exactly), the NPC
         /// members in the stored roster (written at the next version, so a process holding an older one reloads
         /// it), and one mail to each player member in their language. Idempotent: a second run finds no pair and
@@ -1290,9 +1290,43 @@ namespace UsurperRemake.Systems
         {
             var connection = new SqliteConnection(connectionString);
             connection.Open();
-            // v1.1.12: SQLite LOWER() folds ASCII only; ulower folds case as C# does (the team name guards)
-            connection.CreateFunction("ulower", (string? s) => s?.ToLowerInvariant());
             return connection;
+        }
+
+        /// <summary>
+        /// 1.3.22: the values stored in a column that are <paramref name="name"/> in any case. SQLite's LOWER() folds
+        /// ASCII only, so the names fold here, as C# does. No connection registers a function, collation or other
+        /// callback: a door on Windows crashed in sqlite3_step under queries that called one for each row.
+        /// </summary>
+        private static List<string> StoredInAnyCase(SqliteConnection connection, SqliteTransaction? tx, string table, string column, string? name)
+        {
+            var found = new List<string>();
+            string? wanted = name?.ToLowerInvariant();
+            using var cmd = connection.CreateCommand();
+            cmd.Transaction = tx;
+            cmd.CommandText = $"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL;";
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+            {
+                string stored = reader.GetString(0);
+                if (stored.ToLowerInvariant() == wanted) found.Add(stored);
+            }
+            return found;
+        }
+
+        /// <summary>1.3.22: deletes the rows whose column is the name in any case; returns how many.</summary>
+        private static int DeleteInAnyCase(SqliteConnection connection, SqliteTransaction tx, string table, string column, string? name)
+        {
+            int deleted = 0;
+            foreach (var stored in StoredInAnyCase(connection, tx, table, column, name))
+            {
+                using var cmd = connection.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = $"DELETE FROM {table} WHERE {column} = @stored;";
+                cmd.Parameters.AddWithValue("@stored", stored);
+                deleted += cmd.ExecuteNonQuery();
+            }
+            return deleted;
         }
 
         // =====================================================================
@@ -3324,9 +3358,9 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
-        /// Remove orphaned rows from tables that reference deleted players. Names compare as ulower folds them (C#
-        /// ToLowerInvariant, v1.3.10), so a stored case can never orphan a live row. 1.3.13: the fold happens here in
-        /// C#, not through the ulower SQL function: a prune ran it once per row from inside SQLite, and a door process
+        /// Remove orphaned rows from tables that reference deleted players. Names compare folded by C#
+        /// ToLowerInvariant (v1.3.10), so a stored case can never orphan a live row. 1.3.13: the fold happens here in
+        /// C#, not through a SQL function: a prune ran it once per row from inside SQLite, and a door process
         /// that exited mid-prune crashed on Windows (0xC0000005 in sqlite3_step) when SQLite called back into .NET.
         /// </summary>
         public async Task PruneOrphanedPlayerData()
@@ -5827,10 +5861,9 @@ namespace UsurperRemake.Systems
             try
             {
                 using var connection = OpenConnection();
-                using var cmd = connection.CreateCommand();
-                cmd.CommandText = "DELETE FROM login_tokens WHERE ulower(username) = ulower(@u);";
-                cmd.Parameters.AddWithValue("@u", username);
-                int n = cmd.ExecuteNonQuery();
+                using var tx = connection.BeginTransaction(deferred: false);   // no login is remembered between the read and the delete
+                int n = DeleteInAnyCase(connection, tx, "login_tokens", "username", username);
+                tx.Commit();
                 if (n > 0) DebugLogger.Instance.LogInfo("AUTH", $"Revoked {n} remembered login(s) for '{username}'");
                 return n;
             }
@@ -6490,8 +6523,9 @@ namespace UsurperRemake.Systems
     // ========== Player Teams ==========
 
     /// <summary>
-    /// v1.1.12: one guarded INSERT, so of two sessions creating the same name only one gets the row; a name
-    /// that differs only in case counts as taken (the protection list ignores case). The join stamp gives
+    /// v1.1.12: of two sessions creating the same name only one gets the row (1.3.22: the check and the INSERT
+    /// share one transaction that holds the write lock from its start); a name that differs only in case
+    /// counts as taken (the protection list ignores case). The join stamp gives
     /// the founder's save time to land before the empty-team cleanup looks at it. False when not created.
     /// </summary>
     public async Task<bool> CreatePlayerTeam(string teamName, string passwordHash, string createdBy)
@@ -6501,12 +6535,12 @@ namespace UsurperRemake.Systems
             return await Task.Run(() =>
             {
                 using var connection = OpenConnection();
-                using var tx = connection.BeginTransaction();
+                using var tx = connection.BeginTransaction(deferred: false);
+                if (StoredInAnyCase(connection, tx, "player_teams", "team_name", teamName).Count > 0) return false;
                 using var cmd = connection.CreateCommand();
                 cmd.Transaction = tx;
                 cmd.CommandText = @"INSERT INTO player_teams (team_name, password_hash, created_by, last_join_at)
-                    SELECT @name, @hash, @creator, datetime('now')
-                    WHERE NOT EXISTS (SELECT 1 FROM player_teams WHERE ulower(team_name) = ulower(@name));";
+                    VALUES (@name, @hash, @creator, datetime('now'));";
                 cmd.Parameters.AddWithValue("@name", teamName);
                 cmd.Parameters.AddWithValue("@hash", passwordHash);
                 cmd.Parameters.AddWithValue("@creator", createdBy.ToLower());
@@ -6514,13 +6548,7 @@ namespace UsurperRemake.Systems
                 // v1.1.12: a new team starts bare; before this release a team dissolved by its last member
                 // left its upgrades and vault under the name for the next team of that name
                 foreach (var table in new[] { "team_upgrades", "team_vault" })
-                {
-                    using var clear = connection.CreateCommand();
-                    clear.Transaction = tx;
-                    clear.CommandText = $"DELETE FROM {table} WHERE ulower(team_name) = ulower(@name);";
-                    clear.Parameters.AddWithValue("@name", teamName);
-                    clear.ExecuteNonQuery();
-                }
+                    DeleteInAnyCase(connection, tx, table, "team_name", teamName);
                 tx.Commit();
                 return true;
             });
@@ -6597,17 +6625,28 @@ namespace UsurperRemake.Systems
         try
         {
             using (var connection = OpenConnection())
-            using (var cmd = connection.CreateCommand())
             {
-                cmd.CommandText = @"
-                    SELECT t.team_name, t.created_by,
-                           (SELECT COUNT(*) FROM pending_inheritance pi WHERE ulower(pi.player_username) = ulower(t.created_by))
-                    FROM player_teams t
-                    WHERE ulower(t.created_by) NOT IN (SELECT ulower(username) FROM players)
-                    ORDER BY t.team_name;";
-                using var reader = cmd.ExecuteReader();
-                while (reader.Read())
-                    teams.Add(new TeamWithUnknownLeader { TeamName = reader.GetString(0), OldKey = reader.GetString(1), QueuedBequests = reader.GetInt32(2) });
+                List<string> Folded(string sql)
+                {
+                    var names = new List<string>();
+                    using var cmd = connection.CreateCommand();
+                    cmd.CommandText = sql;
+                    using var reader = cmd.ExecuteReader();
+                    while (reader.Read())
+                        if (!reader.IsDBNull(0)) names.Add(reader.GetString(0).ToLowerInvariant());
+                    return names;
+                }
+                var players = Folded("SELECT username FROM players;").ToHashSet();
+                var bequests = Folded("SELECT player_username FROM pending_inheritance;").ToLookup(n => n);
+                using var list = connection.CreateCommand();
+                list.CommandText = "SELECT team_name, created_by FROM player_teams ORDER BY team_name;";
+                using var rows = list.ExecuteReader();
+                while (rows.Read())
+                {
+                    string leader = rows.GetString(1), folded = leader.ToLowerInvariant();
+                    if (!players.Contains(folded))
+                        teams.Add(new TeamWithUnknownLeader { TeamName = rows.GetString(0), OldKey = leader, QueuedBequests = bequests[folded].Count() });
+                }
             }
             foreach (var team in teams)
             {
@@ -7499,12 +7538,8 @@ namespace UsurperRemake.Systems
         try
         {
             using var connection = OpenConnection();
-            using var cmd = connection.CreateCommand();
             // v1.1.12: ignores case, as the protection list and the create guard do
-            cmd.CommandText = "SELECT COUNT(*) FROM player_teams WHERE ulower(team_name) = ulower(@name);";
-            cmd.Parameters.AddWithValue("@name", teamName);
-            var count = Convert.ToInt32(cmd.ExecuteScalar());
-            return count > 0;
+            return StoredInAnyCase(connection, null, "player_teams", "team_name", teamName).Count > 0;
         }
         catch (Exception ex)
         {
@@ -7742,13 +7777,11 @@ namespace UsurperRemake.Systems
     /// </summary>
     internal List<string> CharactersNamed(string name)
     {
-        // 1.3.22: no OpenConnection() and no ulower here. Every embedded world sim runs this as it starts, and ulower
-        // has SQLite call back into .NET for each row. Two Windows door crashes ended in sqlite3_step under a query
-        // that did so: the orphan prune (1.3.13) and this one. The names fold here, as ulower folds them.
+        // 1.3.22: every embedded world sim runs this as it starts. The names fold here and not in SQLite, which would
+        // call back into .NET for each row (see StoredInAnyCase).
         string wanted = name.ToLowerInvariant();
         var keys = new List<string>();
-        using var connection = new SqliteConnection(connectionString);
-        connection.Open();
+        using var connection = OpenConnection();
         using var cmd = connection.CreateCommand();
         cmd.CommandText = "SELECT username, display_name, CASE WHEN json_valid(player_data) THEN json_extract(player_data, '$.player.name2') END " +
             "FROM players WHERE username NOT LIKE 'emergency_%' AND LENGTH(player_data) > 2;";
