@@ -1249,6 +1249,12 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
+        /// 1.3.23: whether this world has its town: the classic people were made, or a save's people were
+        /// restored. False from a reset until then, also when a few arrivals already stand in it.
+        /// </summary>
+        public bool TownReady => npcsInitialized;
+
+        /// <summary>
         /// One-time rebalance pass: reassign NPCs from overrepresented classes to
         /// underrepresented ones. Runs once on server startup (v0.52.1 migration).
         /// </summary>
