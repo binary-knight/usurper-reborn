@@ -1,8 +1,9 @@
 ---
 title: Leveling and training
 path: /wiki/en/characters/leveling/
-checked: 1.3.21
+checked: 1.3.22
 sources: Scripts/Locations/LevelMasterLocation.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md, Scripts/Core/GameConfig.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Core/Character.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.22 | none
 history: 1.3.21 | With automatic leveling on, experience from dungeon riddles, discoveries, treasure and floor rewards levels each player up at once, and the journal recommends the Level Master only when you can afford a skill step.
 history: 1.3.20 | none
 history: 1.3.19 | none

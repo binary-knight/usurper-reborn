@@ -1,8 +1,9 @@
 ---
 title: Quests and discoveries
 path: /wiki/en/world/quests/
-checked: 1.3.21
+checked: 1.3.22
 sources: Scripts/Locations/QuestHallLocation.cs, Scripts/Systems/QuestSystem.cs, Scripts/Core/Quest.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/GodBoonSystem.cs
+history: 1.3.22 | none
 history: 1.3.21 | Online, joining a group starts the count for your next descent, going down stairs or choosing a deeper floor together counts toward Survive the depths for every player who travels, and the guide explains what Floors Explored counts.
 history: 1.3.20 | none
 history: 1.3.19 | none
