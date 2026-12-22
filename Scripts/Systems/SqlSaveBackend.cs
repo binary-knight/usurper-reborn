@@ -7742,15 +7742,24 @@ namespace UsurperRemake.Systems
     /// </summary>
     internal List<string> CharactersNamed(string name)
     {
+        // 1.3.22: no OpenConnection() and no ulower here. Every embedded world sim runs this as it starts, and ulower
+        // has SQLite call back into .NET for each row. Two Windows door crashes ended in sqlite3_step under a query
+        // that did so: the orphan prune (1.3.13) and this one. The names fold here, as ulower folds them.
+        string wanted = name.ToLowerInvariant();
         var keys = new List<string>();
-        using var connection = OpenConnection();
+        using var connection = new SqliteConnection(connectionString);
+        connection.Open();
         using var cmd = connection.CreateCommand();
-        cmd.CommandText = "SELECT username FROM players WHERE username NOT LIKE 'emergency_%' AND LENGTH(player_data) > 2 " +
-            "AND (ulower(display_name) = ulower(@name) OR ulower(CASE WHEN json_valid(player_data) THEN json_extract(player_data, '$.player.name2') END) = ulower(@name)) LIMIT 2;";
-        cmd.Parameters.AddWithValue("@name", name);
+        cmd.CommandText = "SELECT username, display_name, CASE WHEN json_valid(player_data) THEN json_extract(player_data, '$.player.name2') END " +
+            "FROM players WHERE username NOT LIKE 'emergency_%' AND LENGTH(player_data) > 2;";
         using var reader = cmd.ExecuteReader();
-        while (reader.Read()) keys.Add(reader.GetString(0));
+        while (keys.Count < 2 && reader.Read())
+        {
+            if (Folded(1) == wanted || Folded(2) == wanted) keys.Add(reader.GetString(0));
+        }
         return keys;
+
+        string? Folded(int column) => reader.IsDBNull(column) ? null : reader.GetString(column).ToLowerInvariant();
     }
 
     /// <summary>v1.1.13: the player king's save, read by its resolved key; null when no player matches.</summary>
