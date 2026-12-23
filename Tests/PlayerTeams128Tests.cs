@@ -683,6 +683,7 @@ internal static partial class RecruitPoolRuns
         {
             // even with a store at hand, a single-player loop reads none
             F5Save(path, "other player", "Stored Hall");
+            NPCSpawnSystem.Instance.MarkAsInitialized();   // 1.3.23: a loaded game; before its town exists the loop holds
             int tick = w.Tick;
             w.Sim.SessionLoopStep().Should().BeTrue();
             w.Tick.Should().BeGreaterThan(tick, "the step ran");

@@ -239,6 +239,9 @@ public class WorldSimulator
     {
         if (UsurperRemake.BBS.DoorMode.IsOnlineMode && SaveSystem.Instance?.Backend is SqlSaveBackend store
             && !_sessionLoopTeams.Read(store)) return false;
+        // 1.3.23: single-player, no step before the town exists. A step while the hero was being created filled
+        // the empty town with arrivals, and the new game then made no classic people, teams or king.
+        if (!UsurperRemake.BBS.DoorMode.IsOnlineMode && !NPCSpawnSystem.Instance.TownReady) return false;
         SimulateStep();
         return true;
     }
