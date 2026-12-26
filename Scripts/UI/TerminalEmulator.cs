@@ -1312,6 +1312,11 @@ public partial class TerminalEmulator
         await AutoSaveAndExit("session time expired");
     }
 
+    /// <summary>1.3.23: the save before the game ends by itself. It goes under AutoSave's key: on a door or online that is the
+    /// account, and the hero's shown name may be another's.</summary>
+    internal static Task<bool> SaveBeforeLeaving(Character player) =>
+        UsurperRemake.Systems.SaveSystem.Instance.SaveGame(UsurperRemake.Systems.SaveSystem.AutoSaveKey(player), player);
+
     /// <summary>
     /// Auto-save the current player and exit the process.
     /// Used by idle timeout and session expiry handlers.
@@ -1323,8 +1328,7 @@ public partial class TerminalEmulator
         {
             try
             {
-                string name = engine.CurrentPlayer.Name2 ?? engine.CurrentPlayer.Name1;
-                await UsurperRemake.Systems.SaveSystem.Instance.SaveGame(name, engine.CurrentPlayer);
+                await SaveBeforeLeaving(engine.CurrentPlayer);
                 WriteLine(Loc.Get("ui.game_saved"), "bright_green");
             }
             catch (Exception ex)

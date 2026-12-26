@@ -355,7 +355,7 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>The key AutoSave writes under. In online mode, the session's character key (handles alt characters correctly).</summary>
-        private static string AutoSaveKey(Character player) =>
+        internal static string AutoSaveKey(Character player) =>
             UsurperRemake.BBS.DoorMode.IsOnlineMode
                 ? (UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? player.Name2 ?? player.Name1)
                 : (player.Name2 ?? player.Name1);
