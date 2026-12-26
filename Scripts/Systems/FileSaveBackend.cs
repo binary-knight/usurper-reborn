@@ -489,6 +489,25 @@ namespace UsurperRemake.Systems
             return saves;
         }
 
+        /// <summary>
+        /// 1.3.23: a file the game itself wrote for this hero: NAME.json, NAME_autosave_TIME.json, NAME_backup.json. The
+        /// list went by the beginning of the name alone, so Bob's held Bobby's saves, and New Game+ deletes the list.
+        /// </summary>
+        private static bool IsOwnFile(string fileName, string hero)
+        {
+            string stem = Path.GetFileNameWithoutExtension(fileName);
+            if (!stem.StartsWith(hero, StringComparison.OrdinalIgnoreCase)) return false;
+            string rest = stem.Substring(hero.Length);
+            return rest.Length == 0 || rest.StartsWith("_autosave_") || rest.StartsWith("_backup");
+        }
+
+        /// <summary>
+        /// 1.3.23: a copy the player made by hand ("Bob old.json") still belongs to the hero named inside it, or it would
+        /// stand in no list. On a door the key is an account and the name inside is a hero's, so it says nothing there.
+        /// </summary>
+        private static bool IsCopyOf(string playerName, string? nameInside) =>
+            !DoorMode.IsInDoorMode && string.Equals(nameInside, playerName, StringComparison.OrdinalIgnoreCase);
+
         public List<SaveInfo> GetPlayerSaves(string playerName)
         {
             var saves = new List<SaveInfo>();
@@ -503,6 +522,7 @@ namespace UsurperRemake.Systems
                 {
                     string fileName = Path.GetFileName(file);
                     if (IsAuxiliaryFile(fileName)) continue;
+                    bool own = IsOwnFile(fileName, sanitizedName);
                     bool isAutosave = fileName.Contains("_autosave_");
                     bool isBackup = fileName.Contains("_backup");
                     bool isEmergency = fileName.StartsWith("emergency_");
@@ -514,6 +534,7 @@ namespace UsurperRemake.Systems
 
                         if (saveData?.Player != null)
                         {
+                            if (!own && !IsCopyOf(playerName, saveData.Player.Name2 ?? saveData.Player.Name1)) continue;
                             saves.Add(new SaveInfo
                             {
                                 PlayerName = saveData.Player.Name2 ?? saveData.Player.Name1 ?? sanitizedName,
@@ -534,6 +555,8 @@ namespace UsurperRemake.Systems
                     {
                         DebugLogger.Instance.LogWarning("SAVE", $"Could not parse '{fileName}' ({ex.GetType().Name}: {ex.Message}). Listing as recovery slot so player can still see it.");
                     }
+
+                    if (!own) continue;   // 1.3.23: unreadable, and by its name no file of this hero
 
                     // v0.57.18 — fallback also for the per-player listing. Without this,
                     // a single bloated save would vanish from the recent-saves picker
