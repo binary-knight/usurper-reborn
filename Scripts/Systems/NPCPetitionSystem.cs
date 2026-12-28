@@ -414,7 +414,10 @@ namespace UsurperRemake.Systems
             UIHelper.DrawBoxSeparator(terminal, "bright_magenta");
             UIHelper.DrawMenuOption(terminal, "C", Loc.Get("petition.betrayal.option_counsel"), "bright_magenta", "bright_yellow", "white");
             UIHelper.DrawMenuOption(terminal, "F", Loc.Get("petition.betrayal.option_confront", spouseName), "bright_magenta", "bright_yellow", "white");
-            UIHelper.DrawMenuOption(terminal, "E", Loc.Get("petition.betrayal.option_exploit"), "bright_magenta", "bright_yellow", "red");
+            // 1.3.24: a seduction, so it is offered and taken only with somebody who may be courted; otherwise E refuses, as any other letter does
+            bool mayCourt = FamilySystem.Instance.MayBeCourted(petitioner, player);
+            if (mayCourt)
+                UIHelper.DrawMenuOption(terminal, "E", Loc.Get("petition.betrayal.option_exploit"), "bright_magenta", "bright_yellow", "red");
             UIHelper.DrawMenuOption(terminal, "R", Loc.Get("petition.betrayal.option_refuse"), "bright_magenta", "bright_yellow", "gray");
             UIHelper.DrawBoxBottom(terminal, "bright_magenta");
 
@@ -428,7 +431,7 @@ namespace UsurperRemake.Systems
                 case "F": // Confront
                     await ConfrontTroubledSpouse(petitioner, spouse, player, terminal, spouseHasAffair);
                     break;
-                case "E": // Exploit
+                case "E" when mayCourt: // Exploit
                     await ExploitTroubledSpouse(petitioner, spouse, player, terminal);
                     break;
                 default: // Refuse

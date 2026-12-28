@@ -1804,6 +1804,8 @@ public class LevelMasterLocation : BaseLocation
         // this information if they use the Crystal Ball ability at the level
         // master") asked for.
         var profile = target.Brain?.Personality;
+        // 1.3.24: the romantic side of their nature and the line on flirting are said only of somebody who may be courted
+        bool mayCourt = FamilySystem.Instance.MayBeCourted(target, currentPlayer);
         if (profile != null)
         {
             terminal.WriteLine("");
@@ -1821,7 +1823,8 @@ public class LevelMasterLocation : BaseLocation
                 SexualOrientation.Asexual => Loc.Get("base.orientation_asexual"),
                 _ => Loc.Get("base.orientation_straight")
             };
-            terminal.WriteLine(Loc.Get("level_master.crystal_orientation", orientationLabel));
+            if (FamilySystem.IsOfAge(target))
+                terminal.WriteLine(Loc.Get("level_master.crystal_orientation", orientationLabel));
 
             // Two abstracted personality lines: one drawn from the behavior-axis
             // trait pool (greed/trust/compassion/courage/caution/ambition), one
@@ -1832,7 +1835,7 @@ public class LevelMasterLocation : BaseLocation
             // derived from the inverse of Aggression+Vengefulness (matches the
             // DialogueEnhancer.GetPersonalityFlavor pattern from v0.61.x).
             string? behaviorLine = ScryBehaviorTraitLine(profile);
-            string? romanceLine = ScryRomanceTraitLine(profile);
+            string? romanceLine = mayCourt ? ScryRomanceTraitLine(profile) : null;
             if (behaviorLine != null) terminal.WriteLine(behaviorLine);
             if (romanceLine != null) terminal.WriteLine(romanceLine);
 
@@ -1857,7 +1860,7 @@ public class LevelMasterLocation : BaseLocation
         // Flirt receptiveness banded to one of: open / warm / guarded / closed
         // / no-attraction. Replaces the debug "Flirt Receptiveness: 27 %" line
         // the player explicitly complained about.
-        if (profile != null && currentPlayer is Player)
+        if (mayCourt && profile != null && currentPlayer is Player)
         {
             terminal.WriteLine(ScryFlirtReceptivenessLine(profile, relScore));
         }
