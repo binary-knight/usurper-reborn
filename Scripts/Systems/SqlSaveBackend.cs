@@ -5006,6 +5006,25 @@ namespace UsurperRemake.Systems
             return Convert.ToBase64String(salt) + ":" + Convert.ToBase64String(hash);
         }
 
+        // Password hashing is slow by design and used to run on every core at once, so a rush of logins froze
+        // play for everybody. Logins and registrations now take turns, and one core stays free.
+        private static readonly System.Threading.SemaphoreSlim _hashTurns = new(Math.Max(1, Environment.ProcessorCount - 1));
+
+        /// <summary>Tests take turns here, to make a login wait.</summary>
+        internal static System.Threading.SemaphoreSlim HashTurnsForTests => _hashTurns;
+
+        /// <summary>
+        /// Run one password hash in its turn. The wait has no limit of its own: LoginGate limits how many
+        /// logins can be waiting. Never call it from inside <paramref name="work"/>: the inner call could
+        /// wait for a turn the outer one holds.
+        /// </summary>
+        private static async Task<T> InHashTurn<T>(Func<T> work)
+        {
+            await _hashTurns.WaitAsync();
+            try { return work(); }
+            finally { _hashTurns.Release(); }
+        }
+
         /// <summary>
         /// Verify a password against a stored "salt:hash" string.
         /// </summary>
@@ -5283,8 +5302,10 @@ namespace UsurperRemake.Systems
                 // Insert the new player with hashed password and empty player data.
                 // v0.60.5: also persist created_ip so the rate limiter can count
                 // future registrations from this address.
-                string passwordHash = HashPassword(password);
-                using var insertCmd = connection.CreateCommand();
+                connection.Dispose(); // no database handle held while waiting for a hashing turn
+                string passwordHash = await InHashTurn(() => HashPassword(password));
+                using var insertConnection = OpenConnection();
+                using var insertCmd = insertConnection.CreateCommand();
                 insertCmd.CommandText = @"
                     INSERT INTO players (username, display_name, password_hash, player_data, created_at, created_ip)
                     VALUES (@username, @display_name, @password_hash, '{}', datetime('now'), @created_ip);
@@ -5495,17 +5516,19 @@ namespace UsurperRemake.Systems
                 string? banReason = !found || reader.IsDBNull(3) ? null : reader.GetString(3);
                 bool screenReader = found && reader.GetInt32(4) != 0;
                 string language = !found || reader.IsDBNull(5) ? "en" : reader.GetString(5);
+                reader.Dispose();
+                connection.Dispose(); // no database handle held while waiting for a hashing turn
 
                 // No such account, or no usable hash: the same PBKDF2 work against the dummy hash,
                 // and the same message as a wrong password.
                 if (!found || !IsUsableHash(storedHash))
                 {
-                    LoginVerify(password, DummyPasswordHash, dummy: true);
+                    await InHashTurn(() => LoginVerify(password, DummyPasswordHash, dummy: true));
                     return (false, "", T("auth.err_bad_login"), false, "en", found ? LoginFailure.NoUsableHash : LoginFailure.UnknownName);
                 }
 
                 // A banned account is checked only after the right password.
-                if (!LoginVerify(password, storedHash, dummy: false))
+                if (!await InHashTurn(() => LoginVerify(password, storedHash, dummy: false)))
                     return (false, "", T("auth.err_bad_login"), false, "en", isBanned ? LoginFailure.BannedWrongPassword : LoginFailure.WrongPassword);
 
                 if (isBanned)

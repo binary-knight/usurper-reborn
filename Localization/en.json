@@ -4181,6 +4181,8 @@
   "auth.welcome": "Welcome to the Usurper Reborn online server!",
   "auth.too_many": "Too many attempts. Goodbye.",
   "auth.err_session_start": "Could not start session. Try again.",
+  "auth.err_busy": "The server is busy. Please try again in a minute.",
+  "auth.login_idle": "No answer for a while, so the connection was closed.",
   "auth.err_prefix": "Error: {0}",
   "auth.relay_title": "Welcome to Usurper Reborn Online",
   "auth.server_unavailable": "Game server is not available. Please try again later.",

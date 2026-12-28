@@ -4164,6 +4164,8 @@
   "auth.welcome": "欢迎来到篡位者重生在线服务器！",
   "auth.too_many": "尝试次数过多。再见。",
   "auth.err_session_start": "无法启动会话。请重试。",
+  "auth.err_busy": "服务器繁忙。请一分钟后重试。",
+  "auth.login_idle": "长时间没有回应，连接已关闭。",
   "auth.err_prefix": "错误：{0}",
   "auth.relay_title": "欢迎来到篡位者重生在线",
   "auth.server_unavailable": "游戏服务器当前不可用。请稍后再试。",
