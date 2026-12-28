@@ -3309,6 +3309,9 @@ public partial class GameEngine
                     {
                         PendingNewGamePlus = false;
                         _keptPrefs = KeptPrefs.Of(currentPlayer);   // 1.3.10 (G4): this path kept none
+                        // 1.3.24: single player has no account: the key below was "player", which is a hero's name like any
+                        // other. As from the main menu: no save is deleted, and the new hero's name is asked for
+                        if (!UsurperRemake.BBS.DoorMode.IsOnlineMode) { await CreateNewGame(""); return; }
                         var activeKey = UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? fileName;
                         var ngpSaves = SaveSystem.Instance.GetPlayerSaves(activeKey);
                         foreach (var save in ngpSaves)

@@ -102,6 +102,10 @@ internal static partial class RecruitPoolRuns
         public LocationManager Manager = null!;
         public Character Hero = null!;
         public bool DropAtThePause;
+        /// <summary>The caller's own answers, by the end of the screen; without it the answers of the dissolution's tests.</summary>
+        public Func<string, string?>? Answer;
+        /// <summary>The ending the hero has earned; any other than the Dissolution is had in the second cycle.</summary>
+        public EndingType Ending = EndingType.Secret;
         private readonly string _word;
         private bool _typed;
         private string? _filesAtTheWord;
@@ -128,15 +132,14 @@ internal static partial class RecruitPoolRuns
         private string? Next()
         {
             if (++_all > 400) return null;
+            if (Answer != null) return Answer(Tail());
             if (_typed)
             {
                 _filesAtTheWord ??= Files();              // the ending has deleted what it deletes, nothing came after it yet
                 if (DropAtThePause || ++_after > 12) return null;
                 return "";
             }
-            var bytes = Out.ToArray();
-            string tail = Encoding.UTF8.GetString(bytes, Math.Max(0, bytes.Length - 400), Math.Min(400, bytes.Length));
-            tail = System.Text.RegularExpressions.Regex.Replace(tail, @"\x1b\[[0-9;?]*[A-Za-z]", "").TrimEnd();
+            string tail = Tail();
             if (tail.EndsWith(Loc.Get("ending.dissolution_confirm").Trim(), StringComparison.Ordinal))
             {
                 if (_word.Length == 0) return null;
@@ -148,7 +151,14 @@ internal static partial class RecruitPoolRuns
             return tail.EndsWith(">", StringComparison.Ordinal) && tail.Contains("Do you wish to face") ? "Y" : "";
         }
 
-        /// <summary>A hero in the third cycle for whom every condition of the ending holds.</summary>
+        private string Tail()
+        {
+            var bytes = Out.ToArray();
+            string tail = Encoding.UTF8.GetString(bytes, Math.Max(0, bytes.Length - 400), Math.Min(400, bytes.Length));
+            return System.Text.RegularExpressions.Regex.Replace(tail, @"\x1b\[[0-9;?]*[A-Za-z]", "").TrimEnd();
+        }
+
+        /// <summary>A hero for whom every condition of the ending holds; for the Dissolution in the third cycle.</summary>
         public void MakeHero(string saveKey, bool resolved)
         {
             Hero = new Character
@@ -158,7 +168,7 @@ internal static partial class RecruitPoolRuns
             };
             Engine.CurrentPlayer = Hero;
             var story = StoryProgressionSystem.Instance;
-            story.CurrentCycle = 3;
+            story.CurrentCycle = Ending == EndingType.Secret ? 3 : 2;
             story.AddCompletedEnding(EndingType.Savior);
             story.AddCompletedEnding(EndingType.Defiant);
             story.SetStoryFlag("manwe_ally", true);        // the alliance: the last god is met without a fight
@@ -167,7 +177,7 @@ internal static partial class RecruitPoolRuns
             if (resolved) story.UpdateGodState(OldGodType.Manwe, GodStatus.Allied);
             OceanPhilosophySystem.Instance.RestoreFromSave(Enum.GetValues<WaveFragment>(), new[] { AwakeningMoment.FirstCompanionDeath }, null, 7);
             typeof(AmnesiaSystem).GetProperty("TruthRevealed")!.SetValue(AmnesiaSystem.Instance, true);
-            EndingsSystem.Instance.DetermineEnding(Hero).Should().Be(EndingType.Secret);
+            EndingsSystem.Instance.DetermineEnding(Hero).Should().Be(Ending);
         }
 
         public async Task StartSinglePlayer(bool resolved)
