@@ -13745,7 +13745,7 @@
   "sysop_location.reset_all_state": "  - ÖSSZES játékállapot adat",
   "sysop_location.reset_fresh": "  - A játék tiszta állapotban indul újra, mintha frissen telepítették volna",
   "sysop_location.cannot_be_undone": "Ez a művelet NEM vonható vissza!",
-  "sysop_location.type_reset_game": "Írd be: 'RESET GAME ' a megerősítéshez: ",
+  "sysop_location.type_reset_game": "Írd be: 'RESET GAME' a megerősítéshez: ",
   "sysop_location.final_confirm": "Utolsó megerősítés - Írd be: 'YES' a folytatáshoz: ",
   "sysop_location.reset_cancelled": "Játék alaphelyzetbe állítása megszakítva.",
   "sysop_location.resetting_game": "Játék alaphelyzetbe állítása...",
