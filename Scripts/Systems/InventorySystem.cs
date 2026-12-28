@@ -1170,6 +1170,8 @@ namespace UsurperRemake.Systems
             else if (item.Type == ObjType.Shield)
             {
                 handedness = WeaponHandedness.OffHandOnly;
+                // 1.3.24: as the shop's shields have it
+                weaponType = ShopItemGenerator.InferShieldType(string.IsNullOrEmpty(item.Family) ? item.Name : item.Family);
             }
         }
 

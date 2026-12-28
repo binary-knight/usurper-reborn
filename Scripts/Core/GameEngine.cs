@@ -8057,6 +8057,7 @@ public partial class GameEngine
                 currentPlayer.Resurrections--;
                 currentPlayer.Statistics.RecordResurrection();
                 currentPlayer.HP = currentPlayer.MaxHP;
+                currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                 terminal.SetColor("bright_green");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("engine.divine_light"));
@@ -8100,8 +8101,7 @@ public partial class GameEngine
         currentPlayer.Location = (int)GameLocation.TheInn;
 
         // Clear any negative status effects
-        currentPlayer.Poison = 0;
-        currentPlayer.PoisonTurns = 0;
+        currentPlayer.ClearWoundsOnRevival();
 
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("engine.wake_at_inn"));

@@ -1360,6 +1360,7 @@ public class WorldSimulator
 
                 // Respawn the NPC - clear permanent death flag
                 npc.IsDead = false;
+                npc.ClearWoundsOnRevival();   // 1.3.24
                 UsurperRemake.Systems.WorldSnapshotCounters.NpcRevived(npc);   // O2: revived here, so its next death counts
 
                 // CRITICAL FIX: Ensure base stats are valid before RecalculateStats

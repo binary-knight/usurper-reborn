@@ -6112,7 +6112,7 @@ public partial class CombatEngine
         }
 
         player.HP = Math.Max(0, player.HP - actualDamage);
-        EvHurt(player, actualDamage, CombatEventKind.Basic);   // 1.2.6
+        EvHurtBy(player, actualDamage, CombatEventKind.Basic, monster);   // 1.2.6
         bool venomLanded = actualDamage > 0 && player.IsAlive && EliteVenomLands(monster, player);   // 1.2.8: the line follows the hit line
 
         // Divine Mandate thorn reflect: reflect % of damage taken back to attacker (v0.56.0)
@@ -6510,7 +6510,8 @@ public partial class CombatEngine
             return false;
 
         // Execute the ability
-        var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null);
+        var abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, player, tactics ? random : null,
+            PackAlive(monster, monsterList ?? result.Monsters));
         var monKind = MonsterAbilityEventKind(abilityType);   // 1.2.6
 
         ResolveMonsterMove(monster, abilityResult, monsterList, result);
@@ -6587,7 +6588,7 @@ public partial class CombatEngine
 
                 actualDamage = ShareLinkedHit(player, actualDamage, result, monKind);   // 1.3.6 G11: Empathic Link
                 player.HP = Math.Max(0, player.HP - actualDamage);
-                EvHurt(player, actualDamage, monKind);   // 1.2.6
+                EvHurtBy(player, actualDamage, monKind, monster);   // 1.2.6
 
                 // v0.56.1 Divine Mandate thorn reflect: reflect % back at attacker for ability damage too
                 if (player.TempThornReflectPercent > 0 && player.TempThornReflectDuration > 0 && monster.IsAlive && actualDamage > 0)
@@ -6717,7 +6718,7 @@ public partial class CombatEngine
 
                 damage = ShareLinkedHit(player, damage, result, monKind);   // 1.3.6 G11: Empathic Link, after the ally's own reductions (ruling 2026-10-21T22:57:03Z)
                 player.HP -= damage;
-                EvHurt(player, damage, monKind);   // 1.2.6
+                EvHurtBy(player, damage, monKind, monster);   // 1.2.6
                 long healAmount = damage * abilityResult.LifeStealPercent / 100;
                 monster.HP = Math.Min(monster.MaxHP, monster.HP + healAmount);
                 UIHelper.WriteRow(terminal, Loc.Get("combat.you_take_damage_heals", damage, MonsterNames.Display(monster), healAmount), "magenta");
@@ -6784,7 +6785,7 @@ public partial class CombatEngine
 
                 damage = ShareLinkedHit(player, damage, result, monKind);   // 1.3.6 G11: Empathic Link, after the ally's own reductions (ruling 2026-10-21T22:57:03Z)
                 player.HP -= damage;
-                EvHurt(player, damage, monKind);   // 1.2.6
+                EvHurtBy(player, damage, monKind, monster);   // 1.2.6
                 terminal.WriteLine(Loc.Get("combat.you_take_damage", damage), "red");
 
                 // v0.56.1 thorn reflect on ability multiplier damage
@@ -6901,7 +6902,7 @@ public partial class CombatEngine
 
         actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Ability);   // 1.3.6 G11: Empathic Link
         player.HP = Math.Max(0, player.HP - actualDamage);
-        EvHurt(player, actualDamage, CombatEventKind.Ability);   // 1.2.6
+        EvHurtBy(player, actualDamage, CombatEventKind.Ability, monster);   // 1.2.6
 
         // Divine Mandate thorn reflect
         if (player.TempThornReflectPercent > 0 && player.TempThornReflectDuration > 0 && monster.IsAlive && actualDamage > 0)
@@ -7286,7 +7287,7 @@ public partial class CombatEngine
 
         actualDamage = ShareLinkedHit(player, actualDamage, result, CombatEventKind.Ability);   // 1.3.6 G11: Empathic Link
         player.HP = Math.Max(0, player.HP - actualDamage);
-        EvHurt(player, actualDamage, CombatEventKind.Ability);   // 1.2.6
+        EvHurtBy(player, actualDamage, CombatEventKind.Ability, monster);   // 1.2.6
 
         // Divine Mandate thorn reflect
         if (player.TempThornReflectPercent > 0 && player.TempThornReflectDuration > 0 && monster.IsAlive && actualDamage > 0)
@@ -7633,7 +7634,7 @@ public partial class CombatEngine
                         // Instant kill
                         long creationEndHp = player.HP;   // 1.2.6
                         player.HP = 0;
-                        EvHurt(player, creationEndHp, CombatEventKind.Ability);   // 1.2.6
+                        EvHurtBy(player, creationEndHp, CombatEventKind.Ability, monster);   // 1.2.6
                         terminal.WriteLine($"  {Loc.Get("combat.manwe_touch_forehead")}", "bright_white");
                         terminal.WriteLine($"  {Loc.Get("combat.manwe_take_back")}", "bright_yellow");
                         terminal.WriteLine($"  {Loc.Get("combat.manwe_cease_exist")}", "dark_red");
@@ -9316,7 +9317,7 @@ public partial class CombatEngine
         long reflect = ThornsReflectAmount(dealt, target.ThornsPercent, attacker.HP);
         if (reflect <= 0) return;
         attacker.HP -= reflect; // hq-armory: out (monster thorns, derived from the attacker's own hit) hq-barracks: out (monster thorns, derived from the attacker's own hit)
-        EvHurt(attacker, reflect, CombatEventKind.Basic);
+        EvHurtBy(attacker, reflect, CombatEventKind.Basic, target);
         UIHelper.WriteRow(terminal, Loc.Get("combat.monster_thorns_wound", MonsterNames.Display(target), reflect), "yellow");
     }
 
@@ -14160,14 +14161,18 @@ public partial class CombatEngine
     /// and the pass-through line when it procs. The same check, draw and line as before 1.2.8.</summary>
     private bool MonsterEvades(Monster target)
     {
-        if (target.EvasionRounds > 0 && target.EvasionMissChance > 0
-            && random.Next(100) < target.EvasionMissChance)
-        {
-            terminal.SetColor("bright_cyan");
-            UIHelper.WriteRow(terminal, Loc.Get("combat.evasion_miss", MonsterNames.Display(target)));
-            return true;
-        }
-        return false;
+        if (!RollsEvasion(target)) return false;
+        WriteEvaded(target);
+        return true;
+    }
+
+    private bool RollsEvasion(Monster target) =>
+        target.EvasionRounds > 0 && target.EvasionMissChance > 0 && random.Next(100) < target.EvasionMissChance;
+
+    private void WriteEvaded(Monster target)
+    {
+        terminal.SetColor("bright_cyan");
+        UIHelper.WriteRow(terminal, Loc.Get("combat.evasion_miss", MonsterNames.Display(target)));
     }
 
     /// <summary>1.2.8 (the player to-hit roll): what a physical attack's check gave. Natural is 0 when no die
@@ -18784,6 +18789,17 @@ public partial class CombatEngine
         terminal.SetColor("magenta");
         terminal.WriteLine(Loc.Get("combat.you_cast_spell", spellInfo.DisplayName));
 
+        // 1.3.24: a spell at one foe runs the foe's evasion before its text, so one that passes through tells no damage
+        bool atOneFoe = !IsSummonSpell(spellInfo) && spellInfo.SpellType != "Buff" && spellInfo.SpellType != "Heal"
+            && !(action.TargetAllMonsters && spellInfo.IsMultiTarget);
+        Monster? foe = !atOneFoe || !spellResult.Success ? null
+            : action.TargetIndex is int at && at < monsters.Count ? monsters[at] : GetRandomLivingMonster(monsters);
+        bool turnUndeadOnLiving = foe != null && spellResult.SpecialEffect == "turn_undead" &&
+            foe.MonsterClass != MonsterClass.Undead && foe.MonsterClass != MonsterClass.Demon && foe.Undead == 0;
+        bool evasionChecked = foe is { IsAlive: true } && !turnUndeadOnLiving
+            && (spellResult.Damage > 0 || spellInfo.SpellType == "Attack");
+        bool evaded = evasionChecked && RollsEvasion(foe!);
+
         // When targeting an ally, strip the spell effect portion from the message
         // (caster-named heal/buff text) since the correct target messages are shown by ApplySpellEffects
         var displayMsg = spellResult.BeforeApplication;
@@ -18796,7 +18812,9 @@ public partial class CombatEngine
             if (spellResult.Success && spellResult.CastLine.Length > 0)
                 displayMsg = spellResult.CastLine;
         }
+        if (evaded && spellResult.CastLine.Length > 0) displayMsg = spellResult.CastLine;
         foreach (var row in SpellSystem.MessageRows(displayMsg)) terminal.WriteLine(row);   // v1.2.5: fits 79 columns
+        if (evaded) WriteEvaded(foe!);
         await Pacing.Wait(GetCombatDelay(1000));
 
         // A caster or target may leave during the spell animation.
@@ -19048,15 +19066,7 @@ public partial class CombatEngine
         // Handle single target attack/debuff spells
         else
         {
-            Monster target = null;
-            if (action.TargetIndex.HasValue && action.TargetIndex.Value < monsters.Count)
-            {
-                target = monsters[action.TargetIndex.Value];
-            }
-            else
-            {
-                target = GetRandomLivingMonster(monsters);
-            }
+            Monster? target = foe;   // 1.3.24: picked above, before the spell's text
 
             if (target != null && target.IsAlive)
             {
@@ -19070,10 +19080,6 @@ public partial class CombatEngine
 
                 // v0.60.0, issue #85: Turn Undead does no damage to non-undead/non-demon
                 // targets. Mirror of the gate in ApplySpellEffects (single-monster combat path).
-                bool turnUndeadOnLiving = spellResult.SpecialEffect == "turn_undead" &&
-                    target.MonsterClass != MonsterClass.Undead &&
-                    target.MonsterClass != MonsterClass.Demon &&
-                    target.Undead == 0;
                 if (turnUndeadOnLiving)
                 {
                     UIHelper.WriteRow(terminal, Loc.Get("combat.spell_turn_undead_unaffected", MonsterNames.Display(target)), "gray");
@@ -19081,8 +19087,9 @@ public partial class CombatEngine
                 }
 
                 long dealt = 0;   // 1.3.6 G9 (Q7): the HP this cast's hit took from the target
-                if (damage > 0)
+                if (damage > 0 && !evaded)
                 {
+                    _evasionCheckedByHitRoll = evasionChecked;   // read and cleared by the one call below
                     damage = DifficultySystem.ApplyPlayerDamageMultiplier(damage, OwnDamage(player));
                     damage += OldGodEchoSystem.BonusDamage(player, target, damage);   // 1.2.0 Temple gods: the Old God echo, once per spell
                     if (spellResult.SpecialEffect == "ignore_half_defense")
@@ -19579,8 +19586,20 @@ public partial class CombatEngine
         giver.ManaPotions--;
         long amount = Math.Min(recipient.MaxMana - recipient.Mana, 20 + giver.Level * 3 + random.Next(5, 25));
         recipient.Mana += amount;
+        NotePotionAid(giver, recipient, 1, mana: true);
         if (recipient.IsCompanion) CompanionSystem.Instance.SyncCompanionVitals(recipient);
         return amount;
+    }
+
+    /// <summary>1.3.24: potions a player gives to an ally stand in that ally's line after the fight; the fight owner's
+    /// healing potions are also counted as "yours". The owner has no line there, whoever gives.</summary>
+    private void NotePotionAid(Character giver, Character recipient, int used, bool mana)
+    {
+        if (recipient == (_combatOwner ?? currentPlayer)) return;
+        var stats = StatsFor(recipient);
+        if (mana) { stats.ManaPotionsDrunk += used; return; }
+        stats.PotionsDrunk += used;
+        if (giver == (_combatOwner ?? currentPlayer)) stats.PotionsFromPlayer += used;
     }
 
     private void WritePotionAid(string recipient, bool mana, int used, long amount, bool full)
@@ -19944,6 +19963,7 @@ public partial class CombatEngine
             }
 
             long totalHeal = targetAlly.HP - oldHP;
+            NotePotionAid(player, targetAlly, used, mana: false);
             player.Statistics.RecordPotionUsed(totalHeal);
             if (totalHeal > 0) GodDeedSystem.Record(player, GodAct.AllyHealed, terminal);
             if (targetAlly.IsCompanion && targetAlly.CompanionId.HasValue)
@@ -20724,7 +20744,12 @@ public partial class CombatEngine
 
             teammate.Healing--;
         }
-        StatsFor(teammate).PotionsDrunk++;
+        // 1.3.24: a potion the player hands over by quick aid is the drinker's, as through the Aid Ally menu
+        var fightOwner = _combatOwner ?? currentPlayer;
+        if (!fromPlayerBelt && target != teammate && target != fightOwner && (teammate == fightOwner || teammate.IsGroupedPlayer))
+            NotePotionAid(teammate, target, 1, mana: false);
+        else
+            StatsFor(teammate).PotionsDrunk++;
 
         // Potion heals a fixed amount plus some randomness (same formula as player potions)
         int healAmount = (int)PotionBonus.BaseHeal(teammate, random, receiver: target); // 1.2.8: at least 20% of the target's MaxHP
@@ -22102,6 +22127,10 @@ public partial class CombatEngine
             lang => GroupLineWrapped(lang, "\u001b[31m", "combat.group_hits_ally", MonsterNames.DisplayIn(lang, monster), target.DisplayName, amount));
     }
 
+    /// <summary>1.3.24: whether another living foe of the monster's own family stands in the fight (Pack Tactics' line).</summary>
+    private static bool PackAlive(Monster monster, List<Monster>? foes) =>
+        foes != null && foes.Any(m => m != monster && m.IsAlive && m.FamilyName == monster.FamilyName);
+
     private async Task MonsterAttacksCompanion(Monster monster, Character companion, CombatResult result, List<Monster>? liveMonsterList = null)
     {
         // Check if companion will dodge (from Time Stop, abilities, etc.)
@@ -22131,7 +22160,8 @@ public partial class CombatEngine
                 {
                     var recording = companion.IsGroupedPlayer ? Loc.BeginRecording() : null;
                     AbilityResult abilityResult;
-                    try { abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null); }
+                    try { abilityResult = MonsterAbilities.ExecuteAbility(abilityType, monster, companion, tactics ? random : null,
+                        PackAlive(monster, liveMonsterList ?? result.Monsters)); }
                     finally { if (recording != null) Loc.EndRecording(recording); }
                     if (!abilityResult.IsSelfOnly && !abilityResult.SummonMonsters)
                     {
@@ -23710,7 +23740,7 @@ public partial class CombatEngine
         var player = result.Player;
         string playerName = player.DisplayName ?? player.Name2 ?? player.Name1 ?? Loc.Get("combat.hero_fallback");
         string className = GameConfig.GetLocalizedClassName(player.Class);
-        string killerName = result.Monster != null ? MonsterNames.Display(result.Monster) : Loc.Get("combat.killer_the_unknown");   // v1.2.5: shown only
+        string killerName = KillerShown(result, "combat.killer_the_unknown");   // v1.2.5: shown only
         int deepestFloor = player.Statistics?.DeepestDungeonLevel ?? 1;
         long totalKills = player.MKills;
 
@@ -23989,7 +24019,7 @@ public partial class CombatEngine
         // save-blocking logic that PermadeathHelper has). Single source of
         // truth fixes the "player can log straight back into permadied
         // character" report.
-        string actualKiller = result.Monster?.Name ?? Loc.Get("combat.killer_unknown_end");
+        string actualKiller = KillerStored(result, Loc.Get("combat.killer_unknown_end"));
         // The victory-pipeline guard added with the combat audit reads
         // result.IsPermadeath, but only the single-player Veil-of-Death path ever
         // set it -- this online path erased the character and returned without
@@ -24394,7 +24424,7 @@ public partial class CombatEngine
         {
             UsurperRemake.Server.GmcpBridge.Emit("Char.Death", new
             {
-                killer = result.Monster?.Name ?? "unknown",
+                killer = KillerStored(result, "unknown"),
                 resurrectionsLeft = result.Player.Resurrections
             });
         }
@@ -24502,7 +24532,7 @@ public partial class CombatEngine
 
         result.Player.HP = 0;
         result.Player.MDefeats++;
-        result.CombatLog.Add($"Player killed by {result.Monster?.Name ?? "opponent"}");
+        result.CombatLog.Add($"Player killed by {KillerStored(result, "opponent")}");
 
         // Fame loss on death
         if (result.Player.Fame > 0)
@@ -24512,7 +24542,7 @@ public partial class CombatEngine
         }
 
         // Log player death (use monster level as proxy for floor depth)
-        DebugLogger.Instance.LogPlayerDeath(result.Player.Name, result.Monster?.Name ?? "unknown", result.Monster?.Level ?? 0);
+        DebugLogger.Instance.LogPlayerDeath(result.Player.Name, KillerStored(result, "unknown"), (KillerFoe(result) ?? result.Monster)?.Level ?? 0);
 
         // Track statistics - death (not from player)
         result.Player.Statistics.RecordDeath(false);
@@ -24546,7 +24576,7 @@ public partial class CombatEngine
             }
             ElectronBridge.EmitDeath(new ElectronBridge.DeathScreenData
             {
-                KilledBy = result.Monster?.Name ?? "unknown",
+                KilledBy = KillerStored(result, "unknown"),
                 DeathMessage = Loc.Get("death.you_died"),
                 FameLoss = result.Player.Fame > 0 ? Math.Min((int)result.Player.Fame, 3) : 0,
                 IsPermadeath = DifficultySystem.IsPermadeath(),
@@ -24644,6 +24674,7 @@ public partial class CombatEngine
         if (resurrectionResult.WasResurrected)
         {
             result.Player.HP = resurrectionResult.RestoredHP;
+            result.Player.ClearWoundsOnRevival();   // 1.3.24
             result.Outcome = CombatOutcome.PlayerEscaped; // Continue as escaped rather than died
             result.ShouldReturnToTemple = resurrectionResult.ShouldReturnToTemple;
             terminal.SetColor("green");
@@ -25105,7 +25136,7 @@ public partial class CombatEngine
         player.Mana = 0; // No mana
 
         // Generate death news for the realm
-        string killerName = result.Monster != null ? MonsterNames.Display(result.Monster) : Loc.Get("combat.killer_unknown_forces");   // v1.2.5: news in the writer's language
+        string killerName = KillerShown(result, "combat.killer_unknown_forces");   // v1.2.5: news in the writer's language
         string location = string.IsNullOrEmpty(player.CurrentLocation) ? Loc.Get("combat.news_the_dungeons") : player.CurrentLocation;
         NewsSystem.Instance?.WriteDeathNews(player.DisplayName, killerName, location);
     }
@@ -28621,7 +28652,7 @@ public partial class CombatEngine
                 int dur = spellResult.Duration > 0 ? spellResult.Duration : 3;
                 attacker.ApplyStatus(StatusEffect.PowerStance, dur);
                 string durText = dur >= 999 ? Loc.Get("combat.whole_fight") : Loc.Get("combat.n_rounds", dur);
-                terminal.WriteLine(Loc.Get("combat.power_surges", spellResult.AttackBonus, durText), "red");
+                UIHelper.WriteRow(terminal, Loc.Get("combat.caster_power_surges", attacker.DisplayName, spellResult.AttackBonus, durText), "red");
             }
 
             // Apply special effects to defender (stun, poison, sleep, etc.)
@@ -31437,6 +31468,7 @@ public partial class CombatEngine
         {
             plagueDamage = Math.Max(1, plagueDamage);
             player.HP = Math.Max(0, player.HP - plagueDamage); // hq-barracks: out (disease tick, not an enemy hit)
+            NoteBlow(player, CombatEventKind.Dot, null);   // 1.3.24: a death by it is one by the wounds
 
             terminal.SetColor("yellow");
             terminal.WriteLine($"  {Loc.Get(diseaseKey, plagueDamage)}");
@@ -32327,7 +32359,7 @@ public partial class CombatEngine
         long corruptionDamage = target.CorruptionStacks * damagePerStack;
         corruptionDamage = TeamHQBonus.ApplyDefense(target, corruptionDamage); // v1.1.11: Team HQ Barracks (a boss hit, 0 for NPCs)
         target.HP = Math.Max(0, target.HP - corruptionDamage);
-        EvHurt(target, corruptionDamage, CombatEventKind.Dot);   // 1.2.6
+        EvHurtBy(target, corruptionDamage, CombatEventKind.Dot, result.Monster);   // 1.2.6; 1.3.24: the god, as for an ally
 
         terminal.SetColor("dark_magenta");
         terminal.WriteLine($"  {Loc.Get("combat.corruption_tick", target.DisplayName, corruptionDamage, target.CorruptionStacks)}");
@@ -32435,7 +32467,7 @@ public partial class CombatEngine
                 playerDmg = ApplyFleeGrace(player, playerDmg);
                 playerDmg = TeamHQBonus.ApplyDefense(player, playerDmg); // v1.1.11: Team HQ Barracks, last
                 player.HP = Math.Max(0, player.HP - playerDmg);
-                EvHurt(player, playerDmg, CombatEventKind.Ability);   // 1.2.6
+                EvHurtBy(player, playerDmg, CombatEventKind.Ability, boss);   // 1.2.6
                 UIHelper.WriteRow(terminal, Loc.Get("combat.target_takes_damage", player.DisplayName, playerDmg));
             }
 
@@ -32552,7 +32584,7 @@ public partial class CombatEngine
                 dmg = ApplyFleeGrace(player, dmg);
             dmg = TeamHQBonus.ApplyDefense(target, dmg); // v1.1.11: Team HQ Barracks, last (0 for NPCs)
             target.HP = Math.Max(0, target.HP - dmg);
-            EvHurt(target, dmg, CombatEventKind.Ability);   // 1.2.6
+            EvHurtBy(target, dmg, CombatEventKind.Ability, boss);   // 1.2.6
             UIHelper.WriteRow(terminal, tank != null && target == tank
                 ? $"  {Loc.Get("combat.takes_damage_absorbing", target.DisplayName, dmg)}"
                 : Loc.Get("combat.target_takes_damage", target.DisplayName, dmg));

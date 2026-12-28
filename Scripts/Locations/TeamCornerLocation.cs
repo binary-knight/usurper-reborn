@@ -2926,6 +2926,7 @@ public class TeamCornerLocation : BaseLocation
 
         currentPlayer.Gold -= cost;
         live.HP = live.MaxHP / 2; // Resurrect at half HP
+        live.ClearWoundsOnRevival();   // 1.3.24
         live.IsDead = false; // Clear permanent death flag - IsAlive is computed from HP > 0
         WorldSnapshotCounters.NpcRevived(live);   // O2: revived here, so its next death counts
 

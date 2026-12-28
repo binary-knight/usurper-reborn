@@ -273,8 +273,10 @@ public static class MonsterAbilities
     /// Execute a monster ability and return the result
     /// </summary>
     /// <remarks>1.2.8: every roll of the ability comes from <paramref name="rng"/> when one is given (the fight's
-    /// random source, so a seeded fight is reproducible); without one it uses the static source as before.</remarks>
-    public static AbilityResult ExecuteAbility(AbilityType ability, Monster monster, Character target, Random? rng = null)
+    /// random source, so a seeded fight is reproducible); without one it uses the static source as before.
+    /// 1.3.24: <paramref name="packAlive"/> is false when no other foe of the monster's family lives; Pack Tactics then
+    /// strikes the same but its line names no pack.</remarks>
+    public static AbilityResult ExecuteAbility(AbilityType ability, Monster monster, Character target, Random? rng = null, bool packAlive = true)
     {
         rng ??= _rnd;
         var result = new AbilityResult { AbilityUsed = ability };
@@ -855,7 +857,7 @@ public static class MonsterAbilities
             case AbilityType.PackTactics:
                 result.ExtraAttacks = 1;
                 result.DamageMultiplier = 1.1f;
-                result.Message = Loc.Get("mability.pack_coordinate", MonsterNames.Display(monster));
+                result.Message = Loc.Get(packAlive ? "mability.pack_coordinate" : "mability.multiattack", MonsterNames.Display(monster));
                 result.MessageColor = "white";
                 break;
 

@@ -1586,6 +1586,10 @@ public class Character
         return needed;
     }
 
+    /// <summary>1.3.24: whether putting this one-handed weapon on moves the worn one to the empty off hand.</summary>
+    internal bool MovesMainToOffHand(Equipment item) =>
+        TryPlanEquip(item, EquipmentSlot.MainHand, out _, out _, out var shiftMain, out _) && shiftMain;
+
     private bool TryPlanEquip(Equipment item, EquipmentSlot? targetSlot, out EquipmentSlot slot,
         out EquipmentSlot? extra, out bool shiftMain, out string message)
     {
@@ -3209,7 +3213,7 @@ public class Character
         foreach (var s in toRemove)
         {
             ActiveStatuses.Remove(s);
-            string effectName = s.GetShortName();
+            string effectName = CombatEngine.StatusName(s);   // 1.3.24: the full name; the bar keeps the short code
 
             switch (s)
             {
@@ -3374,6 +3378,16 @@ public class Character
                     break;
             }
         }
+    }
+
+    /// <summary>1.3.24: a return from death ends the poison, the bleeding and the burning; every other status stays.</summary>
+    internal void ClearWoundsOnRevival()
+    {
+        Poison = 0;
+        PoisonTurns = 0;
+        RemoveStatus(StatusEffect.Poisoned);
+        RemoveStatus(StatusEffect.Bleeding);
+        RemoveStatus(StatusEffect.Burning);
     }
 
     /// <summary>

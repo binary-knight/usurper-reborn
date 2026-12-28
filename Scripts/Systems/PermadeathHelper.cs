@@ -15,6 +15,10 @@ namespace UsurperRemake.Systems
     /// </summary>
     public static class PermadeathHelper
     {
+        /// <summary>1.3.24: the killer in a reader's language; a death by wounds comes under its English name.</summary>
+        private static string KillerIn(string lang, string killerName) =>
+            killerName == Loc.GetIn("en", "combat.dot_killer") ? Loc.GetIn(lang, "combat.dot_killer") : MonsterNames.DisplayIn(lang, killerName);
+
         /// <summary>
         /// v1.2.5: the permadeath eulogy broadcast in one reader's language (the class too), wrapped at 79 columns.
         /// </summary>
@@ -22,7 +26,7 @@ namespace UsurperRemake.Systems
         {
             string className;
             using (Loc.RenderLanguage(lang)) className = GameConfig.GetLocalizedClassName(cls);
-            var rows = UIHelper.WordWrap("*** " + Loc.GetIn(lang, "permadeath.eulogy", displayName, level, className, MonsterNames.DisplayIn(lang, killerName)) + " ***", UIHelper.WrapWidth - 2);
+            var rows = UIHelper.WordWrap("*** " + Loc.GetIn(lang, "permadeath.eulogy", displayName, level, className, KillerIn(lang, killerName)) + " ***", UIHelper.WrapWidth - 2);
             return "\u001b[1;31m\r\n" + string.Join("\r\n", rows.Select(r => "  " + r)) + "\r\n\u001b[0m";
         }
 
@@ -47,6 +51,7 @@ namespace UsurperRemake.Systems
             {
                 long restoredHP = player.MaxHP;
                 player.HP = restoredHP;
+                player.ClearWoundsOnRevival();   // 1.3.24
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine("");
                 UIHelper.WriteWrapped(terminal, Loc.Get("death.free_restore", restoredHP, player.MaxHP), "  ");
@@ -63,6 +68,7 @@ namespace UsurperRemake.Systems
                 player.ResurrectionsUsed++;
                 int restoredHP = (int)(player.MaxHP * 0.5);
                 player.HP = restoredHP;
+                player.ClearWoundsOnRevival();   // 1.3.24
 
                 terminal.SetColor("bright_yellow");
                 terminal.WriteLine("");
@@ -243,7 +249,7 @@ namespace UsurperRemake.Systems
                         {
                             // v1.2.5: in the writer's language, as CombatEngine writes the same news
                             _ = OnlineStateManager.Instance!.AddNews(
-                                Loc.Get("combat.news_permadeath", displayName, finalLevel, GameConfig.GetLocalizedClassName(player.Class), MonsterNames.Display(killerName)),
+                                Loc.Get("combat.news_permadeath", displayName, finalLevel, GameConfig.GetLocalizedClassName(player.Class), KillerIn(GameConfig.Language, killerName)),
                                 "permadeath");
                         }
                     }

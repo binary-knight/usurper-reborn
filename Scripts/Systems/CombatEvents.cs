@@ -185,6 +185,7 @@ public partial class CombatEngine
         _fightEventsStarted = false;
         _fellThisFight.Clear();
         _actKind = CombatEventKind.Basic;
+        ForgetFatalBlow();
     }
 
     /// <summary>Raised once, before the first blow: right before an ambush's free attacks, else at the
@@ -294,9 +295,43 @@ public partial class CombatEngine
         RaiseCombatEvent(new CombatEvent(SideOf(attacker), CombatSide.Monster, amount, kind ?? _actKind));
     }
 
-    /// <summary>A monster (or a monster-side effect) hit a player-side combatant.</summary>
-    private void EvHurt(Character target, long amount, CombatEventKind kind)
+    // 1.3.24: what brought the fight's owner to 0 HP: the foe of the last blow, or the wounds of a poison or bleeding.
+    // Neither is set when the last loss of health has no foe of its own; the fight's first foe is named then, as before.
+    private Monster? _fatalFoe;
+    private bool _fatalWounds;
+
+    private void NoteBlow(Character? target, CombatEventKind kind, Monster? by)
     {
+        if (target == null || !ReferenceEquals(target, _combatOwner ?? currentPlayer)) return;
+        bool fell = target.HP <= 0;
+        _fatalFoe = fell ? by : null;
+        _fatalWounds = fell && by == null && kind == CombatEventKind.Dot;
+    }
+
+    private void ForgetFatalBlow() { _fatalFoe = null; _fatalWounds = false; }
+
+    /// <summary>1.3.24: the foe whose blow killed, null when it was a wound or the fight has none.</summary>
+    private Monster? KillerFoe(CombatResult result) =>
+        _fatalWounds && !result.MentalCollapseDeath ? null
+            : (result.MentalCollapseDeath ? null : _fatalFoe) ?? result.Monster;
+
+    /// <summary>1.3.24: the killer's shown name in the reader's language, "lingering wounds" for a poison or a bleeding.</summary>
+    private string KillerShown(CombatResult result, string unknownKey) =>
+        KillerFoe(result) is { } foe ? MonsterNames.Display(foe)
+            : Loc.Get(_fatalWounds && !result.MentalCollapseDeath ? "combat.dot_killer" : unknownKey);
+
+    /// <summary>1.3.24: the killer's stored (English) name for the log and the clients.</summary>
+    private string KillerStored(CombatResult result, string unknown) =>
+        KillerFoe(result)?.Name
+            ?? (_fatalWounds && !result.MentalCollapseDeath ? Loc.GetIn("en", "combat.dot_killer") : unknown);
+
+    /// <summary>A monster (or a monster-side effect) hit a player-side combatant.</summary>
+    private void EvHurt(Character target, long amount, CombatEventKind kind) => EvHurtBy(target, amount, kind, null);
+
+    /// <summary>1.3.24: EvHurt with the foe the loss of health is from.</summary>
+    private void EvHurtBy(Character target, long amount, CombatEventKind kind, Monster? by)
+    {
+        NoteBlow(target, kind, by);
         if (_eventTally == null || target == null) return;
         // 1.3.3 party survival: a down is not a loss. An ally in scope falls (teammates_lost) only at a
         // finish or a sacrifice (EvFall); the player and out of scope teammates fall here as before.

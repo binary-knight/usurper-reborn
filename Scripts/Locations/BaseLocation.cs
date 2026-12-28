@@ -826,6 +826,9 @@ public abstract class BaseLocation
                 terminal.WriteLine("");
             }
 
+            // 1.3.24: the card of an achievement the level or the last act gave, before the next prompt
+            await AchievementSystem.ShowPendingNotifications(terminal, currentPlayer);
+
             // v1.1.12: an awakening stage risen since the last menu, shown once at this clean boundary
             await AwakeningScreens.ShowPending(terminal, currentPlayer);
 
@@ -11579,6 +11582,17 @@ public abstract class BaseLocation
         var (hp, mana) = (target.HP, target.Mana);
         int equippedCount = 0;
         var displacedAll = new List<Item>();
+        Equipment? movedToOffHand = null;
+
+        // 1.3.24: the weapon the main hand's pass moved to the off hand is what that hand now holds, not "no upgrade"
+        void WriteNoUpgrade(EquipmentSlot slot)
+        {
+            bool moved = slot == EquipmentSlot.OffHand && movedToOffHand != null;
+            terminal.SetColor(moved ? "bright_green" : "darkgray");
+            terminal.WriteLine(moved
+                ? Loc.Get("inn.equip_best_equipped", slot.GetDisplayName(), ItemNames.Display(movedToOffHand!))
+                : Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+        }
 
         // Process each equipment slot
         var slotsToCheck = new[] {
@@ -11615,8 +11629,7 @@ public abstract class BaseLocation
 
             if (candidates.Count == 0)
             {
-                terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+                WriteNoUpgrade(slot);
                 continue;
             }
 
@@ -11632,8 +11645,7 @@ public abstract class BaseLocation
             // Only equip if it's an upgrade (or slot is empty)
             if (newScore <= currentScore && currentItem != null)
             {
-                terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+                WriteNoUpgrade(slot);
                 continue;
             }
 
@@ -11652,8 +11664,10 @@ public abstract class BaseLocation
 
             // Only register the selected item, once the pack has released it.
             EquipmentDatabase.RegisterDynamic(bestCandidate.item);
+            bool movesMain = slot == EquipmentSlot.MainHand && target.MovesMainToOffHand(bestCandidate.item);
             if (target.EquipItem(bestCandidate.item, slot, out string message))
             {
+                if (movesMain) movedToOffHand = currentItem;
                 // v1.1.12: displaced items stay in the target's bag until the give is saved (below)
                 if (target.Inventory.Count > targetInventoryBefore)
                     displacedAll.AddRange(target.Inventory.Skip(targetInventoryBefore));

@@ -32,6 +32,20 @@ internal static class EquipmentComparison
         if (item.MagicResistance != 0) list.Add($"{Loc.GetIn(lang, "ui.stat_mr")} {item.MagicResistance:+#;-#;0}");
         if (item.CriticalChanceBonus != 0) list.Add($"{Loc.GetIn(lang, "ui.crit_chance")} {item.CriticalChanceBonus}%");
         if (item.LifeSteal != 0) list.Add($"{Loc.GetIn(lang, "ui.life_steal")} {item.LifeSteal}%");
+        // 1.3.24: the rest of what the pack's own line shows, through the same keys
+        if (item.CriticalDamageBonus > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_critdmg", item.CriticalDamageBonus));
+        if (item.ManaSteal > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_manasteal", item.ManaSteal));
+        if (item.ArmorPiercing > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_armorpen", item.ArmorPiercing));
+        if (item.Thorns > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_thorns", item.Thorns));
+        if (item.HPRegen > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_hpregen", LootGenerator.RegenPercentText(item.HPRegen)));
+        if (item.ManaRegen > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_mpregen", LootGenerator.RegenPercentText(item.ManaRegen)));
+        if (item.PoisonDamage > 0) list.Add(Loc.GetIn(lang, "base.gear_sp_poison_value", item.PoisonDamage));
+        else if (item.HasPoisonEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_poison"));
+        if (item.HasFireEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_fire"));
+        if (item.HasFrostEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_frost"));
+        if (item.HasLightningEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_lightning"));
+        if (item.HasHolyEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_holy"));
+        if (item.HasShadowEnchant) list.Add(Loc.GetIn(lang, "base.gear_sp_shadow"));
         if (item.HasTitanResolve) list.Add(TitanLabel(lang));
         list.Sort(StringComparer.Ordinal);
         return list;

@@ -177,7 +177,7 @@ public partial class QuestSystem
         player.ActiveQuests.Remove(quest);
 
         // Update global statistics tracking
-        StatisticsManager.Current.RecordQuestComplete();
+        player.Statistics.RecordQuestComplete();   // 1.3.24: the hero who did it, not the one loaded last
 
         // Fame from quest completion
         player.Fame += 5;
@@ -185,7 +185,7 @@ public partial class QuestSystem
         // Track bounty completion separately for achievements
         if (quest.Initiator == KING_BOUNTY_INITIATOR || quest.QuestTarget == QuestTarget.DefeatNPC || quest.QuestTarget == QuestTarget.Assassin)
         {
-            StatisticsManager.Current.RecordBountyComplete();
+            player.Statistics.RecordBountyComplete();
             player.Fame += 3; // Extra fame for royal bounties
         }
 
@@ -1876,7 +1876,7 @@ public partial class QuestSystem
             long xpReward = TeamHQBonus.ApplyXP(winner, Math.Max(winner.Level * 50, reward / 5));
             winner.Experience += xpReward;
             DebugLogger.Instance.LogInfo("GOLD", $"PLAYER BOUNTY: {winner.DisplayName} +{reward:N0}g for the bounty on {bounty.TargetNPCName}");
-            StatisticsManager.Current?.RecordBountyComplete();
+            winner.Statistics.RecordBountyComplete();
             NewsSystem.Instance?.Newsy(true, Loc.Get("quest.bounty_collected_news", winner.Name2, bounty.TargetNPCName, reward));
         }
         if (claimed.Count > 0) GodDeedSystem.Record(winner, GodAct.BountyCollected);   // 1.2.0 Temple gods: Law deed
@@ -2047,7 +2047,7 @@ public partial class QuestSystem
             bounty.OccupiedDays = 1;
 
             // Update statistics
-            StatisticsManager.Current?.RecordBountyComplete();
+            player.Statistics.RecordBountyComplete();
 
             // Announce the bounty completion
             NewsSystem.Instance?.Newsy(true, Loc.Get("quest.bounty_collected_news", player.Name2, npcName, reward));
@@ -3052,27 +3052,24 @@ public partial class QuestSystem
     /// </summary>
     private static void CheckQuestAchievements(Character player)
     {
-        if (player is not Player p) return;
-
-        var stats = StatisticsManager.Current;
-        if (stats == null) return;
+        var stats = player.Statistics;   // 1.3.24: a hero just made is no Player until the next load
 
         // Quest Starter - first quest completed
         if (stats.QuestsCompleted >= 1)
         {
-            AchievementSystem.TryUnlock(p, "quest_starter");
+            AchievementSystem.TryUnlock(player, "quest_starter");
         }
 
         // Quest Master - 25 quests completed
         if (stats.QuestsCompleted >= 25)
         {
-            AchievementSystem.TryUnlock(p, "quest_master");
+            AchievementSystem.TryUnlock(player, "quest_master");
         }
 
         // Bounty Hunter - 10 bounty quests completed
         if (stats.BountiesCompleted >= 10)
         {
-            AchievementSystem.TryUnlock(p, "bounty_hunter");
+            AchievementSystem.TryUnlock(player, "bounty_hunter");
         }
     }
 

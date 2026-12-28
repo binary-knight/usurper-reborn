@@ -4513,6 +4513,7 @@ public class HomeLocation : BaseLocation
             {
                 currentPlayer.Gold -= cost;
                 toResurrect.HP = toResurrect.MaxHP / 2; // Resurrect at half HP
+                toResurrect.ClearWoundsOnRevival();   // 1.3.24
                 toResurrect.IsDead = false;
                 WorldSnapshotCounters.NpcRevived(toResurrect);   // O2: revived here, so its next death counts
                 terminal.WriteLine("");
