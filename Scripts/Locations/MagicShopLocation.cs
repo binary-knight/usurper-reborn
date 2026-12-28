@@ -4440,7 +4440,7 @@ public partial class MagicShopLocation : BaseLocation
         string relColor = GetRelationshipColor(rel);
         DisplayMessage($"  {Loc.Get("magic_shop.relationship_label")} {relName}", relColor);
 
-        string spouseName = RelationshipSystem.GetSpouseName(target);
+        string spouseName = RelationshipSystem.GetNpcSpouseName(target);
         if (!string.IsNullOrEmpty(spouseName))
             DisplayMessage($"  {Loc.Get("magic_shop.scry_married_to")} {spouseName}", "white");
 

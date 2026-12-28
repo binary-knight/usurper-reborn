@@ -199,7 +199,9 @@ namespace UsurperRemake.Systems
                     float spouseImpression = spouse.Memory?.GetCharacterImpression(petitioner.Name2) ?? 0f;
                     bool spouseHostile = spouseImpression < -0.3f;
 
-                    if (spouseHasAffair || spouseHostile)
+                    // 1.3.24: nobody asks from a cell or for somebody in one, and the scene finds this same couple
+                    if ((spouseHasAffair || spouseHostile) && petitioner.DaysInPrison <= 0 && spouse.DaysInPrison <= 0
+                        && RelationshipSystem.GetNpcSpouse(petitioner) == spouse)
                     {
                         GetPlayerState(player.Name2).PetitionedNPCs.Add(petitioner.Name2);
                         return (PetitionType.TroubledMarriage, petitioner);
@@ -380,14 +382,13 @@ namespace UsurperRemake.Systems
         private async Task ExecuteTroubledMarriage(NPC petitioner, Character player, TerminalEmulator terminal)
         {
             // Find the spouse
-            string spouseName = RelationshipSystem.GetSpouseName(petitioner);
-            var spouse = NPCSpawnSystem.Instance?.GetNPCByName(spouseName);
-
-            if (spouse == null || string.IsNullOrEmpty(spouseName))
+            var spouse = RelationshipSystem.GetNpcSpouse(petitioner);
+            if (spouse == null)
             {
                 // Spouse died or disappeared since check — skip gracefully
                 return;
             }
+            string spouseName = spouse.Name2;
 
             // Determine what's wrong
             bool spouseHasAffair = false;
@@ -1451,7 +1452,7 @@ namespace UsurperRemake.Systems
                 default: // Protection request
                     string protectedName = "";
                     string protectedType = "";
-                    var elderSpouse = NPCSpawnSystem.Instance?.GetNPCByName(RelationshipSystem.GetSpouseName(elder));
+                    var elderSpouse = RelationshipSystem.GetNpcSpouse(elder);
                     var elderChildren = FamilySystem.Instance?.GetChildrenOf(elder);
 
                     if (elderSpouse != null && !elderSpouse.IsDead)

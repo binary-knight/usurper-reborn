@@ -294,6 +294,42 @@ public partial class RelationshipSystem
     }
 
     /// <summary>
+    /// 1.3.24: the name of the husband or wife of a townsperson, "" for none. The relation records answer first, as in
+    /// GetSpouseName; townspeople who wed each other stand in NPCMarriageRegistry alone, which is asked after them.
+    /// </summary>
+    internal static string GetNpcSpouseName(NPC npc)
+    {
+        string recorded = GetSpouseName(npc);
+        return recorded != "" ? recorded : RegisteredNpcSpouse(npc)?.Name2 ?? "";
+    }
+
+    /// <summary>
+    /// 1.3.24: the husband or wife of a townsperson as a person in town, by the same two sources. Null for none, for one who is
+    /// dead at the moment, and for a player.
+    /// </summary>
+    internal static NPC? GetNpcSpouse(NPC npc)
+    {
+        string recorded = GetSpouseName(npc);
+        if (recorded != "") return NPCSpawnSystem.Instance?.GetNPCByName(recorded);
+        var spouse = RegisteredNpcSpouse(npc);
+        return spouse?.IsDead == false ? spouse : null;
+    }
+
+    /// <summary>
+    /// The townsperson the registry weds to this one, found by id, so a namesake is never taken. The registry must name the
+    /// two both ways: a later wedding of one of them, to a player too, leaves the other's entry behind.
+    /// </summary>
+    private static NPC? RegisteredNpcSpouse(NPC npc)
+    {
+        if (string.IsNullOrEmpty(npc.ID)) return null;
+        var registry = NPCMarriageRegistry.Instance;
+        string? id = registry.GetSpouseId(npc.ID);
+        if (string.IsNullOrEmpty(id) || registry.GetSpouseId(id) != npc.ID) return null;
+        var spouse = NPCSpawnSystem.Instance?.ActiveNPCs?.FirstOrDefault(n => n.ID == id);
+        return IsPermanentlyGone(spouse) ? null : spouse;
+    }
+
+    /// <summary>
     /// v0.63.0 slice 4 (audit m10): explicit cleanup of dead-spouse marriage
     /// records. Pre-fix this work was done as a side-effect of GetSpouseName
     /// reads. Callable from login healing or daily-reset paths so the cleanup
