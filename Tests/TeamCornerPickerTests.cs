@@ -291,19 +291,20 @@ public class TeamCornerPickerTests
     public async Task Join_ListsTheTeams_ANameInAnyCaseChooses_AndThePasswordIsStillAsked()
     {
         var a = TeamCornerRig.Npc("tc_join_1", "Hawk One", "Join Hawks");
-        await WithNpcs(new[] { a }, async () =>
+        // 1.3.24: online, where the password is still asked: once for a players' team of that name, once for the townspeople's
+        await WithNpcs(new[] { a }, () => TeamCornerRig.Online(async (db, path) =>
         {
             var hero = TeamCornerRig.Hero();
-            var wrong = new TeamCornerRig(hero, new[] { "join hawks", "nope", "" });
+            var wrong = new TeamCornerRig(hero, new[] { "join hawks", "nope", "nope", "" });
             string shown = await wrong.Run("JoinTeam");
             shown.Should().Contain(Loc.Get("team.pick_team_join_title"));
             shown.Should().Contain(Loc.Get("team.wrong_password"));
             hero.Team.Should().BeEmpty();
 
-            var right = new TeamCornerRig(hero, new[] { "join hawks", "pw", "" });
+            var right = new TeamCornerRig(hero, new[] { "join hawks", "pw", "pw", "" });
             await right.Run("JoinTeam");
             hero.Team.Should().Be("Join Hawks");
-        });
+        }));
     }
 
     [Fact]

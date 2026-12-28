@@ -6975,9 +6975,7 @@ public class CastleLocation : BaseLocation
                 terminal.SetColor("darkgray");
                 terminal.Write("]");
                 terminal.SetColor("white");
-                terminal.Write($" {Loc.Get("castle.tax_relief")}");
-                terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("castle.req_reduce_taxes"));
+                terminal.WriteLine($" {Loc.Get("castle.tax_relief")}");   // 1.3.24: the line says itself what it does
 
                 terminal.WriteLine("");
                 terminal.SetColor("darkgray");

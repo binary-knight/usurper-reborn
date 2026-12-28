@@ -1478,10 +1478,7 @@ namespace UsurperRemake.Systems
                     Experience = GameConfig.GetExperienceForLevel(level),
                     Strength = baseStat + random.Next(5),
                     Defence = baseStat + random.Next(5),
-                    Stamina = baseStat + random.Next(5),
                     Agility = baseStat + random.Next(5),
-                    Intelligence = baseStat + random.Next(5),
-                    Charisma = baseStat + random.Next(5),
                     Gold = 100 + level * 50,
                     // v1.2.8 (H2): a pool arrival stands where the hire list looks, so it can be hired at once
                     CurrentLocation = forRecruitPool
@@ -1508,6 +1505,16 @@ namespace UsurperRemake.Systems
                 npc.BaseStrength = npc.Strength;
                 npc.BaseDefence = npc.Defence;
                 npc.BaseAgility = npc.Agility;
+
+                // 1.3.24: the other six, live and base. A base left at 0 made the attribute 0 at the first
+                // RecalculateStats, until a load repaired it; these are the repair's own values
+                // (GameEngine.ValidateAndFixNPCBaseStats), so a newcomer is the same before and after a load.
+                npc.Dexterity = npc.BaseDexterity = 10 + level * 2 + (npcClass == CharacterClass.Assassin ? level * 3 : 0);
+                npc.Stamina = npc.BaseStamina = 10 + level * 4;
+                npc.Constitution = npc.BaseConstitution = 10 + level * 2;
+                npc.Intelligence = npc.BaseIntelligence = 10 + level * 2 + (npcClass == CharacterClass.Magician ? level * 3 : 0);
+                npc.Wisdom = npc.BaseWisdom = 10 + level * 2 + (npcClass is CharacterClass.Cleric or CharacterClass.Paladin ? level * 2 : 0);
+                npc.Charisma = npc.BaseCharisma = 10;
 
                 // v0.63.2: single source of truth via GetBaseMaxManaForClass.
                 long baseMana = GetBaseMaxManaForClass(npcClass, (int)level);

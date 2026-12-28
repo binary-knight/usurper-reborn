@@ -2051,7 +2051,7 @@ public class LevelMasterLocation : BaseLocation
         for (int i = 0; i < shareableAllies.Count; i++)
         {
             var ally = shareableAllies[i];
-            long xpToNext = GetExperienceForLevel(ally.Level + 1) - ally.Experience;
+            long xpToNext = Math.Max(0, GetExperienceForLevel(ally.Level + 1) - ally.Experience);
             string allyType = ally.IsCompanion ? Loc.Get("level_master.help_companion_tag")
                 : (spouseNpc != null && ally.Name == spouseNpc.Name) ? Loc.Get("level_master.help_spouse_tag") : "";
             terminal.WriteLine(Loc.Get("level_master.help_ally_entry", i + 1, ally.Name, allyType, ally.Level, $"{xpToNext:N0}"));
@@ -2076,7 +2076,10 @@ public class LevelMasterLocation : BaseLocation
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("level_master.help_needs_xp", selectedAlly.Name, $"{xpNeeded:N0}", selectedAlly.Level + 1));
+        if (xpNeeded <= 0)   // 1.3.24: has the experience already; any share raises them
+            terminal.WriteLine($"{selectedAlly.Name}:{Loc.Get("level_master.bbs_ready")}");
+        else
+            terminal.WriteLine(Loc.Get("level_master.help_needs_xp", selectedAlly.Name, $"{xpNeeded:N0}", selectedAlly.Level + 1));
         terminal.WriteLine(Loc.Get("level_master.help_you_have_xp", $"{currentPlayer.Experience:N0}"));
         terminal.WriteLine("");
 

@@ -49,7 +49,8 @@ public class Child
     // sometimes never happened — so players reported permanent cooldowns on
     // "spend time with child" (Lumina: "can't spend time with any of them").
     // v0.57.7: switched to wall-clock via LastParentingTime.
-    public int LastParentingDay { get; set; }           // legacy; unused post-v0.57.7
+    // 1.3.24: single player, where the counter is the player's own, reads the day again beside the clock.
+    public int LastParentingDay { get; set; }           // game day of the last interaction (single player)
     public DateTime LastParentingTime { get; set; }     // UTC time of last parent interaction (cooldown)
 
     // System tracking

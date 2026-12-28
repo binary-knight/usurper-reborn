@@ -1049,9 +1049,9 @@ namespace UsurperRemake.Systems
                 }
                 else
                 {
-                    // They weren't receptive before - be more careful
-                    int idx = random.Next(3) + 1;
-                    return Loc.Get($"dialogue.vn.flirt.careful_{idx}");
+                    // They weren't receptive before - be more careful. 1.3.24: only the line that is a flirt;
+                    // careful_1 and careful_3 are apologies, and the answers to a flirt do not fit them
+                    return Loc.Get("dialogue.vn.flirt.careful_2");
                 }
             }
             // Third flirt - make it count

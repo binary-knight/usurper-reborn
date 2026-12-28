@@ -803,14 +803,18 @@ public class TeamCornerFixes1112Tests : IDisposable
         NPCSpawnSystem.Instance.ActiveNPCs.AddRange(npcs);
         try
         {
-            var hero = TeamCornerRig.Hero();
-            // line 1 is the password; a last member joins while it is asked
-            var rig = new TeamCornerRig(hero, new[] { "late house", "pw", "" },
-                i => { if (i == 1) NPCSpawnSystem.Instance.ActiveNPCs.Add(TeamCornerRig.Npc("tc_jlate_last", "Late Last", "Late House")); });
-            string shown = await rig.Run("JoinTeam");
-            shown.Should().Contain(Loc.Get("team.join_team_full", "Late House", GameConfig.MaxTeamMembers));
-            shown.Should().NotContain(Loc.Get("team.joined_team", "Late House"));
-            hero.Team.Should().BeEmpty();
+            // 1.3.24: online, where the password is still asked
+            await TeamCornerRig.Online(async (db, path) =>
+            {
+                var hero = TeamCornerRig.Hero();
+                // lines 1 and 2 are the password; a last member joins while it is asked
+                var rig = new TeamCornerRig(hero, new[] { "late house", "pw", "pw", "" },
+                    i => { if (i == 1) NPCSpawnSystem.Instance.ActiveNPCs.Add(TeamCornerRig.Npc("tc_jlate_last", "Late Last", "Late House")); });
+                string shown = await rig.Run("JoinTeam");
+                shown.Should().Contain(Loc.Get("team.join_team_full", "Late House", GameConfig.MaxTeamMembers));
+                shown.Should().NotContain(Loc.Get("team.joined_team", "Late House"));
+                hero.Team.Should().BeEmpty();
+            });
         }
         finally { NPCSpawnSystem.Instance.ActiveNPCs.RemoveAll(n => n.ID.StartsWith("tc_jlate_")); }
     }

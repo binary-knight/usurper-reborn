@@ -12627,24 +12627,27 @@ public class DungeonLocation : BaseLocation
             terminal.WriteLine($"{Loc.Get("ui.gold")}: {player.Gold:N0}");
             terminal.WriteLine("");
 
-            // Show teammate status if we have party members
-            if (allPartyMembers.Count > 0)
+            // Show teammate status if we have party members. 1.3.24: the fallen are named too, as in Party Management;
+            // the choices below stay with allPartyMembers
+            List<Character> statusRows;
+            lock (teammates) statusRows = allPartyMembers.Concat(teammates.Where(t => t != null && !t.IsAlive)).ToList();
+            if (statusRows.Count > 0)
             {
                 WriteSectionHeader(Loc.Get("dungeon.section_team_status"), "bright_cyan");
                 int partyNameWidth = Math.Max(18,
-                    allPartyMembers.Max(m => TextWidth.Width(m.DisplayName)));
-                foreach (var member in allPartyMembers)
+                    statusRows.Max(m => TextWidth.Width(m.DisplayName)));
+                foreach (var member in statusRows)
                 {
                     int hpPercent = member.MaxHP > 0 ? (int)(100 * member.HP / member.MaxHP) : 100;
                     string hpColor = hpPercent < 25 ? "red" : hpPercent < 50 ? "yellow" : hpPercent < 100 ? "bright_green" : "green";
                     terminal.SetColor(hpColor);
                     terminal.Write("  " + TextWidth.PadRight(member.DisplayName, partyNameWidth) + " ");
                     DrawBar(member.HP, member.MaxHP, 15, hpColor, "darkgray");
-                    string status = hpPercent >= 100 ? Loc.Get("combat.full_status") : "";
+                    string status = !member.IsAlive ? Loc.Get("team.member_dead_tag") : hpPercent >= 100 ? Loc.Get("combat.full_status") : "";
                     string hpText = $" {member.HP}/{member.MaxHP}{status}";
                     terminal.Write(hpText);
                     // Show mana for casters
-                    if (member.MaxMana > 0)
+                    if (member.IsAlive && member.MaxMana > 0)
                     {
                         terminal.SetColor("bright_cyan");
                         string mpText = $"  {Loc.Get("dungeon.mp_label")}:{member.Mana}/{member.MaxMana}";
