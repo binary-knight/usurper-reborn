@@ -1,8 +1,9 @@
 ---
 title: 家与家人
 path: /wiki/zh/world/home/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.23 | 从储物箱取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | 可以在家中的 C 菜单更改子女姓氏，可改一个子女或全部在家子女；读档时子女会保留自己的姓氏；如果改名会让子女与另一个子女、镇民或玩家同名，则会被拒绝。
 history: 1.3.14 | none

@@ -1,8 +1,9 @@
 ---
 title: 队伍与公会
 path: /wiki/zh/online/teams/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs
+history: 1.3.23 | 从公会金库取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none

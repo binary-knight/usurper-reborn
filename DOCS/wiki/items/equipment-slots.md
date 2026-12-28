@@ -1,8 +1,9 @@
 ---
 title: Equipment slots
 path: /wiki/en/items/equipment-slots/
-checked: 1.3.22
+checked: 1.3.23
 sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.23 | Purchases, trade packages and gear taken off a character respect the 50 item limit.
 history: 1.3.22 | none
 history: 1.3.21 | none
 history: 1.3.20 | none

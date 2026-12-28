@@ -1,8 +1,9 @@
 ---
 title: 装备槽位
 path: /wiki/zh/items/equipment-slots/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Core/EquipmentEnums.cs, Scripts/Core/Character.cs, Scripts/Systems/InventorySystem.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/Items.cs, Scripts/Systems/EquipmentComparison.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.23 | 购买、交易包裹以及从角色身上取下的装备都遵守 50 件物品的上限。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none

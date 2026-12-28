@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.20; sources: docker-compose.yml, Dockerfile, docker, web/ssh-proxy.js, web/account, Scripts/BBS/DoorMode.cs, Scripts/Server/MudServer.cs, Scripts/Systems/AccountMail.cs -->
+<!-- doc: checked 1.3.23; sources: docker-compose.yml, Dockerfile, docker, web/ssh-proxy.js, web/account, Scripts/BBS/DoorMode.cs, Scripts/Server/MudServer.cs, Scripts/Systems/AccountMail.cs -->
 # Usurper Reborn: Docker Deployment Guide
 
 Host your own Usurper Reborn MUD server using Docker.
@@ -277,6 +277,8 @@ sqlite3 ./usurper-backup.db \
 docker compose down           # Stop containers (keeps data)
 docker compose down -v        # Stop containers AND delete database volume
 ```
+
+Stopping or restarting `usurper-game` saves the players online first. The compose file gives it 60 seconds for that (`stop_grace_period`).
 
 ---
 
