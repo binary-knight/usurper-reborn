@@ -2872,7 +2872,7 @@ public class WorldSimulator
             c.IsAlive && !c.IsDead &&
             c.Sex != npc.Sex && // Opposite sex for pregnancy
             c.Name2 != npc.SpouseName && // Not the current spouse
-            c.Age >= 18 &&
+            UsurperRemake.Systems.FamilySystem.IsOfAge(c) &&   // 1.3.24: by the birth date
             c.Brain?.Personality != null &&
             profile.IsAttractedTo(c.Brain.Personality.Gender) &&
             c.Brain.Personality.IsAttractedTo(profile.Gender) &&
@@ -5908,6 +5908,8 @@ public class WorldSimulator
     /// </summary>
     private void NPCVisitLoveStreet(NPC npc)
     {
+        if (!UsurperRemake.Systems.FamilySystem.IsOfAge(npc)) return;   // 1.3.24: nobody under age goes there
+
         npc.UpdateLocation("Love Street");
         // GD.Print($"[WorldSim] {npc.Name} visits Love Street");
 
@@ -5961,6 +5963,7 @@ public class WorldSimulator
             // Looking for actual romance with other NPCs present
             var otherNPCs = npcs
                 .Where(n => n.IsAlive && n.ID != npc.ID && n.CurrentLocation == "Love Street")
+                .Where(n => UsurperRemake.Systems.FamilySystem.IsOfAge(n))
                 .ToList();
 
             if (otherNPCs.Any())

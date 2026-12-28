@@ -162,7 +162,7 @@ public class TownMagic125Tests
 
     private static NPC Npc(string name, CharacterClass cls) => new()
     {
-        Name1 = name, Name2 = name, ID = "magic-125-" + name.GetHashCode(), Level = 100, Class = cls, HP = 500, MaxHP = 500,
+        Name1 = name, Name2 = name, ID = "magic-125-" + name.GetHashCode(), Level = 100, Age = 30, Class = cls, HP = 500, MaxHP = 500,
         AI = CharacterAI.Computer,
     };
 

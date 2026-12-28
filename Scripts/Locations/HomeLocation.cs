@@ -2140,14 +2140,14 @@ public class HomeLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
-            if (npc == null || npc.IsDead) continue;
+            if (npc == null || npc.IsDead || !FamilySystem.Instance.MayBeCourted(npc, currentPlayer)) continue;
             options.Add((spouse.NPCId, npc.Name ?? spouse.NPCId, "spouse"));
         }
 
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
-            if (npc == null || npc.IsDead) continue;
+            if (npc == null || npc.IsDead || !FamilySystem.Instance.MayBeCourted(npc, currentPlayer)) continue;
             options.Add((lover.NPCId, npc.Name ?? lover.NPCId, "lover"));
         }
 
@@ -3811,7 +3811,8 @@ public class HomeLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
-            if (npc != null && !npc.IsDead && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
+            if (npc != null && !npc.IsDead && FamilySystem.Instance.MayBeCourted(npc, currentPlayer)
+                && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
             {
                 availablePartners.Add(npc);
             }
@@ -3820,7 +3821,8 @@ public class HomeLocation : BaseLocation
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
-            if (npc != null && !npc.IsDead && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
+            if (npc != null && !npc.IsDead && FamilySystem.Instance.MayBeCourted(npc, currentPlayer)
+                && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
             {
                 availablePartners.Add(npc);
             }

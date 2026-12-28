@@ -602,7 +602,7 @@ public class TownInn125Tests : IDisposable
     {
         var npc = new NPC
         {
-            Name1 = name, Name2 = name, ID = $"inn-125-{i}", Level = 100, Class = cls, Race = race, HP = 500, MaxHP = 500,
+            Name1 = name, Name2 = name, ID = $"inn-125-{i}", Level = 100, Age = 30, Class = cls, Race = race, HP = 500, MaxHP = 500,
             AI = CharacterAI.Computer, Sex = i % 2 == 0 ? CharacterSex.Female : CharacterSex.Male,
         };
         var profile = PersonalityProfile.GenerateForArchetype("commoner");

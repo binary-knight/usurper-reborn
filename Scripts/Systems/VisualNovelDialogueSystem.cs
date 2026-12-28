@@ -622,6 +622,8 @@ namespace UsurperRemake.Systems
             // still work -- you can still talk to your kid, just not date them.
             var family = UsurperRemake.Systems.FamilySystem.Instance;
             bool isAdultChild = family?.IsAdultChildOf(npc, player!) ?? false;
+            // 1.3.24: every romantic answer below asks this: of age, and no relative of any kind
+            bool mayCourt = family?.MayBeCourted(npc, player) ?? false;
 
             // Get a dynamic chat topic. For adult children, swap in a parent-focused
             // topic if available so the player can ask "how have you been?" / "what
@@ -734,7 +736,7 @@ namespace UsurperRemake.Systems
             // Allow more attempts if player hasn't reached 2 successful flirts yet (needed for confession)
             // v0.63.0 slice 2 C2: hidden entirely for the player's adult child.
             int maxFlirtsThisSession = state.FlirtSuccessCount < 2 ? 5 : 3;
-            if (!isAdultChild && relationLevel <= 80 && isAttracted && flirtCountThisSession < maxFlirtsThisSession)
+            if (mayCourt && relationLevel <= 80 && isAttracted && flirtCountThisSession < maxFlirtsThisSession)
             {
                 string flirtText = GetFlirtLine(npc, state, relationLevel, flirtCountThisSession);
                 if (flirtText != null)
@@ -747,7 +749,7 @@ namespace UsurperRemake.Systems
                     });
                 }
             }
-            else if (!isAdultChild && flirtCountThisSession >= maxFlirtsThisSession && relationLevel > 30)
+            else if (mayCourt && flirtCountThisSession >= maxFlirtsThisSession && relationLevel > 30)
             {
                 // Too much flirting - they notice
                 options.Add(new ConversationOption
@@ -779,7 +781,7 @@ namespace UsurperRemake.Systems
             // PerformMarriage / CheckForPregnancy / etc. blocks the actions.)
             // Note: relationLevel scale is 0=Soulmate, 50=Neutral, 100=Hated
             // So <= 50 means neutral or better
-            if (!isAdultChild && (romanceType != RomanceRelationType.None || relationLevel <= 50))
+            if (mayCourt && (romanceType != RomanceRelationType.None || relationLevel <= 50))
             {
                 if (romanceType == RomanceRelationType.Spouse || romanceType == RomanceRelationType.Lover)
                 {
@@ -811,7 +813,7 @@ namespace UsurperRemake.Systems
 
             // Physical intimacy (if in romantic relationship)
             // v0.63.0 slice 2 C2: hidden for adult children.
-            if (!isAdultChild
+            if (mayCourt
                 && (romanceType == RomanceRelationType.Spouse
                     || romanceType == RomanceRelationType.Lover
                     || romanceType == RomanceRelationType.FWB))
@@ -826,7 +828,7 @@ namespace UsurperRemake.Systems
 
             // Marriage proposal (if lover and not already married to them)
             // v0.63.0 slice 2 C2: hidden for adult children.
-            if (!isAdultChild && romanceType == RomanceRelationType.Lover && relationLevel <= 20)
+            if (mayCourt && romanceType == RomanceRelationType.Lover && relationLevel <= 20)
             {
                 options.Add(new ConversationOption
                 {
@@ -837,7 +839,7 @@ namespace UsurperRemake.Systems
             }
 
             // Ask affair partner to leave their spouse (active affair with progress >= 100)
-            if (npc.IsMarried && !string.IsNullOrEmpty(npc.SpouseName) && npc.SpouseName != player!.Name2)
+            if (mayCourt && npc.IsMarried && !string.IsNullOrEmpty(npc.SpouseName) && npc.SpouseName != player!.Name2)
             {
                 var affair = NPCMarriageRegistry.Instance.GetAffair(npc.ID, player!.ID);
                 if (affair != null && affair.IsActive)

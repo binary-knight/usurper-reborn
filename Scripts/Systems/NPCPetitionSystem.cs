@@ -215,7 +215,7 @@ namespace UsurperRemake.Systems
             foreach (var npc in npcs)
             {
                 if (!IsEligiblePetitioner(npc, player)) continue;
-                if (npc.Married) continue;
+                if (npc.Married || !FamilySystem.IsOfAge(npc)) continue;   // 1.3.24: both sides of age
 
                 // NPC must be friendly with player
                 float playerImpression = npc.Memory.GetCharacterImpression(player.Name2);
@@ -231,7 +231,7 @@ namespace UsurperRemake.Systems
                     if (kvp.Key == player.Name2) continue;
 
                     var crushTarget = NPCSpawnSystem.Instance?.GetNPCByName(kvp.Key);
-                    if (crushTarget == null || crushTarget.IsDead || crushTarget.Married) continue;
+                    if (crushTarget == null || crushTarget.IsDead || crushTarget.Married || !FamilySystem.IsOfAge(crushTarget)) continue;
 
                     // Check target doesn't reciprocate (otherwise they'd get together on their own)
                     float reciprocation = crushTarget.Memory?.GetCharacterImpression(npc.Name2) ?? 0f;
@@ -660,7 +660,7 @@ namespace UsurperRemake.Systems
                 if (kvp.Value >= 0.5f && kvp.Key != player.Name2)
                 {
                     var target = NPCSpawnSystem.Instance?.GetNPCByName(kvp.Key);
-                    if (target != null && !target.IsDead && !target.Married)
+                    if (target != null && !target.IsDead && !target.Married && FamilySystem.IsOfAge(target))
                     {
                         crushName = kvp.Key;
                         break;

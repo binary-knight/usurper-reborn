@@ -397,7 +397,7 @@ public partial class RelationshipSystem
         }
 
         // Check marriage prerequisites
-        if (character1.Age < GameConfig.MinimumAgeToMarry || character2.Age < GameConfig.MinimumAgeToMarry)
+        if (!UsurperRemake.Systems.FamilySystem.IsOfAge(character1) || !UsurperRemake.Systems.FamilySystem.IsOfAge(character2))   // 1.3.24: by the birth date
         {
             message = Loc.Get("relationship.marry_age", GameConfig.MinimumAgeToMarry);
             return false;

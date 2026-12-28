@@ -3876,8 +3876,9 @@ public partial class MagicShopLocation : BaseLocation
             return;
         }
 
-        // Select target NPC - paginated picker with search
-        var npcsAlive = NPCSpawnSystem.Instance?.ActiveNPCs?.Where(n => !n.IsDead).ToList() ?? new List<NPC>();
+        // Select target NPC - paginated picker with search. 1.3.24: only who may be courted
+        var npcsAlive = NPCSpawnSystem.Instance?.ActiveNPCs?
+            .Where(n => !n.IsDead && FamilySystem.Instance.MayBeCourted(n, player)).ToList() ?? new List<NPC>();
         if (npcsAlive.Count == 0)
         {
             DisplayMessage($"  {Loc.Get("magic_shop.no_npcs")}", "gray");

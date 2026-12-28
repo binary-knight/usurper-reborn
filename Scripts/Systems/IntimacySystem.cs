@@ -40,7 +40,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public async Task StartIntimateScene(Character player, NPC partner, TerminalEmulator term)
         {
-            if (partner.IsDead) return;
+            if (partner.IsDead || !FamilySystem.Instance.MayBeCourted(partner, player)) return;   // 1.3.24: the last lock
 
             this.player = player;
             this.terminal = term;
@@ -67,7 +67,7 @@ namespace UsurperRemake.Systems
         public async Task StartGroupScene(Character player, List<NPC> partners, TerminalEmulator term)
         {
             partners.RemoveAll(p => p.IsDead);
-            if (partners.Count == 0) return;
+            if (partners.Count == 0 || partners.Any(p => !FamilySystem.Instance.MayBeCourted(p, player))) return;   // 1.3.24
 
             this.player = player;
             this.terminal = term;
@@ -84,7 +84,7 @@ namespace UsurperRemake.Systems
         /// </summary>
         public async Task ApplyIntimacyBenefitsOnly(Character player, NPC partner, TerminalEmulator term)
         {
-            if (partner.IsDead) return;
+            if (partner.IsDead || !FamilySystem.Instance.MayBeCourted(partner, player)) return;   // 1.3.24: the last lock
 
             this.player = player;
             this.terminal = term;

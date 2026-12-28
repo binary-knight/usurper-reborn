@@ -1111,11 +1111,8 @@ namespace UsurperRemake.Locations
                 if (!npc.IsAlive || npc.IsDead) continue;
                 if (npc.IsMarried) continue;
 
-                // Blood relatives can't marry the player -- hide them at selection.
-                if (family != null
-                    && UsurperRemake.Systems.FamilySystem.IsBlockingRelation(
-                        family.GetFamilyRelation(currentPlayer, npc)))
-                    continue;
+                // Blood relatives can't marry the player, nor can anybody under age (1.3.24) -- hide them at selection.
+                if (family != null && !family.MayBeCourted(npc, currentPlayer)) continue;
 
                 // Current lovers in RomanceTracker are eligible for marriage
                 if (loverIds.Contains(npc.ID))

@@ -225,6 +225,121 @@ public partial class CourtingAge1324Tests
     public void TheMatchmaker_IsAskedAboutAGrownStranger() =>
         AsksTheMatchmaker(Townsperson("Maelis", 25.5)).Should().Be("Tavish about Maelis");
 
+    // ---------- the townsperson's own visit ----------
+
+    /// <summary>The roll that looks for company in Love Street, and the first of the people found there.</summary>
+    private sealed class LooksForCompany : Random
+    {
+        public override double NextDouble() => 0.9;
+        public override int Next(int maxValue) => 0;
+        public override int Next(int minValue, int maxValue) => minValue;
+    }
+
+    private void Visit(NPC npc)
+    {
+        typeof(WorldSimulator).GetField("random", F)!.SetValue(_sim, new LooksForCompany());
+        typeof(WorldSimulator).GetMethod("NPCVisitLoveStreet", F)!.Invoke(_sim, new object[] { npc });
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task TheyDoNotGoToLoveStreetThemselves(bool ticked)
+    {
+        var npc = await SixteenYearOld(ticked);
+        Visit(npc);
+        npc.CurrentLocation.Should().NotBe("Love Street");
+    }
+
+    [Fact]
+    public void AGrownTownsperson_GoesToLoveStreet()
+    {
+        var npc = Townsperson("Maelis", 25.5);
+        Visit(npc);
+        npc.CurrentLocation.Should().Be("Love Street");
+    }
+
+    /// <summary>A grown visitor meets the one person who stands there already (put there by hand): what they think of them before and after.</summary>
+    private string MetByAVisitor(NPC npc)
+    {
+        npc.CurrentLocation = "Love Street";
+        var visitor = Townsperson("Tavish", 25.5);
+        int before = RelationshipSystem.GetRelationshipStatus(visitor, npc);
+        Visit(visitor);
+        return RelationshipSystem.GetRelationshipStatus(visitor, npc) == before ? "nothing" : "closer";
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task AVisitor_DoesNotMeetThemThere(bool ticked) => MetByAVisitor(await SixteenYearOld(ticked)).Should().Be("nothing");
+
+    [Fact]
+    public void AVisitor_MeetsAGrownStrangerThere() => MetByAVisitor(Townsperson("Maelis", 25.5)).Should().Be("closer");
+
+    // ---------- the gossip's Investigate ----------
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public async Task Investigate_DoesNotNameThem(bool ticked)
+    {
+        var npc = await SixteenYearOld(ticked);
+        var grown = Townsperson("Maelis", 25.5);
+        string text = await Shown(new LoveStreetLocation(), "GossipInvestigate", Array.Empty<object>(), "0");
+        text.Should().Contain(grown.Name2).And.NotContain(npc.Name2);
+    }
+
+    // ---------- the wider kin: a grandchild ----------
+
+    /// <summary>A grown grandchild of the hero, through a grown child who lives in the town.</summary>
+    private NPC Grandchild()
+    {
+        var child = Townsperson("Ysolde", 45.5);
+        child.FatherName = child.OriginalFatherName = _hero.Name2;
+        var npc = Townsperson("Maelis", 25.5);
+        npc.MotherName = npc.OriginalMotherName = child.Name2;
+        FamilySystem.Instance.IsAdultChildOf(npc, _hero).Should().BeFalse();
+        return npc;
+    }
+
+    [Fact]
+    public void AGrownGrandchild_IsOnNoList_AndTheTalkWindowOffersNoCourting()
+    {
+        var npc = Grandchild();
+        $"lists: {ListsWith(npc)}; stranger: {TalkOptions(npc, RomanceRelationType.None)}; lover: {TalkOptions(npc, RomanceRelationType.Lover)}"
+            .Should().Be("lists: ; stranger: ; lover: ");
+    }
+
+    // ---------- people without a birth date ----------
+
+    /// <summary>
+    /// Somebody of a fresh town, built by the game's own builder: it writes an age of 18 to 49 and no birth date. Story
+    /// characters come from there too. A save and a load give both a birth date.
+    /// </summary>
+    private NPC OfAFreshTown(bool story)
+    {
+        var template = UsurperRemake.Data.ClassicNPCs.GetClassicNPCs().First(t => string.IsNullOrEmpty(t.StoryRole) != story);
+        var npc = (NPC)typeof(NPCSpawnSystem).GetMethod("CreateNPCFromTemplate", F)!.Invoke(NPCSpawnSystem.Instance, new object[] { template })!;
+        npc.IsStoryNPC.Should().Be(story);
+        npc.BirthDate.Should().Be(DateTime.MinValue);
+        npc.Age.Should().BeInRange(18, 49);
+        NPCSpawnSystem.Instance.ActiveNPCs.Add(npc);
+        MakeFond(npc);
+        return npc;
+    }
+
+    [Theory] [InlineData(false)] [InlineData(true)]
+    public void SomebodyOfAFreshTown_IsOnEveryList_AndTheTalkWindowOffersCourting(bool story)
+    {
+        var npc = OfAFreshTown(story);
+        ListsWith(npc).Should().Be(EveryList);
+        TalkOptions(npc, RomanceRelationType.Lover).Should().Contain("Flirt").And.Contain("Intimate").And.Contain("Propose");
+    }
+
+    /// <summary>Put by hand: no builder of the game gives anybody of the town such an age without a birth date.</summary>
+    [Theory] [InlineData(16)] [InlineData(0)]
+    public void WithoutABirthDate_TheAgeWrittenDownCounts(int age)
+    {
+        var npc = OfAFreshTown(true);
+        npc.Age = age;
+        ListsWith(npc).Should().BeEmpty();
+    }
+
     /// <summary>Every door of this file that writes, once with a grown stranger, for ThisClass_LeavesNothingBehind.</summary>
     private static readonly (string door, Func<CourtingAge1324Tests, Task> open)[] GrownDoors =
     {
@@ -235,5 +350,7 @@ public partial class CourtingAge1324Tests
         ("short scene", t => t.TheShortPrivateScene_OpensForAGrownStranger()),
         ("townspeople", t => { t.Townspeople_AreMatchedWithAGrownStranger(); return Task.CompletedTask; }),
         ("matchmaker", t => { t.TheMatchmaker_IsAskedAboutAGrownStranger(); return Task.CompletedTask; }),
+        ("visit", t => { t.AVisitor_MeetsAGrownStrangerThere(); return Task.CompletedTask; }),
+        ("fresh town", t => { t.OfAFreshTown(false); return Task.CompletedTask; }),
     };
 }

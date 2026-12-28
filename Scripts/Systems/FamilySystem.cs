@@ -278,6 +278,26 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
+        /// 1.3.24: 18 or older. A townsperson's age is counted from the birth date by the world's own clock
+        /// (WorldSimulator.ProcessNPCAging), not read from the Age field: an orphan released at 16 carries 18 there
+        /// until the next tick. The field counts for a player, and for those the clock passes over (story characters,
+        /// nobody's birth date).
+        /// </summary>
+        public static bool IsOfAge(Character? person)
+        {
+            if (person == null) return false;
+            if (person is NPC npc && !npc.IsStoryNPC && npc.BirthDate > DateTime.MinValue)
+                return (int)((DateTime.Now - npc.BirthDate).TotalHours / GameConfig.NpcLifecycleHoursPerYear) >= GameConfig.MinimumAgeToMarry;
+            return person.Age >= GameConfig.MinimumAgeToMarry;
+        }
+
+        /// <summary>1.3.24: the one rule for courting. The person is of age and no relative of the one who asks.</summary>
+        public bool MayBeCourted(NPC? npc, Character? by)
+        {
+            return npc != null && by != null && IsOfAge(npc) && !AreBloodRelated(by, npc);
+        }
+
+        /// <summary>
         /// Returns true if the given NPC is an adult child of the given parent.
         /// Convenience for display-tagging surfaces ("(your daughter)" markers).
         /// Matches by both ID and name to survive id-drift (v0.54.0 lesson).

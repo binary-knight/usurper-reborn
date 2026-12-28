@@ -4483,7 +4483,7 @@ public class CastleLocation : BaseLocation
                    !n.IsDead &&
                    !n.IsMarried &&
                    !n.Married &&
-                   n.Age >= GameConfig.MinimumAgeToMarry &&
+                   UsurperRemake.Systems.FamilySystem.IsOfAge(n) &&   // 1.3.24: by the birth date
                    n.Level >= 10 &&
                    !n.King &&
                    !n.IsStoryNPC &&
@@ -4569,7 +4569,7 @@ public class CastleLocation : BaseLocation
             await terminal.PressAnyKey();
             return;
         }
-        if (candidate.Age < GameConfig.MinimumAgeToMarry)
+        if (!UsurperRemake.Systems.FamilySystem.IsOfAge(candidate))
         {
             terminal.SetColor("red");
             terminal.WriteLine(Loc.Get("castle.candidate_too_young", candidate.Name));

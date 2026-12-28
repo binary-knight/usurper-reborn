@@ -893,11 +893,14 @@ public class LoveStreetLocation : BaseLocation
 
     #region Mingle (replaces Meet NPCs)
 
+    /// <summary>1.3.24: every list of Love Street asks this first.</summary>
+    private bool MayCourt(NPC npc) => FamilySystem.Instance.MayBeCourted(npc, currentPlayer);
+
     /// <summary>The people Mingle shows: those standing in Love Street first, then others from the town.</summary>
     internal (List<NPC> here, List<NPC> all) PeopleToMingle()
     {
         // Get NPCs at Love Street first
-        var npcsHere = GetLiveNPCsAtLocation();
+        var npcsHere = GetLiveNPCsAtLocation().Where(MayCourt).ToList();
         var allNPCs = new List<NPC>(npcsHere);
 
         // Pad with compatible NPCs from other locations if needed
@@ -908,6 +911,7 @@ public class LoveStreetLocation : BaseLocation
 
             var extras = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
                 .Where(n => n.IsAlive && !n.IsDead && !hereIds.Contains(n.ID))
+                .Where(MayCourt)
                 .Where(n => IsPlayerAttractedTo(n)) // Filter by player orientation
                 .Where(n => n.Brain?.Personality?.IsAttractedTo(playerGender) == true ||
                             RelationshipSystem.GetRelationshipStatus(currentPlayer, n) <= 40)
@@ -1292,6 +1296,7 @@ public class LoveStreetLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
+            if (npc != null && !MayCourt(npc)) continue;
             var name = npc?.Name ?? (!string.IsNullOrEmpty(spouse.NPCName) ? spouse.NPCName : spouse.NPCId);
             potentialDates.Add((spouse.NPCId, name, Loc.Get("love_street.tag_spouse")));
         }
@@ -1299,12 +1304,14 @@ public class LoveStreetLocation : BaseLocation
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
+            if (npc != null && !MayCourt(npc)) continue;
             var name = npc?.Name ?? (!string.IsNullOrEmpty(lover.NPCName) ? lover.NPCName : lover.NPCId);
             potentialDates.Add((lover.NPCId, name, Loc.Get("love_street.tag_lover")));
         }
 
         var friendlyNpcs = NPCSpawnSystem.Instance?.ActiveNPCs?
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Where(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n) <= 40)
             .Where(n => !potentialDates.Any(p => p.id == n.ID))
             .Take(5)
@@ -1573,6 +1580,7 @@ public class LoveStreetLocation : BaseLocation
     {
         return (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Where(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n) < 80)
             .OrderBy(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n))
             .Take(12)
@@ -1849,6 +1857,7 @@ public class LoveStreetLocation : BaseLocation
         var playerGender = currentPlayer.Sex == CharacterSex.Female ? GenderIdentity.Female : GenderIdentity.Male;
         return (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Where(n => NPCMarriageRegistry.Instance?.IsMarriedToNPC(n.ID) != true)
             .Where(n => RomanceTracker.Instance.GetRelationType(n.ID) == RomanceRelationType.None)
             .Where(n => n.Brain?.Personality?.IsAttractedTo(playerGender) == true)
@@ -1992,6 +2001,7 @@ public class LoveStreetLocation : BaseLocation
 
         var npcs = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Take(15)
             .ToList();
 
