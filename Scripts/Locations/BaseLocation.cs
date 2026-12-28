@@ -2653,7 +2653,7 @@ public abstract class BaseLocation
         if (liveNPCs.Count > 0)
         {
             terminal.SetColor("gray");
-            terminal.Write($" {Loc.Get("base.you_notice")}: ");
+            terminal.Write($" {Loc.Get("base.you_notice").Trim()} "); // the text ends in its own colon
             terminal.SetColor("cyan");
             var names = liveNPCs.Take(2).Select(n => n.Name2).ToList();
             terminal.Write(string.Join(", ", names));
@@ -3821,18 +3821,18 @@ public abstract class BaseLocation
     {
         terminal.WriteLine("");
         terminal.SetColor("bright_yellow");
-        terminal.Write($"  {Loc.Get("base.gold_on_hand")}: ");
+        terminal.Write($"  {Loc.Get("base.gold_on_hand").Trim()} "); // each label ends in its own colon
         terminal.SetColor("white");
         terminal.WriteLine($"{currentPlayer?.Gold:N0}");
 
         var bankBalance = currentPlayer?.BankGold ?? 0;
         terminal.SetColor("bright_cyan");
-        terminal.Write($"  {Loc.Get("base.bank_balance")}: ");
+        terminal.Write($"  {Loc.Get("base.bank_balance").Trim()} ");
         terminal.SetColor("white");
         terminal.WriteLine($"{bankBalance:N0}");
 
         terminal.SetColor("gray");
-        terminal.Write($"  {Loc.Get("base.total_wealth")}: ");
+        terminal.Write($"  {Loc.Get("base.total_wealth").Trim()} ");
         terminal.SetColor("bright_green");
         terminal.WriteLine($"{(currentPlayer?.Gold ?? 0) + bankBalance:N0}");
         terminal.WriteLine("");
@@ -4160,7 +4160,7 @@ public abstract class BaseLocation
         {
             var (fatigueLabel, fatigueColor) = currentPlayer.GetFatigueTier();
             terminal.SetColor("white");
-            terminal.Write($"  {Loc.Get("base.fatigue_label")}: ");
+            terminal.Write($"  {Loc.Get("base.fatigue_label").Trim()} "); // the label ends in its own colon
             if (!string.IsNullOrEmpty(fatigueLabel))
             {
                 terminal.SetColor(fatigueColor);
@@ -4190,7 +4190,7 @@ public abstract class BaseLocation
         if (currentPlayer != null)
         {
             terminal.SetColor("white");
-            terminal.Write($"  {Loc.Get("base.fame_label")}: ");
+            terminal.Write($"  {Loc.Get("base.fame_label").Trim()} "); // the label ends in its own colon
             string fameLabel = currentPlayer.Fame switch
             {
                 >= 200 => Loc.Get("base.fame_legendary"),

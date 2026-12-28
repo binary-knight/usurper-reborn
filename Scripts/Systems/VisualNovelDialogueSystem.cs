@@ -1675,7 +1675,7 @@ namespace UsurperRemake.Systems
                         terminal.WriteLine($"  {Loc.Get("dialogue.affair_lovers")}");
                         terminal.WriteLine($"  {Loc.Get("dialogue.affair_reject")}");
                         terminal.WriteLine("");
-                        terminal.Write($"  {Loc.Get("ui.your_choice")}: ");
+                        terminal.Write($"  {Loc.Get("ui.your_choice").Trim()} "); // the text ends in its own colon
                         string? affairChoice = await terminal.GetInput("");
 
                         if (affairChoice?.ToUpper() == "M" || affairChoice?.ToUpper() == "L")
@@ -2276,7 +2276,7 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  {Loc.Get("dialogue.affair_lovers")}");
                 terminal.WriteLine($"  {Loc.Get("dialogue.affair_changed_mind")}");
                 terminal.WriteLine("");
-                terminal.Write($"  {Loc.Get("ui.your_choice")}: ");
+                terminal.Write($"  {Loc.Get("ui.your_choice").Trim()} "); // the text ends in its own colon
                 string? choice = await terminal.GetInput("");
 
                 if (choice?.Trim().ToUpper() == "M" || choice?.Trim().ToUpper() == "L")

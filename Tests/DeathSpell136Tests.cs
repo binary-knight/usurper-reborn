@@ -16,6 +16,7 @@ namespace UsurperReborn.Tests;
 /// The case itself is called with the target's HP above the spell's damage, so a spared target shows no kill line and an
 /// unchanged HP.
 /// </summary>
+[Collection("SharedGameSingletons")]
 public class DeathSpell136Tests
 {
     private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;

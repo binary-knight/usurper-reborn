@@ -342,16 +342,14 @@ public class BankLocation : BaseLocation
         terminal.SetColor("white");
         terminal.Write(Loc.Get("bank.menu_resign"));
 
-        terminal.SetColor("red");
-        terminal.Write("r");
         terminal.SetColor("darkgray");
-        terminal.Write("[");
+        terminal.Write(" [");
         terminal.SetColor("bright_yellow");
         terminal.Write("O");
         terminal.SetColor("darkgray");
         terminal.Write("]");
         terminal.SetColor("red");
-        terminal.WriteLine(Loc.Get("bank.menu_rob"));
+        terminal.WriteLine($" {Loc.Get("bank.menu_robbery").Trim()}");
 
         terminal.WriteLine("");
 

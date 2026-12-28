@@ -961,8 +961,8 @@ namespace UsurperRemake.Systems
                 terminal.SetColor("cyan");
                 terminal.WriteLine(Loc.Get("inventory.which_finger"));
                 terminal.SetColor("white");
-                terminal.WriteLine($"  (L) {Loc.Get("inventory.left_finger")}");
-                terminal.WriteLine($"  (R) {Loc.Get("inventory.right_finger")}");
+                terminal.WriteLine(Loc.Get("inventory.left_finger"));   // the text shows the (L) itself
+                terminal.WriteLine(Loc.Get("inventory.right_finger"));  // and this one the (R)
                 terminal.WriteLine($"  (C) {Loc.Get("ui.cancel")}");
                 terminal.Write(Loc.Get("ui.choice"));
                 var fingerChoice = await terminal.GetInput("");
@@ -1401,7 +1401,7 @@ namespace UsurperRemake.Systems
 
             // Show options
             terminal.SetColor("cyan");
-            terminal.WriteLine($"{Loc.Get("inventory.options")}:");
+            terminal.WriteLine(Loc.Get("inventory.options")); // the text ends in its own colon
             terminal.SetColor("white");
             if (currentItem != null)
             {

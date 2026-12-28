@@ -7,6 +7,7 @@ namespace UsurperReborn.Tests;
 /// Unit tests for Monster class
 /// Tests IsBoss/IsMiniBoss bonuses for attack, defense, XP, and gold rewards
 /// </summary>
+[Collection("SharedGameSingletons")]
 public class MonsterTests
 {
     #region IsBoss/IsMiniBoss Flag Tests
