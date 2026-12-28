@@ -714,10 +714,11 @@ public partial class PrisonLocation : BaseLocation
 
         var activities = PrisonActivitySystem.Instance.GetAvailableActivities();
         int i = 1;
+        int nameWidth = Math.Max(14, activities.Max(a => UsurperRemake.UI.TextWidth.Width(PrisonActivitySystem.ActivityName(a)))) + 2;
         foreach (var activity in activities)
         {
             await terminal.WriteColorAsync($"({i}) ", TerminalEmulator.ColorYellow);
-            await terminal.WriteAsync($"{PrisonActivitySystem.ActivityName(activity),-15} ");
+            await terminal.WriteAsync(CellWhole(PrisonActivitySystem.ActivityName(activity), nameWidth));
             await terminal.WriteColorAsync(PrisonActivitySystem.ActivityEffect(activity), TerminalEmulator.ColorGreen);
             await terminal.WriteLineAsync();
             await terminal.WriteColorLineAsync($"    {PrisonActivitySystem.ActivityDescription(activity)}", TerminalEmulator.ColorDarkGray);

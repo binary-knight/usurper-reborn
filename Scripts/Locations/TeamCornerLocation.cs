@@ -1006,7 +1006,7 @@ public class TeamCornerLocation : BaseLocation
             foreach (var member in teamMembers)
             {
                 string hpDisplay = $"{member.HP}/{member.MaxHP}";
-                string location = member.CurrentLocation ?? Loc.Get("team.unknown");
+                string location = member.DaysInPrison > 0 ? Loc.Get("location.prison") : member.CurrentLocation ?? Loc.Get("team.unknown");   // 1.3.24
                 if (location.Length > 14) location = location.Substring(0, 14);
 
                 if (member.IsAlive)
@@ -1145,9 +1145,15 @@ public class TeamCornerLocation : BaseLocation
             return;
         }
 
-        // Get password
-        terminal.Write(Loc.Get("team.enter_gang_password"));
-        string password = await terminal.ReadLineAsync();
+        // Get password. 1.3.24: single player is not asked; the gang gets a made-up one, for whatever compares it
+        string password;
+        if (DoorMode.IsOnlineMode)
+        {
+            terminal.Write(Loc.Get("team.enter_gang_password"));
+            password = await terminal.ReadLineAsync();
+        }
+        else
+            password = MadeUpTeamPassword();
 
         if (string.IsNullOrEmpty(password) || password.Length > 20)
         {
@@ -1218,6 +1224,9 @@ public class TeamCornerLocation : BaseLocation
         terminal.SetColor("darkgray");
         await terminal.PressAnyKey();
     }
+
+    /// <summary>1.3.24: a gang password nobody typed (single player).</summary>
+    private static string MadeUpTeamPassword() => Guid.NewGuid().ToString("N").Substring(0, 8);
 
     /// <summary>v1.1.12: an NPC team goes by this name, in any case.</summary>
     private static bool IsNpcTeamName(string teamName) =>
@@ -1416,12 +1425,19 @@ public class TeamCornerLocation : BaseLocation
             return;
         }
 
-        terminal.SetColor("cyan");
-        terminal.Write(Loc.Get("team.enter_password"));
-        terminal.SetColor("white");
-        string npcPassword = await terminal.ReadLineAsync();
+        // 1.3.24: in single player anyone may join; online the password is asked as before
+        string npcPassword;
+        if (DoorMode.IsOnlineMode)
+        {
+            terminal.SetColor("cyan");
+            terminal.Write(Loc.Get("team.enter_password"));
+            terminal.SetColor("white");
+            npcPassword = await terminal.ReadLineAsync();
+        }
+        else
+            npcPassword = string.IsNullOrEmpty(teamMember.TeamPW) ? MadeUpTeamPassword() : teamMember.TeamPW;
 
-        if (npcPassword == teamMember.TeamPW)
+        if (!DoorMode.IsOnlineMode || npcPassword == teamMember.TeamPW)
         {
             if (!await ClaimJoinSlot(teamName)) return;   // v1.1.14: online, the check and the write together
             currentPlayer.Team = teamName;
@@ -1434,7 +1450,7 @@ public class TeamCornerLocation : BaseLocation
 
             terminal.WriteLine("");
             terminal.SetColor("bright_green");
-            terminal.WriteLine(Loc.Get("team.joined_team", teamName));
+            terminal.WriteLine(Loc.Get(DoorMode.IsOnlineMode ? "team.joined_team" : "street_encounter.gang.msg_joined", teamName));
             terminal.WriteLine("");
 
             NewsSystem.Instance.Newsy(true, Loc.Get("team.news_joined", currentPlayer.DisplayName, teamName));
@@ -2910,6 +2926,7 @@ public class TeamCornerLocation : BaseLocation
 
         currentPlayer.Gold -= cost;
         live.HP = live.MaxHP / 2; // Resurrect at half HP
+        live.ClearWoundsOnRevival();   // 1.3.24
         live.IsDead = false; // Clear permanent death flag - IsAlive is computed from HP > 0
         WorldSnapshotCounters.NpcRevived(live);   // O2: revived here, so its next death counts
 

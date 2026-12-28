@@ -25,12 +25,12 @@ public class ClassicMainStreetNotices1114Tests
         string L(string k) => Loc.Get(k);
         MainStreetLocation.ClassicUnlockLines(1, 2).Should().Equal(Loc.Get("main_street.unlock_announce", string.Join(", ",
             L("menu.action.temple"), L("menu.action.old_church"), L("menu.action.bank"), L("menu.action.castle"), L("menu.action.home"),
-            L("menu.action.news"), L("menu.action.fame"), L("main_street.classic_explore"), L("menu.action.world_events"))));
+            L("menu.action.fame"), L("main_street.classic_explore"), L("menu.action.world_events"))));
         MainStreetLocation.ClassicUnlockLines(2, 3).Should().Equal(Loc.Get("main_street.unlock_announce", string.Join(", ",
             L("menu.action.auction_house"), L("menu.action.challenges"), L("menu.action.lodging_short"), L("menu.action.team_corner"),
             L("menu.action.stats_record"), L("menu.action.progress"), L("menu.action.dark_alley"), L("menu.action.sanctum"), L("menu.action.love_street"))));
         MainStreetLocation.ClassicUnlockLines(1, 2).Single().Should()
-            .Be("New on Main Street: Temple, Old Church, Bank, Castle, Home, News, Fame, Wilderness, World Events.");
+            .Be("New on Main Street: Temple, Old Church, Bank, Castle, Home, Fame, Wilderness, World Events.");
         string both = string.Join("\n", MainStreetLocation.ClassicUnlockLines(1, 3));
         both.Should().NotContain(L("menu.action.settlement")).And.NotContain(L("main_street.district_guild_row"))
             .And.NotContain(L("main_street.district_castle_grounds")).And.NotContain("New in");

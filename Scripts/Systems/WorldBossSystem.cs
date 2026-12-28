@@ -1105,6 +1105,7 @@ namespace UsurperRemake.Systems
 
                 // Revive with 25% HP; the cooldown goes on the row when the session is recorded.
                 player.HP = Math.Max(1, player.MaxHP / 4);
+                player.ClearWoundsOnRevival();   // 1.3.24
 
                 terminal.SetColor("cyan");
                 terminal.WriteLine($"  {Loc.Get("world_boss.healers_safety", player.HP, player.MaxHP)}");
@@ -1172,7 +1173,7 @@ namespace UsurperRemake.Systems
                 {
                     var preventingStatus = player.ActiveStatuses.Keys.FirstOrDefault(s => s.PreventsAction());
                     terminal.SetColor("red");
-                    terminal.WriteLine($"  {Loc.Get("world_boss.cannot_act", preventingStatus)}");
+                    terminal.WriteLine($"  {Loc.Get("world_boss.cannot_act", CombatEngine.StatusName(preventingStatus))}");
                 }
                 else
                 {
@@ -1600,7 +1601,7 @@ namespace UsurperRemake.Systems
                 if (player.HasStatusImmunity && player.StatusImmunityDuration > 0 && !ability.IsUnavoidable)
                 {
                     terminal.SetColor("bright_white");
-                    terminal.WriteLine($"  {Loc.Get("world_boss.resist_effect", status)}");
+                    terminal.WriteLine($"  {Loc.Get("world_boss.resist_effect", CombatEngine.StatusName(status))}");
                     return;
                 }
                 double resistChance = 30.0 + player.Level * 0.5;
@@ -1608,7 +1609,7 @@ namespace UsurperRemake.Systems
                 {
                     player.ApplyStatus(status, ability.StatusDuration);
                     terminal.SetColor("yellow");
-                    terminal.WriteLine($"  {Loc.Get("world_boss.afflicted_with", status, ability.StatusDuration)}");
+                    terminal.WriteLine($"  {Loc.Get("world_boss.afflicted_with", CombatEngine.StatusName(status), ability.StatusDuration)}");
                 }
             }
         }

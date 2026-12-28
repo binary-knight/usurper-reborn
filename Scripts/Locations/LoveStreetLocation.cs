@@ -893,15 +893,14 @@ public class LoveStreetLocation : BaseLocation
 
     #region Mingle (replaces Meet NPCs)
 
-    private async Task Mingle()
-    {
-        terminal.ClearScreen();
-        terminal.WriteLine("");
-        WriteBoxHeader(Loc.Get("love_street.mingle_header"), "bright_magenta", 77);
-        terminal.WriteLine("");
+    /// <summary>1.3.24: every list of Love Street asks this first.</summary>
+    private bool MayCourt(NPC npc) => FamilySystem.Instance.MayBeCourted(npc, currentPlayer);
 
+    /// <summary>The people Mingle shows: those standing in Love Street first, then others from the town.</summary>
+    internal (List<NPC> here, List<NPC> all) PeopleToMingle()
+    {
         // Get NPCs at Love Street first
-        var npcsHere = GetLiveNPCsAtLocation();
+        var npcsHere = GetLiveNPCsAtLocation().Where(MayCourt).ToList();
         var allNPCs = new List<NPC>(npcsHere);
 
         // Pad with compatible NPCs from other locations if needed
@@ -912,6 +911,7 @@ public class LoveStreetLocation : BaseLocation
 
             var extras = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
                 .Where(n => n.IsAlive && !n.IsDead && !hereIds.Contains(n.ID))
+                .Where(MayCourt)
                 .Where(n => IsPlayerAttractedTo(n)) // Filter by player orientation
                 .Where(n => n.Brain?.Personality?.IsAttractedTo(playerGender) == true ||
                             RelationshipSystem.GetRelationshipStatus(currentPlayer, n) <= 40)
@@ -924,6 +924,18 @@ public class LoveStreetLocation : BaseLocation
                 allNPCs.AddRange(extras);
             }
         }
+
+        return (npcsHere, allNPCs);
+    }
+
+    private async Task Mingle()
+    {
+        terminal.ClearScreen();
+        terminal.WriteLine("");
+        WriteBoxHeader(Loc.Get("love_street.mingle_header"), "bright_magenta", 77);
+        terminal.WriteLine("");
+
+        var (npcsHere, allNPCs) = PeopleToMingle();
 
         if (allNPCs.Count == 0)
         {
@@ -1274,13 +1286,9 @@ public class LoveStreetLocation : BaseLocation
 
     #region Dating
 
-    private async Task TakeOnDate()
+    /// <summary>The people the player may ask out: spouses, lovers, then up to five friends.</summary>
+    internal List<(string id, string name, string type)> PeopleToDate()
     {
-        terminal.ClearScreen();
-        terminal.WriteLine("");
-        WriteBoxHeader(Loc.Get("love_street.take_date_header"), "bright_magenta", 77);
-        terminal.WriteLine("");
-
         // Get potential dates (lovers, spouses, or NPCs with good relations)
         var romance = RomanceTracker.Instance;
         var potentialDates = new List<(string id, string name, string type)>();
@@ -1288,6 +1296,7 @@ public class LoveStreetLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
+            if (npc != null && !MayCourt(npc)) continue;
             var name = npc?.Name ?? (!string.IsNullOrEmpty(spouse.NPCName) ? spouse.NPCName : spouse.NPCId);
             potentialDates.Add((spouse.NPCId, name, Loc.Get("love_street.tag_spouse")));
         }
@@ -1295,12 +1304,14 @@ public class LoveStreetLocation : BaseLocation
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
+            if (npc != null && !MayCourt(npc)) continue;
             var name = npc?.Name ?? (!string.IsNullOrEmpty(lover.NPCName) ? lover.NPCName : lover.NPCId);
             potentialDates.Add((lover.NPCId, name, Loc.Get("love_street.tag_lover")));
         }
 
         var friendlyNpcs = NPCSpawnSystem.Instance?.ActiveNPCs?
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Where(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n) <= 40)
             .Where(n => !potentialDates.Any(p => p.id == n.ID))
             .Take(5)
@@ -1310,6 +1321,18 @@ public class LoveStreetLocation : BaseLocation
         {
             potentialDates.Add((npc.ID, npc.Name, Loc.Get("love_street.tag_friend")));
         }
+
+        return potentialDates;
+    }
+
+    private async Task TakeOnDate()
+    {
+        terminal.ClearScreen();
+        terminal.WriteLine("");
+        WriteBoxHeader(Loc.Get("love_street.take_date_header"), "bright_magenta", 77);
+        terminal.WriteLine("");
+
+        var potentialDates = PeopleToDate();
 
         if (potentialDates.Count == 0)
         {
@@ -1552,6 +1575,18 @@ public class LoveStreetLocation : BaseLocation
         ("love_street.gift_star_of_eternity", 100000, 40),
     };
 
+    /// <summary>The people a gift may go to, the closest first.</summary>
+    internal List<NPC> PeopleForGifts()
+    {
+        return (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
+            .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
+            .Where(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n) < 80)
+            .OrderBy(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n))
+            .Take(12)
+            .ToList();
+    }
+
     private async Task VisitGiftShop()
     {
         terminal.ClearScreen();
@@ -1604,12 +1639,7 @@ public class LoveStreetLocation : BaseLocation
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("love_street.gift_who_receive", giftName));
 
-        var knownNPCs = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
-            .Where(n => n.IsAlive && !n.IsDead)
-            .Where(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n) < 80)
-            .OrderBy(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n))
-            .Take(12)
-            .ToList();
+        var knownNPCs = PeopleForGifts();
 
         if (knownNPCs.Count == 0)
         {
@@ -1821,6 +1851,22 @@ public class LoveStreetLocation : BaseLocation
         }
     }
 
+    /// <summary>The singles the gossip names for this player.</summary>
+    internal List<NPC> SinglesInTown()
+    {
+        var playerGender = currentPlayer.Sex == CharacterSex.Female ? GenderIdentity.Female : GenderIdentity.Male;
+        return (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
+            .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
+            .Where(n => NPCMarriageRegistry.Instance?.IsMarriedToNPC(n.ID) != true)
+            .Where(n => RomanceTracker.Instance.GetRelationType(n.ID) == RomanceRelationType.None)
+            .Where(n => n.Brain?.Personality?.IsAttractedTo(playerGender) == true)
+            .Where(n => IsPlayerAttractedTo(n)) // Also filter by player's orientation
+            .OrderBy(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n))
+            .Take(10)
+            .ToList();
+    }
+
     private async Task GossipScandals()
     {
         terminal.ClearScreen();
@@ -1908,8 +1954,6 @@ public class LoveStreetLocation : BaseLocation
         terminal.SetColor("bright_magenta");
         terminal.WriteLine(Loc.Get("love_street.gossip_available"));
 
-        var playerGender = currentPlayer.Sex == CharacterSex.Female ? GenderIdentity.Female : GenderIdentity.Male;
-
         // Asexual players get a message instead of singles list
         if (currentPlayer.Orientation == SexualOrientation.Asexual)
         {
@@ -1918,15 +1962,7 @@ public class LoveStreetLocation : BaseLocation
             return;
         }
 
-        var singles = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
-            .Where(n => n.IsAlive && !n.IsDead)
-            .Where(n => NPCMarriageRegistry.Instance?.IsMarriedToNPC(n.ID) != true)
-            .Where(n => RomanceTracker.Instance.GetRelationType(n.ID) == RomanceRelationType.None)
-            .Where(n => n.Brain?.Personality?.IsAttractedTo(playerGender) == true)
-            .Where(n => IsPlayerAttractedTo(n)) // Also filter by player's orientation
-            .OrderBy(n => RelationshipSystem.GetRelationshipStatus(currentPlayer, n))
-            .Take(10)
-            .ToList();
+        var singles = SinglesInTown();
 
         if (singles.Count == 0)
         {
@@ -1965,6 +2001,7 @@ public class LoveStreetLocation : BaseLocation
 
         var npcs = (NPCSpawnSystem.Instance?.ActiveNPCs ?? new List<NPC>())
             .Where(n => n.IsAlive && !n.IsDead)
+            .Where(MayCourt)
             .Take(15)
             .ToList();
 

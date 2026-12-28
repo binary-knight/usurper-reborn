@@ -1113,6 +1113,7 @@ public class PantheonLocation : BaseLocation
 
         var target = prisoners[pickedIdx];
         target.DaysInPrison = 0;
+        await CastleLocation.StrikePrisonerAsync(target.Name2);
         currentPlayer.DeedsLeft--;
         currentPlayer.GodExperience += GameConfig.GodFreePrisonerExp;
 

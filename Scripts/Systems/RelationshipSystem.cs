@@ -176,6 +176,30 @@ public partial class RelationshipSystem
     }
 
     /// <summary>
+    /// What character1's feeling toward character2 would be after UpdateRelationship with these positive steps: the day's
+    /// remaining gain and the highest feeling reachable without overrideMaxFeeling are counted. Changes nothing.
+    /// </summary>
+    internal static int RelationAfterGain(Character character1, Character character2, int steps, bool overrideMaxFeeling)
+    {
+        int relation = GetRelationshipLevel(character1, character2);
+        if (!overrideMaxFeeling)
+            steps = Math.Min(steps, DailyGainLeft(DailyGainKey(character1.Name, character2.Name)));
+        for (int i = 0; i < steps; i++)
+            relation = IncreaseRelation(relation, overrideMaxFeeling);
+        return relation;
+    }
+
+    /// <summary>The day's key of a pair, the same for both directions.</summary>
+    private static string DailyGainKey(string name1, string name2)
+    {
+        bool inOrder = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0;
+        return $"{(inOrder ? name1 : name2)}_{(inOrder ? name2 : name1)}_{DateTime.Now:yyyyMMdd}";
+    }
+
+    private static int DailyGainLeft(string key) =>
+        Math.Max(0, GameConfig.MaxDailyRelationshipGain - _dailyRelationshipGains.GetValueOrDefault(key, 0));
+
+    /// <summary>
     /// Enforce daily relationship gain cap (v0.26)
     /// Returns the number of steps that can be applied without exceeding the cap
     /// </summary>
@@ -188,17 +212,14 @@ public partial class RelationshipSystem
             _lastDailyReset = DateTime.Now;
         }
 
-        // Normalize key order so A→B and B→A share the same cap
-        string normalizedName1 = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0 ? name1 : name2;
-        string normalizedName2 = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0 ? name2 : name1;
-        string key = $"{normalizedName1}_{normalizedName2}_{DateTime.Now:yyyyMMdd}";
-        int alreadyGained = _dailyRelationshipGains.GetValueOrDefault(key, 0);
-        int remaining = GameConfig.MaxDailyRelationshipGain - alreadyGained;
+        // Normalized key order, so A→B and B→A share the same cap
+        string key = DailyGainKey(name1, name2);
+        int remaining = DailyGainLeft(key);
 
         if (remaining <= 0) return 0;
 
         int actualSteps = Math.Min(requestedSteps, remaining);
-        _dailyRelationshipGains[key] = alreadyGained + actualSteps;
+        _dailyRelationshipGains[key] = _dailyRelationshipGains.GetValueOrDefault(key, 0) + actualSteps;
 
         return actualSteps;
     }
@@ -270,6 +291,42 @@ public partial class RelationshipSystem
         }
 
         return "";
+    }
+
+    /// <summary>
+    /// 1.3.24: the name of the husband or wife of a townsperson, "" for none. The relation records answer first, as in
+    /// GetSpouseName; townspeople who wed each other stand in NPCMarriageRegistry alone, which is asked after them.
+    /// </summary>
+    internal static string GetNpcSpouseName(NPC npc)
+    {
+        string recorded = GetSpouseName(npc);
+        return recorded != "" ? recorded : RegisteredNpcSpouse(npc)?.Name2 ?? "";
+    }
+
+    /// <summary>
+    /// 1.3.24: the husband or wife of a townsperson as a person in town, by the same two sources. Null for none, for one who is
+    /// dead at the moment, and for a player.
+    /// </summary>
+    internal static NPC? GetNpcSpouse(NPC npc)
+    {
+        string recorded = GetSpouseName(npc);
+        if (recorded != "") return NPCSpawnSystem.Instance?.GetNPCByName(recorded);
+        var spouse = RegisteredNpcSpouse(npc);
+        return spouse?.IsDead == false ? spouse : null;
+    }
+
+    /// <summary>
+    /// The townsperson the registry weds to this one, found by id, so a namesake is never taken. The registry must name the
+    /// two both ways: a later wedding of one of them, to a player too, leaves the other's entry behind.
+    /// </summary>
+    private static NPC? RegisteredNpcSpouse(NPC npc)
+    {
+        if (string.IsNullOrEmpty(npc.ID)) return null;
+        var registry = NPCMarriageRegistry.Instance;
+        string? id = registry.GetSpouseId(npc.ID);
+        if (string.IsNullOrEmpty(id) || registry.GetSpouseId(id) != npc.ID) return null;
+        var spouse = NPCSpawnSystem.Instance?.ActiveNPCs?.FirstOrDefault(n => n.ID == id);
+        return IsPermanentlyGone(spouse) ? null : spouse;
     }
 
     /// <summary>
@@ -397,7 +454,7 @@ public partial class RelationshipSystem
         }
 
         // Check marriage prerequisites
-        if (character1.Age < GameConfig.MinimumAgeToMarry || character2.Age < GameConfig.MinimumAgeToMarry)
+        if (!UsurperRemake.Systems.FamilySystem.IsOfAge(character1) || !UsurperRemake.Systems.FamilySystem.IsOfAge(character2))   // 1.3.24: by the birth date
         {
             message = Loc.Get("relationship.marry_age", GameConfig.MinimumAgeToMarry);
             return false;

@@ -745,10 +745,13 @@ public class WildernessLocation : BaseLocation
             else
             {
                 // Small healing
-                long heal = currentPlayer.MaxHP / 8;
-                currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + heal);
+                long hpBefore = currentPlayer.HP;
+                currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + currentPlayer.MaxHP / 8);
+                long heal = currentPlayer.HP - hpBefore;   // 1.3.24: what was restored, not what could have been
                 terminal.SetColor("green");
-                terminal.WriteLine(Loc.Get("wilderness.traveler_shares_food", travelerName, heal));
+                terminal.WriteLine(heal > 0
+                    ? Loc.Get("wilderness.traveler_shares_food", travelerName, heal)
+                    : Loc.Get("wilderness.already_healthy"));
             }
         }
         else
@@ -780,14 +783,15 @@ public class WildernessLocation : BaseLocation
             if (roll < 30)
             {
                 // Heal
-                long heal = currentPlayer.MaxHP / 4;
-                currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + heal);
-                long mana = currentPlayer.MaxMana / 4;
-                currentPlayer.Mana = Math.Min(currentPlayer.MaxMana, currentPlayer.Mana + mana);
+                long hpBefore = currentPlayer.HP, manaBefore = currentPlayer.Mana;
+                currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + currentPlayer.MaxHP / 4);
+                currentPlayer.Mana = Math.Min(currentPlayer.MaxMana, currentPlayer.Mana + currentPlayer.MaxMana / 4);
+                long heal = currentPlayer.HP - hpBefore, mana = currentPlayer.Mana - manaBefore;   // 1.3.24: what was restored
                 terminal.SetColor("bright_green");
                 terminal.WriteLine(Loc.Get("wilderness.shrine_warm_light"));
                 if (heal > 0) terminal.WriteLine(Loc.Get("wilderness.shrine_hp", heal));
                 if (mana > 0) terminal.WriteLine(Loc.Get("wilderness.shrine_mana", mana));
+                if (heal <= 0 && mana <= 0) terminal.WriteLine(Loc.Get("settlement.already_full_hp"));
             }
             else if (roll < 55)
             {

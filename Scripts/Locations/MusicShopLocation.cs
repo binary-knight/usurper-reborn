@@ -449,7 +449,8 @@ public class MusicShopLocation : BaseLocation
         int num = 1;
         foreach (var item in pageItems)
         {
-            bool canAfford = currentPlayer.Gold >= item.Value;
+            var (_, _, price) = CityControlSystem.CalculateTaxedPrice(item.Value);   // what PurchaseInstrument asks
+            bool canAfford = currentPlayer.Gold >= price;
             bool meetsLevel = currentPlayer.Level >= item.MinLevel;
             bool canBuy = canAfford && meetsLevel;
 
@@ -474,7 +475,7 @@ public class MusicShopLocation : BaseLocation
             terminal.Write($"{item.WeaponPower,4}  ");
 
             terminal.SetColor(canBuy ? "yellow" : "darkgray");
-            terminal.Write($"{FormatNumber(item.Value),10}  ");
+            terminal.Write($"{FormatNumber(price),10}  ");
 
             // Show bonus stats
             var bonuses = new List<string>();

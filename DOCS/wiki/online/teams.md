@@ -1,8 +1,9 @@
 ---
 title: Teams and guilds
 path: /wiki/en/online/teams/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/WorldSimulator.cs
+history: 1.3.24 | In single-player a team has no password and you may join any NPC team that has room.
 history: 1.3.23 | Taking an item from the guild bank needs a free backpack space.
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -48,7 +49,7 @@ A team holds at most 10 members, you included. Players on the team count, and so
 
 ## Creating a team
 
-Creating a team at Team Corner costs 500 gold per level of yours, at least 2,000 gold.
+Creating a team at Team Corner costs 500 gold per level of yours, at least 2,000 gold. In single-player a team has no password, and you may join any NPC team that has room; online its password is asked.
 
 ## Hiring NPCs and wages
 

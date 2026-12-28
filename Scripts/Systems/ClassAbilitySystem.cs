@@ -2593,20 +2593,25 @@ public static class ClassAbilitySystem
         // (handles legacy shields that went through CreateArmor without WeaponType set)
         if (ability.RequiresShield)
         {
-            var offHand = character.GetEquipment(EquipmentSlot.OffHand);
-            if (offHand == null)
-                return false;
-            bool isShield = offHand.WeaponType == WeaponType.Shield
-                         || offHand.WeaponType == WeaponType.Buckler
-                         || offHand.WeaponType == WeaponType.TowerShield
-                         || offHand.ShieldBonus > 0
-                         || offHand.Handedness == WeaponHandedness.OffHandOnly;
-            if (!isShield)
+            if (!HoldsShield(character))
                 return false;
         }
 
         return true;
     }
+
+    /// <summary>1.3.24: the one shield rule of the abilities, for the use and for the reason shown in the menu.</summary>
+    private static bool HoldsShield(Character character) =>
+        character.GetEquipment(EquipmentSlot.OffHand) is { } offHand
+        && (offHand.WeaponType is WeaponType.Shield or WeaponType.Buckler or WeaponType.TowerShield
+            || offHand.ShieldBonus > 0
+            || offHand.Handedness == WeaponHandedness.OffHandOnly);
+
+    /// <summary>1.3.24: the name of what a quickbar place holds, a spell or an ability, in the player's language.</summary>
+    internal static string QuickbarSlotName(Character player, string slotId) =>
+        (SpellSystem.ParseQuickbarSpellLevel(slotId) is int level
+            ? SpellSystem.GetSpellInfo(player.Class, level)?.DisplayName
+            : GetAbility(slotId)?.DisplayName) ?? slotId;
 
     /// <summary>
     /// Get a human-readable reason why a weapon requirement isn't met, or null if requirements are satisfied.
@@ -2628,9 +2633,7 @@ public static class ClassAbilitySystem
         }
         if (ability.RequiresShield)
         {
-            var offHand = character.GetEquipment(EquipmentSlot.OffHand);
-            if (offHand == null || (offHand.WeaponType != WeaponType.Shield &&
-                offHand.WeaponType != WeaponType.Buckler && offHand.WeaponType != WeaponType.TowerShield))
+            if (!HoldsShield(character))
                 return Loc.Get("ability.requires_weapon", BaseLocation.WeaponTypeLabel(WeaponType.Shield));
         }
         return null;
@@ -2861,7 +2864,7 @@ public static class ClassAbilitySystem
         {
             var newLevel = TrainingSystem.GetSkillProficiency(user, abilityId);
             result.SkillImproved = true;
-            result.NewProficiencyLevel = newLevel.ToString();
+            result.NewProficiencyLevel = TrainingSystem.GetProficiencyName(newLevel);
         }
 
         // Generate message
@@ -3042,9 +3045,8 @@ public static class ClassAbilitySystem
                     var clearedId = player.Quickbar[clearSlot - 1];
                     if (clearedId != null)
                     {
-                        var clearedAbility = GetAbility(clearedId);
                         player.Quickbar[clearSlot - 1] = null;
-                        terminal.WriteLine(Loc.Get("ability.removed_from_slot", clearedAbility?.DisplayName ?? clearedId, clearSlot), "cyan");
+                        terminal.WriteLine(Loc.Get("ability.removed_from_slot", QuickbarSlotName(player, clearedId), clearSlot), "cyan");
                         await SaveSystem.Instance.AutoSave(player);
                         await Pacing.Wait(800);
                     }
@@ -3065,8 +3067,7 @@ public static class ClassAbilitySystem
                 var currentInSlot = player.Quickbar[slotNum - 1];
                 if (currentInSlot != null)
                 {
-                    var currentAbility = GetAbility(currentInSlot);
-                    terminal.WriteLine(Loc.Get("ability.slot_has_pick", slotNum, currentAbility?.DisplayName ?? currentInSlot), "cyan");
+                    terminal.WriteLine(Loc.Get("ability.slot_has_pick", slotNum, QuickbarSlotName(player, currentInSlot)), "cyan");
                 }
                 else
                 {

@@ -1761,6 +1761,7 @@ namespace UsurperRemake.Systems
             terminal.WriteLine($"  {Loc.Get("old_god.defeat_wake_up")}", "white");
 
             player.HP = player.MaxHP / 4;
+            player.ClearWoundsOnRevival();   // 1.3.24
             player.Experience = Math.Max(0, player.Experience - (boss.Level * 100));
 
             await terminal.PressAnyKey();

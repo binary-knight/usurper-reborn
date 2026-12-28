@@ -1,8 +1,9 @@
 ---
 title: 账号与角色栏位
 path: /wiki/zh/getting-started/accounts/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/SqlSaveBackend.cs, Scripts/Server/MudServer.cs, Scripts/Server/RelayClient.cs, Scripts/Systems/OnlinePlaySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/PantheonLocation.cs, Scripts/Locations/ArenaLocation.cs, Scripts/BBS/DoorMode.cs, Scripts/Systems/SysOpConfigSystem.cs, Scripts/Systems/ServerSettingsRegistry.cs, Scripts/Systems/TelemetryPrompt.cs, Scripts/Systems/SysOpConsoleManager.cs, README.md, web/index.html
+history: 1.3.24 | 角色的存档列表也会显示紧急存档。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -127,7 +128,7 @@ history: 1.2.5 | SSH 登录画面新增 G 来更改其语言，默认的每日�
 - **L**：语言
 - **Q**：退出
 
-角色数量没有固定上限。S 会列出这台电脑上保存的每个角色，N 则用任何尚未使用过（不区分大小写）且不含 < > & 或双引号的名称创建另一个角色。完全没有任何存档时，S 会直接进入创建。选择一个角色会列出它的存档、自动存档和手动存档，最多 10 个，并载入你选中的那个。游戏无法读取的存档会被标记出来，并改为打开一个恢复菜单。
+角色数量没有固定上限。S 会列出这台电脑上保存的每个角色，N 则用任何尚未使用过（不区分大小写）且不含 < > & 或双引号的名称创建另一个角色。完全没有任何存档时，S 会直接进入创建。选择一个角色会列出它的自动存档、手动存档和紧急存档，最多 10 个，并载入你选中的那个。游戏无法读取的存档会被标记出来，并改为打开一个恢复菜单。
 
 在角色的存档列表上按 D，会在你输入 DELETE 后删除该角色的所有存档文件。游戏不会保留可供恢复的副本。
 

@@ -180,6 +180,7 @@ namespace UsurperRemake.Systems
 
                 if (success)
                 {
+                    AutoSaveFailureTold = false;
                     DebugLogger.Instance.LogDebug("SAVE", $"Game saved successfully for '{playerName}'");
                 }
 
@@ -274,6 +275,33 @@ namespace UsurperRemake.Systems
             }
         }
         
+        /// <summary>1.3.24: the hero is gone for good: the listed saves and the emergency saves, which no list of the hero holds.</summary>
+        public void DeleteEverySave(string playerName)
+        {
+            if (backend is not FileSaveBackend files) { DeleteSave(playerName); return; }   // online there is one row, the account's
+            DeleteSaves(playerName, GetPlayerSaves(playerName));
+            files.DeleteEmergencySaves(playerName);
+        }
+
+        /// <summary>
+        /// 1.3.24: a hero who died for good, or whose life was taken: the emergency saves go with the main save, or the save menu
+        /// would bring the hero back. Under both names, since the emergency file goes by Name2. Nothing to do online.
+        /// </summary>
+        public void DeleteEmergencySavesOf(Character hero)
+        {
+            if (backend is not FileSaveBackend files) return;
+            foreach (var name in new[] { hero.Name1, hero.Name2 }.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase))
+                files.DeleteEmergencySaves(name!);
+        }
+
+        /// <summary>1.3.24: what the save menu shows of one hero: the saves and the emergency saves, newest first.</summary>
+        public List<SaveInfo> GetMenuSaves(string playerName)
+        {
+            var saves = GetPlayerSaves(playerName);
+            if (backend is FileSaveBackend files && !UsurperRemake.BBS.DoorMode.IsInDoorMode) saves = saves.Concat(files.GetEmergencySaves(playerName)).OrderByDescending(s => s.SaveTime).ToList();
+            return saves;
+        }
+
         /// <summary>
         /// Get list of all save files
         /// </summary>
@@ -287,6 +315,18 @@ namespace UsurperRemake.Systems
         /// An internal seam for tests, not config.
         /// </summary>
         internal static int SlowSaveThresholdMs = 2000;
+
+        /// <summary>
+        /// 1.3.24: called when an autosave breaks off with an exception before anything reached the store, so a
+        /// listener that watches the store alone learns of it too. The exception goes on to the caller.
+        /// </summary>
+        internal static Action? AutoSaveBroke;
+
+        /// <summary>
+        /// 1.3.24: a redraw has told the single player that an autosave was not written. A save that works, an
+        /// autosave or one by hand, clears it.
+        /// </summary>
+        internal static bool AutoSaveFailureTold;
 
         /// <summary>
         /// Auto-save the current game state with rotation (keeps 5 most recent autosaves).
@@ -322,7 +362,10 @@ namespace UsurperRemake.Systems
             // 1.2.8: time the build and the write apart, and name the slow one (a locked database
             // can hold the write for up to Microsoft.Data.Sqlite's 30 s default)
             var buildStart = saveClock.GetTimestamp();
-            var (playerName, saveData) = await BuildAutoSaveData(player);
+            string playerName;
+            SaveGameData saveData;
+            try { (playerName, saveData) = await BuildAutoSaveData(player); }
+            catch { AutoSaveBroke?.Invoke(); throw; }
             long buildMs = saveClock.GetElapsedTime(buildStart).Ticks / TimeSpan.TicksPerMillisecond;
 
             var writeStart = saveClock.GetTimestamp();
@@ -349,7 +392,10 @@ namespace UsurperRemake.Systems
             // The world sim is the authority for NPC state in online mode.
 
             if (success)
+            {
                 _lastAutoSaveByKey[throttleKey] = DateTime.UtcNow;
+                AutoSaveFailureTold = false;
+            }
 
             return success;
         }
@@ -2862,6 +2908,7 @@ namespace UsurperRemake.Systems
             {
                 if (data.RoyalCourt != null && !(UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null))
                 {
+                    global::CastleLocation.ReturnHeroToThrone(GameEngine.Instance?.CurrentPlayer, data.RoyalCourt.KingName);   // 1.3.24
                     var king = global::CastleLocation.GetCurrentKing();
                     if (king != null)
                     {
@@ -2979,6 +3026,7 @@ namespace UsurperRemake.Systems
                                     ImprisonmentDate = DateTime.TryParse(p.ImprisonmentDate, out var impDate) ? impDate : DateTime.Now,
                                     BailAmount = p.BailAmount
                                 });
+                            NPCSpawnSystem.Instance?.TakePrisonTermsFrom(king);   // 1.3.24
                         }
 
                         if (data.RoyalCourt.Orphans != null && data.RoyalCourt.Orphans.Count > 0)

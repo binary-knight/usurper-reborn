@@ -751,6 +751,10 @@ public abstract class BaseLocation
             // Check for NPC petitions (world-state-driven encounters)
             if (currentPlayer.IsAlive && NPCPetitionSystem.Instance != null)
                 await NPCPetitionSystem.Instance.CheckForPetition(currentPlayer, LocationId, terminal);
+
+            // 1.3.24: a scene of the location's own, when no street encounter came first
+            if (currentPlayer.IsAlive && !entryEncounterShown)
+                await ShowEntryScene();
         }
 
         // Reset on every location entry so the banner always shows once on arrival
@@ -822,6 +826,9 @@ public abstract class BaseLocation
                 terminal.WriteLine("");
             }
 
+            // 1.3.24: the card of an achievement the level or the last act gave, before the next prompt
+            await AchievementSystem.ShowPendingNotifications(terminal, currentPlayer);
+
             // v1.1.12: an awakening stage risen since the last menu, shown once at this clean boundary
             await AwakeningScreens.ShowPending(terminal, currentPlayer);
 
@@ -890,13 +897,22 @@ public abstract class BaseLocation
             {
                 // Autosave BEFORE displaying location (save stable state)
                 // This ensures we don't save during quit/exit actions
+                bool autoSaved = true;
                 if (currentPlayer != null)
                 {
-                    await SaveSystem.Instance.AutoSave(currentPlayer);
+                    autoSaved = await SaveSystem.Instance.AutoSave(currentPlayer);
                 }
 
                 // Display location
                 DisplayLocation();
+
+                // 1.3.24: the single player is told once that an autosave was not written, and again only after
+                // a save has worked. It stands under the place, because the place clears the screen.
+                if (!autoSaved && !UsurperRemake.BBS.DoorMode.IsOnlineMode && !SaveSystem.AutoSaveFailureTold)
+                {
+                    SaveSystem.AutoSaveFailureTold = true;
+                    UIHelper.WriteRow(terminal, Loc.Get("daily.auto_save_failed"), "bright_red");
+                }
                 _locationEntryDisplayed = true;
 
                 // Immersion text — overheard NPC dialogue and world-state flavor
@@ -2646,7 +2662,7 @@ public abstract class BaseLocation
         if (liveNPCs.Count > 0)
         {
             terminal.SetColor("gray");
-            terminal.Write($" {Loc.Get("base.you_notice")}: ");
+            terminal.Write($" {Loc.Get("base.you_notice").Trim()} "); // the text ends in its own colon
             terminal.SetColor("cyan");
             var names = liveNPCs.Take(2).Select(n => n.Name2).ToList();
             terminal.Write(string.Join(", ", names));
@@ -3814,18 +3830,18 @@ public abstract class BaseLocation
     {
         terminal.WriteLine("");
         terminal.SetColor("bright_yellow");
-        terminal.Write($"  {Loc.Get("base.gold_on_hand")}: ");
+        terminal.Write($"  {Loc.Get("base.gold_on_hand").Trim()} "); // each label ends in its own colon
         terminal.SetColor("white");
         terminal.WriteLine($"{currentPlayer?.Gold:N0}");
 
         var bankBalance = currentPlayer?.BankGold ?? 0;
         terminal.SetColor("bright_cyan");
-        terminal.Write($"  {Loc.Get("base.bank_balance")}: ");
+        terminal.Write($"  {Loc.Get("base.bank_balance").Trim()} ");
         terminal.SetColor("white");
         terminal.WriteLine($"{bankBalance:N0}");
 
         terminal.SetColor("gray");
-        terminal.Write($"  {Loc.Get("base.total_wealth")}: ");
+        terminal.Write($"  {Loc.Get("base.total_wealth").Trim()} ");
         terminal.SetColor("bright_green");
         terminal.WriteLine($"{(currentPlayer?.Gold ?? 0) + bankBalance:N0}");
         terminal.WriteLine("");
@@ -4153,7 +4169,7 @@ public abstract class BaseLocation
         {
             var (fatigueLabel, fatigueColor) = currentPlayer.GetFatigueTier();
             terminal.SetColor("white");
-            terminal.Write($"  {Loc.Get("base.fatigue_label")}: ");
+            terminal.Write($"  {Loc.Get("base.fatigue_label").Trim()} "); // the label ends in its own colon
             if (!string.IsNullOrEmpty(fatigueLabel))
             {
                 terminal.SetColor(fatigueColor);
@@ -4183,7 +4199,7 @@ public abstract class BaseLocation
         if (currentPlayer != null)
         {
             terminal.SetColor("white");
-            terminal.Write($"  {Loc.Get("base.fame_label")}: ");
+            terminal.Write($"  {Loc.Get("base.fame_label").Trim()} "); // the label ends in its own colon
             string fameLabel = currentPlayer.Fame switch
             {
                 >= 200 => Loc.Get("base.fame_legendary"),
@@ -5680,7 +5696,7 @@ public abstract class BaseLocation
             var family = UsurperRemake.Systems.FamilySystem.Instance;
             bool isAdultChild = family?.IsAdultChildOf(npc, currentPlayer) ?? false;
             string familyTag = isAdultChild ? family!.GetChildTagFor(npc, currentPlayer) : "";
-            string headerName = string.IsNullOrEmpty(familyTag) ? npc.Name2 : $"{npc.Name2} {familyTag}";
+            string headerName = WithRulerTitle(npc, string.IsNullOrEmpty(familyTag) ? npc.Name2 : $"{npc.Name2} {familyTag}");
 
             // v0.63.0 slice 2 C1: family overrides Dread. Even at Nightmare-tier
             // Dread, your own kid doesn't flee on sight -- they recognize you
@@ -6043,6 +6059,20 @@ public abstract class BaseLocation
         await terminal.PressAnyKey();
     }
 
+    /// <summary>1.3.24: a scene a location shows on the way in, before its menu; none by default.</summary>
+    protected virtual Task ShowEntryScene() => Task.CompletedTask;
+
+    /// <summary>1.3.24: the name in a talk screen's title row, with King or Queen after it for the one on the throne.</summary>
+    protected static string WithRulerTitle(NPC npc, string name)
+    {
+        var king = CastleLocation.GetCurrentKing();
+        bool rules = king != null && king.IsActive && king.AI != CharacterAI.Human && (king.Name == npc.Name || king.Name == npc.Name2);
+        return rules ? $"{name} ({king!.TitleLabel()})" : name;
+    }
+
+    /// <summary>1.3.24: how often a chat brings up something the player did to that person, when they remember any.</summary>
+    internal const double MemoryLineChance = 0.35;
+
     /// <summary>
     /// Have a casual chat with an NPC
     /// Uses the Dynamic NPC Dialogue System for personality-driven conversation
@@ -6065,8 +6095,17 @@ public abstract class BaseLocation
                 terminal.WriteLine(row);
             await Pacing.Wait(800);
 
-            // Sometimes add a second line of dialogue for variety
-            if (Random.Shared.NextDouble() < 0.5)
+            // 1.3.24: sometimes what they remember of the player; else, as before, sometimes a second line for variety
+            string? remembered = NPCDialogueGenerator.Rng.NextDouble() < MemoryLineChance
+                ? NPCDialogueGenerator.GenerateMemoryLine(npc, player) : null;
+            if (remembered != null)
+            {
+                await Pacing.Wait(600);
+                foreach (var row in NPCDialogueGenerator.QuotedRows(remembered))
+                    terminal.WriteLine(row);
+                await Pacing.Wait(600);
+            }
+            else if (Random.Shared.NextDouble() < 0.5)
             {
                 await Pacing.Wait(600);
                 string moreTalk = npc.GetSmallTalk(player);
@@ -6202,18 +6241,18 @@ public abstract class BaseLocation
 
         if (npc.Level > currentPlayer.Level + 10)
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_not_ready")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_get_stronger", currentPlayer.Level)}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_not_ready"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_get_stronger", currentPlayer.Level));
         }
         else if (npc.Level > currentPlayer.Level)
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_upper_ok")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_watch_floor", Math.Min(npc.Level, 10))}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_upper_ok"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_watch_floor", Math.Min(npc.Level, 10)));
         }
         else
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_you_experienced")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_good_luck")}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_you_experienced"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_good_luck"));
         }
 
         terminal.WriteLine("");
@@ -11552,6 +11591,17 @@ public abstract class BaseLocation
         var (hp, mana) = (target.HP, target.Mana);
         int equippedCount = 0;
         var displacedAll = new List<Item>();
+        Equipment? movedToOffHand = null;
+
+        // 1.3.24: the weapon the main hand's pass moved to the off hand is what that hand now holds, not "no upgrade"
+        void WriteNoUpgrade(EquipmentSlot slot)
+        {
+            bool moved = slot == EquipmentSlot.OffHand && movedToOffHand != null;
+            terminal.SetColor(moved ? "bright_green" : "darkgray");
+            terminal.WriteLine(moved
+                ? Loc.Get("inn.equip_best_equipped", slot.GetDisplayName(), ItemNames.Display(movedToOffHand!))
+                : Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+        }
 
         // Process each equipment slot
         var slotsToCheck = new[] {
@@ -11588,8 +11638,7 @@ public abstract class BaseLocation
 
             if (candidates.Count == 0)
             {
-                terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+                WriteNoUpgrade(slot);
                 continue;
             }
 
@@ -11605,8 +11654,7 @@ public abstract class BaseLocation
             // Only equip if it's an upgrade (or slot is empty)
             if (newScore <= currentScore && currentItem != null)
             {
-                terminal.SetColor("darkgray");
-                terminal.WriteLine(Loc.Get("inn.equip_best_no_upgrade", slot.GetDisplayName()));
+                WriteNoUpgrade(slot);
                 continue;
             }
 
@@ -11625,8 +11673,10 @@ public abstract class BaseLocation
 
             // Only register the selected item, once the pack has released it.
             EquipmentDatabase.RegisterDynamic(bestCandidate.item);
+            bool movesMain = slot == EquipmentSlot.MainHand && target.MovesMainToOffHand(bestCandidate.item);
             if (target.EquipItem(bestCandidate.item, slot, out string message))
             {
+                if (movesMain) movedToOffHand = currentItem;
                 // v1.1.12: displaced items stay in the target's bag until the give is saved (below)
                 if (target.Inventory.Count > targetInventoryBefore)
                     displacedAll.AddRange(target.Inventory.Skip(targetInventoryBefore));

@@ -290,6 +290,7 @@ public class DataItems2125Tests
                 // a template that had no key before was stored with its English base in every language
                 if (NewTemplates.Contains(item.Family))
                     expected = expected.Replace(item.Family, Loc.GetIn(lang, LootGenerator.TemplateLocKey(item.Family)));
+                if (item.Name == "Fine Fine Dagger") expected = Loc.GetIn(lang, "item.fine_dagger");   // 1.3.24: the word once
                 ItemNames.DisplayIn(lang, item).Should().Be(expected, $"seed {s} read in {lang}");
                 InLang(lang, () => ItemNames.Display(item)).Should().Be(expected);
             }
@@ -360,8 +361,10 @@ public class DataItems2125Tests
                 for (int i = 0; i < english.Count; i++)
                 {
                     forms++;
-                    ItemNames.DisplayIn(lang, english[i], t).Should().Be(built[i], $"{english[i]} on {t} in {lang}");
-                    if (ItemNames.DisplayIn(lang, english[i]) != built[i]) withoutFamily.Add($"{lang} {t}: {english[i]}");
+                    // 1.3.24: the one form whose quality word doubles the base's own is shown without it
+                    string shown = english[i] == "Fine Fine Dagger" ? Loc.GetIn(lang, "item.fine_dagger") : built[i];
+                    ItemNames.DisplayIn(lang, english[i], t).Should().Be(shown, $"{english[i]} on {t} in {lang}");
+                    if (ItemNames.DisplayIn(lang, english[i]) != shown) withoutFamily.Add($"{lang} {t}: {english[i]}");
                 }
             }
         }
@@ -706,7 +709,7 @@ public class DataItems2125Tests
             typeof(CombatEngine).GetMethod("HandleSpecialSpellEffect", F)!.Invoke(engine, new object?[] { caster, null, "identify", 0 });
             return s.Text;
         });
-        text.Should().Contain(L("hu", "combat.identify_item_row", ItemNames.DisplayIn("hu", drop), drop.Type, drop.Attack, drop.Armor));
+        text.Should().Contain(L("hu", "combat.identify_item_row", ItemNames.DisplayIn("hu", drop), InLang("hu", () => BaseLocation.GetItemTypeName(drop.Type)), drop.Attack, drop.Armor));
     }
 
     [Fact]

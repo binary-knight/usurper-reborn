@@ -74,7 +74,7 @@ public partial class MainStreetLocation
         new(StreetGroup.StatusHub, "F", StreetPlace.Fame, "menu.action.fame", 2),
         new(StreetGroup.StatusHub, "G", StreetPlace.GoodDeeds, "main_street.good_deeds_title", 1),
 
-        new(StreetGroup.NoticeBoard, "N", StreetPlace.News, "menu.action.news", 2),
+        new(StreetGroup.NoticeBoard, "N", StreetPlace.News, "menu.action.news", 1),   // 1.3.24: the town news from level 1
         new(StreetGroup.NoticeBoard, "W", StreetPlace.WorldEvents, "menu.action.world_events", 2),
 
         new(StreetGroup.Online, "W", StreetPlace.WhosOnline, "main_street.whos_online", 1),
@@ -269,7 +269,7 @@ public partial class MainStreetLocation
     /// and does it. 1.3.10 (play test N3): a place left with its own return key comes back to this district (the
     /// district is kept in _returnDistrict and drawn again on the way back), and a screen shown here returns to it too;
     /// R leaves to Main Street. A district with one open place opens that place at once (Castle Grounds and Home and
-    /// Hearth at menu tier 2), so there is no screen with a single choice, and that place leads back to Main Street.
+    /// Hearth at menu tier 2, the Notice Board at tier 1), so there is no screen with a single choice, and that place leads back to Main Street.
     /// </summary>
     private async Task<bool> EnterDistrict(District district)
     {

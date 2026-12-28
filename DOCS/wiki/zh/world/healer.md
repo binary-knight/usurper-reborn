@@ -1,8 +1,9 @@
 ---
 title: 治疗师
 path: /wiki/zh/world/healer/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | 在治疗师处治疗至满也会止住流血。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -24,7 +25,7 @@ history: 1.2.5 | 治疗师的 Electron 菜单标签，以及移除诅咒时显�
 
 ## 治疗师恢复 HP 的费用
 
-治疗师以每点 HP 2 金币的价格恢复 HP，另加税。H 恢复你选择的量；F 将你治疗至满。圣雨世界事件持续期间，两者都免费，且免税。
+治疗师以每点 HP 2 金币的价格恢复 HP，另加税。H 恢复你选择的量；F 将你治疗至满，并止住流血。圣雨世界事件持续期间，两者都免费，且免税。
 
 ## 治疗师的税
 

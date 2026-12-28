@@ -54,7 +54,7 @@ public class MentalTherapyTax1115Tests
         int cost = At(body, "long cost = MentalSystem.TherapyCost(player);");
         int tax = At(body, "var (_, _, costWithTax) = CityControlSystem.CalculateHealingTaxedPrice(cost);");
         int quote = At(body, "Loc.Get(\"healer.therapy_quote\", player.Mental, GameConfig.MaxMentalStability, $\"{costWithTax:N0}\")");
-        int breakdown = At(body, "CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get(\"healer.tax_therapy\"), cost);");
+        int breakdown = At(body, "CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get(\"healer.tax_therapy\"), cost, healing: true);");
         int confirm = At(body, "await terminal.AskYesNoAsync(Loc.Get(\"healer.therapy_confirm\"))");
         cost.Should().BeLessThan(tax);
         tax.Should().BeLessThan(quote);
@@ -83,7 +83,7 @@ public class MentalTherapyTax1115Tests
         var body = Method(Healer(), "TalkTherapy");
         int confirm = At(body, "if (!await terminal.AskYesNoAsync(Loc.Get(\"healer.therapy_confirm\")))");
         int charge = At(body, "player.Gold -= costWithTax;");
-        int saleTax = At(body, "CityControlSystem.Instance.ProcessSaleTax(cost);");
+        int saleTax = At(body, "CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);");
         confirm.Should().BeLessThan(charge);
         charge.Should().BeLessThan(saleTax);
         At(body, "player.Statistics.RecordGoldSpent(costWithTax);").Should().BeGreaterThan(confirm);

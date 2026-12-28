@@ -340,32 +340,98 @@ public partial class NewsSystem
         return words;
     }
 
+    /// <summary>1.3.24: the news texts that tell of a killing. They are gossip, and they count as deaths.</summary>
+    internal static readonly string[] KillingNewsKeys =
+    {
+        "news.death", "street_encounter.news.murdered", "worldsim.news_permadeath",
+    };
+
+    /// <summary>1.3.24: the news texts that tell of a change on the throne. They are gossip.</summary>
+    internal static readonly string[] ThroneNewsKeys =
+    {
+        "street_encounter.news.throne_seized", "castle.news_throne_seized", "castle.news_throne_claimed",
+        "castle.news_crowned_king", "castle.news_crowned_queen", "castle.news_heir_ascended_king", "castle.news_heir_ascended_queen",
+        "challenge.news_king_defeated", "challenge.news_empty_throne",
+    };
+
+    /// <summary>1.3.24: a death of old age, already gossip by its keywords, counts as a death too.</summary>
+    private static readonly string[] NaturalDeathNewsKeys = { "news.natural_death", "worldsim.news_natural_death" };
+
+    /// <summary>1.3.24: at most this many of the gossip lines are deaths, so weddings and births are still told.</summary>
+    internal const int MaxDeathsInGossip = 2;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Lang, string Key), System.Text.RegularExpressions.Regex> _newsShapes = new();
+
+    /// <summary>1.3.24: whether a news line was written from one of these texts, in English or in the reader's language.</summary>
+    private static bool WrittenFrom(string line, string[] keys)
+    {
+        foreach (var lang in GameConfig.Language == "en" ? new[] { "en" } : new[] { "en", GameConfig.Language })
+            foreach (var key in keys)
+                if (_newsShapes.GetOrAdd((lang, key), NewsShape).IsMatch(line)) return true;
+        return false;
+    }
+
+    /// <summary>A news text with something in place of each {0}, up to the end of the line (a time and a sign may stand before it).</summary>
+    private static System.Text.RegularExpressions.Regex NewsShape((string Lang, string Key) text)
+    {
+        var parts = System.Text.RegularExpressions.Regex.Split(Loc.GetIn(text.Lang, text.Key), @"\{\d+\}");
+        return new System.Text.RegularExpressions.Regex(
+            string.Join(".+", parts.Select(System.Text.RegularExpressions.Regex.Escape)) + @"\s*$",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+    }
+
+    internal static bool IsDeathNews(string line) => WrittenFrom(line, KillingNewsKeys) || WrittenFrom(line, NaturalDeathNewsKeys);
+
     /// <summary>
-    /// Get recent gossip-worthy news items (marriages, deaths, affairs, births, level-ups, etc.)
+    /// Get recent gossip-worthy news items (marriages, deaths, affairs, births, level-ups, killings, the throne)
     /// Returns items from the in-memory cache, filtered to interesting NPC events.
     /// </summary>
     public List<string> GetRecentGossip(int maxEntries = 4)
     {
-        var allNews = GetTodaysNews();
         var keywords = GossipKeywordsForReader();
+        var gossip = new List<string>();
+        int deaths = 0;
 
-        var gossip = allNews
-            .Where(line => keywords.Any(kw => line.Contains(kw, StringComparison.OrdinalIgnoreCase)))
-            .ToList();
+        // 1.3.24: the newest first, a death only while fewer than MaxDeathsInGossip are told
+        void TakeNewest(IReadOnlyList<string> lines)
+        {
+            for (int i = lines.Count - 1; i >= 0 && gossip.Count < maxEntries; i--)
+            {
+                string line = lines[i];
+                bool death = IsDeathNews(line);
+                if (!death && !keywords.Any(kw => line.Contains(kw, StringComparison.OrdinalIgnoreCase)) && !WrittenFrom(line, ThroneNewsKeys))
+                    continue;
+                if (death && ++deaths > MaxDeathsInGossip) continue;
+                gossip.Add(line);
+            }
+        }
+
+        var today = GetTodaysNews();
+        TakeNewest(today);
 
         // If not enough from today's cache, try the full file
         if (gossip.Count < maxEntries)
         {
-            var fileNews = ReadNews();
-            var fileGossip = fileNews
-                .Where(line => keywords.Any(kw => line.Contains(kw, StringComparison.OrdinalIgnoreCase)))
-                .Where(line => !gossip.Contains(line))
-                .ToList();
-            gossip.AddRange(fileGossip);
+            var told = new HashSet<string>(today);
+            TakeNewest(ReadNews().Where(line => !told.Contains(line)).ToList());
         }
 
-        // Return the most recent entries
-        return gossip.TakeLast(maxEntries).ToList();
+        // The most recent entries, the oldest of them first
+        gossip.Reverse();
+        return gossip;
+    }
+
+    /// <summary>1.3.24: a news line as someone would say it: without the [HH:mm] time and the sign before the text.</summary>
+    internal static string SpokenNews(string line)
+    {
+        var text = line.TrimStart();
+        if (text.Length > 7 && text[0] == '[' && text[6] == ']')
+            text = text.Substring(7).TrimStart();
+
+        // Strip leading emoji/symbol characters for cleaner dialogue
+        while (text.Length > 0 && !char.IsLetterOrDigit(text[0]) && !"\"\u00a1\u00bf".Contains(text[0]))
+            text = text.Substring(1).TrimStart();
+        return text;
     }
 
     /// <summary>

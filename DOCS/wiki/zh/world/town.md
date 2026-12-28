@@ -1,8 +1,9 @@
 ---
 title: 主街指南
 path: /wiki/zh/world/town/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Locations/MainStreetLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs, Scripts/Locations/DormitoryLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/MarketplaceLocation.cs, Scripts/Locations/NewsLocation.cs, Scripts/Systems/LocationManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MarketplaceSystem.cs, Scripts/Locations/BaseLocation.cs
+history: 1.3.24 | 公告板从 1 级起开放新闻。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -23,7 +24,7 @@ history: 1.2.6 | 组队角中新队伍的名字不能包含 < > & 或双引号�
 history: 1.2.5 | 主街、宿舍、等级大师、组队角和集市会以所有五种语言显示，宿舍谋杀邮件会以受害者的语言送达受害者。
 history: 1.2.4 | 过长的新闻行会在 79 列处换行，你袭击宿舍熟睡者时发出的通知会送达其邮箱。
 ---
-主街默认显示经典的单屏菜单，每个地点对应一个按键。随着你获得最初几级，更多地点会出现。可以在设置中选择分区布局（`~`，然后 S）：它会显示少数地点和一个城区列表。按城区的按键打开城区，再按地点的按键；R 返回。从城区打开某个地点后，离开该地点会回到那个城区。只开放一个地点的城区会直接打开那个地点：在 5 级完整菜单解锁之前，城堡庭院区只有城堡，家与炉火区只有家。以下各节按分区布局排列。
+主街默认显示经典的单屏菜单，每个地点对应一个按键。随着你获得最初几级，更多地点会出现。可以在设置中选择分区布局（`~`，然后 S）：它会显示少数地点和一个城区列表。按城区的按键打开城区，再按地点的按键；R 返回。从城区打开某个地点后，离开该地点会回到那个城区。只开放一个地点的城区会直接打开那个地点：在 1 级和 2 级时公告板区只有新闻，在 3 级和 4 级时城堡庭院区只有城堡，家与炉火区只有家。以下各节按分区布局排列。
 
 ## 主街
 

@@ -375,6 +375,9 @@ public partial class TerminalEmulator
         { "bright_cyan", "60FFFF" }
     };
     
+    /// <summary>1.3.24: a BBS door's single-key read does not show the key; every other read does (or the client did).</summary>
+    internal bool KeyReadIsSilent => (_streamWriter == null || _streamReader == null) && ShouldUseBBSAdapter();
+
     /// <summary>
     /// Returns true when running in BBS socket mode (non-local, non-stdio).
     /// In this case, all I/O must go through BBSTerminalAdapter → SocketTerminal
@@ -1312,10 +1315,21 @@ public partial class TerminalEmulator
         await AutoSaveAndExit("session time expired");
     }
 
-    /// <summary>1.3.23: the save before the game ends by itself. It goes under AutoSave's key: on a door or online that is the
-    /// account, and the hero's shown name may be another's.</summary>
-    internal static Task<bool> SaveBeforeLeaving(Character player) =>
-        UsurperRemake.Systems.SaveSystem.Instance.SaveGame(UsurperRemake.Systems.SaveSystem.AutoSaveKey(player), player);
+    /// <summary>1.3.24: the save before the game ends by itself, and what is said of it: "saved" only when the store wrote it.
+    /// It goes under AutoSave's key: on a door or online that is the account, and the hero's shown name may be another's.</summary>
+    internal static async Task<(string Said, string Color)> SaveBeforeLeaving(Character player)
+    {
+        try
+        {
+            if (await UsurperRemake.Systems.SaveSystem.Instance.SaveGame(UsurperRemake.Systems.SaveSystem.AutoSaveKey(player), player)) return ("ui.game_saved", "bright_green");
+            UsurperRemake.Systems.DebugLogger.Instance.LogError("TIMEOUT", "Auto-save failed: the store did not write it");
+        }
+        catch (Exception ex)
+        {
+            UsurperRemake.Systems.DebugLogger.Instance.LogError("TIMEOUT", $"Auto-save failed: {ex.Message}");
+        }
+        return ("engine.save_failed", "bright_red");
+    }
 
     /// <summary>
     /// Auto-save the current player and exit the process.
@@ -1326,15 +1340,8 @@ public partial class TerminalEmulator
         var engine = GameEngine.Instance;
         if (engine?.CurrentPlayer != null)
         {
-            try
-            {
-                await SaveBeforeLeaving(engine.CurrentPlayer);
-                WriteLine(Loc.Get("ui.game_saved"), "bright_green");
-            }
-            catch (Exception ex)
-            {
-                UsurperRemake.Systems.DebugLogger.Instance.LogError("TIMEOUT", $"Auto-save failed: {ex.Message}");
-            }
+            var (said, color) = await SaveBeforeLeaving(engine.CurrentPlayer);
+            WriteLine(Loc.Get(said), color);
             UsurperRemake.Systems.DebugLogger.Instance.LogGameExit(engine.CurrentPlayer.Name, reason);
         }
         else

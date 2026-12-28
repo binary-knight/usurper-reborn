@@ -359,7 +359,7 @@ public class ArmorShopLocation : BaseLocation
         // Paginate items
         // v1.2.5: compact columns, one space apart, each as wide as its widest value or header word; a row
         // whose tail does not fit 79 wraps it under the bonus column, and a BBS page holds what fits 24 lines
-        int valueWidth = Math.Max(7, items.Select(i => FormatNumber(i.Value).Length).DefaultIfEmpty(0).Max());
+        int valueWidth = Math.Max(7, items.Select(i => FormatNumber(ShopPricing.Total(currentPlayer, i.Value, weaponShop: false)).Length).DefaultIfEmpty(0).Max());
         var cols = UsurperRemake.UI.ShopColumns.From(Loc.Get("armor_shop.item_header"), 3, 4, valueWidth);
         pageStarts = PageStarts(items.Select(i => UsurperRemake.UI.UIHelper.TailRows(cols.BonusColumn, cols.BonusColumn,
             RowTail(i, currentItem, true, true)).Count).ToList(), ItemsPerPage, ShopLineBudget(terminal));
@@ -379,7 +379,8 @@ public class ArmorShopLocation : BaseLocation
         int num = 1;
         foreach (var item in pageItems)
         {
-            bool canAfford = currentPlayer.Gold >= ShopPricing.Total(currentPlayer, item.Value, weaponShop: false);   // 1.3.10 (D2)
+            long price = ShopPricing.Total(currentPlayer, item.Value, weaponShop: false);   // what the counter asks, tax included
+            bool canAfford = currentPlayer.Gold >= price;
             bool meetsLevel = currentPlayer.Level >= item.MinLevel;
             bool meetsClass = MeetsClass(currentPlayer.Class, item);
             bool canBuy = canAfford && meetsLevel && meetsClass;
@@ -406,7 +407,7 @@ public class ArmorShopLocation : BaseLocation
             terminal.Write(cols.Cell(1, $"{item.ArmorClass}"));
 
             terminal.SetColor(canBuy ? "yellow" : "darkgray");
-            terminal.Write(cols.Cell(2, FormatNumber(item.Value)));
+            terminal.Write(cols.Cell(2, FormatNumber(price)));
 
             // bonus stats, class restriction, weight class and the upgrade mark, wrapped under the bonus column
             UsurperRemake.UI.UIHelper.WriteTail(terminal, cols.BonusColumn, RowTail(item, currentItem, canBuy, meetsClass));
@@ -1022,40 +1023,69 @@ public class ArmorShopLocation : BaseLocation
     internal sealed record AutoBuyPick(EquipmentSlot Slot, Equipment Armor, long Price, long Total, int Gain);
 
     /// <summary>
-    /// 1.3.10 (play test N4): what auto-buy buys when every offer is taken, slot by slot in ArmorSlots order: in each slot
-    /// the first upgrade the gold left still pays for (tax included), in the order the per-slot path offers them (armor
-    /// class, then value). The per-slot path asks the same questions in the same order.
+    /// 1.3.10 (play test N4): what auto-buy buys when every offer is taken: at most one piece per slot, in ArmorSlots order.
+    /// 1.3.24: of everything the gold pays for (tax included), the pieces that add the most armor class together, and of
+    /// equals the cheapest. Taking the slots one after the other let an early slot use up the gold of better buys.
     /// </summary>
     internal List<AutoBuyPick> PlanAutoBuy()
     {
-        var picks = new List<AutoBuyPick>();
         long gold = currentPlayer.Gold;
+        // per (pieces picked, armor class gained) the cheapest way there; the count is kept because the Smugglers' Cache
+        // prices a piece by how many are bought ahead of it (P6)
+        var best = new Dictionary<(int Count, int Gain), (long Cost, AutoBuyPick[] Picks)> { [(0, 0)] = (0, Array.Empty<AutoBuyPick>()) };
         foreach (var slot in ArmorSlots)
         {
             int currentAC = currentPlayer.GetEquipment(slot)?.ArmorClass ?? 0;
-            foreach (var armor in AutoBuyOffers(slot, currentAC))
+            var offers = AutoBuyOffers(slot, currentAC);
+            // a piece that costs as much as a better one is never the choice
+            offers = offers.Where((o, i) => !offers.Take(i).Any(better => better.Value <= o.Value)).ToList();
+            if (offers.Count == 0) continue;
+            var next = new Dictionary<(int Count, int Gain), (long Cost, AutoBuyPick[] Picks)>(best);   // the slot left as it is
+            foreach (var ahead in best.GroupBy(b => b.Key.Count))
             {
-                long price = AutoBuyPrice(armor, picks.Count);   // 1.3.10 (P6): a Smugglers' Cache purchase only while one is left
-                var (_, _, total) = CityControlSystem.CalculateTaxedPrice(price);
-                if (total > gold) continue;
-                picks.Add(new AutoBuyPick(slot, armor, price, total, armor.ArmorClass - currentAC));
-                gold -= total;
-                break;
+                foreach (var armor in offers)
+                {
+                    long price = AutoBuyPrice(armor, ahead.Key);
+                    var (_, _, total) = CityControlSystem.CalculateTaxedPrice(price);
+                    if (total > gold) continue;
+                    int gain = armor.ArmorClass - currentAC;
+                    foreach (var (key, way) in ahead)
+                    {
+                        long cost = way.Cost + total;
+                        var to = (key.Count + 1, key.Gain + gain);
+                        if (cost > gold || (next.TryGetValue(to, out var known) && known.Cost <= cost)) continue;
+                        next[to] = (cost, way.Picks.Append(new AutoBuyPick(slot, armor, price, total, gain)).ToArray());
+                    }
+                }
             }
+            best = next;
         }
-        return picks;
+        return best.OrderByDescending(b => b.Key.Gain).ThenBy(b => b.Value.Cost).ThenBy(b => b.Key.Count).First().Value.Picks.ToList();
     }
 
-    /// <summary>1.3.10: the upgrades auto-buy offers for a slot, best first (the filters the per-slot path used).</summary>
-    private List<Equipment> AutoBuyOffers(EquipmentSlot slot, int currentAC) =>
-        EquipmentDatabase.GetShopArmor(slot)
-            .Where(i => i.ArmorClass > currentAC)
+    /// <summary>1.3.10: the upgrades auto-buy offers for a slot, best first (the filters the per-slot path used).
+    /// 1.3.24: only what beats the piece worn and the best one for the slot that waits in the pack.</summary>
+    private List<Equipment> AutoBuyOffers(EquipmentSlot slot, int currentAC)
+    {
+        int owned = Math.Max(currentAC, BestCarried(slot)?.ArmorClass ?? 0);
+        return EquipmentDatabase.GetShopArmor(slot)
+            .Where(i => i.ArmorClass > owned)
             .Where(i => i.CanEquip(currentPlayer, out _))
             .Where(i => !i.RequiresGood || currentPlayer.Chivalry > currentPlayer.Darkness)
             .Where(i => !i.RequiresEvil || currentPlayer.Darkness > currentPlayer.Chivalry)
             .OrderByDescending(i => i.ArmorClass)
             .ThenBy(i => i.Value)
             .ToList();
+    }
+
+    /// <summary>1.3.24: the best piece for a slot in the pack that the player could put on now, or null.</summary>
+    private Equipment? BestCarried(EquipmentSlot slot) =>
+        (currentPlayer.Inventory ?? new List<Item>())
+            .Where(i => i.IsIdentified && !i.IsCursed)
+            .Select(ConvertInventoryItemToEquipment)
+            .Where(e => e != null && e.Slot == slot && e.CanEquip(currentPlayer, out _))
+            .OrderByDescending(e => e!.ArmorClass)
+            .FirstOrDefault();
 
     /// <summary>1.3.10: an armor's price before tax; (D2) the one shop price, as the direct buy charges it, and (P6) a
     /// Smugglers' Cache purchase only while one is left for the pieces already picked ahead of it.</summary>
@@ -1174,16 +1204,8 @@ public class ArmorShopLocation : BaseLocation
             var currentItem = currentPlayer.GetEquipment(slot);
             int currentAC = currentItem?.ArmorClass ?? 0;
 
-            // Get all affordable upgrades for this slot, sorted by armor class (best first)
-            // Filter by CanEquip to exclude items the player can't use (level/stat requirements)
-            var affordableArmor = EquipmentDatabase.GetShopArmor(slot)
-                .Where(i => i.ArmorClass > currentAC)
-                .Where(i => i.CanEquip(currentPlayer, out _))
-                .Where(i => !i.RequiresGood || currentPlayer.Chivalry > currentPlayer.Darkness)
-                .Where(i => !i.RequiresEvil || currentPlayer.Darkness > currentPlayer.Chivalry)
-                .OrderByDescending(i => i.ArmorClass)
-                .ThenBy(i => i.Value)
-                .ToList();
+            // All upgrades for this slot, best first
+            var affordableArmor = AutoBuyOffers(slot, currentAC);
 
             // Filter to only affordable items based on current gold. 1.3.10 (D2): the price it charges, with tax
             var currentlyAffordable = affordableArmor
@@ -1192,10 +1214,12 @@ public class ArmorShopLocation : BaseLocation
 
             if (currentlyAffordable.Count == 0)
             {
-                if (currentItem != null)
+                var carried = BestCarried(slot);
+                var owned = carried != null && carried.ArmorClass > currentAC ? carried : currentItem;
+                if (owned != null)
                 {
                     terminal.SetColor("gray");
-                    UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("armor_shop.autobuy_already_best", slot.GetDisplayName(), ItemNames.Display(currentItem)));
+                    UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("armor_shop.autobuy_already_best", slot.GetDisplayName(), ItemNames.Display(owned)));
                 }
                 else
                 {

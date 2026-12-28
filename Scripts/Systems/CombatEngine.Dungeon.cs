@@ -20,6 +20,10 @@ public partial class CombatEngine
         return floor >= DungeonBalance.GuardFloor ? floor : 0;
     }
 
+    // The hint speaks of what comes before the first Old God, so it ends with his floor.
+    internal static bool PartyHintFits(int roomFloor) =>
+        roomFloor >= DungeonBalance.GuardFloor && roomFloor <= DungeonLocation.OldGodFloors[0];
+
     // A fighting beast uses Warrior as a marker for basic attacks. It still takes
     // incoming damage but does not fill a party slot or act as a tank.
     private bool PresentFighter(Character c) => PresentInParty(c) && !c.IsPet;

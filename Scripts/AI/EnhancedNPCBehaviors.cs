@@ -582,6 +582,9 @@ public static class EnhancedNPCBehaviors
 
         if (profile1 == null || profile2 == null) return false;
 
+        // 1.3.24: both of age, by the birth date
+        if (!UsurperRemake.Systems.FamilySystem.IsOfAge(npc1) || !UsurperRemake.Systems.FamilySystem.IsOfAge(npc2)) return false;
+
         // Both must be attracted to each other
         bool npc1AttractedTo2 = profile1.IsAttractedTo(profile2.Gender);
         bool npc2AttractedTo1 = profile2.IsAttractedTo(profile1.Gender);

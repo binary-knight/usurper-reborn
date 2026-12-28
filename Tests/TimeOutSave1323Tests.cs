@@ -57,7 +57,7 @@ public class TimeOutSave1323Tests : IDisposable
         Assert.True(await SaveSystem.Instance.SaveGame("alaric", Hero("alaric", "Zed")));
 
         mine.Level = 21;
-        Assert.True(await TerminalEmulator.SaveBeforeLeaving(mine));
+        Assert.Equal("ui.game_saved", (await TerminalEmulator.SaveBeforeLeaving(mine)).Said);
 
         var (own, other) = ((await db.ReadGameData("al"))!.Player, (await db.ReadGameData("alaric"))!.Player);
         Assert.Equal("al: Alaric 21, alaric: Zed 20", $"al: {own.Name2} {own.Level}, alaric: {other.Name2} {other.Level}");

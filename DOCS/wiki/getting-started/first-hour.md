@@ -1,8 +1,9 @@
 ---
 title: Your first expedition
 path: /wiki/en/getting-started/first-hour/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/LevelMasterLocation.cs
+history: 1.3.24 | While monsters live in a room you can only fight them, use your own things or go back.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -37,7 +38,7 @@ Treat your first trip as reconnaissance, not a race to the deepest floor.
 
 The first time you enter the dungeon the game puts you on the floor equal to your level, or on the deepest floor open to you if that is lower. On the floor overview, L changes the floor, so you can pick a lower one before your first fight.
 
-Read each room and the enemy before choosing an action. Try your ordinary attack first to learn what your character can handle. Use [abilities](/wiki/en/characters/abilities/) or [spells](/wiki/en/characters/spells/) deliberately so that you do not exhaust resources without noticing.
+Read each room and the enemy before choosing an action. Try your ordinary attack first to learn what your character can handle. Use [abilities](/wiki/en/characters/abilities/) or [spells](/wiki/en/characters/spells/) deliberately so that you do not exhaust resources without noticing. While monsters live in a room you can only fight them, use your own things or go back the way you came.
 
 New rooms and completed fights cause depth-dependent Mental strain. HP restoration and Mental recovery are different: healing a wound does not automatically settle your mind. Camp in a cleared room when the rest option is available, or return to town.
 

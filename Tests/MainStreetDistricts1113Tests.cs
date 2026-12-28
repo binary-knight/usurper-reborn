@@ -36,10 +36,10 @@ public class MainStreetDistricts1113Tests
     // ---------- what each tier shows ----------
 
     [Theory]
-    [InlineData(1, false, "D I M G S ~ ? Q")]
+    [InlineData(1, false, "D I M G S N ~ ? Q")]   // 1.3.24: the town news from level 1
     [InlineData(2, false, "D I E M G H C S N ~ ? Q")]
     [InlineData(3, false, "D I E T A M G H C S N ~ ? Q")]
-    [InlineData(1, true, "D I M G S O ~ ? Q")]
+    [InlineData(1, true, "D I M G S N O ~ ? Q")]
     [InlineData(2, true, "D I E M G H C S N O ~ ? Q")]
     [InlineData(3, true, "D I E T A M G H C S N O ~ ? Q")]
     public void MainStreet_ShowsPerTier(int tier, bool online, string expected) =>
@@ -61,7 +61,7 @@ public class MainStreetDistricts1113Tests
     [InlineData("StatusHub", 1, "S G")]
     [InlineData("StatusHub", 2, "S F G")]
     [InlineData("StatusHub", 3, "S P T F G")]
-    [InlineData("NoticeBoard", 1, "")]
+    [InlineData("NoticeBoard", 1, "N")]
     [InlineData("NoticeBoard", 2, "N W")]
     [InlineData("NoticeBoard", 3, "N W")]
     public void Districts_ShowPerTier_TheSameOnlineAndOffline(string district, int tier, string expected)
@@ -224,7 +224,7 @@ public class MainStreetDistricts1113Tests
     [InlineData(10, "9")]
     [InlineData(10, "O")]
     [InlineData(1, "A")]
-    [InlineData(1, "N")]
+    [InlineData(1, "H")]
     public async Task RemovedAndLockedKeys_DoNothing(int level, string key)
     {
         var (street, output) = Rig(level);
@@ -272,10 +272,11 @@ public class MainStreetDistricts1113Tests
         string L(string k) => Loc.Get(k);
         MainStreetLocation.UnlockLines(1, 2).Should().Equal(
             Loc.Get("main_street.unlock_announce", string.Join(", ", L("menu.action.explore"), L("main_street.district_home_hearth"),
-                L("main_street.district_castle_grounds"), L("main_street.district_notice_board"))),
+                L("main_street.district_castle_grounds"))),
             Loc.Get("main_street.unlock_announce_in", L("main_street.district_guild_row"),
                 string.Join(", ", L("menu.action.temple"), L("menu.action.old_church"), L("menu.action.bank"))),
-            Loc.Get("main_street.unlock_announce_in", L("main_street.district_status"), L("menu.action.fame")));
+            Loc.Get("main_street.unlock_announce_in", L("main_street.district_status"), L("menu.action.fame")),
+            Loc.Get("main_street.unlock_announce_in", L("main_street.district_notice_board"), L("menu.action.world_events")));
         MainStreetLocation.UnlockLines(2, 3).Should().Equal(
             Loc.Get("main_street.unlock_announce", string.Join(", ", L("menu.action.team_corner"), L("menu.action.dark_alley"))),
             Loc.Get("main_street.unlock_announce_in", L("main_street.district_merchant_row"), L("menu.action.auction_house")),
@@ -357,7 +358,7 @@ public class MainStreetDistricts1113Tests
     }
 
     [Theory]
-    [InlineData(1, false, 3)]
+    [InlineData(1, false, 4)]
     [InlineData(2, false, 4)]
     [InlineData(3, false, 7)]
     [InlineData(3, true, 8)]

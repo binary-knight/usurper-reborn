@@ -1,8 +1,9 @@
 ---
 title: 剧情、旧神与结局
 path: /wiki/zh/world/story/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | 从第二枚封印起，故事日志会显示阵营章节。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -100,7 +101,7 @@ history: 1.2.4 | 在团队战斗中，旧神的开场白会以每位玩家自己
 :::
 
 :::spoiler 剧透：剧情章节与道德抉择
-有四个事件会推进剧情的章节：遇见陌生人、首次到访第 45 层、持有全部六位旧神的神器（最后一件神器出现时），以及首次到访第 100 层。没有其他事件或对话会设置章节，因此它们之间的章节永远不会到来。章节保存在存档中。
+有四个事件会推进剧情的章节：遇见陌生人、首次到访第 45 层、持有全部六位旧神的神器（最后一件神器出现时），以及首次到访第 100 层。没有其他事件或对话会设置章节。从第二枚封印起，故事日志会显示“阵营抉择”，加入阵营后则显示“崛起之力”。章节保存在存档中。
 
 游戏写有五个道德抉择，每个只提供一次。其中四个在条件满足后，无论章节如何，任何一次到访其楼层都可触发：第 25 层被附身的孩子（一旦你持有第 15 层的封印）；第 65 层薇洛拉的解药（一旦你持有织魂之机、薇洛拉被拯救且莱瑞丝与你同行）；第 80 层释放泰拉沃克（当泰拉沃克仍在沉睡时）；第 95 层摧毁黑暗（一旦你持有日铸之刃）。在第 80 层唤醒泰拉沃克不会决定他的命运：你仍会在第 95 层遇见他。第五个是第 100 层的最终抉择，它等待一个章节，而没有任何代码会提供它。
 

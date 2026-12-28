@@ -342,8 +342,10 @@ public class SettlementLocation : BaseLocation
             var bs = state.Buildings[building];
             string name = SettlementSystem.GetBuildingDisplayName(building);
             string desc = SettlementSystem.GetBuildingDescription(building);
-            string tier = SettlementSystem.GetTierDisplayName(bs.Tier);
             bool isActive = state.ActiveBuilding == building;
+            string tier = (isActive && bs.Tier == BuildingTier.None && bs.ResourcePool > 0)   // 1.3.24: as on the front page
+                ? Loc.Get("settlement.in_progress")
+                : SettlementSystem.GetTierDisplayName(bs.Tier);
 
             terminal.SetColor(bs.Tier > BuildingTier.None ? "bright_green" : "gray");
             terminal.WriteLine($"  {name} -- {tier}");
@@ -858,7 +860,7 @@ public class SettlementLocation : BaseLocation
         {
             currentPlayer.Gold -= taxedPrice;
             currentPlayer.Statistics?.RecordPurchase(taxedPrice);
-            CityControlSystem.Instance.ProcessSaleTax(basePrice);
+            CityControlSystem.Instance.ProcessSaleTax(basePrice, healing: true);   // billed at the healing rates
             if (manaPotion) currentPlayer.ManaPotions++;
             else currentPlayer.Healing++;
             terminal.SetColor("bright_green");

@@ -1,8 +1,9 @@
 ---
 title: 城堡、国王与王座
 path: /wiki/zh/world/castle/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Locations/CastleLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/King.cs, Scripts/Systems/ChallengeSystem.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/Character.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/DarkAlleyLocation.cs, Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/DivineBlessingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | 玩家登录、服务器重启或载入存档不再结束 NPC 的刑期。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -83,7 +84,7 @@ history: 1.2.4 | none
 
 统治者的菜单会增加这些行动：
 
-- **监狱牢房：** 监禁、赦免、处决或设定保释金。统治者每天可以监禁 {{balance:DailyPrisonSentences}} 名角色，处决 {{balance:DailyExecutions}} 名。NPC 最多可被监禁 30 天，但其刑期会提前结束：在线模式下是在任何玩家登录或服务器重启时，单人游戏中是在载入存档时。在线模式下，当你输入数字时，玩家最多可被监禁 1 天；输入为空或无效会给予 7 天。
+- **监狱牢房：** 监禁、赦免、处决或设定保释金。统治者每天可以监禁 {{balance:DailyPrisonSentences}} 名角色，处决 {{balance:DailyExecutions}} 名。NPC 最多可被监禁 30 天，玩家登录、服务器重启或载入存档都不会让其刑期提前结束。在线模式下，当你输入数字时，玩家最多可被监禁 1 天；输入为空或无效会给予 7 天。
 - **命令：** 开启或关闭城镇设施，发布公告，或发布由国库支付的悬赏。
 - **安全：** 雇用或解雇卫兵和怪物守卫，并支付卫兵奖金。
 - **财政事务：** 设定市民税、销售税和队伍税，并向国库存入或提取金币。

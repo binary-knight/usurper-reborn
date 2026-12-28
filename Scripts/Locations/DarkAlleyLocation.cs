@@ -859,9 +859,9 @@ namespace UsurperRemake.Locations
             terminal.WriteLine("");
 
             terminal.WriteLine(Loc.Get("dark_alley.groggo_menu_header"), "cyan");
-            terminal.WriteLine(Loc.Get("dark_alley.groggo_intel"));
-            terminal.WriteLine(Loc.Get("dark_alley.groggo_fortune"));
-            terminal.WriteLine(Loc.Get("dark_alley.groggo_blessing"));
+            terminal.WriteLine(Loc.Get("dark_alley.groggo_intel", $"{GetAdjustedPrice(100):N0}"));
+            terminal.WriteLine(Loc.Get("dark_alley.groggo_fortune", $"{GetAdjustedPrice(250):N0}"));
+            terminal.WriteLine(Loc.Get("dark_alley.groggo_blessing", $"{GetAdjustedPrice(500):N0}"));
             terminal.WriteLine(Loc.Get("dark_alley.groggo_nevermind"));
             terminal.WriteLine("");
 

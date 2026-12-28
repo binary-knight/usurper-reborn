@@ -1766,11 +1766,12 @@ public partial class MainStreetLocation : BaseLocation
         else
             hour = DateTime.Now.Hour;
 
-        return hour switch
+        // 1.3.24: the hours of the clock the header and the night messages go by
+        return DailySystemManager.PeriodOfHour(hour) switch
         {
-            >= 6 and < 12 => Loc.Get("main_street.time_morning"),
-            >= 12 and < 18 => Loc.Get("main_street.time_afternoon"),
-            >= 18 and < 22 => Loc.Get("main_street.time_evening"),
+            DailySystemManager.GameTimePeriod.Dawn or DailySystemManager.GameTimePeriod.Morning => Loc.Get("main_street.time_morning"),
+            DailySystemManager.GameTimePeriod.Afternoon => Loc.Get("main_street.time_afternoon"),
+            DailySystemManager.GameTimePeriod.Evening => Loc.Get("main_street.time_evening"),
             _ => Loc.Get("main_street.time_night")
         };
     }

@@ -1,8 +1,9 @@
 ---
 title: Dungeon features and random events
 path: /wiki/en/world/dungeon-features/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/FeatureInteractionSystem.cs, Scripts/Systems/DiscoverySystem.cs, Scripts/Data/DiscoveryData.cs, Scripts/Systems/PuzzleSystem.cs, Scripts/Data/RiddleDatabase.cs, Scripts/Core/GameConfig.cs
+history: 1.3.24 | Until a guarded room is cleared you can only fight, use your own things or go back, and a lost or fled fight with its monsters leads back to the room you came from.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | The drowned lantern and the marrow geode grant Well-Rested, and a stronger or longer Well-Rested is kept.
@@ -38,13 +39,13 @@ The room view lists exits and hints about what the room holds. The menu then sho
 
 - **Fight the monsters** when the room is guarded.
 - **Collect treasure** once the room is cleared or was never guarded.
-- **Investigate the event** when the room has a random event you have not resolved.
-- **Examine features** to list the objects in the room you can interact with.
+- **Investigate the event** when the room has a random event you have not resolved and no monsters guard it.
+- **Examine features** to list the objects in the room you can interact with, once no monsters guard it.
 - **Descend stairs** in the room that has them, once it is cleared.
 - **Make camp and recover** in a cleared room, once per floor.
 - Map, the dungeon guide, inventory, potions, herbs, Willow Draught, party and status are always at hand.
 
-Monsters guard treasure and stairs, so a guarded room must be cleared first. A cleared room stays cleared after a disconnect, a reconnect or a save taken on the floor; this holds for the room of your last fight and for a boss you beat. From floor 3 the monsters of a room can include an [elite](/wiki/en/monsters/#elites), announced when the fight starts. Leaving the dungeon returns you to the floor overview, where you can change level or return to town.
+Until a guarded room is cleared you can only fight, use your own supplies, gear, map and guide, or go back the way you came. After a lost or fled fight with the monsters of a room you are back in the room you came from. With no known way back, or when that room is guarded too, you can leave the dungeon instead. A cleared room stays cleared after a disconnect, a reconnect or a save taken on the floor; this holds for the room of your last fight and for a boss you beat. From floor 3 the monsters of a room can include an [elite](/wiki/en/monsters/#elites), announced when the fight starts. Leaving the dungeon returns you to the floor overview, where you can change level or return to town.
 
 ## What a room holds: monster, event and trap odds
 

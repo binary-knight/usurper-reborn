@@ -8,6 +8,7 @@ namespace UsurperReborn.Tests;
 /// Unit tests for AlignmentSystem
 /// Tests alignment calculations, price modifiers, and combat bonuses
 /// </summary>
+[Collection("SharedGameSingletons")]
 public class AlignmentSystemTests
 {
     private readonly AlignmentSystem _alignmentSystem = AlignmentSystem.Instance;

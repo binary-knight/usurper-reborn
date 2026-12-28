@@ -2060,6 +2060,7 @@ namespace UsurperRemake.Systems
             }
 
             NPCSpawnSystem.Instance.MarkAsInitialized();
+            NPCSpawnSystem.Instance.TakePrisonTermsFrom(global::CastleLocation.GetCurrentKing());   // 1.3.24
 
             if (skippedCount > 0)
             {

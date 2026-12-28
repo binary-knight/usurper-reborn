@@ -1055,6 +1055,18 @@ public static class LootGenerator
         }
 
         /// <summary>
+        /// 1.3.24: dungeon loot of a told kind, for a prize with a name of its own: a weapon (MainHand), a necklace
+        /// (Neck) or a face piece (Face). Level and rarity roll as for GenerateDungeonLoot; any other hint is that.
+        /// </summary>
+        public static Item GenerateDungeonLootForSlot(string slotHint, int dungeonLevel, CharacterClass playerClass) => slotHint switch
+        {
+            "MainHand" => GenerateWeapon(dungeonLevel, playerClass),
+            "Neck" => GenerateNecklace(dungeonLevel),
+            "Face" => GenerateArmorForSlot(dungeonLevel, playerClass, RollRarity(dungeonLevel), FaceArmorTemplates, ObjType.Face),
+            _ => GenerateDungeonLoot(dungeonLevel, playerClass)
+        };
+
+        /// <summary>
         /// v1.1: dungeon-style loot with a rarity floor (Black Market rotation). The natural
         /// curve is rolled first so deeper standing still sees the occasional better roll; the
         /// floor only lifts the low end. <paramref name="forcedRarity"/> pins the tier outright.
@@ -1244,6 +1256,12 @@ public static class LootGenerator
         {
             // Roll a random armor slot with weighted distribution
             var (slotTemplates, objType) = RollArmorSlot();
+            return GenerateArmorForSlot(dungeonLevel, playerClass, rarity, slotTemplates, objType);
+        }
+
+        private static Item GenerateArmorForSlot(int dungeonLevel, CharacterClass playerClass, ItemRarity rarity,
+            List<(string Name, string[] Classes, int MinLevel, int MaxLevel, float BasePower)> slotTemplates, ObjType objType)
+        {
 
             // Ring, necklace, and shield delegate to their specialized generators
             if (objType == ObjType.Fingers)

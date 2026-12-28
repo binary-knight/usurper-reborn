@@ -834,11 +834,9 @@ public class HomeLocation : BaseLocation
             return;
         }
 
-        int homeLevel = Math.Clamp(currentPlayer.HomeLevel, 0, 5);
-
-        // Flavor text based on home level
+        // 1.3.24: the words follow the bed, as DoRest's do; the living quarters are a separate purchase
         terminal.WriteLine("");
-        switch (homeLevel)
+        switch (Math.Clamp(currentPlayer.BedLevel, 0, 5))
         {
             case 0:
                 terminal.WriteLine(Loc.Get("home.sleep_straw"), "gray");
@@ -1415,7 +1413,13 @@ public class HomeLocation : BaseLocation
         switch (c)
         {
             case "D":
-                await DepositItem();
+                if (currentPlayer.ChestLevel <= 0)   // 1.3.24: as the menu's own D, W and L
+                {
+                    UIHelper.WriteRow(terminal, Loc.Get("home.no_chest", Loc.Get("home.upgrades")), "yellow");
+                    await terminal.WaitForKey();
+                }
+                else
+                    await DepositItem();
                 break;
             case "E":
                 await EquipItemFromInventory();
@@ -1617,10 +1621,7 @@ public class HomeLocation : BaseLocation
             {
                 var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
                 var name = npc?.Name ?? spouse.NPCId;
-                // Use real wall-clock time for marriage duration (game day counters desync in online mode)
-                var marriedDays = spouse.MarriedDate > DateTime.MinValue
-                    ? Math.Max(0, (int)(DateTime.UtcNow - spouse.MarriedDate).TotalDays)
-                    : Math.Max(0, DailySystemManager.Instance.CurrentDay - spouse.MarriedGameDay);
+                var marriedDays = spouse.DaysMarried();
 
                 terminal.Write($"    ");
                 terminal.SetColor("bright_red");
@@ -2034,9 +2035,14 @@ public class HomeLocation : BaseLocation
         // Wall-clock avoids the singleton entirely — 20-hour gap between
         // interactions gives a 4-hour tolerance before "tomorrow," robust to
         // session churn and independent of any day counter.
+        //
+        // 1.3.24: in single player the day counter is the player's own and a night's sleep ends the day,
+        // so there a new game day opens it as well.
         var cooldown = TimeSpan.FromHours(20);
         var sinceLast = DateTime.UtcNow - selectedChild.LastParentingTime;
-        if (selectedChild.LastParentingTime != DateTime.MinValue && sinceLast < cooldown)
+        bool newGameDay = !UsurperRemake.BBS.DoorMode.IsOnlineMode
+            && selectedChild.LastParentingDay != DailySystemManager.Instance.CurrentDay;
+        if (selectedChild.LastParentingTime != DateTime.MinValue && sinceLast < cooldown && !newGameDay)
         {
             terminal.WriteLine();
             terminal.WriteLine(Loc.Get("home.parenting_cooldown", selectedChild.Name), "yellow");
@@ -2140,14 +2146,14 @@ public class HomeLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
-            if (npc == null || npc.IsDead) continue;
+            if (npc == null || npc.IsDead || !FamilySystem.Instance.MayBeCourted(npc, currentPlayer)) continue;
             options.Add((spouse.NPCId, npc.Name ?? spouse.NPCId, "spouse"));
         }
 
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
-            if (npc == null || npc.IsDead) continue;
+            if (npc == null || npc.IsDead || !FamilySystem.Instance.MayBeCourted(npc, currentPlayer)) continue;
             options.Add((lover.NPCId, npc.Name ?? lover.NPCId, "lover"));
         }
 
@@ -2379,10 +2385,7 @@ public class HomeLocation : BaseLocation
         if (spouseData != null)
         {
             terminal.SetColor("gray");
-            var marriageDays = spouseData.MarriedGameDay > 0
-                ? Math.Max(0, DailySystemManager.Instance.CurrentDay - spouseData.MarriedGameDay)
-                : (int)(DateTime.Now - spouseData.MarriedDate).TotalDays; // Fallback for old saves
-            terminal.WriteLine(Loc.Get("home.discuss_duration_msg", marriageDays));
+            terminal.WriteLine(Loc.Get("home.discuss_duration_msg", spouseData.DaysMarried()));
             terminal.WriteLine(Loc.Get("home.discuss_children_msg", spouseData.Children));
             terminal.WriteLine(Loc.Get("home.discuss_polyamory_msg", spouseData.AcceptsPolyamory ? Loc.Get("home.discuss_polyamory_open_msg") : Loc.Get("home.discuss_polyamory_mono_msg")));
             terminal.WriteLine();
@@ -2523,9 +2526,9 @@ public class HomeLocation : BaseLocation
             // Check if spouse would accept based on personality
             bool wouldAccept = openness > 0.6f && jealousy < 0.4f;
 
-            // Also factor in relationship strength
+            // Also factor in relationship strength (1.3.24: a lower LoveLevel is a stronger bond; a marriage starts at 20)
             int loveLevel = spouseData.LoveLevel;
-            if (loveLevel >= 15 && jealousy < 0.5f) wouldAccept = true;
+            if (loveLevel <= 15 && jealousy < 0.5f) wouldAccept = true;
 
             terminal.SetColor("bright_cyan");
             if (wouldAccept)
@@ -2752,8 +2755,9 @@ public class HomeLocation : BaseLocation
         // Move spouse out of home
         spouse.UpdateLocation("Inn");
 
-        // Generate news
-        NewsSystem.Instance?.WriteDivorceNews(currentPlayer.Name, spouse.Name);
+        // Generate news (1.3.24: ProcessDivorce has written it when it knew the marriage)
+        if (!relationshipSystemSuccess)
+            NewsSystem.Instance?.WriteDivorceNews(currentPlayer.Name, spouse.Name);
     }
 
     private async Task DiscussIntimateFantasies(NPC spouse, Spouse? spouseData)
@@ -3781,8 +3785,9 @@ public class HomeLocation : BaseLocation
         // Move spouse out of home
         spouse.UpdateLocation("Inn");
 
-        // Generate news
-        NewsSystem.Instance?.WriteDivorceNews(spouse.Name, currentPlayer.Name);
+        // Generate news (1.3.24: ProcessDivorce has written it when it knew the marriage)
+        if (!relationshipSystemSuccess)
+            NewsSystem.Instance?.WriteDivorceNews(spouse.Name, currentPlayer.Name);
 
         await Pacing.Wait(1500);
     }
@@ -3811,7 +3816,8 @@ public class HomeLocation : BaseLocation
         foreach (var spouse in romance.Spouses)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(spouse.NPCId, spouse.NPCName);
-            if (npc != null && !npc.IsDead && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
+            if (npc != null && !npc.IsDead && FamilySystem.Instance.MayBeCourted(npc, currentPlayer)
+                && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
             {
                 availablePartners.Add(npc);
             }
@@ -3820,7 +3826,8 @@ public class HomeLocation : BaseLocation
         foreach (var lover in romance.CurrentLovers)
         {
             var npc = NPCSpawnSystem.Instance?.ResolvePartnerNpc(lover.NPCId, lover.NPCName);
-            if (npc != null && !npc.IsDead && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
+            if (npc != null && !npc.IsDead && FamilySystem.Instance.MayBeCourted(npc, currentPlayer)
+                && (npc.CurrentLocation == "Home" || npc.CurrentLocation == "Your Home"))
             {
                 availablePartners.Add(npc);
             }
@@ -4506,6 +4513,7 @@ public class HomeLocation : BaseLocation
             {
                 currentPlayer.Gold -= cost;
                 toResurrect.HP = toResurrect.MaxHP / 2; // Resurrect at half HP
+                toResurrect.ClearWoundsOnRevival();   // 1.3.24
                 toResurrect.IsDead = false;
                 WorldSnapshotCounters.NpcRevived(toResurrect);   // O2: revived here, so its next death counts
                 terminal.WriteLine("");

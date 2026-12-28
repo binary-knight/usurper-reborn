@@ -1077,6 +1077,15 @@ namespace UsurperRemake.Systems
         public string NPCName { get; set; } = "";  // Cached name for display when NPC lookup fails
         public DateTime MarriedDate { get; set; }
         public int MarriedGameDay { get; set; }  // Game day when married (for in-game day counting)
+
+        /// <summary>
+        /// 1.3.24: how many days the marriage has lasted. Single player counts the game's own days. Online counts real
+        /// days, because the day counter there belongs to whoever logged in last; so does a record without a game day.
+        /// A record without a date can only count game days.
+        /// </summary>
+        public int DaysMarried() => MarriedDate == DateTime.MinValue || (!UsurperRemake.BBS.DoorMode.IsOnlineMode && MarriedGameDay > 0)
+            ? Math.Max(0, DailySystemManager.Instance.CurrentDay - MarriedGameDay)
+            : Math.Max(0, (int)(DateTime.UtcNow - MarriedDate.ToUniversalTime()).TotalDays);
         public int LoveLevel { get; set; }
         public bool AcceptsPolyamory { get; set; }
         public bool KnowsAboutOthers { get; set; }

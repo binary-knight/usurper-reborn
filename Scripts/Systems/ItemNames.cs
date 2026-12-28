@@ -182,7 +182,7 @@ namespace UsurperRemake.Systems
             if (Templates.Value.TryGetValue(baseName, out var key))
             {
                 string shown = Loc.GetIn(lang, key);
-                if (prefix != null)
+                if (prefix != null && !Doubles(prefix.Value.Key, prefix.Value.Stored, baseName))
                     shown = prefix.Value.Template
                         ? Loc.GetIn(lang, prefix.Value.Key, shown)
                         : $"{Loc.GetIn(lang, prefix.Value.Key)} {shown}";
@@ -212,11 +212,20 @@ namespace UsurperRemake.Systems
         /// <summary>One way the loot generator builds a name: a base key and at most one word key around it.</summary>
         internal readonly record struct LootForm(string BaseKey, string? WordKey, WordAt At);
 
+        /// <summary>1.3.24: whether a quality word stands before a base name that begins with it ("Fine" on "Fine
+        /// Dagger"), read on the English names; the base is then shown alone in every language. The curse word and an
+        /// effect's word tell something of their own and always stay.</summary>
+        private static bool Doubles(string wordKey, string englishWord, string englishBase) =>
+            wordKey != "item.rarity.cursed"
+            && (wordKey.StartsWith("item.rarity.", StringComparison.Ordinal) || wordKey.StartsWith("item.quality.", StringComparison.Ordinal))
+            && englishBase.StartsWith(englishWord, StringComparison.Ordinal);
+
         private static string Render(string lang, LootForm form)
         {
             string b = Loc.GetIn(lang, form.BaseKey);
             return form.At switch
             {
+                WordAt.Before when Doubles(form.WordKey!, Loc.GetIn("en", form.WordKey!) + " ", Loc.GetIn("en", form.BaseKey)) => b,
                 WordAt.Before => $"{Loc.GetIn(lang, form.WordKey!)} {b}",
                 WordAt.After => $"{b} {Loc.GetIn(lang, form.WordKey!)}",
                 _ => b,

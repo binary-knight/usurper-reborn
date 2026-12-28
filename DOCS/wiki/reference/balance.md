@@ -1,8 +1,9 @@
 ---
 title: Balance rules
 path: /wiki/en/reference/balance/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Core/GameConfig.cs, Scripts/Systems/GameDataLoader.cs, Scripts/Data/BalanceConfig.cs, Scripts/Systems/WikiDataExporter.cs, Scripts/Systems/StatEffectsSystem.cs, Scripts/Systems/CombatEngine.cs
+history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none

@@ -436,7 +436,7 @@ public class WeaponShopLocation : BaseLocation
 
         // v1.2.5: compact columns, one space apart, each as wide as its widest value or header word; a row
         // whose tail does not fit 79 wraps it under the bonus column, and a BBS page holds what fits 24 lines
-        int valueWidth = Math.Max(7, items.Select(i => FormatNumber(i.Value).Length).DefaultIfEmpty(0).Max());
+        int valueWidth = Math.Max(7, items.Select(i => FormatNumber(ShopPricing.Total(currentPlayer, i.Value, weaponShop: true)).Length).DefaultIfEmpty(0).Max());
         int typeWidth = items.Select(i => WeaponTypeLabel(i.WeaponType).Length).DefaultIfEmpty(0).Max();
         var cols = category == WeaponCategory.Shields
             ? UsurperRemake.UI.ShopColumns.From(Loc.Get("weapon_shop.shield_header"), 3, 4, 4, valueWidth)
@@ -459,7 +459,8 @@ public class WeaponShopLocation : BaseLocation
         int num = 1;
         foreach (var item in pageItems)
         {
-            bool canAfford = currentPlayer.Gold >= ShopPricing.Total(currentPlayer, item.Value, weaponShop: true);   // 1.3.10 (D2)
+            long price = ShopPricing.Total(currentPlayer, item.Value, weaponShop: true);   // what the counter asks, tax included
+            bool canAfford = currentPlayer.Gold >= price;
             bool meetsLevel = currentPlayer.Level >= item.MinLevel;
             bool meetsClass = MeetsClass(currentPlayer.Class, item);
             bool canBuy = canAfford && meetsLevel && meetsClass;
@@ -496,7 +497,7 @@ public class WeaponShopLocation : BaseLocation
             }
 
             terminal.SetColor(canBuy ? "yellow" : "darkgray");
-            terminal.Write(cols.Cell(3, FormatNumber(item.Value)));
+            terminal.Write(cols.Cell(3, FormatNumber(price)));
 
             // bonus stats and class restriction, wrapped under the bonus column
             UsurperRemake.UI.UIHelper.WriteTail(terminal, cols.BonusColumn, RowTail(item, canBuy, meetsClass));
@@ -1731,7 +1732,8 @@ public class WeaponShopLocation : BaseLocation
         for (int i = 0; i < pageItems.Count; i++)
         {
             var item = pageItems[i];
-            bool canAfford = player.Gold >= item.Value;
+            long price = ShopPricing.Total(player, item.Value, weaponShop: true);
+            bool canAfford = player.Gold >= price;
             bool meetsLevel = player.Level >= item.MinLevel;
             bool meetsClass = MeetsClass(player.Class, item);
 
@@ -1751,7 +1753,7 @@ public class WeaponShopLocation : BaseLocation
                 Name = ItemNames.Display(item),
                 // v1.2.5: shown on the item card only (game-ui.js prints item.slot); never matched
                 Slot = Loc.Get(category == WeaponCategory.Shields ? "base.item_type_shield" : "base.item_type_weapon"),
-                Price = item.Value,
+                Price = price,
                 Power = power,
                 MinLevel = item.MinLevel,
                 Rarity = "common",

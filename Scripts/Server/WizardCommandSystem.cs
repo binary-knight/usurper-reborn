@@ -1717,6 +1717,7 @@ public static class WizardCommandSystem
                 if (nameMatch && npc.DaysInPrison > 0)
                 {
                     npc.DaysInPrison = 0;
+                    await CastleLocation.StrikePrisonerAsync(npc.Name2);
                     didSomething = true;
                 }
             }

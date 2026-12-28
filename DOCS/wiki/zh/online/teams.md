@@ -1,8 +1,9 @@
 ---
 title: 队伍与公会
 path: /wiki/zh/online/teams/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs
+history: 1.3.24 | 单人游戏中队伍没有密码，你可以加入任何有空位的 NPC 队伍。
 history: 1.3.23 | 从公会金库取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -42,7 +43,7 @@ history: 1.2.4 | none
 
 ## 创建队伍
 
-在组队角创建队伍的费用为你每级 500 金币，至少 2,000 金币。
+在组队角创建队伍的费用为你每级 500 金币，至少 2,000 金币。单人游戏中队伍没有密码，你可以加入任何有空位的 NPC 队伍；在线模式下会询问队伍密码。
 
 ## 招募 NPC 与工资
 

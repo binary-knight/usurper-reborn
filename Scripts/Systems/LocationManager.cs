@@ -570,6 +570,7 @@ public class LocationManager
                 player.Resurrections--;
                 player.Statistics.RecordResurrection();
                 player.HP = player.MaxHP;
+                player.ClearWoundsOnRevival();   // 1.3.24
                 terminal.SetColor("bright_green");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("location.divine_light"));
@@ -612,8 +613,7 @@ public class LocationManager
         player.Location = (int)GameLocation.TheInn;
 
         // Clear any negative status effects
-        player.Poison = 0;
-        player.PoisonTurns = 0;
+        player.ClearWoundsOnRevival();
 
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("location.wake_at_inn"));

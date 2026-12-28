@@ -7,6 +7,7 @@ namespace UsurperReborn.Tests;
 /// Unit tests for MonsterGenerator
 /// Tests monster creation and stat scaling
 /// </summary>
+[Collection("SharedGameSingletons")]
 public class MonsterGeneratorTests
 {
     #region Basic Generation Tests

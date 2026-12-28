@@ -1,7 +1,7 @@
-<!-- doc: checked 1.3.23; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
+<!-- doc: checked 1.3.24; sources: Scripts, Console/Bootstrap, web, scripts-server, Localization, launchers, electron-client, tools/wiki-build, tools/ci, .github/workflows/ci-cd.yml, .github/workflows/steam.yml, usurper-reloaded.csproj, runtimeconfig.template.json, wezterm.lua -->
 # Usurper Reborn -- Architecture Document
 
-> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.23. Section
+> A comprehensive technical reference for the Usurper Reborn codebase, checked against v1.3.24. Section
 > version tags below (e.g. "v0.60.7") mark when a subsystem was introduced or last substantially
 > revised, not the document date.
 
@@ -736,7 +736,7 @@ Serialization-time caps prevent save inflation on long sessions:
 `FileSaveBackend.WriteGameData` uses `<file>.tmp` -> flush -> `File.Move(overwrite: true)`. Reader sees old or new, never half-written. Single-writer semaphore (`_writeLock`) across save / delete / backup. `MemoryStream` pre-serialize catches OOM before touching the primary file.
 
 ### Emergency Saves
-Ctrl+C / disconnect path writes `emergency_<charname>_<timestamp>.json` (3 most recent retained per character). Restored by the recovery menu when the primary save fails to load.
+Ctrl+C / disconnect path writes `emergency_<charname>_<timestamp>.json` (3 most recent retained per character). Listed in the single-player save menu, and offered by the recovery menu when the primary save fails to load.
 
 ### Format
 JSON via `System.Text.Json` with `JsonNamingPolicy.CamelCase`, `IncludeFields = true`, `MaxDepth = 256`. `TolerantEnumConverterFactory` accepts case-insensitive enum strings in moddable game data (`GameDataLoader`); the SQL backend adds `TolerantDictionaryConverter` and writes compact JSON.
@@ -1809,7 +1809,7 @@ Self-contained is mandatory; without it the binary won't run on machines without
 
 ### Version
 ```csharp
-Version = "1.3.23"
+Version = "1.3.24"
 VersionName = "Reckoning"
 ```
 

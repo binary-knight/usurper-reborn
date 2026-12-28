@@ -49,6 +49,24 @@ namespace UsurperConsole
         private const int CTRL_SHUTDOWN_EVENT = 6;
 
         private static bool _exitRequested = false;
+        private static DateTime _interrupted = DateTime.MinValue;
+        private static readonly object ClosingGate = new();
+
+        /// <summary>
+        /// 1.3.24: whether this closing is to be handled. One that ends the program is handled once. Ctrl+C does not end it, the
+        /// game goes on, so it must not use up the save of a real close later; one Ctrl+C may be told twice.
+        /// </summary>
+        internal static bool ClosingCounts(bool ends, DateTime now)
+        {
+            lock (ClosingGate)   // the handlers can run on threads of their own
+            {
+                if (_exitRequested) return false;
+                if (ends) { _exitRequested = true; return true; }
+                if (now - _interrupted < TimeSpan.FromSeconds(2)) return false;
+                _interrupted = now;
+                return true;
+            }
+        }
 
         static async Task Main(string[] args)
         {
@@ -790,7 +808,7 @@ namespace UsurperConsole
             Console.CancelKeyPress += (sender, e) =>
             {
                 e.Cancel = true; // Prevent immediate termination
-                HandleConsoleClose("Ctrl+C detected");
+                HandleConsoleClose("Ctrl+C detected", ends: false);
             };
 
             // Handle process exit (called when process is terminating)
@@ -823,7 +841,7 @@ namespace UsurperConsole
             {
                 case CTRL_C_EVENT:
                 case CTRL_BREAK_EVENT:
-                    HandleConsoleClose("Ctrl+C/Break detected");
+                    HandleConsoleClose("Ctrl+C/Break detected", ends: false);
                     return true; // Handled - don't terminate immediately
 
                 case CTRL_CLOSE_EVENT:
@@ -891,10 +909,57 @@ namespace UsurperConsole
             return "Local";
         }
 
-        private static void HandleConsoleClose(string reason)
+        /// <summary>
+        /// The save when the game is closed without its menu, and what the player is told about it. "Completed" is said only
+        /// when the store answered within patience that the save was written.
+        /// </summary>
+        internal static (ConsoleColor Color, string[] Said) EmergencySave(Character? player, TimeSpan patience)
         {
-            if (_exitRequested) return;
-            _exitRequested = true;
+            if (player == null) return (ConsoleColor.Gray, new[] { "  No active game session to save." });
+            try
+            {
+                // v0.57.18: per-character emergency name. Old code wrote to a
+                // fixed "emergency_autosave" filename which had two problems:
+                //   (1) different characters would clobber each other's
+                //       emergency dumps: only the most recent Ctrl+C survived.
+                //   (2) The recovery flow couldn't tell WHICH character the
+                //       emergency belonged to (filename had no character info),
+                //       so it surfaced as a global "emergency_autosave.json"
+                //       option in every character's recovery menu.
+                // Now: emergency_<charactername>_<timestamp>.json. The
+                // FileSaveBackend's emergency-aware listing parses this back
+                // into a recovery slot for that specific character.
+                string charName = player.Name2 ?? player.Name1 ?? "unknown";
+                string sanitized = string.Join("_", charName.Split(System.IO.Path.GetInvalidFileNameChars()));
+                string ts = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
+                var save = SaveSystem.Instance.SaveGame($"emergency_{sanitized}_{ts}", player);
+                bool inTime = save.Wait(patience);
+                if (inTime && save.Result)
+                {
+                    // Keep only the 3 most recent emergency saves per character so
+                    // a player who repeatedly Ctrl+Cs doesn't accumulate hundreds of
+                    // recovery slots in their load menu.
+                    (SaveSystem.Instance.Backend as FileSaveBackend)?.RotateEmergencySaves(charName);
+                    return (ConsoleColor.Green, new[]
+                    {
+                        "  Emergency save completed!",
+                        $"  Look for '{charName}' in the save menu; it will appear",
+                        "  marked [EMERGENCY SAVE].",
+                    });
+                }
+                DebugLogger.Instance.LogError("SAVE", inTime ? "The save at the end was not written" : "The save at the end was not written in time");
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Instance.LogError("SAVE", $"The save at the end broke off: {ex.Message}");
+            }
+            DebugLogger.Instance.Flush();   // the log goes to its file every two seconds, and the process may be gone before that
+            return (ConsoleColor.Red, new[] { "  Emergency save failed - progress may be lost." });
+        }
+
+        private static void HandleConsoleClose(string reason, bool ends = true)
+        {
+            if (!ClosingCounts(ends, DateTime.UtcNow)) return;
 
             // If this is an intentional exit from the game menu, don't show warning
             if (GameEngine.IsIntentionalExit) return;
@@ -916,50 +981,9 @@ namespace UsurperConsole
                 Console.ForegroundColor = ConsoleColor.Cyan;
                 Console.WriteLine("  Attempting emergency save...");
 
-                // Try to perform an emergency save
-                var player = GameEngine.Instance?.CurrentPlayer;
-                if (player != null)
-                {
-                    try
-                    {
-                        // v0.57.18: per-character emergency name. Old code wrote to a
-                        // fixed "emergency_autosave" filename which had two problems:
-                        //   (1) different characters would clobber each other's
-                        //       emergency dumps — only the most recent Ctrl+C survived.
-                        //   (2) The recovery flow couldn't tell WHICH character the
-                        //       emergency belonged to (filename had no character info),
-                        //       so it surfaced as a global "emergency_autosave.json"
-                        //       option in every character's recovery menu.
-                        // Now: emergency_<charactername>_<timestamp>.json. The
-                        // FileSaveBackend's emergency-aware listing parses this back
-                        // into a recovery slot for that specific character.
-                        string charName = player.Name2 ?? player.Name1 ?? "unknown";
-                        string sanitized = string.Join("_", charName.Split(System.IO.Path.GetInvalidFileNameChars()));
-                        string ts = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss");
-                        string emergencyKey = $"emergency_{sanitized}_{ts}";
-                        SaveSystem.Instance.SaveGame(emergencyKey, player).Wait(TimeSpan.FromSeconds(3));
-
-                        // Keep only the 3 most recent emergency saves per character so
-                        // a player who repeatedly Ctrl+Cs doesn't accumulate hundreds of
-                        // recovery slots in their load menu.
-                        (SaveSystem.Instance.Backend as FileSaveBackend)?.RotateEmergencySaves(charName);
-
-                        Console.ForegroundColor = ConsoleColor.Green;
-                        Console.WriteLine("  Emergency save completed!");
-                        Console.WriteLine($"  Look for '{charName}' in the save menu — it will appear");
-                        Console.WriteLine("  marked [EMERGENCY SAVE] (or [RECOVERY] if other saves exist).");
-                    }
-                    catch
-                    {
-                        Console.ForegroundColor = ConsoleColor.Red;
-                        Console.WriteLine("  Emergency save failed - progress may be lost.");
-                    }
-                }
-                else
-                {
-                    Console.ForegroundColor = ConsoleColor.Gray;
-                    Console.WriteLine("  No active game session to save.");
-                }
+                var (color, said) = EmergencySave(GameEngine.Instance?.CurrentPlayer, TimeSpan.FromSeconds(3));
+                Console.ForegroundColor = color;
+                foreach (var line in said) Console.WriteLine(line);
 
                 Console.ForegroundColor = ConsoleColor.White;
                 Console.WriteLine("═══════════════════════════════════════════════════════════");

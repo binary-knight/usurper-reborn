@@ -1925,7 +1925,7 @@ namespace UsurperRemake.Systems
         public long RansomDemanded { get; set; }
         public string CursedByGod { get; set; } = "";
         public int Royal { get; set; }
-        public int LastParentingDay { get; set; }         // legacy; unused post-v0.57.7
+        public int LastParentingDay { get; set; }         // game day of the last interaction (single player)
         public DateTime LastParentingTime { get; set; }   // v0.57.7: wall-clock cooldown
     }
 

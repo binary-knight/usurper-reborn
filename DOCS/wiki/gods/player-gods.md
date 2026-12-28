@@ -1,8 +1,9 @@
 ---
 title: Immortals, player-gods and the Pantheon
 path: /wiki/en/gods/player-gods/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/EndingsSystem.cs, Scripts/Locations/PantheonLocation.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/GodDomainPicker.cs, Scripts/Systems/DivineBoonRegistry.cs, Scripts/Systems/ImmortalDeedSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WeeklyGodSystem.cs, Scripts/Systems/FaithSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/LocationManager.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/GameEngine.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Systems/SqlSaveBackend.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.24 | The Dissolution ending deletes every save of the hero.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -157,7 +158,7 @@ If you are the monarch when you renounce, you abdicate first; nothing is renounc
 :::spoiler Spoiler: endings and divine alignment
 The Savior ending gives the Light alignment, the Usurper ending gives Dark, and the Defiant and True endings give Balance. On renounce, the ending recorded for the next cycle follows the same mapping back: Light counts as Savior, Dark as Usurper, Balance as Defiant.
 
-The secret Dissolution ending offers neither choice. It deletes the save and records only the ending in your lifetime progress.
+The secret Dissolution ending offers neither choice. It deletes every save of the hero and records only the ending in your lifetime progress.
 
 At the offer, Manwe asks whether you will transcend mortality and become a god, and lists what a god does: appear in the Temple for mortals to worship, manage followers and perform deeds, compete with other gods for believers, and rise through the divine ranks.
 :::

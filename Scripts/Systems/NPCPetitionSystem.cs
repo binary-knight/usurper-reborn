@@ -199,7 +199,9 @@ namespace UsurperRemake.Systems
                     float spouseImpression = spouse.Memory?.GetCharacterImpression(petitioner.Name2) ?? 0f;
                     bool spouseHostile = spouseImpression < -0.3f;
 
-                    if (spouseHasAffair || spouseHostile)
+                    // 1.3.24: nobody asks from a cell or for somebody in one, and the scene finds this same couple
+                    if ((spouseHasAffair || spouseHostile) && petitioner.DaysInPrison <= 0 && spouse.DaysInPrison <= 0
+                        && RelationshipSystem.GetNpcSpouse(petitioner) == spouse)
                     {
                         GetPlayerState(player.Name2).PetitionedNPCs.Add(petitioner.Name2);
                         return (PetitionType.TroubledMarriage, petitioner);
@@ -215,7 +217,7 @@ namespace UsurperRemake.Systems
             foreach (var npc in npcs)
             {
                 if (!IsEligiblePetitioner(npc, player)) continue;
-                if (npc.Married) continue;
+                if (npc.Married || !FamilySystem.IsOfAge(npc)) continue;   // 1.3.24: both sides of age
 
                 // NPC must be friendly with player
                 float playerImpression = npc.Memory.GetCharacterImpression(player.Name2);
@@ -231,7 +233,7 @@ namespace UsurperRemake.Systems
                     if (kvp.Key == player.Name2) continue;
 
                     var crushTarget = NPCSpawnSystem.Instance?.GetNPCByName(kvp.Key);
-                    if (crushTarget == null || crushTarget.IsDead || crushTarget.Married) continue;
+                    if (crushTarget == null || crushTarget.IsDead || crushTarget.Married || !FamilySystem.IsOfAge(crushTarget)) continue;
 
                     // Check target doesn't reciprocate (otherwise they'd get together on their own)
                     float reciprocation = crushTarget.Memory?.GetCharacterImpression(npc.Name2) ?? 0f;
@@ -380,14 +382,13 @@ namespace UsurperRemake.Systems
         private async Task ExecuteTroubledMarriage(NPC petitioner, Character player, TerminalEmulator terminal)
         {
             // Find the spouse
-            string spouseName = RelationshipSystem.GetSpouseName(petitioner);
-            var spouse = NPCSpawnSystem.Instance?.GetNPCByName(spouseName);
-
-            if (spouse == null || string.IsNullOrEmpty(spouseName))
+            var spouse = RelationshipSystem.GetNpcSpouse(petitioner);
+            if (spouse == null)
             {
                 // Spouse died or disappeared since check — skip gracefully
                 return;
             }
+            string spouseName = spouse.Name2;
 
             // Determine what's wrong
             bool spouseHasAffair = false;
@@ -414,7 +415,10 @@ namespace UsurperRemake.Systems
             UIHelper.DrawBoxSeparator(terminal, "bright_magenta");
             UIHelper.DrawMenuOption(terminal, "C", Loc.Get("petition.betrayal.option_counsel"), "bright_magenta", "bright_yellow", "white");
             UIHelper.DrawMenuOption(terminal, "F", Loc.Get("petition.betrayal.option_confront", spouseName), "bright_magenta", "bright_yellow", "white");
-            UIHelper.DrawMenuOption(terminal, "E", Loc.Get("petition.betrayal.option_exploit"), "bright_magenta", "bright_yellow", "red");
+            // 1.3.24: a seduction, so it is offered and taken only with somebody who may be courted; otherwise E refuses, as any other letter does
+            bool mayCourt = FamilySystem.Instance.MayBeCourted(petitioner, player);
+            if (mayCourt)
+                UIHelper.DrawMenuOption(terminal, "E", Loc.Get("petition.betrayal.option_exploit"), "bright_magenta", "bright_yellow", "red");
             UIHelper.DrawMenuOption(terminal, "R", Loc.Get("petition.betrayal.option_refuse"), "bright_magenta", "bright_yellow", "gray");
             UIHelper.DrawBoxBottom(terminal, "bright_magenta");
 
@@ -428,7 +432,7 @@ namespace UsurperRemake.Systems
                 case "F": // Confront
                     await ConfrontTroubledSpouse(petitioner, spouse, player, terminal, spouseHasAffair);
                     break;
-                case "E": // Exploit
+                case "E" when mayCourt: // Exploit
                     await ExploitTroubledSpouse(petitioner, spouse, player, terminal);
                     break;
                 default: // Refuse
@@ -660,7 +664,7 @@ namespace UsurperRemake.Systems
                 if (kvp.Value >= 0.5f && kvp.Key != player.Name2)
                 {
                     var target = NPCSpawnSystem.Instance?.GetNPCByName(kvp.Key);
-                    if (target != null && !target.IsDead && !target.Married)
+                    if (target != null && !target.IsDead && !target.Married && FamilySystem.IsOfAge(target))
                     {
                         crushName = kvp.Key;
                         break;
@@ -1448,7 +1452,7 @@ namespace UsurperRemake.Systems
                 default: // Protection request
                     string protectedName = "";
                     string protectedType = "";
-                    var elderSpouse = NPCSpawnSystem.Instance?.GetNPCByName(RelationshipSystem.GetSpouseName(elder));
+                    var elderSpouse = RelationshipSystem.GetNpcSpouse(elder);
                     var elderChildren = FamilySystem.Instance?.GetChildrenOf(elder);
 
                     if (elderSpouse != null && !elderSpouse.IsDead)

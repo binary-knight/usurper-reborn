@@ -123,7 +123,8 @@ public class CharacterCreationSystem
                 }
                 character.Name2 = characterName;
             }
-            else if (SqlSaveBackend.IsAltCharacter(playerName))
+            // 1.3.24: only online: in single player a typed name may end the same way, and the hero got two names
+            else if (DoorMode.IsOnlineMode && SqlSaveBackend.IsAltCharacter(playerName))
             {
                 // Alt character: Name1 = DB key (e.g. "rage__alt"), Name2 = player-chosen display name
                 character.Name1 = playerName;

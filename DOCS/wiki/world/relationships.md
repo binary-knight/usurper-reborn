@@ -1,8 +1,9 @@
 ---
 title: Relationships and Love Street
 path: /wiki/en/world/relationships/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/LoveStreetLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs
+history: 1.3.24 | Nobody under 18 and no close relative can be courted.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -22,7 +23,7 @@ Love Street contains dating, gifts, gossip and adult-themed services. Relationsh
 
 ## Courtship
 
-The Gift Shop (G) sells nine gifts, from Red Roses at 100 gold to the Star of Eternity at 100,000 gold. Mingling, conversations, compliments, gifts and dates have their own eligibility and response rules. The NPC's current relationship and availability matter. Do not assume that a previous successful visit guarantees the next response.
+The Gift Shop (G) sells nine gifts, from Red Roses at 100 gold to the Star of Eternity at 100,000 gold. Mingling, conversations, compliments, gifts and dates have their own eligibility and response rules. The NPC's current relationship and availability matter. Nobody under 18 and no close relative of yours can be courted. Do not assume that a previous successful visit guarantees the next response.
 
 ## Marriage and home life
 

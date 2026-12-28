@@ -426,14 +426,16 @@ namespace UsurperRemake.Data
             var memories = npc.Memory.GetMemoriesAboutCharacter(playerName);
             if (memories == null || memories.Count == 0) return null;
 
-            // Get the most recent significant memory
-            var recent = memories
+            // The most significant memory that some line speaks of (1.3.24: one without a line used to hide the others)
+            return memories
                 .OrderByDescending(m => m.Importance)
-                .FirstOrDefault();
+                .Select(m => MemoryKind(m.Type))
+                .FirstOrDefault(kind => kind != null && _allLines?.Any(l => l.MemoryType == kind) == true);
+        }
 
-            if (recent == null) return null;
-
-            return recent.Type switch
+        private static string? MemoryKind(MemoryType type)
+        {
+            return type switch
             {
                 MemoryType.Helped => "helped",
                 MemoryType.Attacked => "attacked",

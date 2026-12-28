@@ -1,8 +1,9 @@
 ---
 title: Shopping, magic services and auctions
 path: /wiki/en/items/shops/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Core/King.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/MarketplaceSystem.cs
+history: 1.3.24 | The Weapon and Armor shop lists show the price you pay, tax included.
 history: 1.3.23 | A purchase that does not fit in a full backpack is refused before you pay, armor auto-buy skips a piece whose old armor has no room, and buying, collecting or cancelling a listing needs a free space.
 history: 1.3.22 | none
 history: 1.3.21 | The Magic Shop curse list shows the penalties purification removes, including losses to maximum HP and magic resistance.
@@ -44,9 +45,9 @@ The Weapon and Armor shops build their stock from the same templates as dungeon 
 
 ## Shop prices
 
-A shop item's list price is its level to the power 1.5, times {{balance:ShopPriceMultiplier}}, times a slot factor, and at least 10 gold. Slot factors: main hand and body 1.0, off hand 0.8, head 0.7, legs 0.65, neck and rings 0.6, arms, hands and feet 0.5, cloak 0.45, waist and face 0.4. A level 20 main hand weapon lists at 26,832 gold, a level 20 helm at 18,782.
+A shop item's base price is its level to the power 1.5, times {{balance:ShopPriceMultiplier}}, times a slot factor, and at least 10 gold. Slot factors: main hand and body 1.0, off hand 0.8, head 0.7, legs 0.65, neck and rings 0.6, arms, hands and feet 0.5, cloak 0.45, waist and face 0.4. A level 20 main hand weapon has a base price of 26,832 gold, a level 20 helm 18,782.
 
-The price you pay at the Weapon and Armor shops is the list price times your alignment modifier and any world event modifier, then less a city controller's discount, a Smugglers' Cache discount, a Crown member's discount and a god's shop discount, then times the difficulty modifier (with the New Game+ shop discount, 10 percent off on cycle 2 or later after a Savior ending, in the same step), and then the sales tax is added.
+The price you pay at the Weapon and Armor shops, which their lists show, is the base price times your alignment modifier and any world event modifier, then less a city controller's discount, a Smugglers' Cache discount, a Crown member's discount and a god's shop discount, then times the difficulty modifier (with the New Game+ shop discount, 10 percent off on cycle 2 or later after a Savior ending, in the same step), and then the sales tax is added.
 
 ### Alignment prices
 

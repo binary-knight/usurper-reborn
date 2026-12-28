@@ -1,8 +1,9 @@
 ---
 title: NPC 的生活与关系
 path: /wiki/zh/online/npcs/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Systems/CompanionSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/NPCSpawnSystem.cs, Scripts/AI/EnhancedNPCBehaviors.cs, Scripts/Systems/FamilySystem.cs, Scripts/Systems/WorldSimService.cs, Scripts/BBS/DoorMode.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.24 | NPC 结婚时双方都必须年满 18 岁。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -60,7 +61,7 @@ NPC 每 {{balance:NpcLifecycleHoursPerYear}} 个现实小时衰老一个游戏�
 
 ## NPC 如何结婚
 
-未婚且 5 级或以上的 NPC 每个 tick 有 1/500 的几率尝试。伴侣必须达到 5 级或以上、等级相差不超过 10 级、对它有好感且不是近亲，并且两人的兼容度必须高于 0.3；尝试随后以兼容度乘以 50% 的几率成功。处于多角恋或开放关系中的 NPC 可以在已婚时尝试，但与玩家结婚的 NPC 永远不会成为伴侣。被关押的 NPC 既不会尝试也不会被选中，在获释前不会进行任何日常活动。
+未婚且 5 级或以上的 NPC 每个 tick 有 1/500 的几率尝试。双方都必须年满 18 岁，伴侣必须达到 5 级或以上、等级相差不超过 10 级、对它有好感且不是近亲，并且两人的兼容度必须高于 0.3；尝试随后以兼容度乘以 50% 的几率成功。处于多角恋或开放关系中的 NPC 可以在已婚时尝试，但与玩家结婚的 NPC 永远不会成为伴侣。被关押的 NPC 既不会尝试也不会被选中，在获释前不会进行任何日常活动。
 
 ## NPC 多久生育一次
 

@@ -120,7 +120,8 @@ public partial class GroupCombat1318Tests
         var message = Loc.Get("combat.guard_set", follower.DisplayName, DungeonBalance.ArmorTarget(floor));
         if (cover) Assert.Contains(message, Plain(leaderScreen));
         else Assert.DoesNotContain(message, Plain(leaderScreen));
-        Assert.Equal(cover, HintSystem.Instance.HasSeenHint(HintSystem.HINT_DUNGEON_PARTY, party.Player.HintsShown));
+        // The hint is of the first Old God, so it is not shown below his floor.
+        Assert.Equal(cover && floor <= 25, HintSystem.Instance.HasSeenHint(HintSystem.HINT_DUNGEON_PARTY, party.Player.HintsShown));
     }
 
     [Fact]

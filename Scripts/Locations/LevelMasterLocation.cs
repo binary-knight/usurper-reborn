@@ -1804,6 +1804,8 @@ public class LevelMasterLocation : BaseLocation
         // this information if they use the Crystal Ball ability at the level
         // master") asked for.
         var profile = target.Brain?.Personality;
+        // 1.3.24: the romantic side of their nature and the line on flirting are said only of somebody who may be courted
+        bool mayCourt = FamilySystem.Instance.MayBeCourted(target, currentPlayer);
         if (profile != null)
         {
             terminal.WriteLine("");
@@ -1821,7 +1823,8 @@ public class LevelMasterLocation : BaseLocation
                 SexualOrientation.Asexual => Loc.Get("base.orientation_asexual"),
                 _ => Loc.Get("base.orientation_straight")
             };
-            terminal.WriteLine(Loc.Get("level_master.crystal_orientation", orientationLabel));
+            if (FamilySystem.IsOfAge(target))
+                terminal.WriteLine(Loc.Get("level_master.crystal_orientation", orientationLabel));
 
             // Two abstracted personality lines: one drawn from the behavior-axis
             // trait pool (greed/trust/compassion/courage/caution/ambition), one
@@ -1832,7 +1835,7 @@ public class LevelMasterLocation : BaseLocation
             // derived from the inverse of Aggression+Vengefulness (matches the
             // DialogueEnhancer.GetPersonalityFlavor pattern from v0.61.x).
             string? behaviorLine = ScryBehaviorTraitLine(profile);
-            string? romanceLine = ScryRomanceTraitLine(profile);
+            string? romanceLine = mayCourt ? ScryRomanceTraitLine(profile) : null;
             if (behaviorLine != null) terminal.WriteLine(behaviorLine);
             if (romanceLine != null) terminal.WriteLine(romanceLine);
 
@@ -1857,7 +1860,7 @@ public class LevelMasterLocation : BaseLocation
         // Flirt receptiveness banded to one of: open / warm / guarded / closed
         // / no-attraction. Replaces the debug "Flirt Receptiveness: 27 %" line
         // the player explicitly complained about.
-        if (profile != null && currentPlayer is Player)
+        if (mayCourt && profile != null && currentPlayer is Player)
         {
             terminal.WriteLine(ScryFlirtReceptivenessLine(profile, relScore));
         }
@@ -2048,7 +2051,7 @@ public class LevelMasterLocation : BaseLocation
         for (int i = 0; i < shareableAllies.Count; i++)
         {
             var ally = shareableAllies[i];
-            long xpToNext = GetExperienceForLevel(ally.Level + 1) - ally.Experience;
+            long xpToNext = Math.Max(0, GetExperienceForLevel(ally.Level + 1) - ally.Experience);
             string allyType = ally.IsCompanion ? Loc.Get("level_master.help_companion_tag")
                 : (spouseNpc != null && ally.Name == spouseNpc.Name) ? Loc.Get("level_master.help_spouse_tag") : "";
             terminal.WriteLine(Loc.Get("level_master.help_ally_entry", i + 1, ally.Name, allyType, ally.Level, $"{xpToNext:N0}"));
@@ -2073,7 +2076,10 @@ public class LevelMasterLocation : BaseLocation
 
         terminal.WriteLine("");
         terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("level_master.help_needs_xp", selectedAlly.Name, $"{xpNeeded:N0}", selectedAlly.Level + 1));
+        if (xpNeeded <= 0)   // 1.3.24: has the experience already; any share raises them
+            terminal.WriteLine($"{selectedAlly.Name}:{Loc.Get("level_master.bbs_ready")}");
+        else
+            terminal.WriteLine(Loc.Get("level_master.help_needs_xp", selectedAlly.Name, $"{xpNeeded:N0}", selectedAlly.Level + 1));
         terminal.WriteLine(Loc.Get("level_master.help_you_have_xp", $"{currentPlayer.Experience:N0}"));
         terminal.WriteLine("");
 

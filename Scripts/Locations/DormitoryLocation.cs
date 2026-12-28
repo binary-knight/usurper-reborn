@@ -265,8 +265,7 @@ public class DormitoryLocation : BaseLocation
             return;
         }
 
-        var confirm = await terminal.GetInput(Loc.Get("dormitory.stay_night"));
-        if (!confirm.Equals("Y", StringComparison.OrdinalIgnoreCase))
+        if (!await terminal.AskYesNoAsync(Loc.Get("dormitory.stay_night"), enterDefault: false))
             return;
 
         terminal.ClearScreen();
@@ -295,8 +294,7 @@ public class DormitoryLocation : BaseLocation
         terminal.WriteLine(Loc.Get("dormitory.sleep_vulnerable"));
         terminal.SetColor("white");
 
-        var confirm = await terminal.GetInput(Loc.Get("dormitory.sleep_logout"));
-        if (!confirm.Equals("Y", StringComparison.OrdinalIgnoreCase))
+        if (!await terminal.AskYesNoAsync(Loc.Get("dormitory.sleep_logout"), enterDefault: false))
             return;
 
         if (currentPlayer.Gold >= cost)

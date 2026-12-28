@@ -454,7 +454,7 @@ public class SL2140LoadCarry : IDisposable
         GameEngine.Instance.CurrentPlayer.Should().BeNull("the load has not restored a character yet");
         GodSystemSingleton.Instance.GetPlayerGod(PlayerA.Name2).Should().BeEmpty("the previous entry is still cleared by its name");
 
-        Source("Console", "Bootstrap", "Program.cs").Should().Contain("var player = GameEngine.Instance?.CurrentPlayer;",
+        Source("Console", "Bootstrap", "Program.cs").Should().Contain("EmergencySave(GameEngine.Instance?.CurrentPlayer, ",
             "the exit save writes the current character only");
         var load = Method(Source("Scripts", "Core", "GameEngine.cs"), "private async Task LoadSaveByFileName(string fileName)");
         load.IndexOf("ResetStoryForSinglePlayerLoad();", StringComparison.Ordinal)

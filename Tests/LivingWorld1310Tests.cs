@@ -87,7 +87,7 @@ public class LivingWorld1310Tests : IDisposable
         var npc = new NPC
         {
             ID = id, Name1 = name, Name2 = name, Class = CharacterClass.Warrior, Race = CharacterRace.Human,
-            Level = level, HP = 500, MaxHP = 500, BaseMaxHP = 500, Strength = 300, BaseStrength = 300,
+            Level = level, Age = 30, HP = 500, MaxHP = 500, BaseMaxHP = 500, Strength = 300, BaseStrength = 300,
             Gold = 5000, CurrentLocation = "Main Street",
             Sex = gender == GenderIdentity.Female ? CharacterSex.Female : CharacterSex.Male,
         };

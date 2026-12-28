@@ -1,8 +1,9 @@
 ---
 title: Fear, retreat and fleeing
 path: /wiki/en/combat/fleeing/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/GodDeedSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.24 | A flee from the monsters of a dungeon room, or from an Old God, takes the party back to the room it came from.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -65,6 +66,8 @@ On Nightmare difficulty you cannot flee at all, and a Smoke Bomb cannot be used 
 ## What fleeing costs
 
 A successful flee from a monster fight costs 1 Fame and {{balance:MentalFleeLoss}} Mental (Umbrath's ward can lower the Mental loss), and Valorian counts it as a taboo: {{balance:GodTabooMinor}} Favor lost for his followers. Read the outcome messages rather than assuming escape is free.
+
+A flee from the monsters of a dungeon room, or from an Old God, takes the party back to the room it came from. The monsters stay in theirs.
 
 ## Divine escape
 

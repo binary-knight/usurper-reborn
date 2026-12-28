@@ -1,8 +1,9 @@
 ---
 title: The story, Old Gods and endings
 path: /wiki/en/world/story/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | From the second seal the Story Journal shows the faction chapters.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | Only the numbers shown answer the Stranger, and the Stranger mentions only recent events.
@@ -107,7 +108,7 @@ A Blood Price of {{balance:MurderWeightEndingBlock}} or more closes the True End
 :::
 
 :::spoiler Spoiler: story chapters and the moral choices
-Four events move the story's chapter forward: meeting the Stranger, a first visit to floor 45, holding all six god artifacts (when the final artifact appears), and a first visit to floor 100. No other event or conversation sets a chapter, so the chapters between them never come. The chapter is kept in the save.
+Four events move the story's chapter forward: meeting the Stranger, a first visit to floor 45, holding all six god artifacts (when the final artifact appears), and a first visit to floor 100. Nothing else sets a chapter. From the second seal the Story Journal shows Faction Choice, or Rising Power once you are in a faction. The chapter is kept in the save.
 
 Five moral choices are written, each offered once. Four are offered on any visit to their floor once their condition is met, whatever the chapter: the possessed child on floor 25 once you hold the seal of floor 15; Veloura's cure on floor 65 once you hold the Soulweaver's Loom, Veloura is saved and Lyris travels with you; freeing Terravok on floor 80 while Terravok still sleeps; destroying the darkness on floor 95 once you hold the Sunforged Blade. Waking Terravok on floor 80 does not settle his fate: he is still met on floor 95. The fifth, a final choice on floor 100, waits for a chapter, and no code offers it.
 

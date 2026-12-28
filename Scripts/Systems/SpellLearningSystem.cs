@@ -219,8 +219,7 @@ public static class SpellLearningSystem
                     var clearedId = player.Quickbar[clearSlot - 1];
                     if (clearedId != null)
                     {
-                        var lvl = SpellSystem.ParseQuickbarSpellLevel(clearedId);
-                        var spellName = lvl.HasValue ? SpellSystem.GetSpellInfo(player.Class, lvl.Value)?.DisplayName ?? clearedId : clearedId;
+                        var spellName = ClassAbilitySystem.QuickbarSlotName(player, clearedId);
                         player.Quickbar[clearSlot - 1] = null;
                         terminal.WriteLine(Loc.Get("spell_learning.removed_slot", spellName, clearSlot), "cyan");
                         await SaveSystem.Instance.AutoSave(player);
@@ -313,9 +312,7 @@ public static class SpellLearningSystem
                 var currentInSlot = player.Quickbar[slotNum - 1];
                 if (currentInSlot != null)
                 {
-                    var currentLevel = SpellSystem.ParseQuickbarSpellLevel(currentInSlot);
-                    var currentSpell = currentLevel.HasValue ? SpellSystem.GetSpellInfo(player.Class, currentLevel.Value) : null;
-                    terminal.WriteLine(Loc.Get("spell_learning.slot_has", slotNum, currentSpell?.DisplayName ?? currentInSlot), "cyan");
+                    terminal.WriteLine(Loc.Get("spell_learning.slot_has", slotNum, ClassAbilitySystem.QuickbarSlotName(player, currentInSlot)), "cyan");
                 }
                 else
                 {

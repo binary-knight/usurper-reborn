@@ -1963,7 +1963,7 @@ public partial class GameEngine
         for (int i = 0; i < playerNames.Count; i++)
         {
             var name = playerNames[i];
-            var save = SaveSystem.Instance.GetMostRecentSave(name);
+            var save = SaveSystem.Instance.GetMenuSaves(name).FirstOrDefault();
             if (save == null) continue;
             slots.Add(new ElectronBridge.SaveSlotData
             {
@@ -2465,7 +2465,7 @@ public partial class GameEngine
             for (int i = 0; i < playerNames.Count; i++)
             {
                 var playerName = playerNames[i];
-                var mostRecentSave = SaveSystem.Instance.GetMostRecentSave(playerName);
+                var mostRecentSave = SaveSystem.Instance.GetMenuSaves(playerName).FirstOrDefault();
 
                 if (mostRecentSave != null)
                 {
@@ -2619,7 +2619,7 @@ public partial class GameEngine
             }
             terminal.WriteLine("");
 
-            var saves = SaveSystem.Instance.GetPlayerSaves(playerName);
+            var saves = SaveSystem.Instance.GetMenuSaves(playerName);
 
             if (saves.Count == 0)
             {
@@ -3302,12 +3302,16 @@ public partial class GameEngine
                     await Pacing.Wait(2000);
 
                     var endingType = resumeEnding.Value;
-                    await EndingsSystem.Instance.TriggerEnding(currentPlayer, endingType, terminal);
+                    if (await EndingsSystem.Instance.TriggerEnding(currentPlayer, endingType, terminal))
+                        return;   // 1.3.24: the hero is dissolved and the save deleted: back to the menu
 
                     if (PendingNewGamePlus)
                     {
                         PendingNewGamePlus = false;
                         _keptPrefs = KeptPrefs.Of(currentPlayer);   // 1.3.10 (G4): this path kept none
+                        // 1.3.24: single player has no account: the key below was "player", which is a hero's name like any
+                        // other. As from the main menu: no save is deleted, and the new hero's name is asked for
+                        if (!UsurperRemake.BBS.DoorMode.IsOnlineMode) { await CreateNewGame(""); return; }
                         var activeKey = UsurperRemake.BBS.DoorMode.GetPlayerName()?.ToLowerInvariant() ?? fileName;
                         var ngpSaves = SaveSystem.Instance.GetPlayerSaves(activeKey);
                         foreach (var save in ngpSaves)
@@ -3376,6 +3380,7 @@ public partial class GameEngine
                 terminal.WriteLine(Loc.Get("engine.void_gold", goldLost.ToString("N0")), "red");
                 currentPlayer.RecalculateStats();
                 currentPlayer.HP = Math.Max(1, (int)(currentPlayer.MaxHP * 0.1));
+                currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                 terminal.WriteLine(Loc.Get("engine.void_release"), "gray");
                 terminal.WriteLine("");
                 await terminal.PressAnyKey();
@@ -4331,6 +4336,7 @@ public partial class GameEngine
                     {
                         currentPlayer.HP = Math.Max(1, currentPlayer.MaxHP / 4);
                         currentPlayer.Mana = 0;
+                        currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                     }
                 }
                 else
@@ -7527,6 +7533,11 @@ public partial class GameEngine
         // Mark NPCs as initialized so they don't get re-created
         NPCSpawnSystem.Instance.MarkAsInitialized();
 
+        // 1.3.24: online the king in memory is the shared one, so the terms are taken here; in single player he may
+        // still be another save's, and RestoreStorySystems takes them once this save's king is back
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            NPCSpawnSystem.Instance.TakePrisonTermsFrom(global::CastleLocation.GetCurrentKing());
+
         // Process dead NPCs for respawn - this queues them with a faster timer
         // since they've been dead since the last save
         var deadCount = npcData.Count(n => n.IsDead);
@@ -8057,6 +8068,7 @@ public partial class GameEngine
                 currentPlayer.Resurrections--;
                 currentPlayer.Statistics.RecordResurrection();
                 currentPlayer.HP = currentPlayer.MaxHP;
+                currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                 terminal.SetColor("bright_green");
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("engine.divine_light"));
@@ -8100,8 +8112,7 @@ public partial class GameEngine
         currentPlayer.Location = (int)GameLocation.TheInn;
 
         // Clear any negative status effects
-        currentPlayer.Poison = 0;
-        currentPlayer.PoisonTurns = 0;
+        currentPlayer.ClearWoundsOnRevival();
 
         terminal.SetColor("cyan");
         terminal.WriteLine(Loc.Get("engine.wake_at_inn"));
