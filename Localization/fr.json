@@ -23085,7 +23085,7 @@
   "combat.cleansing_melody_count": "La mélodie purificatrice dissipe {0} mal(ux) dans le groupe !",
   "combat.shaman_enchant_expires": "L'enchantement élémentaire de votre arme s'estompe.",
   "combat.shaman_lightning_bolt": "L'éclair foudroie {0} pour {1} dégâts !",
-  "combat.shaman_chain_lightning": "La Chaîne d'Éclairs foudroie les ennemis pour {0} dégâts chacun !",
+  "combat.shaman_chain_lightning": "La Chaîne d'Éclairs foudroie {0} pour {1} dégâts !",
   "combat.shaman_ancestral_summon": "Des esprits ancestraux vous entourent ! (les dégâts vous soignent pendant {0} tours)",
   "combat.shaman_ancestral_heal": "Les esprits ancestraux canalisent {0} soins dans le groupe !",
   "combat.shaman_mana_cost": "  ({0} mana utilisé, {1}/{2} restant)",

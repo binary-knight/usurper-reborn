@@ -890,20 +890,37 @@ public class CastleLocation : BaseLocation
         else
         {
             terminal.SetColor("cyan");
-            terminal.WriteLine($"{Cell(Loc.Get("castle.header_name"), 20)} {Cell(Loc.Get("castle.header_crime"), 20)} {Cell(Loc.Get("castle.header_days_left"), 10)}");
-            WriteDivider(55);
-
-            foreach (var prisoner in currentKing.Prisoners)
-            {
-                int daysLeft = Math.Max(0, prisoner.Value.Sentence - prisoner.Value.DaysServed);
-                terminal.SetColor("white");
-                terminal.WriteLine($"{CellWhole(prisoner.Value.CharacterName, 20)} {CellWhole(prisoner.Value.Crime, 20)} {Cell(daysLeft.ToString(), 10)}");
-            }
+            var rows = PrisonRows(currentKing.Prisoners.Values);
+            terminal.WriteLine(rows[0]);
+            WriteDivider(Math.Max(55, TextWidth.Width(rows[0])));
+            terminal.SetColor("white");
+            foreach (var row in rows.Skip(1)) terminal.WriteLine(row);
         }
 
         terminal.WriteLine("");
         terminal.SetColor("darkgray");
         await terminal.PressAnyKey();
+    }
+
+    /// <summary>The prison's list for a visitor, the header first: columns as wide as their longest text and two
+    /// spaces apart, inside 79. A longer crime goes on under itself.</summary>
+    internal static List<string> PrisonRows(IEnumerable<PrisonRecord> prisoners)
+    {
+        var held = prisoners.ToList();
+        string name = Loc.Get("castle.header_name"), crime = Loc.Get("castle.header_crime"), left = Loc.Get("castle.header_days_left");
+        int nameWidth = held.Select(p => TextWidth.Width(p.CharacterName)).Append(TextWidth.Width(name)).Append(20).Max();
+        int leftWidth = Math.Max(10, TextWidth.Width(left));
+        int crimeWidth = Math.Min(held.Select(p => TextWidth.Width(p.Crime)).Append(TextWidth.Width(crime)).Append(20).Max(),
+            Math.Max(20, UIHelper.WrapWidth - nameWidth - leftWidth - 4));
+        string Row(string a, string b, string c) => $"{CellWhole(a, nameWidth)}  {CellWhole(b, crimeWidth)}  {CellWhole(c, leftWidth)}";
+        var rows = new List<string> { Row(name, crime, left) };
+        foreach (var p in held)
+        {
+            var words = UIHelper.WordWrap(p.Crime, crimeWidth);
+            rows.Add(Row(p.CharacterName, words[0], Math.Max(0, p.Sentence - p.DaysServed).ToString()));
+            rows.AddRange(words.Skip(1).Select(w => Row("", w, "").TrimEnd()));
+        }
+        return rows;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -1169,29 +1186,29 @@ public class CastleLocation : BaseLocation
                 else
                 {
                     terminal.SetColor("cyan");
-                    terminal.WriteLine($"  {Cell(Loc.Get("castle.header_num"), 3)} {Cell(Loc.Get("castle.header_name"), 18)} {Cell(Loc.Get("castle.header_crime"), 18)} {Cell(Loc.Get("castle.header_sentence"), 10)} {Cell(Loc.Get("castle.header_served"), 8)} {Cell(Loc.Get("castle.header_bail"), 10)}");
-                    WriteDivider(75);
+                    terminal.WriteLine($"  {Cell(Loc.Get("castle.header_num"), 3)}  {Cell(Loc.Get("castle.header_name"), 18)}  {Cell(Loc.Get("castle.header_crime"), 18)}  {Cell(Loc.Get("castle.header_sentence"), 10)}  {Cell(Loc.Get("castle.header_served"), 8)}  {Cell(Loc.Get("castle.header_bail"), 10)}");
+                    WriteDivider(79);
 
                     foreach (var prisoner in currentKing.Prisoners)
                     {
                         var p = prisoner.Value;
                         string bailStr = p.BailAmount > 0 ? $"{p.BailAmount:N0}g" : Loc.Get("ui.none");
                         terminal.SetColor("white");
-                        string tail = $"{Cell(p.Sentence.ToString(), 10)} {Cell(p.DaysServed.ToString(), 8)} {Cell(bailStr, 10)}";
-                        string row = $"  {Cell(i.ToString(), 3)} {CellWhole(p.CharacterName, 18)} {CellWhole(p.Crime, 18)} {tail}";
-                        if (row.Length <= 79)
+                        string tail = $"{Cell(p.Sentence.ToString(), 10)}  {Cell(p.DaysServed.ToString(), 8)}  {Cell(bailStr, 10)}";
+                        string row = $"  {Cell(i.ToString(), 3)}  {CellWhole(p.CharacterName, 18)}  {CellWhole(p.Crime, 18)}  {tail}";
+                        if (TextWidth.Width(row) <= 79)
                             terminal.WriteLine(row);
                         else
                         {
                             // v1.2.5: a long name or crime goes on its own row; the numbers keep their columns
-                            terminal.WriteLine($"  {Cell(i.ToString(), 3)} {p.CharacterName}");
-                            string crimeRow = $"{new string(' ', 25)}{CellWhole(p.Crime, 18)} {tail}";
-                            if (crimeRow.Length <= 79)
+                            terminal.WriteLine($"  {Cell(i.ToString(), 3)}  {p.CharacterName}");
+                            string crimeRow = $"{new string(' ', 27)}{CellWhole(p.Crime, 18)}  {tail}";
+                            if (TextWidth.Width(crimeRow) <= 79)
                                 terminal.WriteLine(crimeRow);
                             else
                             {
-                                terminal.WriteLine($"{new string(' ', 6)}{p.Crime}");
-                                terminal.WriteLine($"{new string(' ', 44)}{tail}");
+                                terminal.WriteLine($"{new string(' ', 7)}{p.Crime}");
+                                terminal.WriteLine($"{new string(' ', 47)}{tail}");
                             }
                         }
                         i++;

@@ -753,7 +753,7 @@ public class CombatLocB122Tests
         });
         Capture($"combat-b-titles-{lang}.txt", text);
         text.Should().Contain($"═══ {Loc.GetIn(lang, "combat.pvp_title")} ═══").And.Contain($"═══ {Loc.GetIn(lang, "combat.spell_casting_title")} ═══")
-            .And.Contain(Loc.GetIn(lang, "combat.identify_item_row", "Old Ring", ObjType.Fingers, 1, 2))
+            .And.Contain(Loc.GetIn(lang, "combat.identify_item_row", "Old Ring", CombatEngine.InLanguage(lang, () => BaseLocation.GetItemTypeName(ObjType.Fingers)), 1, 2))
             .And.Contain(Loc.GetIn(lang, "combat.ally_healed_for", "Lyra", 40));
         text.Should().NotContain("PLAYER FIGHT").And.NotContain("Spell Casting").And.NotContain("(Type:").And.NotContain("is healed for");
     }

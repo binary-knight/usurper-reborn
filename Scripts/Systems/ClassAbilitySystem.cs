@@ -2864,7 +2864,7 @@ public static class ClassAbilitySystem
         {
             var newLevel = TrainingSystem.GetSkillProficiency(user, abilityId);
             result.SkillImproved = true;
-            result.NewProficiencyLevel = newLevel.ToString();
+            result.NewProficiencyLevel = TrainingSystem.GetProficiencyName(newLevel);
         }
 
         // Generate message

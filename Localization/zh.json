@@ -23476,7 +23476,7 @@
   "combat.cleansing_melody_count": "净化旋律为队伍清除了{0}个异常状态！",
   "combat.shaman_enchant_expires": "你武器上的元素附魔消散了。",
   "combat.shaman_lightning_bolt": "闪电劈向{0}，造成{1}点伤害！",
-  "combat.shaman_chain_lightning": "连锁闪电在敌群中跳跃，每个敌人受到{0}点伤害！",
+  "combat.shaman_chain_lightning": "连锁闪电跃向{0}，造成{1}点伤害！",
   "combat.shaman_ancestral_summon": "先祖之灵环绕着你！（{0}回合内伤害转化为治疗）",
   "combat.shaman_ancestral_heal": "先祖之灵为队伍输送{0}点治疗！",
   "combat.shaman_mana_cost": "  （消耗{0}点法力，剩余{1}/{2}）",

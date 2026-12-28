@@ -23096,7 +23096,7 @@
   "combat.cleansing_melody_count": "¡La melodía purificadora elimina {0} dolencia(s) del grupo!",
   "combat.shaman_enchant_expires": "El encantamiento elemental de tu arma se desvanece.",
   "combat.shaman_lightning_bolt": "¡Un rayo se lanza hacia {0} por {1} de daño!",
-  "combat.shaman_chain_lightning": "¡El Rayo en Cadena recorre a los enemigos por {0} de daño cada uno!",
+  "combat.shaman_chain_lightning": "¡El Rayo en Cadena salta a {0} por {1} de daño!",
   "combat.shaman_ancestral_summon": "¡Espíritus ancestrales te rodean! (el daño te sana por {0} rondas)",
   "combat.shaman_ancestral_heal": "¡Los espíritus ancestrales canalizan {0} de sanación al grupo!",
   "combat.shaman_mana_cost": "  ({0} de maná usado, {1}/{2} restante)",

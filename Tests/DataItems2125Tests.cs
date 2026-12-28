@@ -709,7 +709,7 @@ public class DataItems2125Tests
             typeof(CombatEngine).GetMethod("HandleSpecialSpellEffect", F)!.Invoke(engine, new object?[] { caster, null, "identify", 0 });
             return s.Text;
         });
-        text.Should().Contain(L("hu", "combat.identify_item_row", ItemNames.DisplayIn("hu", drop), drop.Type, drop.Attack, drop.Armor));
+        text.Should().Contain(L("hu", "combat.identify_item_row", ItemNames.DisplayIn("hu", drop), InLang("hu", () => BaseLocation.GetItemTypeName(drop.Type)), drop.Attack, drop.Armor));
     }
 
     [Fact]

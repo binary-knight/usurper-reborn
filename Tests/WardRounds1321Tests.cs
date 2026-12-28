@@ -36,7 +36,7 @@ public partial class GroupCombat1318Tests
             Assert.Equal(round < 4, Plain(leaderScreen)[start..].Contains(defense));
         }
         var all = Plain(screen) + string.Join("", actor.IncomingMessages);
-        Assert.Equal(2, all.Split(Loc.GetIn("hu", "status.end_effect_fades", follower.DisplayName, "BLS")).Length);
+        Assert.Equal(2, all.Split(Loc.GetIn("hu", "status.end_effect_fades", follower.DisplayName, Loc.GetIn("hu", "status.blessed"))).Length);
     }
 
     [Fact]

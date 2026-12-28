@@ -23632,7 +23632,7 @@
   "combat.cleansing_melody_count": "The cleansing melody purifies {0} ailment(s) from the party!",
   "combat.shaman_enchant_expires": "The elemental enchantment on your weapon fades.",
   "combat.shaman_lightning_bolt": "Lightning streaks toward {0} for {1} damage!",
-  "combat.shaman_chain_lightning": "Chain Lightning arcs through the enemies for {0} damage each!",
+  "combat.shaman_chain_lightning": "Chain Lightning arcs to {0} for {1} damage!",
   "combat.shaman_ancestral_summon": "Ancestral spirits surround you! (damage heals you for {0} rounds)",
   "combat.shaman_ancestral_heal": "Ancestral spirits channel {0} healing to the party!",
   "combat.shaman_mana_cost": "  ({0} mana used, {1}/{2} remaining)",

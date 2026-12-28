@@ -1580,7 +1580,7 @@ public partial class CombatEngine
         RollDiscordiaFirstActionFail(player, monsters, result.Teammates);
 
         var (floorBoss, floorBossActions) = WarnFloorBoss(result);
-        if (monsters.FirstOrDefault()?.RoomFloor >= DungeonBalance.GuardFloor)
+        if (PartyHintFits(monsters.FirstOrDefault()?.RoomFloor ?? 0))
             HintSystem.Instance.TryShowHint(HintSystem.HINT_DUNGEON_PARTY, terminal, player);
 
         // Show first combat hint for new players (1.3.9: naming only keys the combat menu shows)
@@ -2894,7 +2894,7 @@ public partial class CombatEngine
                     CombatSpeed.Fast => CombatSpeed.Instant,
                     _ => CombatSpeed.Normal
                 };
-                terminal.WriteLine(Loc.Get("combat.speed_set_to", player.CombatSpeed.ToString()), "cyan");
+                terminal.WriteLine(Loc.Get("combat.speed_set_to", SpeedName(player.CombatSpeed)), "cyan");
                 await Pacing.Wait(500);
                 continue; // Show menu again
             }
@@ -9963,10 +9963,9 @@ public partial class CombatEngine
 
             target.RemoveStatus(StatusEffect.Blessed);
             string name = target.DisplayName;
-            string effect = StatusEffect.Blessed.GetShortName();
-            UIHelper.WriteRow(terminal, Loc.Get("status.end_effect_fades", name, effect), ColorRole.Notice);
+            UIHelper.WriteRow(terminal, Loc.Get("status.end_effect_fades", name, StatusName(StatusEffect.Blessed)), ColorRole.Notice);
             BroadcastGroupLocalized(result, lang => GroupLineWrapped(lang, "\u001b[33m",
-                "status.end_effect_fades", name, effect));
+                "status.end_effect_fades", name, InLanguage(lang, () => StatusName(StatusEffect.Blessed))));
         }
 
         Advance(result.Player);
@@ -22257,19 +22256,19 @@ public partial class CombatEngine
                         // (Aldric is one) get their passive status resists.
                         if (companion.HasStatusImmunity && companion.StatusImmunityDuration > 0)
                         {
-                            terminal.WriteLine(Loc.Get("combat.companion_iron_will_resists", companion.DisplayName, abilityResult.InflictStatus), "bright_white");
+                            terminal.WriteLine(Loc.Get("combat.companion_iron_will_resists", companion.DisplayName, StatusName(abilityResult.InflictStatus)), "bright_white");
                         }
                         else if (companion.Class == CharacterClass.Cyclebreaker && random.Next(100) < (int)(GameConfig.CyclebreakerDebuffResistChance * 100))
                         {
-                            terminal.WriteLine(Loc.Get("combat.companion_probability_negates", companion.DisplayName, abilityResult.InflictStatus), "bright_magenta");
+                            terminal.WriteLine(Loc.Get("combat.companion_probability_negates", companion.DisplayName, StatusName(abilityResult.InflictStatus)), "bright_magenta");
                         }
                         else if (companion.Class == CharacterClass.Paladin && random.Next(100) < (int)(GameConfig.PaladinDivineResolveStatusResist * 100))
                         {
-                            terminal.WriteLine(Loc.Get("combat.companion_divine_resolve", companion.DisplayName, abilityResult.InflictStatus), "bright_white");
+                            terminal.WriteLine(Loc.Get("combat.companion_divine_resolve", companion.DisplayName, StatusName(abilityResult.InflictStatus)), "bright_white");
                         }
                         else if (companion.CalmWatersRounds > 0 && random.Next(100) < (int)(GameConfig.CalmWatersResistChance * 100))
                         {
-                            terminal.WriteLine(Loc.Get("combat.companion_calm_waters_deflects", companion.DisplayName, abilityResult.InflictStatus), "bright_cyan");
+                            terminal.WriteLine(Loc.Get("combat.companion_calm_waters_deflects", companion.DisplayName, StatusName(abilityResult.InflictStatus)), "bright_cyan");
                         }
                         else if (random.Next(100) < abilityResult.StatusChance)
                         {
@@ -22293,7 +22292,7 @@ public partial class CombatEngine
                             // implies the status landed, then Aldric acts next round normally
                             // and the player thinks the stun was ignored. Make the resist
                             // explicit so the player sees why their teammate can still act.
-                            terminal.WriteLine(Loc.Get("combat.companion_shrugs_off_status", companion.DisplayName, abilityResult.InflictStatus.ToString().ToLower()), "gray");
+                            terminal.WriteLine(Loc.Get("combat.companion_shrugs_off_status", companion.DisplayName, StatusWord(abilityResult.InflictStatus)), "gray");
                         }
                     }
                     await Pacing.Wait(GetCombatDelay(800));
@@ -29911,7 +29910,7 @@ public partial class CombatEngine
                 foreach (var itm in caster.Inventory)
                 {
                     terminal.SetColor("white");
-                    WriteItemRow(Loc.Get("combat.identify_item_row", ItemNames.Display(itm), itm.Type, itm.Attack, itm.Armor));
+                    WriteItemRow(Loc.Get("combat.identify_item_row", ItemNames.Display(itm), BaseLocation.GetItemTypeName(itm.Type), itm.Attack, itm.Armor));
                 }
                 break;
 
@@ -34281,6 +34280,14 @@ public partial class CombatEngine
         string key = $"status.{status.ToString().ToLowerInvariant()}";
         return Loc.Has(key) ? Loc.Get(key) : status.ToString();
     }
+
+    /// <summary>A combat speed's word in the player's language.</summary>
+    internal static string SpeedName(CombatSpeed speed) => speed switch
+    {
+        CombatSpeed.Instant => Loc.Get("combat.speed_instant"),
+        CombatSpeed.Fast => Loc.Get("combat.speed_fast"),
+        _ => Loc.Get("combat.speed_normal")
+    };
 
     /// <summary>v1.2.2: runs a synchronous builder with the session language set to `lang`, for text shown to another player.</summary>
     internal static T InLanguage<T>(string lang, Func<T> build)

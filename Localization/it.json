@@ -23085,7 +23085,7 @@
   "combat.cleansing_melody_count": "La melodia purificante elimina {0} male/i dal gruppo!",
   "combat.shaman_enchant_expires": "L'incantamento elementale sulla tua arma si dissolve.",
   "combat.shaman_lightning_bolt": "Un fulmine si scaglia verso {0} per {1} danni!",
-  "combat.shaman_chain_lightning": "Fulmine a Catena si irradia tra i nemici per {0} danni ciascuno!",
+  "combat.shaman_chain_lightning": "Il Fulmine a Catena colpisce {0} per {1} danni!",
   "combat.shaman_ancestral_summon": "Gli spiriti ancestrali ti circondano! (i danni ti curano per {0} turni)",
   "combat.shaman_ancestral_heal": "Gli spiriti ancestrali canalizzano {0} cure per il gruppo!",
   "combat.shaman_mana_cost": "  ({0} mana usati, {1}/{2} rimanenti)",
