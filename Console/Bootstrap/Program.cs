@@ -944,7 +944,7 @@ namespace UsurperConsole
                     {
                         "  Emergency save completed!",
                         $"  Look for '{charName}' in the save menu; it will appear",
-                        "  marked [EMERGENCY SAVE] (or [RECOVERY] if other saves exist).",
+                        "  marked [EMERGENCY SAVE].",
                     });
                 }
                 DebugLogger.Instance.LogError("SAVE", inTime ? "The save at the end was not written" : "The save at the end was not written in time");

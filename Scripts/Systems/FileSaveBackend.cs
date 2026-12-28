@@ -693,9 +693,45 @@ namespace UsurperRemake.Systems
         /// <summary>1.3.24: the emergency saves of exactly this hero. They stand in no list of the hero, and the menu shows one as soon as the main save is gone.</summary>
         public void DeleteEmergencySaves(string playerName)
         {
+            foreach (var file in EmergencyFilesOf(playerName)) DeleteSaveFile(file);
+        }
+
+        /// <summary>
+        /// 1.3.24: the emergency saves of exactly this hero, newest first, for the save menu. They are kept out of GetPlayerSaves,
+        /// because New Game+ and the deletion of a hero go through that list.
+        /// </summary>
+        public List<SaveInfo> GetEmergencySaves(string playerName)
+        {
+            var saves = new List<SaveInfo>();
+            try
+            {
+                foreach (var file in EmergencyFilesOf(playerName))
+                {
+                    string path = Path.Combine(SaveDirectory, file);
+                    PlayerData? hero = null; DateTime time = new FileInfo(path).LastWriteTime; int day = 0;
+                    try
+                    {
+                        var data = JsonSerializer.Deserialize<SaveGameData>(File.ReadAllText(path), jsonOptions);
+                        if (data?.Player != null) { hero = data.Player; time = data.SaveTime; day = data.CurrentDay; }
+                    }
+                    catch (Exception ex) { DebugLogger.Instance.LogWarning("SAVE", $"Could not parse an emergency save ({ex.GetType().Name}). Listed as a recovery slot."); }
+                    saves.Add(new SaveInfo
+                    {
+                        PlayerName = hero?.Name2 ?? hero?.Name1 ?? playerName, ClassName = hero?.Class.ToString() ?? "?", SaveTime = time,
+                        Level = hero?.Level ?? 0, CurrentDay = day, TurnsRemaining = hero?.TurnsRemaining ?? 0,
+                        FileName = file, IsEmergency = true, IsRecovered = hero == null, SaveType = "Emergency"
+                    });
+                }
+            }
+            catch (Exception ex) { DebugLogger.Instance.LogWarning("SAVE", $"The emergency saves could not be listed: {ex.Message}"); }
+            return saves.OrderByDescending(s => s.SaveTime).ToList();
+        }
+
+        private List<string> EmergencyFilesOf(string playerName)
+        {
             string hero = Path.GetFileNameWithoutExtension(GetSaveFileName(playerName));
-            foreach (var file in Directory.GetFiles(SaveDirectory, "emergency_*.json").Select(f => Path.GetFileName(f)!))
-                if (string.Equals(ParseCharacterNameFromEmergencyFile(file), hero, StringComparison.OrdinalIgnoreCase)) DeleteSaveFile(file);
+            return Directory.GetFiles(SaveDirectory, "emergency_*.json").Select(f => Path.GetFileName(f)!)
+                .Where(f => string.Equals(ParseCharacterNameFromEmergencyFile(f), hero, StringComparison.OrdinalIgnoreCase)).ToList();
         }
 
         public bool IsDisplayNameTaken(string displayName, string excludeUsername)

@@ -2009,6 +2009,7 @@ public class CastleLocation : BaseLocation
             else
             {
                 SaveSystem.Instance.DeleteSave(currentPlayer.Name2 ?? currentPlayer.Name1 ?? "");
+                SaveSystem.Instance.DeleteEmergencySavesOf(currentPlayer);
             }
 
             // v1.1.13: the vacant throne was written before the verdict

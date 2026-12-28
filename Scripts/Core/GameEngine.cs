@@ -1963,7 +1963,7 @@ public partial class GameEngine
         for (int i = 0; i < playerNames.Count; i++)
         {
             var name = playerNames[i];
-            var save = SaveSystem.Instance.GetMostRecentSave(name);
+            var save = SaveSystem.Instance.GetMenuSaves(name).FirstOrDefault();
             if (save == null) continue;
             slots.Add(new ElectronBridge.SaveSlotData
             {
@@ -2465,7 +2465,7 @@ public partial class GameEngine
             for (int i = 0; i < playerNames.Count; i++)
             {
                 var playerName = playerNames[i];
-                var mostRecentSave = SaveSystem.Instance.GetMostRecentSave(playerName);
+                var mostRecentSave = SaveSystem.Instance.GetMenuSaves(playerName).FirstOrDefault();
 
                 if (mostRecentSave != null)
                 {
@@ -2619,7 +2619,7 @@ public partial class GameEngine
             }
             terminal.WriteLine("");
 
-            var saves = SaveSystem.Instance.GetPlayerSaves(playerName);
+            var saves = SaveSystem.Instance.GetMenuSaves(playerName);
 
             if (saves.Count == 0)
             {

@@ -284,6 +284,25 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
+        /// 1.3.24: a hero who died for good, or whose life was taken: the emergency saves go with the main save, or the save menu
+        /// would bring the hero back. Under both names, since the emergency file goes by Name2. Nothing to do online.
+        /// </summary>
+        public void DeleteEmergencySavesOf(Character hero)
+        {
+            if (backend is not FileSaveBackend files) return;
+            foreach (var name in new[] { hero.Name1, hero.Name2 }.Where(n => !string.IsNullOrWhiteSpace(n)).Distinct(StringComparer.OrdinalIgnoreCase))
+                files.DeleteEmergencySaves(name!);
+        }
+
+        /// <summary>1.3.24: what the save menu shows of one hero: the saves and the emergency saves, newest first.</summary>
+        public List<SaveInfo> GetMenuSaves(string playerName)
+        {
+            var saves = GetPlayerSaves(playerName);
+            if (backend is FileSaveBackend files && !UsurperRemake.BBS.DoorMode.IsInDoorMode) saves = saves.Concat(files.GetEmergencySaves(playerName)).OrderByDescending(s => s.SaveTime).ToList();
+            return saves;
+        }
+
+        /// <summary>
         /// Get list of all save files
         /// </summary>
         public List<SaveInfo> GetAllSaves()
