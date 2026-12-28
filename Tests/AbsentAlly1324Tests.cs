@@ -72,6 +72,7 @@ public class AbsentAlly1324Tests : IDisposable
         var roster = NPCSpawnSystem.Instance.ActiveNPCs;
         roster.Clear();
         roster.AddRange(_roster);
+        NPCSpawnSystem.Instance.InvalidateSnapshot();   // nor is a copy of these people left to the next class
         HighWater.SetValue(NPCSpawnSystem.Instance, _highWater);
         GameEngine.Instance.SetDungeonPartyNPCs(_party);
         GameEngine.Instance.SetDungeonPartyPlayers(_echoes);
@@ -90,6 +91,7 @@ public class AbsentAlly1324Tests : IDisposable
         };
         npc.EnsureSystemsInitialized();
         NPCSpawnSystem.Instance.ActiveNPCs.Add(npc);
+        NPCSpawnSystem.Instance.InvalidateSnapshot();   // a session reads a copy, and an earlier class may have left an empty one
         return npc;
     }
 
