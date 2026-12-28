@@ -159,6 +159,27 @@ public class ServerHardeningTests : IDisposable
     }
 
     [Fact]
+    public async Task ALoginThatKeepsTyping_IsClosedAtTheWholeLoginLimit()
+    {
+        LoginGate.IdleLimit = TimeSpan.FromSeconds(2);
+        LoginGate.LoginLimit = TimeSpan.FromSeconds(6);
+        var c = await Connect("198.51.100.246");
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            while (!c.Handler.IsCompleted && clock.Elapsed < TimeSpan.FromSeconds(12))
+            {
+                await c.Stream.WriteAsync(new[] { (byte)'x' });
+                await Task.Delay(500);
+            }
+        }
+        catch (IOException) { /* the server closed the connection */ }
+        (await Task.WhenAny(c.Handler, Task.Delay(TimeSpan.FromSeconds(1)))).Should().BeSameAs(c.Handler, "typing on does not keep a login open past its limit");
+        clock.Elapsed.Should().BeGreaterThan(TimeSpan.FromSeconds(5), "it is the whole limit that ends it, not the idle one");
+        LoginGate.WaitingFrom("198.51.100.246").Should().Be(0);
+    }
+
+    [Fact]
     public async Task SlowTypist_IsNotIdle_ButTheWholeLoginHasALimit()
     {
         LoginGate.IdleLimit = TimeSpan.FromSeconds(2);
