@@ -121,7 +121,7 @@ public class ClassicMainStreetLayout1114Tests
         // rows, including the continuation with the command to open the journal.
         if (tier == 3 && mode == "bbs")
             expected = expected.Replace("  (/journal for more)\n", "\n  (/journal for more)\n");
-        expected = WithGoodDeeds(expected, tier, mode);
+        expected = WithGoodDeeds(WithNews(expected, tier, mode), tier, mode);
         RenderClassic(level, online, mode).Should().Be(expected);
     }
 
@@ -141,7 +141,7 @@ public class ClassicMainStreetLayout1114Tests
                     ? expected.Replace(" [=]Stats Record [P]Progress\n", $" [=]Stats Record [P]Progress     [G]{label}\n")
                     : Regex.Replace(expected, @"^( \[S\][^\n]*\n)", $"$1 [G]{label}\n", RegexOptions.Multiline);
             case "screenreader":
-                if (tier == 1) return expected.Replace("  S - Status\n", $"{Loc.Get("main_street.section_info")}\n  S - Status\n  G - {label}\n");
+                if (tier == 1) return expected.Replace("  S - Status\n  N - News\n", $"{Loc.Get("main_street.section_info")}\n  S - Status\n  N - News\n  G - {label}\n");
                 int info = expected.IndexOf(Loc.Get("main_street.section_info") + "\n", StringComparison.Ordinal);
                 int end = expected.IndexOf("\n\n", info, StringComparison.Ordinal) + 1;
                 return expected.Insert(end, $"  G - {label}\n");
@@ -150,6 +150,18 @@ public class ClassicMainStreetLayout1114Tests
                     ? expected.Replace("\n [Z]", $"\n [G]{label}\n [Z]")
                     : Regex.Replace(expected, @"^( ?\[Q\] Quit)", $" [G]{label}\n$1", RegexOptions.Multiline);
         }
+    }
+
+    /// <summary>1.3.24: the town news is open from level 1, where the tagged menu drew it from tier 2.</summary>
+    private static string WithNews(string expected, int tier, string mode)
+    {
+        if (tier != 1) return expected;
+        return mode switch
+        {
+            "visual" => expected.Replace(" [S]Status\n", " [S]Status       [N]News\n"),
+            "screenreader" => expected.Replace("  S - Status\n", "  S - Status\n  N - News\n"),
+            _ => Regex.Replace(expected, @"^( ?\[Q\] Quit)", " [N]" + Loc.Get("main_street.menu_news_suffix") + "\n$1", RegexOptions.Multiline),
+        };
     }
 
     [Fact]

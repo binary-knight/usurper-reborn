@@ -4237,7 +4237,7 @@ public class DungeonLocation : BaseLocation
         terminal.SetColor("white");
         terminal.Write(Loc.Get("dungeon.current_chapter"));
         terminal.SetColor("yellow");
-        terminal.WriteLine(GetChapterName(story.CurrentChapter));
+        terminal.WriteLine(GetChapterName(JournalChapter(story)));
         terminal.WriteLine("");
 
         // The main objective
@@ -4383,6 +4383,17 @@ public class DungeonLocation : BaseLocation
 
     private static string GodSite(OldGodType god, int floor) =>
         god == OldGodType.Aurelion ? Loc.Get("temple.room.deep") : Loc.Get("dungeon.floor", floor);
+
+    /// <summary>
+    /// 1.3.24: the chapter the journal names. The First Seal is over once a second seal is held; the two chapters after it
+    /// (the choice of a faction, then building strength) are never entered by the story itself. Only the name shown:
+    /// the stored chapter also decides betrayals and is left alone.
+    /// </summary>
+    internal static StoryChapter JournalChapter(StoryProgressionSystem story)
+    {
+        if (story.CurrentChapter != StoryChapter.TheFirstSeal || story.CollectedSeals.Count < 2) return story.CurrentChapter;
+        return FactionSystem.Instance.PlayerFaction == null ? StoryChapter.FactionChoice : StoryChapter.RisingPower;
+    }
 
     private string GetChapterName(StoryChapter chapter)
     {

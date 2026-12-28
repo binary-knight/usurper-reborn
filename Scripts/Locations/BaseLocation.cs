@@ -751,6 +751,10 @@ public abstract class BaseLocation
             // Check for NPC petitions (world-state-driven encounters)
             if (currentPlayer.IsAlive && NPCPetitionSystem.Instance != null)
                 await NPCPetitionSystem.Instance.CheckForPetition(currentPlayer, LocationId, terminal);
+
+            // 1.3.24: a scene of the location's own, when no street encounter came first
+            if (currentPlayer.IsAlive && !entryEncounterShown)
+                await ShowEntryScene();
         }
 
         // Reset on every location entry so the banner always shows once on arrival
@@ -5680,7 +5684,7 @@ public abstract class BaseLocation
             var family = UsurperRemake.Systems.FamilySystem.Instance;
             bool isAdultChild = family?.IsAdultChildOf(npc, currentPlayer) ?? false;
             string familyTag = isAdultChild ? family!.GetChildTagFor(npc, currentPlayer) : "";
-            string headerName = string.IsNullOrEmpty(familyTag) ? npc.Name2 : $"{npc.Name2} {familyTag}";
+            string headerName = WithRulerTitle(npc, string.IsNullOrEmpty(familyTag) ? npc.Name2 : $"{npc.Name2} {familyTag}");
 
             // v0.63.0 slice 2 C1: family overrides Dread. Even at Nightmare-tier
             // Dread, your own kid doesn't flee on sight -- they recognize you
@@ -6043,6 +6047,20 @@ public abstract class BaseLocation
         await terminal.PressAnyKey();
     }
 
+    /// <summary>1.3.24: a scene a location shows on the way in, before its menu; none by default.</summary>
+    protected virtual Task ShowEntryScene() => Task.CompletedTask;
+
+    /// <summary>1.3.24: the name in a talk screen's title row, with King or Queen after it for the one on the throne.</summary>
+    protected static string WithRulerTitle(NPC npc, string name)
+    {
+        var king = CastleLocation.GetCurrentKing();
+        bool rules = king != null && king.IsActive && king.AI != CharacterAI.Human && (king.Name == npc.Name || king.Name == npc.Name2);
+        return rules ? $"{name} ({king!.TitleLabel()})" : name;
+    }
+
+    /// <summary>1.3.24: how often a chat brings up something the player did to that person, when they remember any.</summary>
+    internal const double MemoryLineChance = 0.35;
+
     /// <summary>
     /// Have a casual chat with an NPC
     /// Uses the Dynamic NPC Dialogue System for personality-driven conversation
@@ -6065,8 +6083,17 @@ public abstract class BaseLocation
                 terminal.WriteLine(row);
             await Pacing.Wait(800);
 
-            // Sometimes add a second line of dialogue for variety
-            if (Random.Shared.NextDouble() < 0.5)
+            // 1.3.24: sometimes what they remember of the player; else, as before, sometimes a second line for variety
+            string? remembered = NPCDialogueGenerator.Rng.NextDouble() < MemoryLineChance
+                ? NPCDialogueGenerator.GenerateMemoryLine(npc, player) : null;
+            if (remembered != null)
+            {
+                await Pacing.Wait(600);
+                foreach (var row in NPCDialogueGenerator.QuotedRows(remembered))
+                    terminal.WriteLine(row);
+                await Pacing.Wait(600);
+            }
+            else if (Random.Shared.NextDouble() < 0.5)
             {
                 await Pacing.Wait(600);
                 string moreTalk = npc.GetSmallTalk(player);
@@ -6202,18 +6229,18 @@ public abstract class BaseLocation
 
         if (npc.Level > currentPlayer.Level + 10)
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_not_ready")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_get_stronger", currentPlayer.Level)}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_not_ready"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_get_stronger", currentPlayer.Level));
         }
         else if (npc.Level > currentPlayer.Level)
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_upper_ok")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_watch_floor", Math.Min(npc.Level, 10))}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_upper_ok"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_watch_floor", Math.Min(npc.Level, 10)));
         }
         else
         {
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_you_experienced")}\"");
-            terminal.WriteLine($"  \"{Loc.Get("base.dungeon_good_luck")}\"");
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_you_experienced"));
+            UIHelper.WriteRow(terminal, Loc.Get("base.dungeon_good_luck"));
         }
 
         terminal.WriteLine("");

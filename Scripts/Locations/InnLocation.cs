@@ -91,15 +91,10 @@ public class InnLocation : BaseLocation
     }
     
     /// <summary>
-    /// Override entry to check for Aldric's bandit defense event
+    /// 1.3.24: Aldric's bandit defense event, on the way in (only once per session). It stood after the
+    /// location loop, which is left by an exception, so it was never reached.
     /// </summary>
-    public override async Task EnterLocation(Character player, TerminalEmulator term)
-    {
-        await base.EnterLocation(player, term);
-
-        // Check if Aldric bandit event should trigger (only once per session)
-        await CheckAldricBanditEvent();
-    }
+    protected override Task ShowEntryScene() => CheckAldricBanditEvent();
 
     /// <summary>
     /// Flag to track if bandit event already triggered this session
@@ -147,7 +142,7 @@ public class InnLocation : BaseLocation
 
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("inn.bandit.sitting_at_bar"));
-        terminal.WriteLine(Loc.Get("inn.bandit.bandits_enter"));
+        UIHelper.WriteRow(terminal, Loc.Get("inn.bandit.bandits_enter"));
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
@@ -159,7 +154,7 @@ public class InnLocation : BaseLocation
 
         terminal.SetColor("white");
         terminal.WriteLine(Loc.Get("inn.bandit.draw_weapons"));
-        terminal.WriteLine(Loc.Get("inn.bandit.patrons_scatter"));
+        UIHelper.WriteRow(terminal, Loc.Get("inn.bandit.patrons_scatter"));
         terminal.WriteLine("");
         await Pacing.Wait(1500);
 
@@ -261,7 +256,7 @@ public class InnLocation : BaseLocation
                 terminal.WriteLine(Loc.Get("inn.bandit.aldric_joined"));
                 terminal.WriteLine("");
                 terminal.SetColor("gray");
-                terminal.WriteLine(Loc.Get("inn.bandit.aldric_tank_hint"));
+                UIHelper.WriteRow(terminal, Loc.Get("inn.bandit.aldric_tank_hint"));
             }
         }
         else
@@ -306,6 +301,7 @@ public class InnLocation : BaseLocation
         terminal.WriteLine("");
 
         // Special Seth Able description
+        WakeSethOnNewDay();
         if (sethAbleAvailable)
         {
             terminal.SetColor("red");
@@ -818,20 +814,12 @@ public class InnLocation : BaseLocation
     /// </summary>
     private async Task ChallengeSethAble()
     {
+        WakeSethOnNewDay();
         if (!sethAbleAvailable)
         {
             terminal.WriteLine(Loc.Get("inn.seth_passed_out"), "gray");
             await Pacing.Wait(1500);
             return;
-        }
-
-        // Reset daily counter if new day
-        int today = DailySystemManager.Instance?.CurrentDay ?? 0;
-        if (today != lastSethFightDay)
-        {
-            sethFightsToday = 0;
-            lastSethFightDay = today;
-            sethAbleAvailable = true; // Seth recovers each new day
         }
 
         // Daily fight limit: 3 per day
@@ -887,6 +875,22 @@ public class InnLocation : BaseLocation
             terminal.WriteLine(Loc.Get("inn.seth_coward"), "yellow");
             await Pacing.Wait(2000);
         }
+    }
+
+    /// <summary>
+    /// 1.3.24: a new day resets the count of fights and puts Seth back on his stool. Asked before the menu is drawn
+    /// and before a challenge; the check that he is passed out used to come first, so once beaten he never woke.
+    /// Online the day is the session's own.
+    /// </summary>
+    private void WakeSethOnNewDay()
+    {
+        int today = (DoorMode.IsOnlineMode ? GameEngine.Instance?.SessionCurrentDay : DailySystemManager.Instance?.CurrentDay) ?? 0;
+        if (today == lastSethFightDay) return;
+        sethFightsToday = 0;
+        lastSethFightDay = today;
+        if (sethAbleAvailable) return;
+        sethAbleAvailable = true;
+        sethAble.SetState(NPCState.Idle);
     }
 
     /// <summary>
@@ -1197,7 +1201,7 @@ public class InnLocation : BaseLocation
         while (continueInteraction)
         {
             terminal.ClearScreen();
-            WriteSectionHeader(Loc.Get("inn.interacting_with", npc.Name2), "bright_cyan");
+            WriteSectionHeader(Loc.Get("inn.interacting_with", WithRulerTitle(npc, npc.Name2)), "bright_cyan");
             terminal.WriteLine("");
 
             // Show NPC info
@@ -2014,24 +2018,16 @@ public class InnLocation : BaseLocation
             foreach (var item in gossip)
             {
                 terminal.SetColor("white");
-                // Strip timestamp prefix [HH:mm] if present
-                var text = item.TrimStart();
-                if (text.Length > 7 && text[0] == '[' && text[6] == ']')
-                    text = text.Substring(7).TrimStart();
-
-                // Strip leading emoji/symbol characters for cleaner dialogue
-                while (text.Length > 0 && !char.IsLetterOrDigit(text[0]) && text[0] != '"')
-                    text = text.Substring(1).TrimStart();
-
+                var text = NewsSystem.SpokenNews(item);
                 if (string.IsNullOrWhiteSpace(text)) continue;
 
                 var prefix = gossipPrefixes[Random.Shared.Next(0, gossipPrefixes.Length)];
                 terminal.Write($"  {prefix} ");
                 terminal.SetColor("bright_white");
-                // Lowercase first char for natural dialogue flow
-                if (text.Length > 0 && char.IsUpper(text[0]))
-                    text = char.ToLower(text[0]) + text.Substring(1);
-                terminal.WriteLine($"{text}\"");
+                // 1.3.24: the text keeps its first letter (most begin with a name) and wraps at 79 columns
+                var rows = UIHelper.WordWrap($"{text}\"", UIHelper.WrapWidth - 2, TextWidth.Width(prefix) + 1);
+                terminal.WriteLine(rows[0]);
+                foreach (var row in rows.Skip(1)) terminal.WriteLine($"  {row}");
                 terminal.WriteLine("");
             }
         }
@@ -2159,17 +2155,29 @@ public class InnLocation : BaseLocation
 
         terminal.SetColor("bright_yellow");
         string rumor = GetBartenderRumor();
-        terminal.WriteLine($"{Loc.Get("inn.bartender_name")}: {rumor}");
+        UIHelper.WriteWrapped(terminal, $"{Loc.Get("inn.bartender_name")}: {rumor}");
         terminal.WriteLine("");
 
         await terminal.PressAnyKey();
     }
 
+    private int bartenderRumorsTold = 0;
+
     /// <summary>
-    /// Picks a context-sensitive rumor from the bartender.
-    /// Priority: Old Gods -> companions -> marriage -> NPC death -> random wisdom.
+    /// 1.3.24: what the bartender says next. He goes round everything he has to say today, in this order:
+    /// Old Gods -> companions -> marriage -> NPC death -> random wisdom. He used to stop at the first, so
+    /// until every Old God was dealt with he never said anything but the hint on the next one.
     /// </summary>
     private string GetBartenderRumor()
+    {
+        var topics = new List<string>();
+        if (GetBartenderGodHint() is { } hint) topics.Add(hint);
+        topics.AddRange(GetBartenderTownTalk());
+        return topics[bartenderRumorsTold++ % topics.Count];
+    }
+
+    /// <summary>The hint on the next Old God, or null when none is left.</summary>
+    private string? GetBartenderGodHint()
     {
         var story = StoryProgressionSystem.Instance;
 
@@ -2213,6 +2221,13 @@ public class InnLocation : BaseLocation
                 }
             }
         }
+        return null;
+    }
+
+    /// <summary>What he says of the player's companions, the marriage and the dead, and a piece of tavern wisdom (always one).</summary>
+    private List<string> GetBartenderTownTalk()
+    {
+        var talk = new List<string>();
 
         // Check for recruited companions
         var companions = CompanionSystem.Instance?.GetRecruitedCompanions()?.ToList();
@@ -2229,13 +2244,13 @@ public class InnLocation : BaseLocation
                 CompanionId.Melodia => "inn.bartender_rumor_companion_melodia",
                 _ => "inn.bartender_rumor_wisdom1",
             };
-            return Loc.Get(key);
+            talk.Add(Loc.Get(key));
         }
 
         // Check for marriage
         if (currentPlayer.IsMarried && !string.IsNullOrEmpty(currentPlayer.SpouseName))
         {
-            return Loc.Get("inn.bartender_rumor_married", currentPlayer.SpouseName);
+            talk.Add(Loc.Get("inn.bartender_rumor_married", currentPlayer.SpouseName));
         }
 
         // Check for recent NPC death
@@ -2245,7 +2260,7 @@ public class InnLocation : BaseLocation
             var recentlyDead = npcs.FirstOrDefault(n => n.IsDead);
             if (recentlyDead != null)
             {
-                return Loc.Get("inn.bartender_rumor_death", recentlyDead.Name2);
+                talk.Add(Loc.Get("inn.bartender_rumor_death", recentlyDead.Name2));
             }
         }
 
@@ -2259,7 +2274,8 @@ public class InnLocation : BaseLocation
             Loc.Get("inn.bartender_rumor_wisdom5"),
             Loc.Get("inn.bartender_rumor_wisdom6"),
         };
-        return wisdomKeys[Random.Shared.Next(wisdomKeys.Length)];
+        talk.Add(wisdomKeys[Random.Shared.Next(wisdomKeys.Length)]);
+        return talk;
     }
 
     /// <summary>
@@ -2512,23 +2528,14 @@ public class InnLocation : BaseLocation
         // never recovered HP in town, forcing dungeon trips just to hand them potions).
         CompanionSystem.Instance?.RestoreAllPartyHP(currentPlayer, terminal);
 
+        // 1.3.24: told in the order it happens: asleep, the dreams, the new day (named once, by the daily reset), awake
+        terminal.WriteLine("");
+        terminal.WriteLine(Loc.Get("inn.sleep_drift_off"), "gray");
+        await Pacing.Wait(2000);
+
         if (currentPlayer.MurderWeight >= 3f)
         {
             terminal.WriteLine(Loc.Get("inn.sleep_dark_memories"), "dark_red");
-        }
-
-        if (restEfficiency >= 1.0f)
-        {
-            terminal.SetColor("bright_green");
-            terminal.WriteLine(Loc.Get("inn.sleep_refreshed"));
-        }
-        else
-        {
-            terminal.SetColor("green");
-            if (currentPlayer.IsManaClass)
-                terminal.WriteLine(Loc.Get("inn.sleep_recover_mana", healAmount, manaAmount, (int)(restEfficiency * 100)));
-            else
-                terminal.WriteLine(Loc.Get("inn.sleep_recover_stamina", healAmount, staminaAmount, (int)(restEfficiency * 100)));
         }
 
         // Check for dreams
@@ -2550,13 +2557,21 @@ public class InnLocation : BaseLocation
         MentalUi.ReportGain(terminal, currentPlayer, mentalBeforeSleep, MentalSystem.Change(currentPlayer, GameConfig.MentalInnSleepGain));
 
         // Advance to morning
-        terminal.WriteLine("");
-        terminal.SetColor("gray");
-        terminal.WriteLine(Loc.Get("inn.sleep_drift_off"));
-        await Pacing.Wait(2000);
         await DailySystemManager.Instance.RestAndAdvanceToMorning(currentPlayer);
-        terminal.SetColor("yellow");
-        terminal.WriteLine(Loc.Get("inn.sleep_new_day", DailySystemManager.Instance.CurrentDay));
+
+        if (restEfficiency >= 1.0f)
+        {
+            terminal.SetColor("bright_green");
+            terminal.WriteLine(Loc.Get("inn.sleep_refreshed"));
+        }
+        else
+        {
+            terminal.SetColor("green");
+            if (currentPlayer.IsManaClass)
+                terminal.WriteLine(Loc.Get("inn.sleep_recover_mana", healAmount, manaAmount, (int)(restEfficiency * 100)));
+            else
+                terminal.WriteLine(Loc.Get("inn.sleep_recover_stamina", healAmount, staminaAmount, (int)(restEfficiency * 100)));
+        }
         await Pacing.Wait(1500);
 
         await terminal.WaitForKey();

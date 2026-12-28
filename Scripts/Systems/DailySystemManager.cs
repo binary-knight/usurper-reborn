@@ -1353,9 +1353,11 @@ public class DailySystemManager
     private GameTimePeriod? _lastDisplayedPeriod;
 
     /// <summary>Get the current time period for a player</summary>
-    public static GameTimePeriod GetTimeOfDay(Character player)
+    public static GameTimePeriod GetTimeOfDay(Character player) => PeriodOfHour(player.GameTimeMinutes / 60);
+
+    /// <summary>1.3.24: the time period of an hour (0 to 23), one table for every screen</summary>
+    internal static GameTimePeriod PeriodOfHour(int hour)
     {
-        int hour = player.GameTimeMinutes / 60;
         if (hour >= 5 && hour < 7) return GameTimePeriod.Dawn;
         if (hour >= 7 && hour < 12) return GameTimePeriod.Morning;
         if (hour >= 12 && hour < 17) return GameTimePeriod.Afternoon;
@@ -1592,10 +1594,12 @@ public class DailySystemManager
         }
 
         player.GameTimeMinutes = targetMinutes;
-        _lastDisplayedPeriod = GameTimePeriod.Night;
+        // 1.3.24: the wait ends in the evening, so it says that it is late enough, not that night has fallen, and
+        // the evening it ends in is not announced once more
+        _lastDisplayedPeriod = GetTimeOfDay(player);
 
         term.WriteLine("", "white");
-        term.WriteLine(Loc.Get("daily.night_fallen_rest"), "dark_cyan");
+        term.WriteLine(Loc.Get("daily.already_late_enough"), "dark_cyan");
     }
 }
 

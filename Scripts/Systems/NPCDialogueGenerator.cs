@@ -320,6 +320,14 @@ public static class NPCDialogueGenerator
         return Fixed($"{K}smalltalk.{Rng.Next(GenericSmallTalk) + 1}");
     }
 
+    /// <summary>1.3.24: what this person says of something the player did to them, or null when they remember nothing of that kind.</summary>
+    public static string? GenerateMemoryLine(NPC npc, Player player)
+    {
+        if (npc == null || player == null) return null;
+        var line = NPCDialogueDatabase.PickLine("memory", npc, player, null, Rng);
+        return line == null ? null : NPCDialogueDatabase.RenderLine(line, npc, player);
+    }
+
     /// <summary>
     /// Generate a reaction to an event
     /// </summary>

@@ -453,7 +453,7 @@ public class WebMenu200Tests
         }
         keys.Should().Contain("G", "the classic menu draws Good Deeds at every tier");
         if (level == 1)
-            foreach (var belowTier in new[] { "T", "B", "O", "K", "H", "N", "F" })
+            foreach (var belowTier in new[] { "T", "B", "O", "K", "H", "F" })
             {
                 handled.Should().Contain(belowTier);
                 keys.Should().NotContain(belowTier, "{0} is taken at level 1 but drawn only from its tier", belowTier);

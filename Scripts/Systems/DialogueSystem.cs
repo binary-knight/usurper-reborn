@@ -856,8 +856,16 @@ namespace UsurperRemake.Systems
                 ? openingText : Loc.Get(NodeTextKey(node.TreeId, node.Id));
             if (node.Id == "maelketh_peace" && ShareMaelkethGlance())
                 text = Loc.Get("old_god.maelketh_glance") + "\n\n" + text;
-            return text.Replace("\r\n", "\n").Split('\n');
+            var lines = text.Replace("\r\n", "\n").Split('\n');
+            if (node.Id == "stranger_gift" && StoryProgressionSystem.Instance.CollectedSeals.Contains(SealType.Creation))
+                return lines.Where((_, i) => i < FirstSealRow || i >= FirstSealRow + FirstSealRows).ToArray();
+            return lines;
         }
+
+        // 1.3.24: the rows of the Stranger's gift that send the player to the First Seal, the same in every
+        // language. Not said to one who already holds it.
+        private const int FirstSealRow = 4;
+        private const int FirstSealRows = 2;
 
         // Only the glance is public. A follower learns nothing of the leader's dream or answer.
         private static bool ShareMaelkethGlance()
