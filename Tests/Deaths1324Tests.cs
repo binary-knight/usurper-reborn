@@ -204,6 +204,23 @@ public class Deaths1324Tests
         IsClean(back);
     }
 
+    /// <summary>The menu's other two ways: the fate accepted (the last row) and the bargain with death.</summary>
+    [Theory]
+    [InlineData(0L, "3", false)]
+    [InlineData(600L, "3", true)]
+    [InlineData(600L, "4", false)]
+    public async Task AHeroWhoAcceptsTheFate_OrBargains_IsNotPoisoned(long darkness, string answer, bool bargain)
+    {
+        var foe = new[] { Foe("Ogre") };
+        var hero = Dying();
+        hero.Level = 20; hero.Darkness = darkness;
+        var (text, back, _) = await Fall("en", hero, answer, foe, rig => { Poisoned(hero); hero.HP = 0; return Task.CompletedTask; });
+        text.Contains(Loc.GetIn("en", "combat.accept_fate")).Should().Be(!bargain);
+        text.Contains(Loc.GetIn("en", "combat.cold_presence")).Should().Be(bargain);
+        back.HP.Should().BeGreaterThan(0);
+        IsClean(back);
+    }
+
     /// <summary>A good status is not taken: only what goes on hurting is.</summary>
     [Fact]
     public async Task AHeroBackFromDeath_KeepsARegeneration()
