@@ -26025,6 +26025,7 @@
   "daily.npcs_active": "NPCs have been active during your absence ({0} hours simulated)",
   "daily.world_events_absence": "World events have unfolded in your absence!",
   "daily.auto_saved": "Auto-saved",
+  "daily.auto_save_failed": "The game could not save by itself. See whether the disk is full, then save.",
   "daily.autosave_enabled": "Auto-save enabled (every {0} minutes)",
   "daily.autosave_disabled": "Auto-save disabled",
   "daily.prison_day": "A day passes in prison... ({0} day(s) remaining)",

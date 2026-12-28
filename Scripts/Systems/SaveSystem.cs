@@ -180,6 +180,7 @@ namespace UsurperRemake.Systems
 
                 if (success)
                 {
+                    AutoSaveFailureTold = false;
                     DebugLogger.Instance.LogDebug("SAVE", $"Game saved successfully for '{playerName}'");
                 }
 
@@ -289,6 +290,18 @@ namespace UsurperRemake.Systems
         internal static int SlowSaveThresholdMs = 2000;
 
         /// <summary>
+        /// 1.3.24: called when an autosave breaks off with an exception before anything reached the store, so a
+        /// listener that watches the store alone learns of it too. The exception goes on to the caller.
+        /// </summary>
+        internal static Action? AutoSaveBroke;
+
+        /// <summary>
+        /// 1.3.24: a redraw has told the single player that an autosave was not written. A save that works, an
+        /// autosave or one by hand, clears it.
+        /// </summary>
+        internal static bool AutoSaveFailureTold;
+
+        /// <summary>
         /// Auto-save the current game state with rotation (keeps 5 most recent autosaves).
         /// The caller parameters are filled by the compiler and only name the caller in a SAVE_SLOW line.
         /// </summary>
@@ -322,7 +335,10 @@ namespace UsurperRemake.Systems
             // 1.2.8: time the build and the write apart, and name the slow one (a locked database
             // can hold the write for up to Microsoft.Data.Sqlite's 30 s default)
             var buildStart = saveClock.GetTimestamp();
-            var (playerName, saveData) = await BuildAutoSaveData(player);
+            string playerName;
+            SaveGameData saveData;
+            try { (playerName, saveData) = await BuildAutoSaveData(player); }
+            catch { AutoSaveBroke?.Invoke(); throw; }
             long buildMs = saveClock.GetElapsedTime(buildStart).Ticks / TimeSpan.TicksPerMillisecond;
 
             var writeStart = saveClock.GetTimestamp();
@@ -349,7 +365,10 @@ namespace UsurperRemake.Systems
             // The world sim is the authority for NPC state in online mode.
 
             if (success)
+            {
                 _lastAutoSaveByKey[throttleKey] = DateTime.UtcNow;
+                AutoSaveFailureTold = false;
+            }
 
             return success;
         }

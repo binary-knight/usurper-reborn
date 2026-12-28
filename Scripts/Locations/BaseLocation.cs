@@ -897,13 +897,22 @@ public abstract class BaseLocation
             {
                 // Autosave BEFORE displaying location (save stable state)
                 // This ensures we don't save during quit/exit actions
+                bool autoSaved = true;
                 if (currentPlayer != null)
                 {
-                    await SaveSystem.Instance.AutoSave(currentPlayer);
+                    autoSaved = await SaveSystem.Instance.AutoSave(currentPlayer);
                 }
 
                 // Display location
                 DisplayLocation();
+
+                // 1.3.24: the single player is told once that an autosave was not written, and again only after
+                // a save has worked. It stands under the place, because the place clears the screen.
+                if (!autoSaved && !UsurperRemake.BBS.DoorMode.IsOnlineMode && !SaveSystem.AutoSaveFailureTold)
+                {
+                    SaveSystem.AutoSaveFailureTold = true;
+                    UIHelper.WriteRow(terminal, Loc.Get("daily.auto_save_failed"), "bright_red");
+                }
                 _locationEntryDisplayed = true;
 
                 // Immersion text — overheard NPC dialogue and world-state flavor

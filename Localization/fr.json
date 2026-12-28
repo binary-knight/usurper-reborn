@@ -25478,6 +25478,7 @@
   "daily.npcs_active": "Les PNJ ont été actifs durant votre absence ({0} heures simulées)",
   "daily.world_events_absence": "Des événements se sont déroulés en votre absence !",
   "daily.auto_saved": "Sauvegarde automatique",
+  "daily.auto_save_failed": "Le jeu n'a pas pu enregistrer de lui-même. Vérifiez si le disque est plein, puis enregistrez.",
   "daily.autosave_enabled": "Sauvegarde automatique activée (toutes les {0} minutes)",
   "daily.autosave_disabled": "Sauvegarde automatique désactivée",
   "daily.prison_day": "Un jour passe en prison... ({0} jour(s) restant(s))",

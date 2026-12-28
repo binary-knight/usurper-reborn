@@ -195,9 +195,10 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
-        /// Trigger an ending sequence
+        /// Trigger an ending sequence. 1.3.24: true when the player dissolved the hero: the save is deleted and
+        /// the engine holds no hero, so the caller must lead back to the menu and not go on playing.
         /// </summary>
-        public async Task TriggerEnding(Character player, EndingType ending, TerminalEmulator terminal)
+        public async Task<bool> TriggerEnding(Character player, EndingType ending, TerminalEmulator terminal)
         {
             OnEndingTriggered?.Invoke(ending);
 
@@ -225,10 +226,10 @@ namespace UsurperRemake.Systems
                     await PlayEnhancedTrueEnding(player, terminal);
                     break;
                 case EndingType.Secret:
-                    await PlayDissolutionEnding(player, terminal);
+                    bool dissolved = await PlayDissolutionEnding(player, terminal);
                     // Record in meta-progression before returning (save is deleted, but meta tracks it)
                     MetaProgressionSystem.Instance.RecordEndingUnlock(ending, player);
-                    return; // Dissolution ending doesn't lead to NG+ - save deleted
+                    return dissolved; // Dissolution ending doesn't lead to NG+ - save deleted
             }
 
             // Record ending in story
@@ -242,10 +243,10 @@ namespace UsurperRemake.Systems
             while (true)
             {
                 bool ascended = await OfferImmortality(player, ending, terminal);
-                if (ascended) return; // Player became a god
+                if (ascended) return false; // Player became a god
 
                 bool startedNgPlus = await OfferNewGamePlus(player, ending, terminal);
-                if (startedNgPlus) return; // Player started NG+
+                if (startedNgPlus) return false; // Player started NG+
 
                 // Player declined both — loop back and offer again
                 await ChooseAgain(terminal);
@@ -551,9 +552,9 @@ namespace UsurperRemake.Systems
 
         /// <summary>
         /// Secret Dissolution Ending - available only after Cycle 3+
-        /// The ultimate ending: true enlightenment, save deleted
+        /// The ultimate ending: true enlightenment, save deleted. True when the word was typed.
         /// </summary>
-        private async Task PlayDissolutionEnding(Character player, TerminalEmulator terminal)
+        private async Task<bool> PlayDissolutionEnding(Character player, TerminalEmulator terminal)
         {
             terminal.Clear();
             await Pacing.Wait(2000);
@@ -646,7 +647,8 @@ namespace UsurperRemake.Systems
 
             var confirm = await terminal.GetInputAsync(Loc.Get("ending.dissolution_confirm"));
 
-            if (confirm.Trim().ToUpper() == "DISSOLVE")
+            bool dissolved = confirm.Trim().ToUpper() == "DISSOLVE";
+            if (dissolved)
             {
                 terminal.WriteLine("");
                 Row(terminal, $"  {Loc.Get("ending.dissolution_farewell_1")}", "bright_cyan");
@@ -655,6 +657,9 @@ namespace UsurperRemake.Systems
 
                 // Delete the player's save file - this character's journey is complete
                 string playerName = !string.IsNullOrEmpty(player.Name1) ? player.Name1 : player.Name2;
+                // 1.3.24: the engine lets go of the hero first; a dropped connection, a timeout, a closed window
+                // or a quit saves whomever it holds, and would write the deleted hero again
+                GameEngine.Instance.CurrentPlayer = null;
                 SaveSystem.Instance.DeleteSave(playerName);
 
                 await Pacing.Wait(3000);
@@ -682,6 +687,7 @@ namespace UsurperRemake.Systems
             }
 
             await terminal.PressAnyKey(Loc.Get("ending.dissolution_press_enter"));
+            return dissolved;
         }
 
         #endregion

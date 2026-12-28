@@ -25842,6 +25842,7 @@
   "daily.npcs_active": "你不在时，NPC 们并没有闲着（已模拟 {0} 小时）",
   "daily.world_events_absence": "你不在的这段时间，世间发生了不少事！",
   "daily.auto_saved": "已自动存档",
+  "daily.auto_save_failed": "游戏未能自动保存。请检查磁盘是否已满，然后手动保存。",
   "daily.autosave_enabled": "自动存档已开启（每 {0} 分钟）",
   "daily.autosave_disabled": "自动存档已关闭",
   "daily.prison_day": "狱中又过了一天...（剩余 {0} 天）",

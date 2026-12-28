@@ -3302,7 +3302,8 @@ public partial class GameEngine
                     await Pacing.Wait(2000);
 
                     var endingType = resumeEnding.Value;
-                    await EndingsSystem.Instance.TriggerEnding(currentPlayer, endingType, terminal);
+                    if (await EndingsSystem.Instance.TriggerEnding(currentPlayer, endingType, terminal))
+                        return;   // 1.3.24: the hero is dissolved and the save deleted: back to the menu
 
                     if (PendingNewGamePlus)
                     {

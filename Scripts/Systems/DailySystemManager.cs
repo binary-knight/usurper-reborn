@@ -732,6 +732,12 @@ public class DailySystemManager
                 lastAutoSave = DateTime.Now;
                 terminal?.WriteLine(Loc.Get("daily.auto_saved"), "gray");
             }
+            else if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            {
+                // 1.3.24: the next redraw may clear this; it then says it itself, so the once is counted there
+                foreach (var row in UsurperRemake.UI.UIHelper.WordWrap(Loc.Get("daily.auto_save_failed")))
+                    terminal?.WriteLine(row, "bright_red");
+            }
         }
     }
     

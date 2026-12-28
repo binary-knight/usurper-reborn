@@ -25794,6 +25794,7 @@
   "daily.npcs_active": "A NJK-k tevékenykedtek a távolléted alatt ({0} óra szimulálva)",
   "daily.world_events_absence": "Események történtek a távolléted alatt!",
   "daily.auto_saved": "Automatikusan mentve",
+  "daily.auto_save_failed": "A játék nem tudott magától menteni. Nézd meg, nem telt-e meg a lemez, aztán ments.",
   "daily.autosave_enabled": "Automatikus mentés engedélyezve ({0} percenként)",
   "daily.autosave_disabled": "Automatikus mentés letiltva",
   "daily.prison_day": "Eltelik egy nap a börtönben... ({0} nap hátra)",

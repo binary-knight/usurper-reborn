@@ -6312,8 +6312,8 @@ public class DungeonLocation : BaseLocation
             if (godType.Value == OldGodType.Manwe && (result.Outcome == BossOutcome.Defeated || result.Outcome == BossOutcome.Saved || result.Outcome == BossOutcome.Allied))
             {
                 var endingType = EndingsSystem.Instance.DetermineEnding(player);
-                await EndingsSystem.Instance.TriggerEnding(player, endingType, terminal);
-                if (GameEngine.Instance.PendingNewGamePlus || GameEngine.Instance.PendingImmortalAscension)
+                bool dissolved = await EndingsSystem.Instance.TriggerEnding(player, endingType, terminal);
+                if (dissolved || GameEngine.Instance.PendingNewGamePlus || GameEngine.Instance.PendingImmortalAscension)
                     throw new LocationExitException(GameLocation.NoWhere);
                 else
                     await NavigateToLocation(GameLocation.MainStreet);
