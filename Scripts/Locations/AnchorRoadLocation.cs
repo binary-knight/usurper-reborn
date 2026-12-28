@@ -1572,6 +1572,14 @@ public class AnchorRoadLocation : BaseLocation
             drop.ConstitutionBonus = Math.Max(1, power / 8);
         }
 
+        // 1.3.22: skipped on a full pack, as the Sanctum does, and never registered
+        if (currentPlayer.IsInventoryFull)
+        {
+            terminal.SetColor("dark_gray");
+            terminal.WriteLine($"  {Loc.Get("tournament.drop_inventory_full", ItemNames.Display(drop))}");
+            return;
+        }
+
         drop.Id = EquipmentDatabase.RegisterDynamic(drop);
 
         // Hand it to the player. Combat already showed the champion's death; this fires

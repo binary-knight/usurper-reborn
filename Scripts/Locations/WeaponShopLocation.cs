@@ -872,6 +872,47 @@ public class WeaponShopLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: every question comes before payment, and the gold is taken only once what the purchase puts in the
+        // pack is known to fit. A player with room ends each flow as before.
+        bool toPack = !canEquipPersonally || currentPlayer.AutoEquipDisabled;
+        bool askedToPack = false;
+        EquipmentSlot? targetSlot = null;
+        bool slotCancelled = false;
+        if (!toPack)
+        {
+            // Ask whether to equip or send to inventory
+            terminal.WriteLine("");
+            terminal.SetColor("cyan");
+            var equipChoice = await terminal.GetInput(Loc.Get("weapon_shop.equip_or_inventory"));
+            if (equipChoice.Trim().ToUpper().StartsWith("I"))
+            {
+                toPack = askedToPack = true;
+            }
+            else if (Character.RequiresSlotSelection(item))
+            {
+                // For one-handed weapons, ask which slot to use
+                targetSlot = await PromptForWeaponSlot();
+                slotCancelled = targetSlot == null;
+            }
+        }
+
+        string refusal = "";
+        if (toPack || slotCancelled)
+            currentPlayer.HasPackRoom(1, out refusal);
+        else if (!currentPlayer.CanEquipIntoPack(item, targetSlot, out string why, out bool noRoom))
+        {
+            // what comes off does not fit; a failure for another reason keeps the old fallback to the pack when it has room
+            if (noRoom || !currentPlayer.HasPackRoom(1, out _)) refusal = why;
+        }
+        if (refusal.Length > 0)
+        {
+            terminal.WriteLine("");
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, refusal);
+            await Pause();
+            return;
+        }
+
         currentPlayer.Gold -= totalWithTax;
         currentPlayer.Statistics.RecordPurchase(totalWithTax);
         // v0.61.3: check achievements immediately so threshold-crossing unlocks
@@ -888,70 +929,59 @@ public class WeaponShopLocation : BaseLocation
         CityControlSystem.Instance.ProcessSaleTax(adjustedPrice);
         SmugglersCache.Spend(currentPlayer);   // 1.3.10 (P6)
 
-        if (canEquipPersonally && !currentPlayer.AutoEquipDisabled)
+        if (toPack)
         {
-            // Ask whether to equip or send to inventory
-            terminal.WriteLine("");
-            terminal.SetColor("cyan");
-            var equipChoice = await terminal.GetInput(Loc.Get("weapon_shop.equip_or_inventory"));
-            if (equipChoice.Trim().ToUpper().StartsWith("I"))
-            {
-                var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
-                currentPlayer.Inventory.Add(invItem);
-                terminal.SetColor("bright_green");
-                UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
-            }
-            else
-            {
-                // For one-handed weapons, ask which slot to use
-                EquipmentSlot? targetSlot = null;
-                if (Character.RequiresSlotSelection(item))
-                {
-                    targetSlot = await PromptForWeaponSlot();
-                    if (targetSlot == null)
-                    {
-                        // Player cancelled slot selection — add to inventory instead
-                        var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
-                        currentPlayer.Inventory.Add(invItem);
-                        terminal.SetColor("bright_green");
-                        UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
-                        await SaveSystem.Instance.AutoSave(currentPlayer);
-                        await Pause();
-                        return;
-                    }
-                }
-
-                if (currentPlayer.EquipItem(item, targetSlot, out string message))
-                {
-                    terminal.SetColor("bright_green");
-                    terminal.WriteLine("");
-                    terminal.WriteLine(Loc.Get("shop.purchased_equipped", ItemNames.Display(item)));
-                    if (!string.IsNullOrEmpty(message))
-                    {
-                        terminal.SetColor("gray");
-                        UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
-                    }
-                    currentPlayer.RecalculateStats();
-                }
-                else
-                {
-                    // Equip failed — add to inventory instead
-                    var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
-                    currentPlayer.Inventory.Add(invItem);
-                    terminal.SetColor("yellow");
-                    terminal.WriteLine("");
-                    UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.couldnt_equip", ItemNames.Display(item)));
-                }
-            }
-        }
-        else
-        {
-            // Can't equip personally — add to inventory for companions/NPCs
+            // [I]nventory, or a weapon the player cannot equip: to the pack for companions/NPCs
             var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
             currentPlayer.Inventory.Add(invItem);
             terminal.SetColor("bright_green");
-            terminal.WriteLine("");
+            if (!askedToPack) terminal.WriteLine("");
             UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
+        }
+        else if (slotCancelled)
+        {
+            // Player cancelled slot selection: add to inventory instead
+            var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
+            currentPlayer.Inventory.Add(invItem);
+            terminal.SetColor("bright_green");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.purchased_inventory", ItemNames.Display(item)));
+            await SaveSystem.Instance.AutoSave(currentPlayer);
+            await Pause();
+            return;
+        }
+        else if (currentPlayer.EquipItem(item, targetSlot, out string message))
+        {
+            terminal.SetColor("bright_green");
+            terminal.WriteLine("");
+            terminal.WriteLine(Loc.Get("shop.purchased_equipped", ItemNames.Display(item)));
+            if (!string.IsNullOrEmpty(message))
+            {
+                terminal.SetColor("gray");
+                UsurperRemake.UI.UIHelper.WriteRow(terminal, message);
+            }
+            currentPlayer.RecalculateStats();
+        }
+        else if (currentPlayer.HasPackRoom(1, out string lateMsg))
+        {
+            // Equip failed: add to inventory instead
+            var invItem = currentPlayer.ConvertEquipmentToLegacyItem(item);
+            currentPlayer.Inventory.Add(invItem);
+            terminal.SetColor("yellow");
+            terminal.WriteLine("");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("shop.couldnt_equip", ItemNames.Display(item)));
+        }
+        else
+        {
+            // 1.3.22: a late equip failure with no room: the gold goes back and nothing is added.
+            // It cannot be reached: EquipItemCore fails only in TryPlanEquip, which CanEquipIntoPack already ran before payment
+            // with the same item and slot, and nothing in between (synchronous, no await) changes what TryPlanEquip reads.
+            // It gives back the gold only; the purchase record, the sale tax and the Smugglers' Cache spend are not undone.
+            currentPlayer.Gold += totalWithTax;
+            terminal.SetColor("red");
+            terminal.WriteLine("");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, string.IsNullOrEmpty(message) ? lateMsg : message);
+            await Pause();
+            return;
         }
 
         QuestSystem.OnEquipmentPurchased(currentPlayer, item);
@@ -1536,6 +1566,15 @@ public class WeaponShopLocation : BaseLocation
                             await Pause();
                             return;
                         }
+                    }
+
+                    // 1.3.22: refused, nothing paid, when the weapons that come off do not fit in the pack
+                    if (!currentPlayer.CanEquipIntoPack(weapon, targetSlot, out string roomMsg, out bool noRoom) && noRoom)
+                    {
+                        terminal.SetColor("red");
+                        UsurperRemake.UI.UIHelper.WriteRow(terminal, roomMsg);
+                        await Pause();
+                        return;
                     }
 
                     if (currentPlayer.EquipItem(weapon, targetSlot, out string message))

@@ -1572,11 +1572,18 @@ public class Character
             return false;
         }
 
-        int needed = shiftMain || GetEquipment(slot) == null ? 0 : 1;
-        if (extra.HasValue && GetEquipment(extra.Value) != null) needed++;
+        int needed = PiecesToPack(slot, extra, shiftMain);
         if (needed == 0 || packCount + needed <= GameConfig.MaxInventoryItems) return true;
         message = Loc.Get("equip.swap_space", needed, Math.Max(0, GameConfig.MaxInventoryItems - packCount));
         return false;
+    }
+
+    /// <summary>The worn pieces an equip moves to the pack; an ID that does not resolve never gets there and is not counted.</summary>
+    private int PiecesToPack(EquipmentSlot slot, EquipmentSlot? extra, bool shiftMain)
+    {
+        int needed = shiftMain || GetEquipment(slot) == null ? 0 : 1;
+        if (extra.HasValue && GetEquipment(extra.Value) != null) needed++;
+        return needed;
     }
 
     private bool TryPlanEquip(Equipment item, EquipmentSlot? targetSlot, out EquipmentSlot slot,
@@ -2925,6 +2932,51 @@ public class Character
     // Missing inventory system
     public List<Item> Inventory { get; set; } = new();
     public bool IsInventoryFull => Inventory.Count >= GameConfig.MaxInventoryItems;
+
+    /// <summary>1.3.22: free pack spaces; 0 for a pack already over the cap.</summary>
+    internal int PackFree => Math.Max(0, GameConfig.MaxInventoryItems - Inventory.Count);
+
+    /// <summary>
+    /// 1.3.22: true when <paramref name="pieces"/> more items fit in the pack. Otherwise the message says why: a pack above
+    /// the cap is told to sell or store first, a full pack how many spaces are needed, a pack with some room how much.
+    /// </summary>
+    internal bool HasPackRoom(int pieces, out string message)
+    {
+        message = "";
+        if (pieces <= PackFree) return true;
+        message = PackRoomMessage(pieces);
+        return false;
+    }
+
+    internal string PackRoomMessage(int pieces)
+    {
+        if (Inventory.Count > GameConfig.MaxInventoryItems)
+            return Loc.Get("pack.over_cap", Inventory.Count, GameConfig.MaxInventoryItems);
+        if (PackFree == 0)
+            return Loc.Get(pieces == 1 ? "pack.full_needs_one" : "pack.full_needs", pieces);
+        return Loc.Get("pack.no_room", pieces, PackFree);
+    }
+
+    /// <summary>
+    /// 1.3.22: the equip plan and the room in this pack, for a purchase put on at once. <paramref name="noRoom"/> is
+    /// true only when the item could be worn but what comes off does not fit; a pack above the cap is then told so.
+    /// </summary>
+    /// <remarks>
+    /// Only the room is checked here beyond the equip plan itself. A worn ID that does not resolve is not refused (unlike
+    /// CanEquipWithRoom) and needs no space, as it never enters the pack, so a full pack buys as a pack with room does.
+    /// </remarks>
+    internal bool CanEquipIntoPack(Equipment item, EquipmentSlot? targetSlot, out string message, out bool noRoom)
+    {
+        noRoom = false;
+        if (!TryPlanEquip(item, targetSlot, out var slot, out var extra, out var shiftMain, out message)) return false;
+        int needed = PiecesToPack(slot, extra, shiftMain);
+        if (needed <= PackFree) return true;
+        noRoom = true;
+        message = Inventory.Count > GameConfig.MaxInventoryItems
+            ? Loc.Get("pack.over_cap", Inventory.Count, GameConfig.MaxInventoryItems)
+            : Loc.Get("equip.swap_space", needed, PackFree);
+        return false;
+    }
 
     // Current values (convenience properties)
     public long CurrentHP 
