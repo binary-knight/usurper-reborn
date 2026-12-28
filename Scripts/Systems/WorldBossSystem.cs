@@ -1105,6 +1105,7 @@ namespace UsurperRemake.Systems
 
                 // Revive with 25% HP; the cooldown goes on the row when the session is recorded.
                 player.HP = Math.Max(1, player.MaxHP / 4);
+                player.ClearWoundsOnRevival();   // 1.3.24
 
                 terminal.SetColor("cyan");
                 terminal.WriteLine($"  {Loc.Get("world_boss.healers_safety", player.HP, player.MaxHP)}");

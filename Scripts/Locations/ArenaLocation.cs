@@ -438,8 +438,7 @@ public class ArenaLocation : BaseLocation
 
             // Resurrect at Inn with half HP (prevents standard death handler)
             currentPlayer.HP = Math.Max(1, currentPlayer.MaxHP / 2);
-            currentPlayer.Poison = 0;
-            currentPlayer.PoisonTurns = 0;
+            currentPlayer.ClearWoundsOnRevival();   // 1.3.24: the bleeding and the burning too, not the poison alone
 
             // Fame loss from PvP defeat
             currentPlayer.Fame = Math.Max(0, currentPlayer.Fame - 5);

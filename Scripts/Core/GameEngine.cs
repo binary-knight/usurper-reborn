@@ -3380,6 +3380,7 @@ public partial class GameEngine
                 terminal.WriteLine(Loc.Get("engine.void_gold", goldLost.ToString("N0")), "red");
                 currentPlayer.RecalculateStats();
                 currentPlayer.HP = Math.Max(1, (int)(currentPlayer.MaxHP * 0.1));
+                currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                 terminal.WriteLine(Loc.Get("engine.void_release"), "gray");
                 terminal.WriteLine("");
                 await terminal.PressAnyKey();
@@ -4335,6 +4336,7 @@ public partial class GameEngine
                     {
                         currentPlayer.HP = Math.Max(1, currentPlayer.MaxHP / 4);
                         currentPlayer.Mana = 0;
+                        currentPlayer.ClearWoundsOnRevival();   // 1.3.24
                     }
                 }
                 else
