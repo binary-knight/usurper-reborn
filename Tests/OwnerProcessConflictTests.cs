@@ -457,6 +457,9 @@ public partial class OwnerProcessConflictTests : IDisposable
         // a deleted king's reign: its own versioned read-decide-write loop (AbdicateDeletedKingAsync), and the
         // world edit's unpersisted re-apply that the owner's versioned court save then carries
         [("Locations/CastleLocation.cs", "EndPlayerReign")] = "the delete paths' guarded write and re-apply",
+        // 1.3.24: the ruling hero of a loaded save. Its one caller stands behind !(online mode with a state manager), so it
+        // never reaches the shared throne; OnlineThrone1324Tests holds that
+        [("Locations/CastleLocation.cs", "ReturnHeroToThrone")] = "restores a save's ruling hero, never online with a state manager",
     };
 
     /// <summary>
