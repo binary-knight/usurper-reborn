@@ -740,21 +740,17 @@ namespace UsurperRemake.Locations
                 terminal.WriteLine($"  {Loc.Get("tournament.wave_fame_chivalry", waveFame, actualChivGained)}");
 
                 // Themed champion drop. The champion data's `Drop.ItemName` + `Drop.LocDropFlavor`
-                // describe a SPECIFIC item ("Aedric's Tarnished Blade"). The Gauntlet's
-                // GenerateAndAwardChampionDrop maps the Drop.SlotHint to a real EquipmentSlot and
-                // generates the right item type at top rarity. For the first-slice Tournament we
-                // ship a simpler version: generate a generic class-appropriate loot item via
-                // LootGenerator, then OVERRIDE the rolled name with the champion's themed item
-                // name so the displayed name + flavor line + actual item all agree. Slice 7b can
-                // port the Gauntlet's full slot-aware helper for richer drops.
+                // describe a SPECIFIC item ("Aedric's Tarnished Blade"). 1.3.24: Drop.SlotHint picks the
+                // kind of item (a blade, a pendant, a mask), level and rarity roll as in the dungeon, and
+                // the champion's item name replaces the rolled one, so name, flavor line and item agree.
                 try
                 {
-                    var drop = LootGenerator.GenerateDungeonLoot(currentPlayer.Level + championData.LevelBonus, currentPlayer.Class);
+                    var drop = LootGenerator.GenerateDungeonLootForSlot(championData.Drop.SlotHint, currentPlayer.Level + championData.LevelBonus, currentPlayer.Class);
                     if (drop != null)
                     {
                         // Rename to the themed item so the player sees Aedric's Tarnished Blade /
                         // Marrowking's Sigil / The Anonymous Mask rather than a generic procedural
-                        // name. The underlying stats (power, slot, value) still came from the
+                        // name. The underlying stats (power, value) still came from the
                         // generic LootGenerator -- this is a cosmetic rename for narrative clarity.
                         if (!string.IsNullOrEmpty(championData.Drop.ItemName))
                         {

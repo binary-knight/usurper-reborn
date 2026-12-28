@@ -2979,6 +2979,7 @@ namespace UsurperRemake.Systems
                                     ImprisonmentDate = DateTime.TryParse(p.ImprisonmentDate, out var impDate) ? impDate : DateTime.Now,
                                     BailAmount = p.BailAmount
                                 });
+                            NPCSpawnSystem.Instance?.TakePrisonTermsFrom(king);   // 1.3.24
                         }
 
                         if (data.RoyalCourt.Orphans != null && data.RoyalCourt.Orphans.Count > 0)

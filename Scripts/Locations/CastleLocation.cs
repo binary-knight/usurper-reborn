@@ -8154,6 +8154,13 @@ public class CastleLocation : BaseLocation
         return CourtChangeAsync(TreasuryOsm(), court => court.KingName == expected && change(court));
     }
 
+    /// <summary>1.3.24: someone freed outside the court leaves the king's prisoner list too, or a load would jail them again.</summary>
+    internal static async Task StrikePrisonerAsync(string name)
+    {
+        if (currentKing?.Prisoners?.ContainsKey(name) == true)
+            await CourtChangeAsync(court => court.Prisoners.RemoveAll(p => p.CharacterName == name) > 0);
+    }
+
     /// <summary>
     /// v1.1.13: a change of monarch as one versioned write against the stored court (OnlineStateManager.CrownAsync):
     /// the stored court must still name expectedKing (null: none), crown builds the new court from it, and the

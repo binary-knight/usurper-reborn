@@ -1122,6 +1122,23 @@ namespace UsurperRemake.Systems
         }
 
         /// <summary>
+        /// 1.3.24: the prison terms of townspeople are kept in the king's record only, so after a load each prisoner of
+        /// the king takes the days left from it. A term already running is left as it is.
+        /// </summary>
+        public void TakePrisonTermsFrom(King? king)
+        {
+            if (king?.Prisoners == null) return;
+            foreach (var record in king.Prisoners.Values.ToList())
+            {
+                int left = record.Sentence - record.DaysServed;
+                if (left <= 0) continue;
+                var npc = GetNPCByName(record.CharacterName);
+                if (npc == null || npc.DaysInPrison > 0) continue;
+                ImprisonNPC(npc, left);
+            }
+        }
+
+        /// <summary>
         /// Release an NPC from prison
         /// </summary>
         public void ReleaseNPC(NPC npc, string rescuerName = "")

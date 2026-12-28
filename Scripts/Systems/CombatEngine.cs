@@ -24878,7 +24878,8 @@ public partial class CombatEngine
             }
         }
 
-        terminal.WriteLine((selectedIndex + 1).ToString());
+        // 1.3.24: the number stood here a second time, alone; only a door that reads a key without showing it needs it
+        if (terminal.KeyReadIsSilent) terminal.WriteLine((selectedIndex + 1).ToString());
         terminal.WriteLine("");
 
         var selectedChoice = choices[selectedIndex];
@@ -25003,6 +25004,9 @@ public partial class CombatEngine
             terminal.SetColor("white");
             terminal.WriteLine(Loc.Get("combat.brilliant_light"));
             terminal.WriteLine(Loc.Get("combat.gods_heard_prayers"));
+            // 1.3.24: the count that is left, as the town's status line shows it
+            if (BaseLocation.StatusLineLives(player) is { } lives)
+                terminal.WriteLine($"{Loc.Get(lives.Permadeath ? "status.lives" : "status.revives")}: {lives.Left}/{lives.Max}", "yellow");
         }
         else if (selectedChoice.RequiresGold)
         {

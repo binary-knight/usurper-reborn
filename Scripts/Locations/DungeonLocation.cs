@@ -1352,6 +1352,25 @@ public class DungeonLocation : BaseLocation
             || romance.CurrentLovers.Any(l => Partner(l.NPCId, l.NPCName));
     }
 
+    // 1.3.24: the saved allies the party had no room for when it was last restored
+    private readonly HashSet<string> _noRoomFor = new();
+
+    /// <summary>
+    /// 1.3.24: the saved allies who could not come along: dead, jailed, or without room. They stay in the saved party
+    /// when it changes, so the next trip says why they are missing or brings them back. One dead for good does not stay, and
+    /// one sent away by hand left the list before (ForgetSavedAlly).
+    /// </summary>
+    private List<string> SavedAlliesAway(List<string> present)
+    {
+        var saved = GameEngine.Instance?.DungeonPartyNPCIds;
+        if (saved == null || saved.Count == 0) return new List<string>();
+        var roster = UsurperRemake.Systems.NPCSpawnSystem.Instance?.ActiveNPCs?.ToList() ?? new List<NPC>();
+        return saved.Distinct().Where(id => !present.Contains(id) &&
+            (_noRoomFor.Contains(id) || roster.Any(n => n.ID == id && !n.IsAgedDeath && !n.IsPermaDead && (!n.IsAlive || n.DaysInPrison > 0)))).ToList();
+    }
+
+    private static void ForgetSavedAlly(string npcId) => GameEngine.Instance?.DungeonPartyNPCIds.Remove(npcId);
+
     /// <summary>
     /// Restore NPC teammates (spouses, team members, lovers) from saved state.
     /// Respects party cap of 4 - companions are added first and take priority.
@@ -1367,6 +1386,7 @@ public class DungeonLocation : BaseLocation
             return;
 
         int restoredCount = 0;
+        _noRoomFor.Clear();
         var waitingNames = new List<string>();
         var arrestedNames = new List<string>();
         var deadNames = new List<string>();   // 1.3.2
@@ -1413,6 +1433,7 @@ public class DungeonLocation : BaseLocation
                 if (teammates.Count >= maxPartySize)
                 {
                     waitingNames.Add(npc.DisplayName);
+                    _noRoomFor.Add(npcId);
                     continue;
                 }
 
@@ -1735,6 +1756,7 @@ public class DungeonLocation : BaseLocation
             .OfType<NPC>()
             .Select(n => n.ID)
             .ToList();
+        npcIds.AddRange(SavedAlliesAway(npcIds));
         GameEngine.Instance?.SetDungeonPartyNPCs(npcIds);
 
         var echoNames = teammates
@@ -2163,6 +2185,8 @@ public class DungeonLocation : BaseLocation
             term.WriteLine(Loc.Get("dungeon.god_slayer_buff", (int)(GameConfig.GodSlayerDamageBonus * 100), (int)(GameConfig.GodSlayerDefenseBonus * 100), GameConfig.GodSlayerBuffDuration));
             await Pacing.Wait(2000);
 
+            ClearSettledGodRoom(currentFloor, currentDungeonLevel);   // 1.3.24: before the save and the way out to town
+
             // Force save after Old God encounter — bypass autosave throttle
             // so buff, artifacts, and story state aren't lost on disconnect
             SaveSystem.Instance.ResetAutoSaveThrottle();
@@ -2171,6 +2195,20 @@ public class DungeonLocation : BaseLocation
             await ShowTownReactionScene(result, player, term);
             throw new LocationExitException(GameLocation.MainStreet);
         }
+    }
+
+    /// <summary>
+    /// 1.3.24: the chamber of an Old God who is settled for good (defeated, saved, allied, consumed) is empty, so its
+    /// room counts as cleared: when it is settled, and on a floor loaded later (settled in the Temple, or in an older
+    /// save). Not a spared god, who can be met again, and not Manwe, whose ending follows his fight.
+    /// </summary>
+    private void ClearSettledGodRoom(DungeonFloor? floor, int level)
+    {
+        if (floor == null || GetOldGodForFloor(level) is not { } god || god == OldGodType.Manwe) return;
+        if (!StoryProgressionSystem.Instance.OldGodStates.TryGetValue(god, out var state) ||
+            state.Status is not (GodStatus.Defeated or GodStatus.Saved or GodStatus.Allied or GodStatus.Consumed)) return;
+        foreach (var room in floor.Rooms.Where(r => r.IsBossRoom)) room.IsCleared = true;
+        floor.BossDefeated = true;
     }
 
     /// <summary>
@@ -6373,7 +6411,18 @@ public class DungeonLocation : BaseLocation
             }
         }
 
-        // Captain Aldric's Mission — treasure objective
+        CountAldricsTreasure(player);
+
+        // Auto-save after finding treasure
+        await SaveSystem.Instance.AutoSave(player);
+
+        await Pacing.Wait(2500);
+        await terminal.PressAnyKey();
+    }
+
+    /// <summary>Captain Aldric's Mission, treasure objective: a room's treasure, and (1.3.24) a treasure chest opened.</summary>
+    private void CountAldricsTreasure(Character player)
+    {
         if (player.HintsShown.Contains("aldric_quest_active") && !player.HintsShown.Contains("quest_scout_find_treasure"))
         {
             player.HintsShown.Add("quest_scout_find_treasure");
@@ -6391,12 +6440,6 @@ public class DungeonLocation : BaseLocation
             }
             terminal.SetColor("white");
         }
-
-        // Auto-save after finding treasure
-        await SaveSystem.Instance.AutoSave(player);
-
-        await Pacing.Wait(2500);
-        await terminal.PressAnyKey();
     }
 
     /// <summary>
@@ -7035,6 +7078,8 @@ public class DungeonLocation : BaseLocation
                 floor.CurrentRoomId = savedState.CurrentRoomId;
             }
 
+            ClearSettledGodRoom(floor, floorLevel);
+
             // Update visit time
             savedState.LastVisitedAt = DateTime.Now;
 
@@ -7049,6 +7094,7 @@ public class DungeonLocation : BaseLocation
 
         // No saved state - generate fresh floor
         var newFloor = DungeonGenerator.GenerateFloor(floorLevel);
+        ClearSettledGodRoom(newFloor, floorLevel);
 
         // Create initial floor state
         bool isSpecialFloor = SealFloors.Contains(floorLevel) || SecretBossFloors.Contains(floorLevel);
@@ -9160,6 +9206,7 @@ public class DungeonLocation : BaseLocation
                     terminal.SetColor("gray");
                     foreach (var row in material.QuotedDescriptionRows("")) terminal.WriteLine(row);
                 }
+                CountAldricsTreasure(currentPlayer);
             }
             else if (chestRoll < 9)
             {
@@ -12284,6 +12331,7 @@ public class DungeonLocation : BaseLocation
             // reference may be a reload orphan).
             if (member is NPC removedNpc)
             {
+                ForgetSavedAlly(removedNpc.ID);
                 removedNpc.IsInConversation = false;
                 var liveRemoved = UsurperRemake.Systems.NPCSpawnSystem.Instance?.ActiveNPCs?
                     .FirstOrDefault(n => n.ID == removedNpc.ID);
@@ -12527,7 +12575,7 @@ public class DungeonLocation : BaseLocation
                         await Pacing.Wait(1000);
                     }
                 }
-                else
+                else if (pctInput.Trim().ToUpperInvariant() is not ("" or "B"))   // 1.3.24: leaving the question is no error
                 {
                     terminal.SetColor("red");
                     terminal.WriteLine(Loc.Get("dungeon.invalid_percentage"));
@@ -12616,6 +12664,7 @@ public class DungeonLocation : BaseLocation
                     // Handle removal based on type
                     if (memberToRemove is NPC npc)
                     {
+                        ForgetSavedAlly(npc.ID);
                         npc.UpdateLocation("Main Street");
                         // v0.64.1 spouse-death fix companion: release world-sim
                         // protection so the removed NPC isn't stuck flagged

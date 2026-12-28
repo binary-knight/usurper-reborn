@@ -7527,6 +7527,11 @@ public partial class GameEngine
         // Mark NPCs as initialized so they don't get re-created
         NPCSpawnSystem.Instance.MarkAsInitialized();
 
+        // 1.3.24: online the king in memory is the shared one, so the terms are taken here; in single player he may
+        // still be another save's, and RestoreStorySystems takes them once this save's king is back
+        if (UsurperRemake.BBS.DoorMode.IsOnlineMode)
+            NPCSpawnSystem.Instance.TakePrisonTermsFrom(global::CastleLocation.GetCurrentKing());
+
         // Process dead NPCs for respawn - this queues them with a faster timer
         // since they've been dead since the last save
         var deadCount = npcData.Count(n => n.IsDead);

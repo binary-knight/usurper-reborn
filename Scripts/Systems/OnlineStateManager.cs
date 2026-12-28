@@ -1486,8 +1486,9 @@ namespace UsurperRemake.Systems
                 if (global::CastleLocation.ApplySharedThroneVacancy(royalCourt)) return true;   // v1.1.11
                 if (string.IsNullOrEmpty(royalCourt.KingName)) return false;
                 ApplyCourtToKing(royalCourt);
-                return false;
             }
+            NPCSpawnSystem.Instance?.TakePrisonTermsFrom(global::CastleLocation.GetCurrentKing());   // 1.3.24: outside the lock
+            return false;
         }
 
         /// <summary>

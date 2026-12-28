@@ -375,6 +375,9 @@ public partial class TerminalEmulator
         { "bright_cyan", "60FFFF" }
     };
     
+    /// <summary>1.3.24: a BBS door's single-key read does not show the key; every other read does (or the client did).</summary>
+    internal bool KeyReadIsSilent => (_streamWriter == null || _streamReader == null) && ShouldUseBBSAdapter();
+
     /// <summary>
     /// Returns true when running in BBS socket mode (non-local, non-stdio).
     /// In this case, all I/O must go through BBSTerminalAdapter → SocketTerminal

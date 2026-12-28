@@ -689,6 +689,19 @@ public class FeatureInteractionSystem
 
     #region Skill Challenge
 
+    /// <summary>
+    /// 1.3.24: a feature that can fail or be left alone is shown by its name and look first; "You open the ..." comes
+    /// only with the success (ShowFeatureDone).
+    /// </summary>
+    private static void ShowFeatureBeforeTheOutcome(RoomFeature feature, TerminalEmulator terminal)
+    {
+        terminal.WriteLine(feature.Name, "yellow");
+        UsurperRemake.UI.UIHelper.WriteRow(terminal, feature.Description, "cyan");
+    }
+
+    private static void ShowFeatureDone(RoomFeature feature, TerminalEmulator terminal) =>
+        terminal.WriteLine(Loc.Get("feature.interact_with", feature.Interaction.ToString().ToLower(), feature.Name), "cyan");
+
     private async Task HandleSkillChallenge(RoomFeature feature, Character player, int level,
         TerminalEmulator terminal, FeatureOutcome outcome)
     {
@@ -696,8 +709,7 @@ public class FeatureInteractionSystem
         var (stat, statValue) = GetRelevantStat(feature, player);
         string statName = StatLabel(stat);
 
-        terminal.SetColor("cyan");
-        terminal.WriteLine(Loc.Get("feature.interact_with", feature.Interaction.ToString().ToLower(), feature.Name));
+        ShowFeatureBeforeTheOutcome(feature, terminal);
         terminal.WriteLine("");
         await Pacing.Wait(600);
 
@@ -765,6 +777,7 @@ public class FeatureInteractionSystem
     {
         terminal.SetColor("bright_green");
         terminal.WriteLine(Loc.Get("feature.success"));
+        ShowFeatureDone(feature, terminal);
         terminal.WriteLine("");
         await Pacing.Wait(500);
 
@@ -1255,8 +1268,7 @@ public class FeatureInteractionSystem
     private async Task HandleRiskReward(RoomFeature feature, Character player, int level,
         TerminalEmulator terminal, FeatureOutcome outcome)
     {
-        terminal.SetColor("cyan");
-        terminal.WriteLine(Loc.Get("feature.interact_with", feature.Interaction.ToString().ToLower(), feature.Name));
+        ShowFeatureBeforeTheOutcome(feature, terminal);
         terminal.WriteLine("");
         await Pacing.Wait(600);
 
@@ -1291,6 +1303,7 @@ public class FeatureInteractionSystem
             {
                 terminal.SetColor("bright_green");
                 terminal.WriteLine(Loc.Get("feature.success"));
+                ShowFeatureDone(feature, terminal);
                 terminal.WriteLine(Loc.Get("feature.extract_treasure"));
                 player.Gold += potentialGold;
                 terminal.SetColor("yellow");
