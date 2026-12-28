@@ -1,8 +1,9 @@
 ---
 title: Ways to play
 path: /wiki/en/getting-started/connections/
-checked: 1.3.23
+checked: 1.3.24
 sources: README.md, DOCS/BBS_DOOR_SETUP.md, DOCS/SERVER_DEPLOYMENT.md, web/index.html
+history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none

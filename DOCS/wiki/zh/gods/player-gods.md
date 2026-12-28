@@ -1,8 +1,9 @@
 ---
 title: 不朽者、玩家神明与万神殿
 path: /wiki/zh/gods/player-gods/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Systems/EndingsSystem.cs, Scripts/Locations/PantheonLocation.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/GodDomainPicker.cs, Scripts/Systems/DivineBoonRegistry.cs, Scripts/Systems/ImmortalDeedSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WeeklyGodSystem.cs, Scripts/Systems/FaithSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/LocationManager.cs, Scripts/Locations/BaseLocation.cs, Scripts/Core/GameEngine.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Systems/SqlSaveBackend.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.24 | 消融结局会删除该英雄的所有存档。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -150,7 +151,7 @@ history: 1.2.4 | 放弃神位会释放玩家追随者，并通知他们；小号
 :::spoiler 剧透：结局与神明阵营
 救赎者结局给予光明阵营，篡位者结局给予黑暗阵营，不屈者与真结局给予平衡阵营。放弃神位时，为下一个轮回记录的结局会按同样的对应关系回溯：光明计为救赎者，黑暗计为篡位者，平衡计为不屈者。
 
-隐藏的消融结局不提供这两个选择。它会删除存档，只把该结局记录在你的终身进度中。
+隐藏的消融结局不提供这两个选择。它会删除该英雄的所有存档，只把该结局记录在你的终身进度中。
 
 在提供选择时，曼威会问你能否超越凡俗、成为神明，并列出神明的作为：出现在神殿中供凡人信奉，管理追随者并施行神迹，与其他神明争夺信徒，并在神格等级中不断攀升。
 :::

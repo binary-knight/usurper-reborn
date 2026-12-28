@@ -1,8 +1,9 @@
 ---
 title: 恐惧、撤退与逃跑
 path: /wiki/zh/combat/fleeing/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/MiracleSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/GodDeedSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.24 | 从地牢房间的怪物或旧神面前逃跑，会把队伍带回来时的房间。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -58,6 +59,8 @@ history: 1.2.4 | none
 ## 逃跑的代价
 
 从怪物战斗中成功逃跑会消耗 1 点声望与 {{balance:MentalFleeLoss}} 点精神（乌姆布拉思的守护可以降低精神损失），而瓦洛里安会将其视为禁忌：其追随者失去 {{balance:GodTabooMinor}} 点神恩。请阅读结果讯息，不要以为逃脱没有代价。
+
+从地牢房间的怪物或旧神面前逃跑，会把队伍带回来时的房间。怪物留在它们的房间里。
 
 ## 神圣逃脱
 

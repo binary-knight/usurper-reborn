@@ -1,8 +1,9 @@
 ---
 title: Home and family
 path: /wiki/en/world/home/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | In single-player a child can be parented once each game day.
 history: 1.3.23 | Withdrawing from the chest needs a free backpack space.
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -83,7 +84,7 @@ Each child under 18 gives you 2 percent more combat experience, 50 maximum HP, 5
 
 ### Parenting a child
 
-Use C at Home to parent a child, once per child every 20 real hours. You get a scenario for the child's age (0 to 4, 5 to 12 or 13 to 17) with 3 choices that move the child's soul, which runs from -500 to 500. Your own alignment shifts the result: when you are good, a kind choice gains your Chivalry minus Darkness / 20 more, at most 10, and when you are dark it loses your Darkness gap / 30, at most 5; a cruel choice mirrors this. With 300 Chivalry and no Darkness a kind choice of +20 becomes +30.
+Use C at Home to parent a child, once per child every 20 real hours, or in single-player once each game day. You get a scenario for the child's age (0 to 4, 5 to 12 or 13 to 17) with 3 choices that move the child's soul, which runs from -500 to 500. Your own alignment shifts the result: when you are good, a kind choice gains your Chivalry minus Darkness / 20 more, at most 10, and when you are dark it loses your Darkness gap / 30, at most 5; a cruel choice mirrors this. With 300 Chivalry and no Darkness a kind choice of +20 becomes +30.
 
 At 18 the soul sets the adult: above 200 the child becomes a Paladin, Cleric or Warrior with 50 to 99 Chivalry; below -200 an Assassin, Magician or Barbarian with 50 to 99 Darkness; otherwise any starting class.
 

@@ -1,8 +1,9 @@
 ---
 title: NPC life and relationships
 path: /wiki/en/online/npcs/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Systems/CompanionSystem.cs, Scripts/Systems/WorldSimulator.cs, Scripts/Systems/NPCSpawnSystem.cs, Scripts/AI/EnhancedNPCBehaviors.cs, Scripts/Systems/FamilySystem.cs, Scripts/Systems/WorldSimService.cs, Scripts/BBS/DoorMode.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md
+history: 1.3.24 | Both partners of an NPC marriage must be 18 or older.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -67,7 +68,7 @@ A new NPC starts in one of 15 places, weighted: Main Street, the Inn and the Cas
 
 ## How do NPCs get married
 
-An unmarried NPC of level 5 or more has a 1 in 500 chance each tick to try. The partner must be level 5 or more, within 10 levels, attracted to it and not close kin, and the pair must score above 0.3 for compatibility; the try then succeeds at the compatibility x 50 percent. An NPC in a polyamorous or open relationship can try while married, but an NPC married to a player is never the partner. A jailed NPC neither tries nor is chosen, and runs none of its daily activities until it is released.
+An unmarried NPC of level 5 or more has a 1 in 500 chance each tick to try. Both must be 18 or older, and the partner level 5 or more, within 10 levels, attracted to it and not close kin; the pair must score above 0.3 for compatibility, and the try then succeeds at the compatibility x 50 percent. An NPC in a polyamorous or open relationship can try while married, but an NPC married to a player is never the partner. A jailed NPC neither tries nor is chosen, and runs none of its daily activities until it is released.
 
 ## How often do NPCs have children
 

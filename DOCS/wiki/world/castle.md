@@ -1,8 +1,9 @@
 ---
 title: Castle, king and throne
 path: /wiki/en/world/castle/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/CastleLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/King.cs, Scripts/Systems/ChallengeSystem.cs, Scripts/Systems/QuestSystem.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Core/Character.cs, Scripts/Systems/StreetEncounterSystem.cs, Scripts/Locations/DarkAlleyLocation.cs, Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/DivineBlessingSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | A login, a server restart or a loaded game no longer ends an NPC's prison sentence.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -90,7 +91,7 @@ A player ruler gets a daily stipend of {{balance:KingDailyStipend}} + {{balance:
 
 The ruler's menu adds these actions:
 
-- **Prison cells:** imprison, pardon, execute or set bail. A ruler can imprison {{balance:DailyPrisonSentences}} characters and execute {{balance:DailyExecutions}} a day. An NPC can be jailed for up to 30 days, but its sentence ends early online when any player logs in or the server restarts, and in single-player when a saved game is loaded. Online, a player can be jailed for 1 day at most when you type a number; an empty or invalid entry gives 7 days.
+- **Prison cells:** imprison, pardon, execute or set bail. A ruler can imprison {{balance:DailyPrisonSentences}} characters and execute {{balance:DailyExecutions}} a day. An NPC can be jailed for up to 30 days, and a login, a server restart or a loaded game does not end its sentence early. Online, a player can be jailed for 1 day at most when you type a number; an empty or invalid entry gives 7 days.
 - **Orders:** open or close town establishments, make a proclamation or post a bounty paid from the treasury.
 - **Security:** hire or fire guards and monster guards, and pay guard bonuses.
 - **Fiscal matters:** set the citizen tax, the sales tax and the team tax, and move gold in or out of the treasury.

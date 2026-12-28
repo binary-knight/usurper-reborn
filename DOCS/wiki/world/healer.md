@@ -1,8 +1,9 @@
 ---
 title: The Healer
 path: /wiki/en/world/healer/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/HealerLocation.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Core/Character.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | Healing to full at the Healer also stops bleeding.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -31,7 +32,7 @@ The Healer treats more than missing HP. Decide whether you need wound treatment,
 
 ## Healer cost for HP
 
-The Healer restores HP for 2 gold per HP before tax. H heals the amount you choose; F heals you to full. While the Blessed Rain world event lasts, both are free, with no tax.
+The Healer restores HP for 2 gold per HP before tax. H heals the amount you choose; F heals you to full and also stops bleeding. While the Blessed Rain world event lasts, both are free, with no tax.
 
 ## Healer tax
 

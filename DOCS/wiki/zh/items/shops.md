@@ -1,8 +1,9 @@
 ---
 title: 购物、魔法服务与拍卖
 path: /wiki/zh/items/shops/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Core/King.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/MarketplaceSystem.cs
+history: 1.3.24 | 武器店和防具店的列表显示你实际支付的价格，已含税。
 history: 1.3.23 | 背包已满时，放不下的购买会在付款前被拒绝；防具自动购买会跳过旧防具没有空位的那一件；购买、收回或取消挂售需要一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -39,9 +40,9 @@ history: 1.2.3 | 魔法商店会显示戒指和项链上的护甲威力，并将
 
 ## 商店价格
 
-商店物品的标价为其等级的 1.5 次方，乘以 {{balance:ShopPriceMultiplier}}，再乘以槽位系数，且至少为 10 金币。槽位系数：主手和身体 1.0，副手 0.8，头部 0.7，腿部 0.65，颈部和戒指 0.6，手臂、手部和脚部 0.5，披风 0.45，腰部和面部 0.4。20 级主手武器标价 26,832 金币，20 级头盔标价 18,782。
+商店物品的基础价格为其等级的 1.5 次方，乘以 {{balance:ShopPriceMultiplier}}，再乘以槽位系数，且至少为 10 金币。槽位系数：主手和身体 1.0，副手 0.8，头部 0.7，腿部 0.65，颈部和戒指 0.6，手臂、手部和脚部 0.5，披风 0.45，腰部和面部 0.4。20 级主手武器的基础价格为 26,832 金币，20 级头盔为 18,782。
 
-你在武器店和防具店支付的价格为：标价乘以你的阵营修正和任何世界事件修正，然后减去城市控制者折扣、走私者私藏折扣、王冠成员折扣和神明的商店折扣，再乘以难度修正（New Game+ 商店折扣，即在救赎者结局后的第 2 个或更晚轮回中减 10%，也在同一步中计算），最后加上销售税。
+你在武器店和防具店支付的价格（列表中显示的就是它）为：基础价格乘以你的阵营修正和任何世界事件修正，然后减去城市控制者折扣、走私者私藏折扣、王冠成员折扣和神明的商店折扣，再乘以难度修正（New Game+ 商店折扣，即在救赎者结局后的第 2 个或更晚轮回中减 10%，也在同一步中计算），最后加上销售税。
 
 ### 阵营价格
 

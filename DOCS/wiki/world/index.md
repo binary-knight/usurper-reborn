@@ -1,8 +1,9 @@
 ---
 title: World and locations
 path: /wiki/en/world/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/MainStreetDistricts.cs
+history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none

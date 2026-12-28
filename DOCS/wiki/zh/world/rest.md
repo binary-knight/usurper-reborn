@@ -1,8 +1,9 @@
 ---
 title: 家、旅店与休息
 path: /wiki/zh/world/rest/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.24 | 赛斯·阿贝尔第二天可以再次挑战。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -56,7 +57,7 @@ L 打开旅店的赌博游戏。暗巷有自己的赌坊；见[暗巷](/wiki/zh/
 
 ## 旅店里的战斗
 
-赛斯·阿贝尔以其挑战界面显示的等级战斗。获胜会击晕赛斯，你会得到旅店的固定奖励。这不计入击杀怪物的数量，也没有额外战斗奖励或战利品掉落判定。你主动向旅店其他客人和镇民发起的决斗共享每天 3 场胜利的上限。离开你并在[神殿](/wiki/zh/world/temple/)获得宽恕的同伴会在旅店等候。
+赛斯·阿贝尔以其挑战界面显示的等级战斗。获胜会击晕赛斯，你会得到旅店的固定奖励；第二天他会再次出现。这不计入击杀怪物的数量，也没有额外战斗奖励或战利品掉落判定。你主动向旅店其他客人和镇民发起的决斗共享每天 3 场胜利的上限。离开你并在[神殿](/wiki/zh/world/temple/)获得宽恕的同伴会在旅店等候。
 
 ## 家
 

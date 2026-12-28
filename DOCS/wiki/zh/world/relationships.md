@@ -1,8 +1,9 @@
 ---
 title: 关系与情缘街
 path: /wiki/zh/world/relationships/
-checked: 1.3.17
+checked: 1.3.24
 sources: Scripts/Locations/LoveStreetLocation.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs
+history: 1.3.24 | 未满 18 岁的人和近亲都不能追求。
 history: 1.3.17 | none
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -19,7 +20,7 @@ history: 1.2.4 | none
 
 ## 求爱
 
-礼品店（G）出售九种礼物，从 100 金币的红玫瑰到 100,000 金币的永恒之星。搭讪、交谈、恭维、送礼和约会各有自己的资格与回应规则。NPC 当前的关系状态和是否有空都很重要。不要以为上一次成功拜访就能保证下一次也会得到同样的回应。
+礼品店（G）出售九种礼物，从 100 金币的红玫瑰到 100,000 金币的永恒之星。搭讪、交谈、恭维、送礼和约会各有自己的资格与回应规则。NPC 当前的关系状态和是否有空都很重要。未满 18 岁的人和你的近亲都不能追求。不要以为上一次成功拜访就能保证下一次也会得到同样的回应。
 
 ## 婚姻与家庭生活
 

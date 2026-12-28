@@ -1,8 +1,9 @@
 ---
 title: Main Street directory
 path: /wiki/en/world/town/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/MainStreetLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs, Scripts/Locations/DormitoryLocation.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Locations/QuestHallLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Locations/MarketplaceLocation.cs, Scripts/Locations/NewsLocation.cs, Scripts/Systems/LocationManager.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/MarketplaceSystem.cs, Scripts/Locations/BaseLocation.cs
+history: 1.3.24 | The Notice Board opens News from level 1.
 history: 1.3.23 | none
 history: 1.3.22 | none
 history: 1.3.21 | none
@@ -30,7 +31,7 @@ history: 1.2.6 | A new team's name at Team Corner cannot contain < > & or a doub
 history: 1.2.5 | Main Street, the Dormitory, the Level Master, Team Corner and the Marketplace are shown in all five languages, and Dormitory murder mail reaches the victim in the victim's language.
 history: 1.2.4 | Long news rows wrap at 79 columns, and the notice to a sleeper you attack in the Dormitory reaches their mailbox.
 ---
-Main Street shows the classic single-screen menu by default, with a key for each place. More places appear as you gain your first levels. The district layout can be chosen in Settings (`~`, then S): it shows a few places and a list of districts. Press a district's key to open it, then the place's key; R goes back. Leaving a place you opened from a district brings you back to that district. A district with only one place open opens that place at once: until the full menu at level 5 that is the Castle in Castle Grounds and Home in Home and Hearth. The sections below follow the district layout.
+Main Street shows the classic single-screen menu by default, with a key for each place. More places appear as you gain your first levels. The district layout can be chosen in Settings (`~`, then S): it shows a few places and a list of districts. Press a district's key to open it, then the place's key; R goes back. Leaving a place you opened from a district brings you back to that district. A district with only one place open opens that place at once: News on the Notice Board at levels 1 and 2, the Castle in Castle Grounds and Home in Home and Hearth at levels 3 and 4. The sections below follow the district layout.
 
 ## Main Street
 

@@ -1,8 +1,9 @@
 ---
 title: 地牢特色与随机事件
 path: /wiki/zh/world/dungeon-features/
-checked: 1.3.16
+checked: 1.3.24
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/FeatureInteractionSystem.cs, Scripts/Systems/DiscoverySystem.cs, Scripts/Data/DiscoveryData.cs, Scripts/Systems/PuzzleSystem.cs, Scripts/Data/RiddleDatabase.cs, Scripts/Core/GameConfig.cs
+history: 1.3.24 | 在清空有守卫的房间之前，你只能战斗、使用自己的物品或返回；在与房间怪物的战斗中落败或逃跑会把你带回来时的房间。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -31,13 +32,13 @@ history: 1.2.3 | 地牢房间、景物、谜题标题与提示以及景物属性
 
 - 房间有怪物守卫时，**与怪物战斗**。
 - 房间已清空或从未有守卫时，**收取宝物**。
-- 房间有尚未解决的随机事件时，**调查这起事件**。
-- **查看景物**以列出房间里可互动的物件。
+- 房间有尚未解决的随机事件且没有怪物守卫时，**调查这起事件**。
+- 房间没有怪物守卫时，**查看景物**以列出房间里可互动的物件。
 - 在有楼梯且已清空的房间里**走下楼梯**。
 - 在已清空的房间里**扎营恢复**，每层一次。
 - 地图、地牢指引、背包、药剂、草药、柳叶药剂、队伍和状态始终可用。
 
-怪物会守卫财宝和楼梯，所以有守卫的房间必须先清空。已清空的房间在断线、重连或在该层存档后仍保持清空；这同样适用于你最后一场战斗的房间和你击败的首领房间。从第 3 层起，房间里的怪物可能包含一名[精英](/wiki/zh/monsters/)，并在战斗开始时宣告。离开地牢会返回楼层总览，你可以在那里更换层数或返回城镇。
+在清空有守卫的房间之前，你只能战斗，使用自己的补给、装备、地图和指南，或沿来路返回。在与房间怪物的战斗中落败或逃跑后，你会回到来时的房间。如果不知道回去的路，或那个房间也有守卫，你可以改为离开地牢。已清空的房间在断线、重连或在该层存档后仍保持清空；这同样适用于你最后一场战斗的房间和你击败的首领房间。从第 3 层起，房间里的怪物可能包含一名[精英](/wiki/zh/monsters/)，并在战斗开始时宣告。离开地牢会返回楼层总览，你可以在那里更换层数或返回城镇。
 
 ## 房间里有什么：怪物、事件和陷阱的概率
 

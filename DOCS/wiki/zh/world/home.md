@@ -1,8 +1,9 @@
 ---
 title: 家与家人
 path: /wiki/zh/world/home/
-checked: 1.3.23
+checked: 1.3.24
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.24 | 单人游戏中，每个孩子每个游戏日可以养育一次。
 history: 1.3.23 | 从储物箱取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | 可以在家中的 C 菜单更改子女姓氏，可改一个子女或全部在家子女；读档时子女会保留自己的姓氏；如果改名会让子女与另一个子女、镇民或玩家同名，则会被拒绝。
@@ -77,7 +78,7 @@ history: 1.2.4 | 在线时你的家是私密的；你在线期间，被独自留
 
 ### 养育孩子
 
-在家按 C 养育孩子，每个孩子每 20 个现实小时一次。你会得到一个与孩子年龄对应的情景（0 到 4 岁、5 到 12 岁或 13 到 17 岁），其中有 3 个选项，会改变孩子的灵魂，范围为 -500 到 500。你自己的阵营会改变结果：当你偏向善良时，善良选项会额外获得（你的侠义 - 黑暗）/ 20 的灵魂值，最多 10 点；当你偏向黑暗时，则会失去（你的黑暗 - 侠义）/ 30 的灵魂值，最多 5 点；残忍选项则相反。在 300 侠义且没有黑暗时，+20 的善良选项会变成 +30。
+在家按 C 养育孩子，每个孩子每 20 个现实小时一次，单人游戏中也可以每个游戏日一次。你会得到一个与孩子年龄对应的情景（0 到 4 岁、5 到 12 岁或 13 到 17 岁），其中有 3 个选项，会改变孩子的灵魂，范围为 -500 到 500。你自己的阵营会改变结果：当你偏向善良时，善良选项会额外获得（你的侠义 - 黑暗）/ 20 的灵魂值，最多 10 点；当你偏向黑暗时，则会失去（你的黑暗 - 侠义）/ 30 的灵魂值，最多 5 点；残忍选项则相反。在 300 侠义且没有黑暗时，+20 的善良选项会变成 +30。
 
 18 岁时，灵魂决定成年后的职业：高于 200 会成为圣骑士、牧师或战士，拥有 50 到 99 点侠义；低于 -200 会成为刺客、魔法师或野蛮人，拥有 50 到 99 点黑暗；其他情况可选择任意初始职业。
 
