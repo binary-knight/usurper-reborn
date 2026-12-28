@@ -31,6 +31,7 @@
 [list]
 [*]Adjusted the town news, which is open from level 1
 [*]Adjusted Seth Able, who can be fought again on the next day
+[*]Adjusted the Love Street texts to say plainly that everyone who works there is an adult
 [*]Fixed the scene with Aldric and the bandits at the inn never being shown
 [*]Fixed couples who wed in town not being found by the troubled marriage, A Final Request and the Scrying Service
 [*]Fixed jailed townspeople being free again after a load
