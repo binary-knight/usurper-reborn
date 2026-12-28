@@ -48,6 +48,10 @@ public class DungeonLocation : BaseLocation
     /// </summary>
     public DungeonRoom? CurrentRoom => currentFloor?.GetCurrentRoom();
 
+    // 1.3.24: the room the party walked into last and the room it came from. Kept in memory only: after a load, a
+    // portal, the stairs or a step in from the entrance no way back is known, and RoomActions leaves Q open.
+    private (int Floor, string Room, string From)? _cameFrom;
+
     // Player state tracking for tension
     private int consecutiveMonsterRooms = 0;
     private int roomsExploredThisFloor = 0;
@@ -110,6 +114,7 @@ public class DungeonLocation : BaseLocation
         terminal = term;
         _lastNavigationLine = null;
         _declinedCautious.Clear(); // v1.1.3: a new visit; the location object lives for the whole session
+        _cameFrom = null;
         floorActiveForSave = false; // 1.2.8: a group follower or a blocked entry never owns currentFloor
 
         // Block entry if player is imprisoned
@@ -2700,7 +2705,7 @@ public class DungeonLocation : BaseLocation
         UsurperRemake.Server.WebClientMenu.Emit(UsurperRemake.Server.WebClientMenu.DungeonRoom, () => new List<UsurperRemake.Server.WebMenuGroup>
         {
             new(Loc.Get("web.menu.exits"), room.Exits.Select(e => new UsurperRemake.Server.WebMenuItem(GetDirectionKey(e.Key),
-                compact ? Loc.Get($"dungeon.dir_{e.Key.ToString().ToLowerInvariant()}") : e.Value.Description)).ToList()),
+                compact ? Loc.Get($"dungeon.dir_{e.Key.ToString().ToLowerInvariant()}") : e.Value.Description, IsExitOpen(room, e.Key))).ToList()),
             // 1.3.10 (play test B10): each action sends the key the room prints (DrawKey: * and % for I and =); the
             // handler takes both
             new(Loc.Get("web.menu.actions"), RoomActions(room).Select(a => new UsurperRemake.Server.WebMenuItem(a.DrawKey, a.Label, a.Enabled)).ToList()),
@@ -2892,7 +2897,7 @@ public class DungeonLocation : BaseLocation
             string status = BbsExitStateLabel(ShownExitState(room, exit.Value, GameConfig.ScreenReaderMode));
             terminal.SetColor("darkgray");
             terminal.Write(" [");
-            terminal.SetColor("bright_cyan");
+            terminal.SetColor(IsExitOpen(room, exit.Key) ? "bright_cyan" : "darkgray");
             terminal.Write(dirKey);
             terminal.SetColor("darkgray");
             terminal.Write("]");
@@ -2900,6 +2905,8 @@ public class DungeonLocation : BaseLocation
             terminal.Write(status);
         }
         terminal.WriteLine("");
+
+        ShowGuardedLine(room);
 
         // Party info (1 line)
         if (teammates.Count > 0)
@@ -2917,15 +2924,16 @@ public class DungeonLocation : BaseLocation
 
         // Actions - context-sensitive rows; 2.0: what shows is decided by RoomActions, the list the key handler reads
         var acts = RoomActions(room).ToDictionary(a => a.Key);
+        string KeyColor(string key) => acts[key].Guarded ? "darkgray" : "bright_yellow";
         var row1 = new List<(string key, string color, string label)>();
         if (acts["F"].Drawn)
             row1.Add(("F", "bright_yellow", Loc.Get("dungeon.bbs_fight")));
         if (acts["T"].Drawn)
             row1.Add(("T", "bright_yellow", Loc.Get("dungeon.bbs_treasure")));
         if (acts["V"].Drawn)
-            row1.Add(("V", "bright_yellow", Loc.Get("dungeon.bbs_investigate")));
+            row1.Add(("V", KeyColor("V"), Loc.Get("dungeon.bbs_investigate")));
         if (acts["X"].Drawn)
-            row1.Add(("X", "bright_yellow", Loc.Get("dungeon.bbs_examine")));
+            row1.Add(("X", KeyColor("X"), Loc.Get("dungeon.bbs_examine")));
         if (acts["D"].Drawn)
             row1.Add(("D", "bright_yellow", Loc.Get("dungeon.bbs_descend")));
         if (acts["R"].Drawn)
@@ -2942,7 +2950,7 @@ public class DungeonLocation : BaseLocation
             ("I", "bright_yellow", Loc.Get("dungeon.bbs_inv")),
             ("P", "bright_yellow", Loc.Get("dungeon.bbs_potions_label")),
             ("=", "bright_yellow", Loc.Get("dungeon.bbs_status_label")),
-            ("Q", "bright_yellow", Loc.Get("dungeon.bbs_leave"))
+            ("Q", KeyColor("Q"), Loc.Get("dungeon.bbs_leave"))
         );
 
         // Status line
@@ -3304,13 +3312,14 @@ public class DungeonLocation : BaseLocation
             {
                 var state = ShownExitState(room, exit.Value, fullyClearedShown: true);
                 string status = state == ExitShown.Nothing ? "" : $" ({ExitStateLabel(state)})";
+                if (!IsExitOpen(room, exit.Key)) status += $" ({Loc.Get("dungeon.guarded_tag")})";
                 terminal.WriteLine($"{dirKey}. {exit.Value.Description}{status}");
             }
             else
             {
                 terminal.SetColor("darkgray");
                 terminal.Write("  [");
-                terminal.SetColor("bright_cyan");
+                terminal.SetColor(IsExitOpen(room, exit.Key) ? "bright_cyan" : "darkgray");
                 terminal.Write(dirKey);
                 terminal.SetColor("darkgray");
                 terminal.Write("] ");
@@ -3333,11 +3342,67 @@ public class DungeonLocation : BaseLocation
     }
 
     /// <summary>
+    /// 1.3.24: true when living monsters shut the room: until they are beaten only the fight, the door the party came
+    /// in by and the party's own things (potions, herbs, gear, map, guide, status) are open. Not the boss room of the
+    /// god who is met in the Temple: no fight can be had there, so it shuts nothing.
+    /// </summary>
+    private bool IsGuarded(DungeonRoom room) =>
+        room.HasMonsters && !room.IsCleared && !(room.IsBossRoom && currentDungeonLevel == 85 && AurelionAwaitsAtTemple());
+
+    /// <summary>1.3.24: the exit that leads to the room the party came from, or null when none is known or there is none.</summary>
+    private Direction? WayBack(DungeonRoom room)
+    {
+        if (_cameFrom is not { } came || came.Floor != currentDungeonLevel || came.Room != room.Id) return null;
+        foreach (var (direction, exit) in room.Exits)
+            if (exit.TargetRoomId == came.From && currentFloor.GetRoom(came.From) != null) return direction;
+        return null;
+    }
+
+    /// <summary>1.3.24: whether the party may take this exit: in a guarded room only the way back.</summary>
+    private bool IsExitOpen(DungeonRoom room, Direction direction) => !IsGuarded(room) || WayBack(room) == direction;
+
+    /// <summary>1.3.24: a guarded room holds the party in the dungeon only while a safe room lies behind it.</summary>
+    private bool MayLeaveDungeon(DungeonRoom room) =>
+        !IsGuarded(room) || WayBack(room) is not { } back || IsGuarded(currentFloor.GetRoom(room.Exits[back].TargetRoomId)!);
+
+    /// <summary>1.3.24: the line that says what a guarded room allows, in `lang`; null in a room that is not guarded.</summary>
+    private string? GuardedLine(DungeonRoom room, string lang)
+    {
+        if (!IsGuarded(room)) return null;
+        return WayBack(room) is { } back
+            ? Loc.GetIn(lang, "dungeon.guarded_back", GetDirectionKey(back))
+            : Loc.GetIn(lang, "dungeon.guarded_leave");
+    }
+
+    private void ShowGuardedLine(DungeonRoom room)
+    {
+        if (GuardedLine(room, GameConfig.Language) is { } line) terminal.WriteLine($"  {line}", "yellow");
+    }
+
+    /// <summary>
+    /// 1.3.24: a fight in this room ended and its monsters still stand: the party falls back to the room it came from.
+    /// Without a way back it stays where it is.
+    /// </summary>
+    private void FallBackToLastRoom(DungeonRoom room)
+    {
+        if (currentPlayer == null || currentPlayer.HP <= 0 || currentFloor.CurrentRoomId != room.Id) return;
+        if (WayBack(room) is not { } back) return;
+        var last = currentFloor.GetRoom(room.Exits[back].TargetRoomId)!;
+        currentFloor.CurrentRoomId = last.Id;
+        _cameFrom = (currentDungeonLevel, last.Id, room.Id);
+        terminal.WriteLine(Loc.Get("dungeon.you_return_room", last.Name), "yellow");
+        RejoinWaitersIn(last.Id);
+        EmitRoomInfo(last);
+        PushRoomToFollowers(last);
+    }
+
+    /// <summary>
     /// 2.0: one action of the room menu. Key is the key the room handler takes (ProcessRoomChoice); DrawKey is the key the
     /// visual and screen reader menus print (the global * and % for I and =). Enabled is the handler's own condition for
     /// doing the action (otherwise it says why not); Drawn is whether the menus show it; Contextual actions get a line each.
+    /// 1.3.24: Guarded is an action the room has and its monsters shut: drawn gray, and refused with GuardedLine.
     /// </summary>
-    internal sealed record RoomAction(string Key, string DrawKey, string Label, string Color, bool Enabled, bool Drawn, bool Contextual);
+    internal sealed record RoomAction(string Key, string DrawKey, string Label, string Color, bool Enabled, bool Drawn, bool Contextual, bool Guarded = false);
 
     /// <summary>
     /// 2.0: the room's actions, in menu order. The one list the room menus (visual, screen reader, BBS), the room key
@@ -3355,14 +3420,17 @@ public class DungeonLocation : BaseLocation
         int herbs = currentPlayer.TotalHerbCount;
         int willow = currentPlayer.WillowDraughts;
         bool party = teammates.Count > 0;
+        bool guarded = IsGuarded(room);
+        bool leave = MayLeaveDungeon(room);
         RoomAction Here(string key, string labelKey, bool can) => new(key, key, Loc.Get(labelKey), "white", can, can, true);
+        RoomAction HereOnceClear(string key, string labelKey, bool has) => new(key, key, Loc.Get(labelKey), "white", has && !guarded, has, true, has && guarded);
         RoomAction Always(string key, string drawKey, string labelKey) => new(key, drawKey, Loc.Get(labelKey), "white", true, true, false);
         return new List<RoomAction>
         {
             Here("F", "dungeon.fight", monstersHere),
             Here("T", "dungeon.collect_treasure", treasure),
-            Here("V", "dungeon.investigate", roomEvent),
-            Here("X", "dungeon.examine", examine),
+            HereOnceClear("V", "dungeon.investigate", roomEvent),
+            HereOnceClear("X", "dungeon.examine", examine),
             Here("D", "dungeon.descend_stairs", stairs),
             Here("R", "dungeon.make_camp", camp),
             Always("M", "M", "dungeon.map"),
@@ -3375,7 +3443,7 @@ public class DungeonLocation : BaseLocation
                 willow > 0 && currentPlayer.Mental < MentalSystem.GetCap(currentPlayer), willow > 0, false),
             new("Y", "Y", Loc.Get("dungeon.party"), "white", party, party, false),
             Always("=", "%", "dungeon.status"),
-            Always("Q", "Q", "dungeon.leave_dungeon"),
+            new("Q", "Q", Loc.Get("dungeon.leave_dungeon"), "white", leave, true, false, !leave),
         };
     }
 
@@ -3389,8 +3457,9 @@ public class DungeonLocation : BaseLocation
         if (IsScreenReader)
         {
             // Screen reader: plain text menu
-            foreach (var a in drawn)
+            foreach (var a in drawn.Select(a => a.Guarded ? a with { Label = $"{a.Label} ({Loc.Get("dungeon.guarded_tag")})" } : a))
                 WriteSRMenuOption(a.DrawKey, a.Label);
+            ShowGuardedLine(room);
             terminal.WriteLine("");
             return;
         }
@@ -3400,11 +3469,11 @@ public class DungeonLocation : BaseLocation
         {
             terminal.SetColor("darkgray");
             terminal.Write("  [");
-            terminal.SetColor("bright_yellow");
+            terminal.SetColor(a.Guarded ? "darkgray" : "bright_yellow");
             terminal.Write(a.DrawKey);
             terminal.SetColor("darkgray");
             terminal.Write("] ");
-            terminal.SetColor(a.Color);
+            terminal.SetColor(a.Guarded ? "darkgray" : a.Color);
             terminal.WriteLine(a.Label);
         }
 
@@ -3415,15 +3484,16 @@ public class DungeonLocation : BaseLocation
             var a = general[i];
             terminal.SetColor("darkgray");
             terminal.Write(i == 0 ? "  [" : "[");
-            terminal.SetColor("bright_yellow");
+            terminal.SetColor(a.Guarded ? "darkgray" : "bright_yellow");
             terminal.Write(a.DrawKey);
             terminal.SetColor("darkgray");
             terminal.Write("] ");
-            terminal.SetColor(a.Color);
+            terminal.SetColor(a.Guarded ? "darkgray" : a.Color);
             if (i == general.Count - 1) terminal.WriteLine(a.Label);
             else terminal.Write($"{a.Label}  ");
         }
 
+        ShowGuardedLine(room);
         terminal.WriteLine("");
     }
 
@@ -3488,13 +3558,14 @@ public class DungeonLocation : BaseLocation
             actions.Add(new() { Key = "F", Label = "Fight", Category = "combat", Icon = "fight" });
         if (room.HasTreasure)
             actions.Add(new() { Key = "T", Label = "Treasure", Category = "interact", Icon = "treasure" });
-        if (room.HasEvent)
+        bool guarded = IsGuarded(room);
+        if (room.HasEvent && !guarded)
             actions.Add(new() { Key = "V", Label = "Event", Category = "interact", Icon = "event" });
-        if (room.Features?.Count > 0)
+        if (room.Features?.Count > 0 && !guarded)
             actions.Add(new() { Key = "X", Label = "Examine", Category = "interact", Icon = "examine" });
 
         // Navigation from room exits
-        foreach (var dir in room.Exits.Keys)
+        foreach (var dir in room.Exits.Keys.Where(d => IsExitOpen(room, d)))
         {
             string key = dir.ToString().Substring(0, 1);
             actions.Add(new() { Key = key, Label = dir.ToString(), Category = "move", Icon = dir.ToString().ToLower() });
@@ -3503,7 +3574,8 @@ public class DungeonLocation : BaseLocation
         // Utility
         actions.Add(new() { Key = "R", Label = "Rest", Category = "utility", Icon = "rest" });
         actions.Add(new() { Key = "M", Label = "Map", Category = "utility", Icon = "map" });
-        actions.Add(new() { Key = "Q", Label = "Leave", Category = "utility", Icon = "leave" });
+        if (MayLeaveDungeon(room))
+            actions.Add(new() { Key = "Q", Label = "Leave", Category = "utility", Icon = "leave" });
 
         ElectronBridge.EmitMenu(actions);
 
@@ -4124,6 +4196,7 @@ public class DungeonLocation : BaseLocation
                 // Enter the dungeon - go to first room
                 inRoomMode = true;
                 currentFloor.CurrentRoomId = currentFloor.EntranceRoomId;
+                _cameFrom = null;
                 RejoinWaitersIn(currentFloor.CurrentRoomId);   // 1.3.8 H
                 var entranceRoom = currentFloor.GetCurrentRoom();
                 if (entranceRoom != null)
@@ -4735,6 +4808,12 @@ public class DungeonLocation : BaseLocation
 
         if (direction.HasValue && room.Exits.ContainsKey(direction.Value))
         {
+            if (!IsExitOpen(room, direction.Value))
+            {
+                ShowGuardedLine(room);
+                await Pacing.Wait(800);
+                return false;
+            }
             await MoveToRoom(room.Exits[direction.Value].TargetRoomId);
             // Poison ticks on room movement (base loop poison is suppressed for dungeon)
             if (currentPlayer?.Poison > 0)
@@ -4748,6 +4827,13 @@ public class DungeonLocation : BaseLocation
         {
             terminal.WriteLine(Loc.Get("dungeon.invalid_choice"), "red");
             await Pacing.Wait(1000);
+            return false;
+        }
+
+        if (act.Guarded)
+        {
+            ShowGuardedLine(room);
+            await Pacing.Wait(800);
             return false;
         }
 
@@ -4987,6 +5073,7 @@ public class DungeonLocation : BaseLocation
 
         // Update current room
         currentFloor.CurrentRoomId = targetRoomId;
+        _cameFrom = string.IsNullOrEmpty(previousRoomId) ? null : (currentDungeonLevel, targetRoomId, previousRoomId);
         // 1.3.8 H: an ally waiting in this room rejoins
         if (RejoinWaitersIn(targetRoomId)) await Pacing.Wait(1000);
 
@@ -5896,6 +5983,8 @@ public class DungeonLocation : BaseLocation
 
             await Pacing.Wait(2000);
         }
+        else if (!combatResult.MentalCollapseNotFought)
+            FallBackToLastRoom(room);
 
         RequestRedisplay();
         await terminal.PressAnyKey();
@@ -5943,6 +6032,8 @@ public class DungeonLocation : BaseLocation
             terminal.SetColor("bright_green");
             UsurperRemake.UI.UIHelper.WriteWrapped(terminal, Loc.Get("quest.placed.slain", MonsterNames.Display(target)));
         }
+        else if (combatResult.Outcome != CombatOutcome.Victory && !combatResult.MentalCollapseNotFought)
+            FallBackToLastRoom(room);
         await terminal.PressAnyKey();
         return true;
     }
@@ -6170,6 +6261,7 @@ public class DungeonLocation : BaseLocation
         {
             var result = await OldGodBossSystem.Instance.StartBossEncounter(player, godType.Value, terminal, teammates);
             await HandleGodEncounterResult(result, player, terminal);
+            if (result.Outcome == BossOutcome.Fled) FallBackToLastRoom(room);
 
             // Mark room as cleared if defeated or alternate outcome achieved
             if (result.Outcome != BossOutcome.Fled && result.Outcome != BossOutcome.NotFought && result.Outcome != BossOutcome.PlayerDefeated)
@@ -7417,6 +7509,7 @@ public class DungeonLocation : BaseLocation
         int nextLevel = currentDungeonLevel + 1;
         var floorResult = GenerateOrRestoreFloor(player, nextLevel);
         currentFloor = floorResult.Floor;
+        _cameFrom = null;
         lock (teammates)
         {
             currentDungeonLevel = nextLevel;
@@ -7720,6 +7813,7 @@ public class DungeonLocation : BaseLocation
             int previousLevel = currentDungeonLevel;
             var floorResult = GenerateOrRestoreFloor(player, targetLevel);
             currentFloor = floorResult.Floor;
+            _cameFrom = null;
             lock (teammates)
             {
                 currentDungeonLevel = targetLevel;
@@ -10778,6 +10872,7 @@ public class DungeonLocation : BaseLocation
             int nextLevel = currentDungeonLevel + 1;
             var floorResult = GenerateOrRestoreFloor(player, nextLevel);
             currentFloor = floorResult.Floor;
+            _cameFrom = null;
             lock (teammates)
             {
                 currentDungeonLevel = nextLevel;
@@ -14349,6 +14444,7 @@ public class DungeonLocation : BaseLocation
             var exitDirs = current.Exits.Keys.OrderBy(d => d).Select(d => d.ToString());
             terminal.WriteLine(Loc.Get("dungeon.guide_exits", string.Join(", ", exitDirs)), "gray");
         }
+        if (current != null) ShowGuardedLine(current);
         terminal.WriteLine(Loc.Get("dungeon.explored_cleared_count", explored, total, cleared, total), "gray");
         if (currentFloor.BossDefeated)
             terminal.WriteLine(Loc.Get("dungeon.boss_defeated"), "bright_green");
@@ -14372,6 +14468,7 @@ public class DungeonLocation : BaseLocation
             foreach (var kvp in room.Exits)
             {
                 if (bfsVisited.Contains(kvp.Value.TargetRoomId)) continue;
+                if (roomId == startId && !IsExitOpen(room, kvp.Key)) continue;   // 1.3.24: a guarded room is left by the way back
                 var target = currentFloor.Rooms.FirstOrDefault(r => r.Id == kvp.Value.TargetRoomId);
                 if (target == null) continue;
                 bfsVisited.Add(kvp.Value.TargetRoomId);
@@ -14459,6 +14556,7 @@ public class DungeonLocation : BaseLocation
                     _followingRoute = true;
                     try { await MoveToRoom(roomId); }
                     finally { _followingRoute = false; }
+                    if (currentFloor.CurrentRoomId != roomId) break;   // 1.3.24: the party ran back from a fight on the way
                     // MoveToRoom handles traps, events, combat — stop if anything happened
                     if (currentPlayer.HP <= 0) break;
                     if (currentPlayer.HP < startHP) break;
@@ -16422,6 +16520,7 @@ public class DungeonLocation : BaseLocation
                 await Pacing.Wait(1000);
                 var randomRoom = currentFloor.Rooms[dungeonRandom.Next(currentFloor.Rooms.Count)];
                 currentFloor.CurrentRoomId = randomRoom.Id;
+                _cameFrom = null;
                 RejoinWaitersIn(randomRoom.Id);   // 1.3.8 H
                 randomRoom.IsExplored = true;
                 // Auto-clear rooms without monsters
@@ -19223,6 +19322,8 @@ public class DungeonLocation : BaseLocation
             }
             sb.AppendLine("\u001b[0m");
         }
+        if (GuardedLine(room, lang) is { } guardedLine)
+            sb.AppendLine($"\u001b[93m  {guardedLine}\u001b[0m");
 
         return sb.ToString();
     }

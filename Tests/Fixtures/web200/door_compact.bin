@@ -41,8 +41,9 @@
 [0m[2J[H[94m[94m╔═══════════════════════ [97m[97mFloor 6 - Room m6 *** [DANGER][94m[94m ═══════════════════════╗
 [0m[90m[90m Catacombs[90m[90m | A cold stone room.
 [0m[31m[31m >> Hostile creatures lurk in the shadows! <<
-[0m[37m[37m Exits:[90m[90m [[96m[96mS[90m[90m][90m[90m(clr)
-
+[0m[37m[37m Exits:[90m[90m [[90m[90mS[90m[90m][90m[90m(clr)
+[33m  Monsters guard this room. Fight them, or leave the dungeon.
+[0m
 [90m [90m[90m[[93m[93mF[90m[90m][37m[37mFight 
 [37m [90m[90m[[93m[93mM[90m[90m][37m[37mMap [90m[90m[[93m[93mG[90m[90m][37m[37mGuide [90m[90m[[93m[93mI[90m[90m][37m[37mInv [90m[90m[[93m[93mP[90m[90m][37m[37mPotions [90m[90m[[93m[93m=[90m[90m][37m[37mStatus [90m[90m[[93m[93mQ[90m[90m][37m[37mLeave 
 [90m[90m HP:[92m[92m400/400[90m[90m Potions:[32m[32m3/31[90m[90m Gold:[33m[33m1,234[90m[90m Lv:[36m[36m12

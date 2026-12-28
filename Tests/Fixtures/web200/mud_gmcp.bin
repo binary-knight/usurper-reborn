@@ -72,11 +72,12 @@
 [31m[31mYou hear hostile sounds from the darkness...
 [0m
 [37m[37mExits:
-[0m[90m[90m  [[96m[96mS[90m[90m] [90m[90ma stone arch[32m[32m (cleared)
+[0m[90m[90m  [[90m[90mS[90m[90m] [90m[90ma stone arch[32m[32m (cleared)
 
 [37m[37mActions:
 [0m[90m[90m  [[93m[93mF[90m[90m] [37m[37mFight the monsters
 [0m[90m[90m  [[93m[93mM[90m[90m] [37m[37mMap  [90m[90m[[93m[93mG[90m[90m] [37m[37mGuide  [90m[90m[[93m[93m*[90m[90m] [37m[37mInventory  [90m[90m[[93m[93mP[90m[90m] [37m[37mPotions  [90m[90m[[93m[93m%[90m[90m] [37m[37mStatus  [90m[90m[[93m[93mQ[90m[90m] [37m[37mLeave dungeon
+[0m[33m  Monsters guard this room. Fight them, or leave the dungeon.
 [0m
 [90m[90m─────────────────────────────────────────────────────────
 [37m[37mHP: [37m[[31m[31m████████████████████[90m[90m[37m[37m][37m[37m 400/400[37m  [32m[32mPotions: 3/31[32m  [33m[33mGold: 1,234
