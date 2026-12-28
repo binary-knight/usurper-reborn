@@ -18,10 +18,12 @@ namespace UsurperReborn.Tests;
 /// until the next tick of the world.
 /// </summary>
 [Collection("SharedGameSingletons")]
-public class CourtingAge1324Tests : IDisposable
+public partial class CourtingAge1324Tests : IDisposable
 {
     private const BindingFlags F = BindingFlags.NonPublic | BindingFlags.Instance;
     private static readonly FieldInfo SimField = typeof(WorldSimulator).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    private static readonly FieldInfo TalkField = typeof(VisualNovelDialogueSystem).GetField("_instance", BindingFlags.NonPublic | BindingFlags.Static)!;
 
     private readonly King? _kingBefore = CastleLocation.GetCurrentKing();
     private readonly object? _simBefore = SimField.GetValue(null);
@@ -32,6 +34,9 @@ public class CourtingAge1324Tests : IDisposable
     private readonly List<string> _namesBefore = NPCNameRegistry.Export();
     private readonly List<string> _newsBefore = TodaysNews.ToList();
     private readonly HashSet<object> _relationsBefore = KeysOf("_instanceRelationships"), _gainsBefore = KeysOf("_instanceDailyGains");
+    private readonly List<Lover> _loversBefore = RomanceTracker.Instance.CurrentLovers.ToList();
+    private readonly ArchetypeTrackerData _archetypeBefore = ArchetypeTracker.Instance.Serialize();
+    private readonly object? _talkBefore = TalkField.GetValue(null);   // the field and not Instance, which would make one
     private readonly WorldSimulator _sim = new();
     private readonly Character _hero = new()
     {
@@ -66,6 +71,9 @@ public class CourtingAge1324Tests : IDisposable
         Pacing.Disabled = _pacingBefore;
         // what the king's screen, the relations and the private scene wrote into the systems every test shares
         PutBack(RomanceTracker.Instance.EncounterHistory, _encountersBefore);
+        PutBack(RomanceTracker.Instance.CurrentLovers, _loversBefore);
+        ArchetypeTracker.Instance.Deserialize(_archetypeBefore);
+        TalkField.SetValue(null, _talkBefore);
         PutBack(FamilySystem.Instance.AllChildren, _childrenBefore);
         PutBack(TodaysNews, _newsBefore);
         KeepOnly("_instanceRelationships", _relationsBefore);
@@ -181,21 +189,38 @@ public class CourtingAge1324Tests : IDisposable
         ListsWith(child).Should().BeEmpty();
     }
 
-    /// <summary>The tests of this class put back what they wrote: the same counts before one and after it.</summary>
+    /// <summary>
+    /// The tests of this class put back what they wrote: the same state before one and after it, for the orphan's release,
+    /// the short scene and the tie at Home, and for every door that writes, opened for a grown stranger. The lists that only
+    /// read (love spells, church, royal marriage) are not walked here, and the file of the news is not looked at.
+    /// </summary>
     [Fact]
     public async Task ThisClass_LeavesNothingBehind()
     {
-        static string Counts() => $"{NPCSpawnSystem.Instance.ActiveNPCs.Count} {RomanceTracker.Instance.EncounterHistory.Count} "
-            + $"{FamilySystem.Instance.AllChildren.Count} {TodaysNews.Count} {KeysOf("_instanceRelationships").Count} "
-            + $"{KeysOf("_instanceDailyGains").Count} {NPCNameRegistry.Count}";
-        string before = Counts();
+        static string State() => $"roster {NPCSpawnSystem.Instance.ActiveNPCs.Count}, scenes {RomanceTracker.Instance.EncounterHistory.Count}, "
+            + $"lovers {RomanceTracker.Instance.CurrentLovers.Count}, jealousy {RomanceTracker.Instance.JealousyLevels.Count}, "
+            + $"children {FamilySystem.Instance.AllChildren.Count}, news {TodaysNews.Count}, relations {KeysOf("_instanceRelationships").Count}, "
+            + $"gains {KeysOf("_instanceDailyGains").Count}, names {NPCNameRegistry.Count}, "
+            + $"archetype {System.Text.Json.JsonSerializer.Serialize(ArchetypeTracker.Instance.Serialize())}, "
+            + $"talk {(TalkField.GetValue(null) is { } talk ? System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(talk) : 0)}, "
+            + $"king {CastleLocation.GetCurrentKing()?.Name}";
+        string before = State();
         var one = new CourtingAge1324Tests();
         var npc = await one.ReleasedByTheKing(16.5);
         await IntimacySystem.Instance.ApplyIntimacyBenefitsOnly(one._hero, npc,
             new TerminalEmulator(new LineStream(Enumerable.Repeat("", 40)), new MemoryStream()));
-        Counts().Should().NotBe(before, "the test writes into the shared systems");
+        RomanceTracker.Instance.AddLover(npc.ID, 50, false).Should().BeTrue();
+        State().Should().NotBe(before, "the test writes into the shared systems");
         one.Dispose();
-        Counts().Should().Be(before);
+        State().Should().Be(before);
+        foreach (var (door, open) in GrownDoors)
+        {
+            one = new CourtingAge1324Tests();
+            await open(one);
+            State().Should().NotBe(before, "the door '{0}' writes into the shared systems", door);
+            one.Dispose();
+            State().Should().Be(before, "the door '{0}' is put back", door);
+        }
     }
 
     [Fact]
