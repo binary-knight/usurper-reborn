@@ -58,9 +58,7 @@ public class GearText1324Tests
     // ---------------------------------------------------------------- the bonuses
 
     /// <summary>Every bonus of the gear screen's second line, one by one, on the "New bonuses" side.</summary>
-    public static IEnumerable<object[]> Bonuses() =>
-        from lang in new[] { "en", "hu" }
-        from row in new (string key, string? value, System.Action<Equipment> set)[]
+    private static readonly (string key, string? value, System.Action<Equipment> set)[] BonusRows =
         {
             ("base.gear_sp_poison_value", "114", e => e.PoisonDamage = 114),
             ("base.gear_sp_critdmg", "21", e => e.CriticalDamageBonus = 21),
@@ -75,20 +73,26 @@ public class GearText1324Tests
             ("base.gear_sp_poison", null, e => e.HasPoisonEnchant = true),
             ("base.gear_sp_holy", null, e => e.HasHolyEnchant = true),
             ("base.gear_sp_shadow", null, e => e.HasShadowEnchant = true),
-        }
-        select new object[] { lang, row.key, row.value ?? "", row.set };
+        };
+
+    /// <summary>By language and key alone: a case that carries code is listed once however often it runs, and the count of all tests fails.</summary>
+    public static IEnumerable<object[]> Bonuses() =>
+        from lang in new[] { "en", "hu" }
+        from row in BonusRows
+        select new object[] { lang, row.key };
 
     /// <summary>The comparison itself, as the pack and the find both call it; the card around it is not walked.</summary>
     [Theory]
     [MemberData(nameof(Bonuses))]
-    public void TheComparison_TellsEveryBonusOnTheSideItIsOn(string lang, string key, string value, System.Action<Equipment> set)
+    public void TheComparison_TellsEveryBonusOnTheSideItIsOn(string lang, string key)
     {
+        var (_, value, set) = BonusRows.Single(b => b.key == key);
         using var gear = new GearScope1321();
         using var language = Loc.RenderLanguage(lang);
         var hero = TeamCornerRig.Hero();
         var with = Blade("Venomous Flail", 30);
         set(with);
-        string word = value == "" ? Loc.GetIn(lang, key) : Loc.GetIn(lang, key, value);
+        string word = value == null ? Loc.GetIn(lang, key) : Loc.GetIn(lang, key, value);
         Side(Blade("Dagger", 7), with).Should().Be((false, true));
         Side(with, Blade("Dagger", 7)).Should().Be((true, false));
 
