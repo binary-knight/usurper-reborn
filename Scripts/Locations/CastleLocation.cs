@@ -5109,6 +5109,8 @@ public class CastleLocation : BaseLocation
                 await ShowCourtChangeFailed();
                 return;
             }
+            foreach (var name in npcConspirators)      // 1.3.24: to the cell with the record, not at the next load
+                if (NPCSpawnSystem.Instance?.GetNPCByName(name) is { } plotter) NPCSpawnSystem.Instance.ImprisonNPC(plotter, 14);
 
             terminal.SetColor("bright_green");
             // 1.3.11 (K6): only a real NPC goes to jail; a plot of court titles alone is thrown out of court
@@ -8611,6 +8613,17 @@ public class CastleLocation : BaseLocation
     /// Set the king (for save/load)
     /// </summary>
     public static void SetKing(King king) => currentKing = king;
+
+    /// <summary>
+    /// 1.3.24, single player: a townsperson who rules is put back on the throne with the townspeople of a save; a hero who
+    /// rules is put back here, whoever reigns in memory. The caller fills the court from the same save.
+    /// </summary>
+    internal static void ReturnHeroToThrone(Character? hero, string? storedRuler)
+    {
+        if (hero is not { King: true } || string.IsNullOrEmpty(storedRuler)
+            || (storedRuler != hero.DisplayName && storedRuler != hero.Name2)) return;
+        currentKing = new King { Name = storedRuler, AI = CharacterAI.Human, Sex = hero.Sex };
+    }
 
     /// <summary>v1.1.13: npc's King flag set and every other NPC's cleared (SetCurrentKing's v0.60.3 rule).</summary>
     private static void MarkReigningNPC(NPC npc)

@@ -2908,6 +2908,7 @@ namespace UsurperRemake.Systems
             {
                 if (data.RoyalCourt != null && !(UsurperRemake.BBS.DoorMode.IsOnlineMode && OnlineStateManager.Instance != null))
                 {
+                    global::CastleLocation.ReturnHeroToThrone(GameEngine.Instance?.CurrentPlayer, data.RoyalCourt.KingName);   // 1.3.24
                     var king = global::CastleLocation.GetCurrentKing();
                     if (king != null)
                     {
