@@ -2328,7 +2328,7 @@ public partial class MagicShopLocation : BaseLocation
         // Track stats
         player.Statistics?.RecordEnchantment(enchantCost);
         player.Statistics?.RecordGoldSpent(enchantCost);
-        CityControlSystem.Instance.ProcessSaleTax(enchantCost);
+        // no sale tax here: an enchantment is charged without tax, so there is none to hand to the crown and the city
         // Achievements
         AchievementSystem.TryUnlock(player, "first_enchant");
         if ((player.Statistics?.TotalEnchantmentsApplied ?? 0) >= 10)
@@ -3922,10 +3922,18 @@ public partial class MagicShopLocation : BaseLocation
 
         // Show confirmation with before/after preview
         string beforeName = GetRelationshipDisplayName(currentRel);
-        // Estimate where the relationship will end up
-        int projectedRel = currentRel;
-        for (int s = 0; s < selected.steps; s++)
-            if (projectedRel > 20) projectedRel -= 10;
+        // Where the relationship will end up, the daily limit and the highest feeling this spell reaches counted
+        int projectedRel = RelationshipSystem.RelationAfterGain(player, targetNPC, selected.steps, selected.bypassCap);
+        if (projectedRel == currentRel)
+        {
+            // the spell would change nothing: it fades, and no gold or mana is taken
+            terminal.WriteLine("");
+            WrappedLine($"  {Loc.Get("magic_shop.love_whisper", _ownerName)}", "gray");
+            await Pacing.Wait(500);
+            WrappedLine($"  {Loc.Get("magic_shop.love_dissipates")}", "yellow");
+            await terminal.WaitForKey();
+            return;
+        }
         string afterName = GetRelationshipDisplayName(projectedRel);
 
         terminal.WriteLine("");

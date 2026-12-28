@@ -176,6 +176,30 @@ public partial class RelationshipSystem
     }
 
     /// <summary>
+    /// What character1's feeling toward character2 would be after UpdateRelationship with these positive steps: the day's
+    /// remaining gain and the highest feeling reachable without overrideMaxFeeling are counted. Changes nothing.
+    /// </summary>
+    internal static int RelationAfterGain(Character character1, Character character2, int steps, bool overrideMaxFeeling)
+    {
+        int relation = GetRelationshipLevel(character1, character2);
+        if (!overrideMaxFeeling)
+            steps = Math.Min(steps, DailyGainLeft(DailyGainKey(character1.Name, character2.Name)));
+        for (int i = 0; i < steps; i++)
+            relation = IncreaseRelation(relation, overrideMaxFeeling);
+        return relation;
+    }
+
+    /// <summary>The day's key of a pair, the same for both directions.</summary>
+    private static string DailyGainKey(string name1, string name2)
+    {
+        bool inOrder = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0;
+        return $"{(inOrder ? name1 : name2)}_{(inOrder ? name2 : name1)}_{DateTime.Now:yyyyMMdd}";
+    }
+
+    private static int DailyGainLeft(string key) =>
+        Math.Max(0, GameConfig.MaxDailyRelationshipGain - _dailyRelationshipGains.GetValueOrDefault(key, 0));
+
+    /// <summary>
     /// Enforce daily relationship gain cap (v0.26)
     /// Returns the number of steps that can be applied without exceeding the cap
     /// </summary>
@@ -188,17 +212,14 @@ public partial class RelationshipSystem
             _lastDailyReset = DateTime.Now;
         }
 
-        // Normalize key order so A→B and B→A share the same cap
-        string normalizedName1 = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0 ? name1 : name2;
-        string normalizedName2 = string.Compare(name1, name2, StringComparison.OrdinalIgnoreCase) <= 0 ? name2 : name1;
-        string key = $"{normalizedName1}_{normalizedName2}_{DateTime.Now:yyyyMMdd}";
-        int alreadyGained = _dailyRelationshipGains.GetValueOrDefault(key, 0);
-        int remaining = GameConfig.MaxDailyRelationshipGain - alreadyGained;
+        // Normalized key order, so A→B and B→A share the same cap
+        string key = DailyGainKey(name1, name2);
+        int remaining = DailyGainLeft(key);
 
         if (remaining <= 0) return 0;
 
         int actualSteps = Math.Min(requestedSteps, remaining);
-        _dailyRelationshipGains[key] = alreadyGained + actualSteps;
+        _dailyRelationshipGains[key] = _dailyRelationshipGains.GetValueOrDefault(key, 0) + actualSteps;
 
         return actualSteps;
     }

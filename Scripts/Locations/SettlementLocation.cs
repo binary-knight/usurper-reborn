@@ -860,7 +860,7 @@ public class SettlementLocation : BaseLocation
         {
             currentPlayer.Gold -= taxedPrice;
             currentPlayer.Statistics?.RecordPurchase(taxedPrice);
-            CityControlSystem.Instance.ProcessSaleTax(basePrice);
+            CityControlSystem.Instance.ProcessSaleTax(basePrice, healing: true);   // billed at the healing rates
             if (manaPotion) currentPlayer.ManaPotions++;
             else currentPlayer.Healing++;
             terminal.SetColor("bright_green");

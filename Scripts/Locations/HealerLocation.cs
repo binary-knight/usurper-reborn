@@ -577,13 +577,13 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        if (cost > 0) CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_healing"), cost);
+        if (cost > 0) CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_healing"), cost, healing: true);
 
         // Perform healing
         player.Gold -= healTotalWithTax;
         player.Statistics.RecordGoldSpent(healTotalWithTax);
         player.Statistics.RecordHealthRestored(hpToHeal);
-        if (cost > 0) CityControlSystem.Instance.ProcessSaleTax(cost);
+        if (cost > 0) CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.HP += (int)hpToHeal;
         if (player.HP > player.MaxHP) player.HP = player.MaxHP;
 
@@ -631,7 +631,7 @@ public class HealerLocation : BaseLocation
         if (cost == 0) terminal.WriteLine(Loc.Get("healer.blessed_rain_free"), "bright_green");
         terminal.WriteLine("");
 
-        if (cost > 0) CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_full_healing"), cost);
+        if (cost > 0) CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_full_healing"), cost, healing: true);
 
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (!await terminal.AskYesNoAsync(Loc.Get("healer.proceed_full_heal")))
@@ -652,8 +652,11 @@ public class HealerLocation : BaseLocation
         player.Gold -= fullHealTotalWithTax;
         player.Statistics.RecordGoldSpent(fullHealTotalWithTax);
         player.Statistics.RecordHealthRestored(hpNeeded);
-        if (cost > 0) CityControlSystem.Instance.ProcessSaleTax(cost);
+        if (cost > 0) CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.HP = player.MaxHP;
+        // a wound left from a fight or a trap closes with the full heal; it would bleed on in the next fight
+        bool wasBleeding = player.HasStatus(StatusEffect.Bleeding);
+        player.RemoveStatus(StatusEffect.Bleeding);
 
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("healer.begins_ritual", Manager), "gray");
@@ -666,6 +669,7 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("healer.divine_light"), "bright_yellow");
         terminal.WriteLine(Loc.Get("healer.completely_healed"), "bright_green");
+        if (wasBleeding) terminal.WriteLine(Loc.Get("status.end_bleeding", player.DisplayName), "green");
         terminal.WriteLine(Loc.Get("healer.hp_restored_to", player.HP, player.MaxHP), "green");
 
         // Full heal also restores mana
@@ -734,7 +738,7 @@ public class HealerLocation : BaseLocation
         player.Gold -= potionTotalWithTax;
         player.Statistics.RecordPurchase(potionTotalWithTax);
         AchievementSystem.CheckAchievements(player); // v0.61.3: immediate achievement check
-        CityControlSystem.Instance.ProcessSaleTax(cost);
+        CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.Healing += quantity;
 
         terminal.WriteLine("");
@@ -805,7 +809,7 @@ public class HealerLocation : BaseLocation
         player.Statistics.RecordPurchase(potionTotalWithTax);
         player.Statistics.RecordGoldSpent(potionTotalWithTax);
         AchievementSystem.CheckAchievements(player); // v0.61.3: immediate achievement check
-        CityControlSystem.Instance.ProcessSaleTax(cost);
+        CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.ManaPotions += quantity;
 
         terminal.WriteLine("");
@@ -869,7 +873,7 @@ public class HealerLocation : BaseLocation
         player.Gold -= totalWithTax;
         player.Statistics.RecordPurchase(totalWithTax);
         AchievementSystem.CheckAchievements(player); // v0.61.3: immediate achievement check
-        CityControlSystem.Instance.ProcessSaleTax(cost);
+        CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.Antidotes += quantity;
 
         terminal.WriteLine("");
@@ -909,7 +913,7 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine(Loc.Get("healer.purge_cost", $"{cost:N0}"), "cyan");
         terminal.WriteLine("");
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_poison_cure"), cost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_poison_cure"), cost, healing: true);
 
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (!await terminal.AskYesNoAsync(Loc.Get("healer.cure_poison_prompt")))
@@ -929,7 +933,7 @@ public class HealerLocation : BaseLocation
         // Cure poison
         player.Gold -= poisonTotalWithTax;
         player.Statistics.RecordGoldSpent(poisonTotalWithTax);
-        CityControlSystem.Instance.ProcessSaleTax(cost);
+        CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         player.Poison = 0;
         player.PoisonTurns = 0;
         player.RemoveStatus(StatusEffect.Poisoned);
@@ -1017,7 +1021,7 @@ public class HealerLocation : BaseLocation
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("healer.complete_healing_cost", $"{totalCost:N0}", Manager), "cyan");
 
-            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_disease_cures"), totalCost);
+            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_disease_cures"), totalCost, healing: true);
 
             // v1.1.15: yesno-convert-a, strict (Y/N)
             if (!await terminal.AskYesNoAsync(Loc.Get("healer.go_ahead_pay")))
@@ -1034,7 +1038,7 @@ public class HealerLocation : BaseLocation
 
             player.Gold -= cureAllTotalWithTax;
             player.Statistics.RecordGoldSpent(cureAllTotalWithTax);
-            CityControlSystem.Instance.ProcessSaleTax(totalCost);
+            CityControlSystem.Instance.ProcessSaleTax(totalCost, healing: true);
             foreach (var disease in diseases.Values)
             {
                 disease.Cure();
@@ -1052,7 +1056,7 @@ public class HealerLocation : BaseLocation
             terminal.WriteLine("");
             terminal.WriteLine(Loc.Get("healer.healing_disease_cost", disease.Name, $"{disease.Cost:N0}", Manager), "cyan");
 
-            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_disease_cure"), disease.Cost);
+            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_disease_cure"), disease.Cost, healing: true);
 
             // v1.1.15: yesno-convert-a, strict (Y/N)
             if (!await terminal.AskYesNoAsync(Loc.Get("healer.go_ahead_pay")))
@@ -1069,7 +1073,7 @@ public class HealerLocation : BaseLocation
 
             player.Gold -= cureOneTotalWithTax;
             player.Statistics.RecordGoldSpent(cureOneTotalWithTax);
-            CityControlSystem.Instance.ProcessSaleTax(disease.Cost);
+            CityControlSystem.Instance.ProcessSaleTax(disease.Cost, healing: true);
             disease.Cure();
             player.Statistics.RecordDiseaseCured();
 
@@ -1198,7 +1202,7 @@ public class HealerLocation : BaseLocation
             terminal.WriteLine(Loc.Get("healer.curse_warning"), "yellow");
             terminal.WriteLine("");
 
-            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_curse_removal"), cost);
+            CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_curse_removal"), cost, healing: true);
 
             // v1.1.15: yesno-convert-a, strict (Y/N)
             if (await terminal.AskYesNoAsync(Loc.Get("healer.remove_curse_prompt")))
@@ -1211,7 +1215,7 @@ public class HealerLocation : BaseLocation
 
                 player.Gold -= curseTotalWithTax;
                 player.Statistics.RecordGoldSpent(curseTotalWithTax);
-                CityControlSystem.Instance.ProcessSaleTax(cost);
+                CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
 
                 terminal.WriteLine("");
                 terminal.WriteLine(Loc.Get("healer.strange_spells", Manager), "gray");
@@ -1381,7 +1385,7 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine("");
         terminal.WriteLine(Loc.Get("healer.therapy_intro", Manager), "cyan");
         terminal.WriteLine(Loc.Get("healer.therapy_quote", player.Mental, GameConfig.MaxMentalStability, $"{costWithTax:N0}"), "white");
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_therapy"), cost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_therapy"), cost, healing: true);
         terminal.WriteLine("");
 
         if (player.Gold < costWithTax)
@@ -1400,7 +1404,7 @@ public class HealerLocation : BaseLocation
 
         player.Gold -= costWithTax;
         player.Statistics.RecordGoldSpent(costWithTax);
-        CityControlSystem.Instance.ProcessSaleTax(cost);
+        CityControlSystem.Instance.ProcessSaleTax(cost, healing: true);
         bool wasBroken = player.MentalBroken;
         int mentalBefore = player.Mental;
         int restored = MentalSystem.RestoreFull(player);
@@ -1447,14 +1451,14 @@ public class HealerLocation : BaseLocation
             return;
         }
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_willow"), price);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_willow"), price, healing: true);
 
         if (!await terminal.AskYesNoAsync(Loc.Get("healer.willow_confirm")))
             return;
 
         player.Gold -= priceWithTax;
         player.Statistics.RecordPurchase(priceWithTax);
-        CityControlSystem.Instance.ProcessSaleTax(price);
+        CityControlSystem.Instance.ProcessSaleTax(price, healing: true);
         player.WillowDraughts++;
 
         terminal.WriteLine("");
@@ -1514,7 +1518,7 @@ public class HealerLocation : BaseLocation
         terminal.WriteLine($"  {Loc.Get("healer.will_reset")}");
         terminal.WriteLine("");
 
-        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_rehab"), totalCost);
+        CityControlSystem.Instance.DisplayTaxBreakdown(terminal, Loc.Get("healer.tax_rehab"), totalCost, healing: true);
 
         // v1.1.15: yesno-convert-a, strict (Y/N)
         if (!await terminal.AskYesNoAsync(Loc.Get("healer.proceed_rehab")))
@@ -1535,7 +1539,7 @@ public class HealerLocation : BaseLocation
         // Perform rehabilitation
         player.Gold -= totalWithTax;
         player.Statistics.RecordGoldSpent(totalWithTax);
-        CityControlSystem.Instance.ProcessSaleTax(totalCost);
+        CityControlSystem.Instance.ProcessSaleTax(totalCost, healing: true);
 
         // Clear active drug (OnDrugs is computed from ActiveDrug != None)
         player.ActiveDrug = DrugType.None;

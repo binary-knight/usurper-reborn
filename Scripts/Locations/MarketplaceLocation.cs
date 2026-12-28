@@ -386,7 +386,9 @@ public class MarketplaceLocation : BaseLocation
             {
                 var age = (DateTime.Now - listing.Posted).Days;
                 string ageStr = age == 0 ? Loc.Get("marketplace.age_new") : $"{age}d";
-                string sellerDisplay = listing.IsNPCSeller ? $"{listing.Seller} {Loc.Get("marketplace.npc_tag")}" : listing.Seller;
+                // a long name is cut, the tag after it stays whole
+                string sellerTag = listing.IsNPCSeller ? " " + Loc.Get("marketplace.npc_tag") : "";
+                string sellerDisplay = TextWidth.Truncate(listing.Seller, 18 - TextWidth.Width(sellerTag)) + sellerTag;
 
                 // Item number
                 terminal.SetColor("darkgray");
@@ -405,7 +407,7 @@ public class MarketplaceLocation : BaseLocation
 
                 // Seller
                 terminal.SetColor(listing.IsNPCSeller ? "bright_cyan" : "bright_green");
-                terminal.Write(" " + Cell(TextWidth.Truncate(sellerDisplay, 18), 18));
+                terminal.Write(" " + Cell(sellerDisplay, 18));
 
                 // Age
                 terminal.SetColor("gray");

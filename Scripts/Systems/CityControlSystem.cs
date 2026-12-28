@@ -166,13 +166,17 @@ public class CityControlSystem
         return ok;
     }
 
-    public void ProcessSaleTax(long saleAmount)
+    /// <summary>Books a sale's tax to the crown and the city. healing: the sale was billed by CalculateHealingTaxedPrice,
+    /// so the same capped rates are booked and nobody receives more than the buyer paid.</summary>
+    public void ProcessSaleTax(long saleAmount, bool healing = false)
     {
         var king = CastleLocation.GetCurrentKing();
         if (king == null) return;
 
         // King's sales tax - goes directly to the royal treasury
-        int kingTaxPercent = king.KingTaxPercent;
+        var (kingTaxPercent, cityTaxPercent) = healing
+            ? HealingRates(king.KingTaxPercent, king.CityTaxPercent)
+            : (king.KingTaxPercent, king.CityTaxPercent);
         if (kingTaxPercent > 0)
         {
             // Minimum 1 gold tax to match what the buyer was charged
@@ -184,7 +188,6 @@ public class CityControlSystem
         }
 
         // City controller's share - deposited to team leader's bank account
-        int cityTaxPercent = king.CityTaxPercent;
         if (cityTaxPercent <= 0) return;
 
         // Minimum 1 gold tax to match what the buyer was charged

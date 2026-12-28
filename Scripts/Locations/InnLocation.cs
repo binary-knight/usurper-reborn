@@ -2457,6 +2457,14 @@ public class InnLocation : BaseLocation
         }
     }
 
+    /// <summary>A night in a room closes a bleeding wound left from a fight or a trap, and says so.</summary>
+    private void StopBleedingOvernight()
+    {
+        if (!currentPlayer.HasStatus(StatusEffect.Bleeding)) return;
+        currentPlayer.RemoveStatus(StatusEffect.Bleeding);
+        terminal.WriteLine(Loc.Get("status.end_bleeding", currentPlayer.DisplayName), "green");
+    }
+
     /// <summary>
     /// Sleep at the Inn to advance the day (single-player only).
     /// Full HP/Mana/Stamina recovery, dreams, no Well-Rested bonus (that's Home-only).
@@ -2491,6 +2499,7 @@ public class InnLocation : BaseLocation
         currentPlayer.HP = Math.Min(currentPlayer.MaxHP, currentPlayer.HP + healAmount);
         currentPlayer.Mana = Math.Min(currentPlayer.MaxMana, currentPlayer.Mana + manaAmount);
         currentPlayer.CurrentCombatStamina = Math.Min(currentPlayer.MaxCombatStamina, currentPlayer.CurrentCombatStamina + staminaAmount);
+        StopBleedingOvernight();
 
         // v0.61.3: refill companion + NPC-teammate potion stashes when the
         // player sleeps at the Inn. Pre-fix the comment on
@@ -5683,6 +5692,7 @@ public class InnLocation : BaseLocation
         // Restore HP/Mana
         currentPlayer.HP = currentPlayer.MaxHP;
         currentPlayer.Mana = currentPlayer.MaxMana;
+        StopBleedingOvernight();
         CompanionSystem.Instance?.RestoreActiveCompanionVitals();
 
         if (!UsurperRemake.BBS.DoorMode.IsOnlineMode)
