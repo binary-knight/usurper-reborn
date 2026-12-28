@@ -275,6 +275,14 @@ namespace UsurperRemake.Systems
             }
         }
         
+        /// <summary>1.3.24: the hero is gone for good: the listed saves and the emergency saves, which no list of the hero holds.</summary>
+        public void DeleteEverySave(string playerName)
+        {
+            if (backend is not FileSaveBackend files) { DeleteSave(playerName); return; }   // online there is one row, the account's
+            DeleteSaves(playerName, GetPlayerSaves(playerName));
+            files.DeleteEmergencySaves(playerName);
+        }
+
         /// <summary>
         /// Get list of all save files
         /// </summary>

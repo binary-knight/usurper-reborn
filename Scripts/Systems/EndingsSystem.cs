@@ -655,12 +655,13 @@ namespace UsurperRemake.Systems
                 Row(terminal, $"  {Loc.Get("ending.dissolution_farewell_2")}", "bright_cyan");
                 terminal.WriteLine("");
 
-                // Delete the player's save file - this character's journey is complete
-                string playerName = !string.IsNullOrEmpty(player.Name1) ? player.Name1 : player.Name2;
+                // Delete every save of the hero - this character's journey is complete
+                // 1.3.24: in single player the name the saves are written under: the save editor can set the two names apart
+                string playerName = !UsurperRemake.BBS.DoorMode.IsOnlineMode ? SaveSystem.AutoSaveKey(player) : !string.IsNullOrEmpty(player.Name1) ? player.Name1 : player.Name2;
                 // 1.3.24: the engine lets go of the hero first; a dropped connection, a timeout, a closed window
                 // or a quit saves whomever it holds, and would write the deleted hero again
                 GameEngine.Instance.CurrentPlayer = null;
-                SaveSystem.Instance.DeleteSave(playerName);
+                SaveSystem.Instance.DeleteEverySave(playerName);
 
                 await Pacing.Wait(3000);
 

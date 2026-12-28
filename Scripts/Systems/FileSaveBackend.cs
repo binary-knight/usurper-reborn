@@ -690,6 +690,14 @@ namespace UsurperRemake.Systems
             return body;
         }
 
+        /// <summary>1.3.24: the emergency saves of exactly this hero. They stand in no list of the hero, and the menu shows one as soon as the main save is gone.</summary>
+        public void DeleteEmergencySaves(string playerName)
+        {
+            string hero = Path.GetFileNameWithoutExtension(GetSaveFileName(playerName));
+            foreach (var file in Directory.GetFiles(SaveDirectory, "emergency_*.json").Select(f => Path.GetFileName(f)!))
+                if (string.Equals(ParseCharacterNameFromEmergencyFile(file), hero, StringComparison.OrdinalIgnoreCase)) DeleteSaveFile(file);
+        }
+
         public bool IsDisplayNameTaken(string displayName, string excludeUsername)
         {
             // Single-player file saves don't need duplicate display name checks
