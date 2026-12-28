@@ -88,6 +88,36 @@ public class EndSaveTold200Tests : IDisposable
         Assert.Single(_store.Written);
     }
 
+    /// <summary>The log is written by a timer, and the process ends right after this save. Here the logger has no timer: what stands in its file was put there by the save at the end itself.</summary>
+    [Theory]
+    [InlineData("refused", "The save at the end was not written\n")]
+    [InlineData("late", "The save at the end was not written in time\n")]
+    [InlineData("broken", "the disk is full")]
+    public void TheReasonStandsInTheLogFileWhenTheSaveIsOver(string how, string said)
+    {
+        _store.Answer = how switch { "refused" => () => Task.FromResult(false), "late" => () => _store.Never.Task, _ => () => throw new IOException("the disk is full") };
+        string dir = Path.Combine(Path.GetTempPath(), "end-log-" + Guid.NewGuid().ToString("N")), file = Path.Combine(dir, "debug.log");
+        const BindingFlags np = BindingFlags.NonPublic | BindingFlags.Instance;
+        var logger = (DebugLogger)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(DebugLogger));
+        foreach (var (name, value) in new (string, object)[] { ("logQueue", new System.Collections.Concurrent.ConcurrentQueue<string>()), ("writeLock", new object()), ("logDirectory", dir), ("logFilePath", file), ("isEnabled", true), ("minimumLevel", DebugLogger.LogLevel.Info) })
+            typeof(DebugLogger).GetField(name, np)!.SetValue(logger, value);
+        var instance = typeof(DebugLogger).GetField("_instance", SNP)!;
+        object? before = instance.GetValue(null);
+        Directory.CreateDirectory(dir);
+        try
+        {
+            instance.SetValue(null, logger);
+            Failed(Program.EmergencySave(Hero(), how == "late" ? Short : Long));
+            Assert.True(File.Exists(file), "nothing was written to the log's file");
+            Assert.Contains(said, File.ReadAllText(file).ReplaceLineEndings("\n"));
+        }
+        finally
+        {
+            instance.SetValue(null, before);
+            Directory.Delete(dir, true);
+        }
+    }
+
     [Fact]
     public void WithoutAHeroNothingIsWritten()
     {

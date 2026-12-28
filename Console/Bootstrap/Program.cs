@@ -935,6 +935,7 @@ namespace UsurperConsole
             {
                 DebugLogger.Instance.LogError("SAVE", $"The save at the end broke off: {ex.Message}");
             }
+            DebugLogger.Instance.Flush();   // the log goes to its file every two seconds, and the process may be gone before that
             return (ConsoleColor.Red, new[] { "  Emergency save failed - progress may be lost." });
         }
 
