@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using FluentAssertions;
 using UsurperRemake.Systems;
 using Xunit;
@@ -36,8 +38,14 @@ namespace UsurperRemake.Tests
     /// verbatim, so the ghost marriage survived indefinitely.
     /// </summary>
     [Collection("SharedGameSingletons")]
-    public class RomanceDeadPartnerHealingTests
+    public class RomanceDeadPartnerHealingTests : IDisposable
     {
+        // each new RomanceTracker() makes itself the shared one; the one that stood before comes back after every test
+        private static readonly FieldInfo Shared = typeof(RomanceTracker).GetField("_fallbackInstance", BindingFlags.NonPublic | BindingFlags.Static)!;
+        private readonly object? _before = Shared.GetValue(null);
+
+        public void Dispose() => Shared.SetValue(null, _before);
+
         private static NPC MakeNpc(string id, string name, bool dead)
         {
             var npc = new NPC();
