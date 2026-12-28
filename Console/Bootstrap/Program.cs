@@ -49,6 +49,24 @@ namespace UsurperConsole
         private const int CTRL_SHUTDOWN_EVENT = 6;
 
         private static bool _exitRequested = false;
+        private static DateTime _interrupted = DateTime.MinValue;
+        private static readonly object ClosingGate = new();
+
+        /// <summary>
+        /// 1.3.24: whether this closing is to be handled. One that ends the program is handled once. Ctrl+C does not end it, the
+        /// game goes on, so it must not use up the save of a real close later; one Ctrl+C may be told twice.
+        /// </summary>
+        internal static bool ClosingCounts(bool ends, DateTime now)
+        {
+            lock (ClosingGate)   // the handlers can run on threads of their own
+            {
+                if (_exitRequested) return false;
+                if (ends) { _exitRequested = true; return true; }
+                if (now - _interrupted < TimeSpan.FromSeconds(2)) return false;
+                _interrupted = now;
+                return true;
+            }
+        }
 
         static async Task Main(string[] args)
         {
@@ -790,7 +808,7 @@ namespace UsurperConsole
             Console.CancelKeyPress += (sender, e) =>
             {
                 e.Cancel = true; // Prevent immediate termination
-                HandleConsoleClose("Ctrl+C detected");
+                HandleConsoleClose("Ctrl+C detected", ends: false);
             };
 
             // Handle process exit (called when process is terminating)
@@ -823,7 +841,7 @@ namespace UsurperConsole
             {
                 case CTRL_C_EVENT:
                 case CTRL_BREAK_EVENT:
-                    HandleConsoleClose("Ctrl+C/Break detected");
+                    HandleConsoleClose("Ctrl+C/Break detected", ends: false);
                     return true; // Handled - don't terminate immediately
 
                 case CTRL_CLOSE_EVENT:
@@ -939,10 +957,9 @@ namespace UsurperConsole
             return (ConsoleColor.Red, new[] { "  Emergency save failed - progress may be lost." });
         }
 
-        private static void HandleConsoleClose(string reason)
+        private static void HandleConsoleClose(string reason, bool ends = true)
         {
-            if (_exitRequested) return;
-            _exitRequested = true;
+            if (!ClosingCounts(ends, DateTime.UtcNow)) return;
 
             // If this is an intentional exit from the game menu, don't show warning
             if (GameEngine.IsIntentionalExit) return;
