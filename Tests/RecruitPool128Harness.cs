@@ -258,7 +258,8 @@ internal sealed class RecruitPoolWorld : IDisposable
 /// <summary>
 /// v1.2.8 (H2): runs a world in a copy of the game assembly of its own (a separate load context), so the
 /// singletons and static tables of the run are fresh and nothing leaks to or from the other tests. The entry
-/// methods of RecruitPoolRuns are called by name and take and return text.
+/// methods of RecruitPoolRuns are called by name and take and return text. A copy stays in memory until the test
+/// process ends, so it reads its texts from the tables of the tests' own game: six language files each would fill it.
 /// </summary>
 internal static class IsolatedGame
 {
@@ -270,6 +271,19 @@ internal static class IsolatedGame
             name.Name != null && _own.TryGetValue(name.Name, out var path) ? LoadFromAssemblyPath(path) : null;
     }
 
+    /// <summary>Gives the copy the loaded language tables, which nothing writes to once they are loaded.</summary>
+    internal static void ShareTexts(Assembly copy)
+    {
+        const BindingFlags SNP = BindingFlags.Static | BindingFlags.NonPublic;
+        Loc.Initialize();
+        var theirs = copy.GetType(typeof(Loc).FullName!)!;
+        var tables = (Dictionary<string, Dictionary<string, string>>)theirs.GetField("_languages", SNP)!.GetValue(null)!;
+        foreach (var (lang, table) in (Dictionary<string, Dictionary<string, string>>)typeof(Loc).GetField("_languages", SNP)!.GetValue(null)!)
+            tables[lang] = table;
+        foreach (var name in new[] { "_availableLanguages", "_loaded" })
+            theirs.GetField(name, SNP)!.SetValue(null, typeof(Loc).GetField(name, SNP)!.GetValue(null));
+    }
+
     public static string Run(string method, string arg)
     {
         var game = typeof(WorldSimulator).Assembly;
@@ -279,6 +293,7 @@ internal static class IsolatedGame
             [game.GetName().Name!] = game.Location,
             [tests.GetName().Name!] = tests.Location,
         });
+        ShareTexts(ctx.LoadFromAssemblyPath(game.Location));
         var runs = ctx.LoadFromAssemblyPath(tests.Location).GetType("UsurperReborn.Tests.RecruitPoolRuns")!;
         try
         {
@@ -296,6 +311,16 @@ internal static class IsolatedGame
 /// <summary>The world runs of the recruit pool tests; each runs inside IsolatedGame.</summary>
 internal static partial class RecruitPoolRuns
 {
+    /// <summary>The copy's own tables, each language with the identity of the table object it reads from.</summary>
+    public static string TextTables(string arg)
+    {
+        Loc.Get("ui.yes");   // a text is asked for first, as every run does
+        var tables = (Dictionary<string, Dictionary<string, string>>)typeof(Loc)
+            .GetField("_languages", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
+        return string.Join(" ", tables.OrderBy(t => t.Key, StringComparer.Ordinal)
+            .Select(t => $"{t.Key}:{t.Value.Count}:{System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(t.Value)}"));
+    }
+
     /// <summary>Sets GameConfig.RecruitPoolEnabled when the commit has it (the base commit does not).</summary>
     internal static void SetSwitch(bool on) =>
         typeof(GameConfig).GetProperty("RecruitPoolEnabled", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)
