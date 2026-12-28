@@ -1,8 +1,9 @@
 ---
 title: 家与家人
 path: /wiki/zh/world/home/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.23 | 从储物箱取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | 可以在家中的 C 菜单更改子女姓氏，可改一个子女或全部在家子女；读档时子女会保留自己的姓氏；如果改名会让子女与另一个子女、镇民或玩家同名，则会被拒绝。
 history: 1.3.14 | none
@@ -28,7 +29,7 @@ history: 1.2.4 | 在线时你的家是私密的；你在线期间，被独自留
 
 - **E 休息：** 恢复你部分 HP 和法力，并让整支队伍完全恢复。每日休息次数和治疗量会随你的居所提升。休息每天还会恢复一些精神。
 - **Z 睡觉：** 单人游戏中，你在傍晚睡觉，完全恢复，并在第二天早晨醒来。在线时，在家睡觉需要加固铁门。你和出战同伴的生命值与法力值会在安全登出前回满。在主街退出菜单中选择回家睡觉也有同样的效果。
-- **D、W、L：** 在储物箱中存入、取出和列出物品。
+- **D、W、L：** 在储物箱中存入、取出和列出物品。取出物品需要背包有一个空位，背包可容纳 50 件物品。
 - **A 和 J：** 从草药园采集和使用草药。
 - **U 翻修：** 购买房屋升级。床与居所分别升级。居所的等级决定每次的恢复量和每天可休息的次数。
 - **F、C、P、B：** 你的家人、孩子、伴侣和卧室。

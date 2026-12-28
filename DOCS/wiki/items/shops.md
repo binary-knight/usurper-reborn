@@ -1,8 +1,9 @@
 ---
 title: Shopping, magic services and auctions
 path: /wiki/en/items/shops/
-checked: 1.3.22
+checked: 1.3.23
 sources: Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Core/King.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/MarketplaceSystem.cs
+history: 1.3.23 | A purchase that does not fit in a full backpack is refused before you pay, armor auto-buy skips a piece whose old armor has no room, and buying, collecting or cancelling a listing needs a free space.
 history: 1.3.22 | none
 history: 1.3.21 | The Magic Shop curse list shows the penalties purification removes, including losses to maximum HP and magic resistance.
 history: 1.3.19 | none
@@ -32,6 +33,8 @@ Check the quoted price, level and class restrictions, strength requirement and s
 The Weapon and Armor shops show in grey an item whose class list leaves out your class, unless you play a prestige class. The Weapon Shop also shows in grey a weapon that a Mystic Shaman cannot hold in its main hand.
 
 A cursed item can prevent an upgrade. When you use auto-buy for a weapon or choose armor one slot at a time, a refused swap costs no gold and does not count as a purchase.
+
+The backpack holds 50 items. A purchase that would put an item in a full backpack, the item itself or the gear it replaces, is refused before you pay. The Weapon, Armor and Magic shops ask whether to equip the item, and which hand or finger, before they take the gold. Armor auto-buy buys piece by piece and skips a piece whose old armor has no room. A ring or necklace for an empty slot needs no free space.
 
 Higher value is not a universal upgrade score. Compare nonzero bonuses with the attributes and effects your build needs.
 
@@ -101,4 +104,4 @@ Enchant costs, limits, failure chances and the materials each enchant needs are 
 
 Offline, the Auction House lists items at your own price beside listings from NPCs. W takes one of your listings back. A listing unsold 30 real days after it is posted comes back to you when you next visit the Auction House (it waits there while your pack is full); an NPC's goes back to its stock. An NPC prices its item at 100 to 150 percent of the item's value by its greed, then plus or minus 5 percent.
 
-Online, a listing runs 12, 24, 48 or 72 hours for a fee of 5, 4, 3 or 2 percent of your asking price, plus the king's tax percent, at least 1 gold. You can have 5 listings active at once. Check the actual lot before bidding or selling; a template in this wiki is not a promise that it is listed.
+Online, a listing runs 12, 24, 48 or 72 hours for a fee of 5, 4, 3 or 2 percent of your asking price, plus the king's tax percent, at least 1 gold. You can have 5 listings active at once. Buying a listing, collecting an expired one or cancelling your own needs a free backpack space; without one the listing stays as it is. Check the actual lot before bidding or selling; a template in this wiki is not a promise that it is listed.

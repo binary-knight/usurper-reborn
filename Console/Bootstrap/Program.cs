@@ -652,6 +652,15 @@ namespace UsurperConsole
                 // during shutdown, causing a fatal core-dump on the way out.
                 try { cts.Cancel(); } catch (ObjectDisposedException) { }
             };
+            // systemctl stop or restart, docker stop: without this the process exits as soon as the ProcessExit
+            // handlers return, before RunAsync has saved the players online. Cancel keeps the process alive
+            // until RunAsync ends. The variable matters: a collected registration no longer handles the signal.
+            using var stopSignal = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
+            {
+                context.Cancel = true;
+                Console.Error.WriteLine("[MUD] Shutdown signal received (SIGTERM)...");
+                try { cts.Cancel(); } catch (ObjectDisposedException) { }
+            });
             AppDomain.CurrentDomain.ProcessExit += (sender, e) =>
             {
                 if (!cts.IsCancellationRequested)

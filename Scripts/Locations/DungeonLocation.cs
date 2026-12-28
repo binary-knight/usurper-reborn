@@ -10534,6 +10534,15 @@ public class DungeonLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: refused before payment when the pack has no room; the merchant keeps the item
+        if (item.LootItem != null && !player.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(2000);
+            return;
+        }
+
         // Show item comparison if it's a weapon or armor
         if (item.LootItem != null)
         {
@@ -11984,6 +11993,15 @@ public class DungeonLocation : BaseLocation
         }
 
         var (selectedSlot, selectedItem) = equippedSlots[idx - 1];
+
+        // 1.3.22: the piece stays on the character when the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(1500);
+            return;
+        }
 
         // Unequip and give to player. v1.1.13: only what came off (a cursed item stays on, and was copied).
         // v1.1.14: and only once this process's claim on the piece lands

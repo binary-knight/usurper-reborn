@@ -5508,6 +5508,14 @@ public partial class GameEngine
     }
 
     /// <summary>
+    /// 1.3.23: whether the world still needs its classic people. Single-player also when somebody stands in a town
+    /// that was never made or restored; online the roster is shared, so only when it is empty.
+    /// </summary>
+    internal static bool TownMustBeMade() =>
+        NPCSpawnSystem.Instance.ActiveNPCs.Count == 0
+        || (!UsurperRemake.BBS.DoorMode.IsOnlineMode && !NPCSpawnSystem.Instance.TownReady);
+
+    /// <summary>
     /// Enter the main game world
     /// </summary>
     private async Task EnterGameWorld()
@@ -5523,7 +5531,7 @@ public partial class GameEngine
 
         // Initialize NPCs only if they haven't been initialized yet
         // The NPCSpawnSystem has a guard flag to prevent duplicate spawning
-        if (NPCSpawnSystem.Instance.ActiveNPCs.Count == 0)
+        if (TownMustBeMade())
         {
             await NPCSpawnSystem.Instance.InitializeClassicNPCs();
 

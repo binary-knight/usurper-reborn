@@ -45,6 +45,8 @@ services:
       timeout: 3s
       retries: 24
       start_period: 10s
+    # On stop the game saves everyone online, for up to 30 seconds, and then the world. Docker's default is 10.
+    stop_grace_period: 60s
     restart: unless-stopped
 
   usurper-web:

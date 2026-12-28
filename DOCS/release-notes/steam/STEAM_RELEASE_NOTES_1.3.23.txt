@@ -1,0 +1,24 @@
+[h1]Usurper Reborn 1.3.23[/h1]
+
+[h2]Changelist[/h2]
+[h3]Saves and new games[/h3]
+[list]
+[*]Fixed new single-player games that could start without the classic townspeople, their teams and a king (#304)
+[*]Fixed a hero's save list holding the saves of another hero whose name begins the same
+[*]Fixed the last save after a time-out or a lost connection on BBS doors
+[/list]
+
+[h3]Packs and shops[/h3]
+[list]
+[*]Fixed ways the pack could go over 50 items through gifts, shops, storage, auctions and trades (#301)
+[*]Improved the Healer, which shows the most health your gold covers, tax included (#301)
+[/list]
+
+[h3]Online and BBS[/h3]
+[list]
+[*]Fixed the server not saving the players online when it is stopped by systemd or Docker
+[*]Improved how the server handles many logins at once, and a login left waiting is closed after a while
+[*]Fixed the update script failing while the server was running
+[/list]
+
+Full notes: DOCS/release-notes/RELEASE_NOTES_1.3.23.md

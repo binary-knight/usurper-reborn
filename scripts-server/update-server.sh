@@ -40,11 +40,33 @@ fi
 
 # 3. Copy new files
 echo "[3/4] Deploying new binary..."
-# Keep server scripts, only replace game files
-cp "$NEW_FILES/UsurperReborn" /opt/usurper/
-cp "$NEW_FILES"/*.dll /opt/usurper/ 2>/dev/null || true
-cp "$NEW_FILES"/*.so /opt/usurper/ 2>/dev/null || true
-cp "$NEW_FILES"/*.json /opt/usurper/ 2>/dev/null || true
+# Keep server scripts, only replace game files. Everything is copied next to the old files first, so a full
+# disk or a bad file ends the update here, with the old version still in place and running.
+STAGE="/opt/usurper/.update.$$"
+MUD_STOPPED=""
+finish() {
+    set +e
+    # First, and whatever else fails here: this also runs when the terminal of the admin is gone
+    [ -n "$MUD_STOPPED" ] && systemctl start usurper-mud
+    rm -rf "$STAGE"
+}
+trap finish EXIT
+trap '' HUP   # a dropped SSH connection must not end the update halfway
+mkdir "$STAGE"
+cp "$NEW_FILES/UsurperReborn" "$STAGE/"
+chmod +x "$STAGE/UsurperReborn"
+for f in "$NEW_FILES"/*.dll "$NEW_FILES"/*.so "$NEW_FILES"/*.json; do
+    if [ -e "$f" ]; then cp "$f" "$STAGE/"; fi
+done
+
+# The MUD server stops before its files change; the players online are saved as it stops. finish starts it again.
+if systemctl is-active --quiet usurper-mud 2>/dev/null; then
+    echo "  Stopping the MUD server (saves everyone online)..."
+    MUD_STOPPED=1
+    systemctl stop usurper-mud
+fi
+# A rename, not a copy: it needs no space, and SSH sessions that still run the old files keep them.
+mv -f "$STAGE"/* /opt/usurper/
 # 1.3.4: the game text in every language (Localization/); without it a new release shows untranslated keys
 if [ -d "$NEW_FILES/Localization" ]; then cp -r "$NEW_FILES/Localization" /opt/usurper/; fi
 chmod +x /opt/usurper/UsurperReborn
@@ -55,8 +77,9 @@ echo "  New binary deployed."
 echo "[4/4] Restarting services..."
 
 # MUD server (single-process model — handles all players + world sim)
-if systemctl is-active --quiet usurper-mud 2>/dev/null; then
-    systemctl restart usurper-mud
+if [ -n "$MUD_STOPPED" ]; then
+    MUD_STOPPED=""
+    systemctl start usurper-mud
     echo "  MUD server restarted (all players will need to reconnect)."
 fi
 
@@ -76,5 +99,7 @@ else
 fi
 echo ""
 echo "Rollback if needed:"
-echo "  sudo cp -r $BACKUP_DIR/* /opt/usurper/"
+echo "  sudo systemctl stop usurper-mud"
+echo "  sudo cp -r --remove-destination $BACKUP_DIR/* /opt/usurper/"
+echo "  sudo systemctl start usurper-mud"
 echo ""

@@ -4235,6 +4235,15 @@ public class InnLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: the piece stays on the character when the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(2000);
+            return;
+        }
+
         // Unequip and add to player inventory
         var unequipped = target.UnequipSlot(selectedSlot);
         if (unequipped != null)
@@ -4278,7 +4287,7 @@ public class InnLocation : BaseLocation
             return;
         }
 
-        int itemsTaken = 0;
+        int itemsTaken = 0, itemsLeft = 0;
         var cursedItems = new List<string>();
 
         foreach (EquipmentSlot slot in Enum.GetValues(typeof(EquipmentSlot)))
@@ -4292,6 +4301,7 @@ public class InnLocation : BaseLocation
                     cursedItems.Add(GetEquipmentDisplayName(item));
                     continue;
                 }
+                if (currentPlayer.IsInventoryFull) { itemsLeft++; continue; }   // 1.3.22: what does not fit stays on
 
                 var unequipped = target.UnequipSlot(slot);
                 if (unequipped != null)
@@ -4325,6 +4335,11 @@ public class InnLocation : BaseLocation
         {
             terminal.SetColor("red");
             terminal.WriteLine(Loc.Get("inn.cursed_not_removed", string.Join(", ", cursedItems)));
+        }
+        if (itemsLeft > 0)
+        {
+            terminal.SetColor("yellow");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("pack.take_some", itemsTaken, itemsLeft));
         }
 
         await Pacing.Wait(2000);

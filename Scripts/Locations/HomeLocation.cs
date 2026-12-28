@@ -1223,6 +1223,14 @@ public class HomeLocation : BaseLocation
             await terminal.WaitForKey();
             return;
         }
+        // 1.3.22: nothing leaves the chest while the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await terminal.WaitForKey();
+            return;
+        }
         terminal.WriteLine(Loc.Get("home.chest_select_withdraw"), "cyan");
         for (int i = 0; i < Chest.Count; i++)
         {
@@ -4973,6 +4981,15 @@ public class HomeLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: the piece stays on the character when the pack has no room
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(2000);
+            return;
+        }
+
         // Unequip and add to player inventory. v1.1.14: only once this process's claim on the piece lands
         var unequipped = ClaimGearRecovery(target, selectedSlot, selectedItem.Name) ? target.UnequipSlot(selectedSlot) : null;
         if (unequipped != null)
@@ -5019,7 +5036,7 @@ public class HomeLocation : BaseLocation
             return;
         }
 
-        int itemsTaken = 0;
+        int itemsTaken = 0, itemsLeft = 0;
         var cursedItems = new List<string>();
 
         foreach (EquipmentSlot slot in Enum.GetValues(typeof(EquipmentSlot)))
@@ -5033,6 +5050,7 @@ public class HomeLocation : BaseLocation
                     cursedItems.Add(ItemNames.Display(item));
                     continue;
                 }
+                if (currentPlayer.IsInventoryFull) { itemsLeft++; continue; }   // 1.3.22: what does not fit stays on
                 if (!ClaimGearRecovery(target, slot, item.Name)) continue;   // v1.1.14: another process took it first
 
                 var unequipped = target.UnequipSlot(slot);
@@ -5067,6 +5085,11 @@ public class HomeLocation : BaseLocation
         {
             terminal.SetColor("red");
             terminal.WriteLine(Loc.Get("home.cursed_not_removed", string.Join(", ", cursedItems)));
+        }
+        if (itemsLeft > 0)
+        {
+            terminal.SetColor("yellow");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, Loc.Get("pack.take_some", itemsTaken, itemsLeft));
         }
 
         await Pacing.Wait(2000);

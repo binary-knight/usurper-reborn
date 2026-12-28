@@ -1,8 +1,9 @@
 ---
 title: Teams and guilds
 path: /wiki/en/online/teams/
-checked: 1.3.22
+checked: 1.3.23
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/WorldSimulator.cs
+history: 1.3.23 | Taking an item from the guild bank needs a free backpack space.
 history: 1.3.22 | none
 history: 1.3.21 | none
 history: 1.3.20 | none
@@ -39,7 +40,7 @@ Guilds exist only online. Founding a guild costs {{balance:GuildCreationCost}} g
 
 ### Guild ranks
 
-The ranks are Leader, Officer and Member. The Leader and Officers can take gold from the guild bank, an Officer at most {{balance:OfficerGoldWithdrawLimit}} gold in one withdrawal; a Member cannot. Only the Leader removes or promotes members.
+The ranks are Leader, Officer and Member. The Leader and Officers can take gold from the guild bank, an Officer at most {{balance:OfficerGoldWithdrawLimit}} gold in one withdrawal; a Member cannot. An item taken from the guild bank with /gwithdraw needs a free backpack space; without one it stays in the bank. Only the Leader removes or promotes members.
 
 ## Team size
 

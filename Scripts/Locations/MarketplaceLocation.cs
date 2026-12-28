@@ -457,6 +457,15 @@ public class MarketplaceLocation : BaseLocation
             return;
         }
 
+        // 1.3.22: refused before payment when the pack has no room; the listing stays on the board
+        if (!currentPlayer.HasPackRoom(1, out string packMsg))
+        {
+            terminal.SetColor("red");
+            UsurperRemake.UI.UIHelper.WriteRow(terminal, packMsg);
+            await Pacing.Wait(1500);
+            return;
+        }
+
         // Find the actual index in the MarketplaceSystem listings
         int actualIndex = MarketplaceSystem.Instance.Listings.IndexOf(listing);
         if (actualIndex < 0)

@@ -1,8 +1,9 @@
 ---
 title: 购物、魔法服务与拍卖
 path: /wiki/zh/items/shops/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Locations/WeaponShopLocation.cs, Scripts/Locations/ArmorShopLocation.cs, Scripts/Locations/MagicShopLocation.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/HagglingEngine.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CityControlSystem.cs, Scripts/Core/King.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/MarketplaceSystem.cs
+history: 1.3.23 | 背包已满时，放不下的购买会在付款前被拒绝；防具自动购买会跳过旧防具没有空位的那一件；购买、收回或取消挂售需要一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.11 | 魔法商店的鉴定、解除诅咒和地牢重置卷轴页面会在独立页面上打开，而不是在商店菜单下方。
@@ -27,6 +28,8 @@ history: 1.2.3 | 魔法商店会显示戒指和项链上的护甲威力，并将
 若物品的职业列表不包含你的职业，武器店和防具店会将其显示为灰色，除非你玩的是进阶职业。武器店还会将秘术萨满无法在主手持有的武器显示为灰色。
 
 被诅咒的装备可能使你无法换装。自动购买武器或逐栏选购防具时，如果无法换上新装备，就不会扣除金币，也不会计入购买次数。
+
+背包可容纳 50 件物品。若一次购买会把物品放进已满的背包，无论是物品本身还是被替换下的装备，都会在付款前被拒绝。武器店、防具店和魔法商店会在收取金币前询问是否装备该物品，以及用哪只手或哪根手指。防具自动购买逐件购买，并跳过旧防具没有空位放置的那一件。为空槽购买戒指或项链不需要空位。
 
 更高的价值并非通用的升级评分。请将各项非零加成与你构筑所需的属性和效果进行比较。
 
@@ -96,4 +99,4 @@ history: 1.2.3 | 魔法商店会显示戒指和项链上的护甲威力，并将
 
 离线时，拍卖行会在 NPC 的挂售旁以你自定的价格挂售物品。W 可撤回你的一条挂售。挂售后 30 个真实日仍未售出时，会在你下次访问拍卖行时回到你手中（背包满时它会一直等待）；NPC 的挂售则回到其库存。NPC 会根据自身贪婪程度将物品定价为物品价值的 100% 到 150%，再上下浮动 5%。
 
-联机时，挂售持续 12、24、48 或 72 小时，费用为你要价的 5%、4%、3% 或 2%，再加上国王税百分比，至少 1 金币。你同一时间最多可有 5 条挂售处于活动状态。出价或出售前请检查实际拍品；本 wiki 中的模板并不保证它正在挂售。
+联机时，挂售持续 12、24、48 或 72 小时，费用为你要价的 5%、4%、3% 或 2%，再加上国王税百分比，至少 1 金币。你同一时间最多可有 5 条挂售处于活动状态。购买挂售、收回过期挂售或取消自己的挂售都需要背包有一个空位；没有空位时，挂售保持原样。出价或出售前请检查实际拍品；本 wiki 中的模板并不保证它正在挂售。

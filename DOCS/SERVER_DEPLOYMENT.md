@@ -1,4 +1,4 @@
-<!-- doc: checked 1.3.22; sources: scripts-server, web/ssh-proxy.js, web/index.html, web/account, Scripts/BBS/DoorMode.cs, Scripts/Server/MudServer.cs, Scripts/Systems/AccountMail.cs, Scripts/Systems/VersionChecker.cs -->
+<!-- doc: checked 1.3.23; sources: scripts-server, web/ssh-proxy.js, web/index.html, web/account, Scripts/BBS/DoorMode.cs, Scripts/Server/MudServer.cs, Scripts/Systems/AccountMail.cs, Scripts/Systems/VersionChecker.cs -->
 # Usurper Reborn - Online Server Deployment Guide
 
 ## Overview
@@ -207,8 +207,8 @@ sudo /opt/usurper/update-server.sh /tmp/usurper-update/
 The update script:
 1. Backs up all of `/opt/usurper` to `/opt/usurper.bak.TIMESTAMP/`
 2. Backs up the database
-3. Copies `UsurperReborn`, `*.dll`, `*.so` and `*.json` from the top of the update folder (not the `Localization/` folder and not the web files)
-4. Restarts usurper-mud and sshd-usurper, each only if it is running
+3. Stops usurper-mud if it is running, which saves everyone online, and copies `UsurperReborn`, `*.dll`, `*.so`, `*.json` and `Localization/` from the update folder (not the web files)
+4. Starts usurper-mud again, also when the copy failed, and restarts sshd-usurper, each only if it was running
 5. New player connections use the updated binary immediately
 6. For the simple model, existing connections continue with the old binary until disconnect
 

@@ -1,8 +1,9 @@
 ---
 title: 队伍与公会
 path: /wiki/zh/online/teams/
-checked: 1.3.16
+checked: 1.3.23
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs
+history: 1.3.23 | 从公会金库取出物品需要背包有一个空位。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -33,7 +34,7 @@ history: 1.2.4 | none
 
 ### 公会职位
 
-职位为会长、官员和成员。会长和官员可以从公会金库取出金币，官员一次最多取出 {{balance:OfficerGoldWithdrawLimit}} 金币；成员不能。只有会长可以移除或提升成员。
+职位为会长、官员和成员。会长和官员可以从公会金库取出金币，官员一次最多取出 {{balance:OfficerGoldWithdrawLimit}} 金币；成员不能。用 /gwithdraw 从公会金库取出物品需要背包有一个空位；没有空位时，物品留在金库中。只有会长可以移除或提升成员。
 
 ## 队伍规模
 

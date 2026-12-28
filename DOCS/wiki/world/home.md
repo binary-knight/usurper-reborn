@@ -1,8 +1,9 @@
 ---
 title: Home and family
 path: /wiki/en/world/home/
-checked: 1.3.22
+checked: 1.3.23
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/ChurchLocation.cs, Scripts/Systems/RelationshipSystem.cs, Scripts/Systems/IntimacySystem.cs, Scripts/Systems/FamilySystem.cs, Scripts/Core/Child.cs, Scripts/Systems/AlignmentSystem.cs, Scripts/Locations/CastleLocation.cs, Scripts/Systems/VisualNovelDialogueSystem.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/CombatEngine.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.23 | Withdrawing from the chest needs a free backpack space.
 history: 1.3.22 | none
 history: 1.3.21 | none
 history: 1.3.20 | none
@@ -34,7 +35,7 @@ Your Home is a private base with rest, storage, upgrades and family life. Online
 
 - **E Rest:** heals part of your HP and mana and the whole party. Rests per day and the amount healed grow with your Living Quarters. A rest also restores some Mental once a day.
 - **Z Sleep:** in single-player you sleep in the evening, recover fully and wake the next morning. Online, sleeping at Home needs the Reinforced Door. You and your active companions recover full HP and mana before you log out safely. Choosing Home in the Main Street quit menu works too.
-- **D, W, L:** deposit, withdraw and list items in your chest.
+- **D, W, L:** deposit, withdraw and list items in your chest. Withdrawing needs a free space in your backpack, which holds 50 items.
 - **A and J:** gather and use herbs from your garden.
 - **U Renovations:** buy home improvements. Your bed and Living Quarters have separate levels. The quarters set your recovery and the number of rests you get each day.
 - **F, C, P, B:** your family, your children, your partner and the bedroom.
