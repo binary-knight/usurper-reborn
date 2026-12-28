@@ -340,7 +340,7 @@ public partial class CourtingAge1324Tests
         ListsWith(npc).Should().BeEmpty();
     }
 
-    /// <summary>Every door of this file that writes, once with a grown stranger, for ThisClass_LeavesNothingBehind.</summary>
+    /// <summary>Every door of this class that writes, once with a grown stranger, for ThisClass_LeavesNothingBehind.</summary>
     private static readonly (string door, Func<CourtingAge1324Tests, Task> open)[] GrownDoors =
     {
         ("talk window", t => { t.TheTalkWindow_OffersItToAGrownStranger(); return Task.CompletedTask; }),
@@ -352,5 +352,6 @@ public partial class CourtingAge1324Tests
         ("matchmaker", t => { t.TheMatchmaker_IsAskedAboutAGrownStranger(); return Task.CompletedTask; }),
         ("visit", t => { t.AVisitor_MeetsAGrownStrangerThere(); return Task.CompletedTask; }),
         ("fresh town", t => { t.OfAFreshTown(false); return Task.CompletedTask; }),
+        ("petition", t => t.ThePetition_OffersItWithAGrownStranger()),
     };
 }
