@@ -453,11 +453,11 @@ internal static class EditorIO
     /// values are impossible by construction. Returns <paramref name="current"/>
     /// if the user presses Escape / picks nothing.
     /// </summary>
-    public static TEnum PromptEnum<TEnum>(string label, TEnum current) where TEnum : struct, Enum
+    public static TEnum PromptEnum<TEnum>(string label, TEnum current, Func<TEnum, string>? word = null) where TEnum : struct, Enum
     {
         var names = Enum.GetNames<TEnum>();
-        string title = $"{label}  (current: {current})";
-        int picked = RunArrowMenu(title, names);
+        string title = $"{label}  (current: {word?.Invoke(current) ?? current.ToString()})";
+        int picked = RunArrowMenu(title, word == null ? names : names.Select(n => word(Enum.Parse<TEnum>(n))).ToArray());
         if (picked < 0) return current;
         if (Enum.TryParse<TEnum>(names[picked], ignoreCase: true, out var parsed)) return parsed;
         return current;

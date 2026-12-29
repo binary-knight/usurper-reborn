@@ -162,9 +162,9 @@ An item can be limited by level, Strength, alignment, a class list and, for armo
 
 Each class has a heaviest armor weight it can wear: Light, Medium or Heavy. The table below shows it class by class, with the weight of each armor type above it.
 
-### Can a Hobbit or Gnome wear heavy armor
+### Can a Halfling or Gnome wear heavy armor
 
-Hobbits and Gnomes cannot wear Heavy armor, whatever their class. A prestige class is the exception.
+Halflings and Gnomes cannot wear Heavy armor, whatever their class. A prestige class is the exception.
 
 ### Strength for heavy armor
 

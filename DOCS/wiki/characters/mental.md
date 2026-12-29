@@ -57,7 +57,7 @@ A monster fight can also cost whole points when it ends:
 
 Your race and your class each scale dungeon strain, as a percent of the normal amount:
 
-- Race: Troll, Orc, Gnoll and Mutant {{balance:MentalStrainRacePctHardy}}; Elf and Hobbit {{balance:MentalStrainRacePctSensitive}}; Half-Elf and Gnome {{balance:MentalStrainRacePctUneasy}}; Human and Dwarf 100.
+- Race: Troll, Orc, Gnoll and Mutant {{balance:MentalStrainRacePctHardy}}; Elf and Halfling {{balance:MentalStrainRacePctSensitive}}; Half-Elf and Gnome {{balance:MentalStrainRacePctUneasy}}; Human and Dwarf 100.
 - Class: Assassin, Abysswarden and Voidreaver {{balance:MentalStrainClassPctDark}}; Sage {{balance:MentalStrainClassPctSage}}; Barbarian {{balance:MentalStrainClassPctBarbarian}}; Cleric, Paladin and Tidesworn {{balance:MentalStrainClassPctDevout}}; Bard and Jester {{balance:MentalStrainClassPctPerformer}}; every other class 100.
 
 Your rate is the race percent times the class percent, divided by 100 and rounded to the nearest whole percent, halves rounding up. A Mutant Sage, an Orc Assassin, a Gnoll Assassin and a Mutant Assassin each take 68 percent; an Elf Bard takes 132 percent. Each living story companion in your party then cuts strain by {{balance:MentalStrainCompanionCutPct}} percent, up to {{balance:MentalStrainCompanionCutMaxPct}} percent. The percentages apply to dungeon strain only, not to the separate losses above. [Races](/wiki/en/characters/races/) lists the classes each race cannot take.

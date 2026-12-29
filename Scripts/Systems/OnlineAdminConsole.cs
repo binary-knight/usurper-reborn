@@ -787,7 +787,7 @@ namespace UsurperRemake.Systems
                 terminal.WriteLine($"  Level: {player.Level,-15} Experience: {player.Experience:N0}");
                 terminal.WriteLine($"  HP: {player.HP}/{player.MaxHP,-12} Mana: {player.Mana}/{player.MaxMana}");
                 terminal.WriteLine($"  Gold: {player.Gold:N0,-15} Bank: {player.BankGold:N0}");
-                terminal.WriteLine($"  Class: {GetClassName((int)player.Class),-14} Race: {player.Race}");
+                terminal.WriteLine($"  Class: {GetClassName((int)player.Class),-14} Race: {GameConfig.RaceWord(player.Race)}");
                 terminal.WriteLine($"  Training Points: {player.TrainingPoints}");
                 terminal.WriteLine("");
                 terminal.SetColor("gray");

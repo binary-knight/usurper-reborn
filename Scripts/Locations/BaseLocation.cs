@@ -5777,7 +5777,7 @@ public abstract class BaseLocation
                 // Show NPC info
                 terminal.SetColor("gray");
                 string sexDisplay = npc.Sex == CharacterSex.Female ? Loc.Get("base.female") : Loc.Get("base.male");
-                terminal.WriteLine($"  {Loc.Get("base.guard_level")} {npc.Level} {npc.Race} {sexDisplay} {npc.ClassName}");
+                terminal.WriteLine($"  {Loc.Get("base.guard_level")} {npc.Level} {GameConfig.GetLocalizedRaceName(npc.Race)} {sexDisplay} {npc.ClassName}");
                 terminal.WriteLine($"  {GetAlignmentDisplay(npc)}");
                 terminal.WriteLine("");
 
@@ -6993,7 +6993,7 @@ public abstract class BaseLocation
         terminal.SetColor("white");
         terminal.Write(Loc.Get("base.stat_race"));
         terminal.SetColor("bright_green");
-        terminal.Write($"{currentPlayer.Race}");
+        terminal.Write(GameConfig.GetLocalizedRaceName(currentPlayer.Race));
         terminal.SetColor("white");
         terminal.Write(Loc.Get("base.stat_sex"));
         terminal.SetColor("bright_green");
@@ -8631,7 +8631,7 @@ public abstract class BaseLocation
         {
             Row("base.stat_name", p.DisplayName),
             Row("base.stat_class", $"{p.ClassName}"),
-            Row("base.stat_race", $"{p.Race}"),
+            Row("base.stat_race", GameConfig.GetLocalizedRaceName(p.Race)),
             Row("base.stat_sex", p.Sex == CharacterSex.Male ? Loc.Get("base.male") : Loc.Get("base.female")),
             Row("base.stat_age", $"{p.Age}"),
             Row("base.stat_height", Loc.Get("base.height_cm", p.Height)),

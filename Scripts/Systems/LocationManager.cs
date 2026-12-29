@@ -424,7 +424,7 @@ public class LocationManager
                 name = player.Name2 ?? player.Name1,
                 @class = player.Class.ToString(),
                 level = player.Level,
-                race = player.Race.ToString(),
+                race = GameConfig.RaceWord(player.Race),
                 gold = player.Gold,
                 bank = player.BankGold,
                 xp = player.Experience,

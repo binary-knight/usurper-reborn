@@ -45,7 +45,7 @@ history: 1.2.3 | none
 职业兼容性在[角色创建](/wiki/zh/getting-started/)期间强制执行。以下是各种族不能选择的初始职业：
 
 - 人类：秘术萨满。
-- 霍比特人：野蛮人、秘术萨满。
+- 半身人：野蛮人、秘术萨满。
 - 精灵：野蛮人、秘术萨满。
 - 半精灵：秘术萨满。
 - 矮人：魔法师、贤者、秘术萨满。
@@ -62,7 +62,7 @@ history: 1.2.3 | none
 种族会缩放你在地牢中承受的精神劳损：
 
 - 巨魔、兽人、豺狼人与变异人：正常劳损的 {{balance:MentalStrainRacePctHardy}}%。
-- 精灵与霍比特人：{{balance:MentalStrainRacePctSensitive}}%。
+- 精灵与半身人：{{balance:MentalStrainRacePctSensitive}}%。
 - 半精灵与侏儒：{{balance:MentalStrainRacePctUneasy}}%。
 - 人类与矮人：100%。
 
@@ -70,7 +70,7 @@ history: 1.2.3 | none
 
 ## 种族被动：巨魔与豺狼人
 
-有两个种族在战斗中拥有自己的被动：巨魔会再生，豺狼人拥有毒咬。其余八个种族的差异体现在创建加成、职业限制与精神劳损上。霍比特人与侏儒还不能穿戴重型护甲：见[按职业划分的装备](/wiki/zh/characters/classes/)。
+有两个种族在战斗中拥有自己的被动：巨魔会再生，豺狼人拥有毒咬。其余八个种族的差异体现在创建加成、职业限制与精神劳损上。半身人与侏儒还不能穿戴重型护甲：见[按职业划分的装备](/wiki/zh/characters/classes/)。
 
 在战斗之外，巨魔在武器店购买武器时也少付 10%。
 

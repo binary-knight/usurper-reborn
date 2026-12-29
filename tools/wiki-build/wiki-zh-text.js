@@ -189,7 +189,7 @@ const text = {
   Necrotic: "死灵",
   // races and classes
   Human: "人类",
-  Hobbit: "霍比特人",
+  Halfling: "半身人",
   Elf: "精灵",
   "Half-Elf": "半精灵",
   Dwarf: "矮人",

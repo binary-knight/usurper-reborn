@@ -53,7 +53,7 @@ At character creation a race adds its bonus to Strength, Stamina, Defense and hi
 Class compatibility is enforced during [character creation](/wiki/en/getting-started/). These are the starting classes each race cannot choose:
 
 - Human: Mystic Shaman.
-- Hobbit: Barbarian, Mystic Shaman.
+- Halfling: Barbarian, Mystic Shaman.
 - Elf: Barbarian, Mystic Shaman.
 - Half-Elf: Mystic Shaman.
 - Dwarf: Magician, Sage, Mystic Shaman.
@@ -70,7 +70,7 @@ Mystic Shaman is therefore open only to Troll, Orc and Gnoll. Race places no lim
 Race scales the Mental strain you take in the dungeon:
 
 - Troll, Orc, Gnoll and Mutant: {{balance:MentalStrainRacePctHardy}} percent of the normal strain.
-- Elf and Hobbit: {{balance:MentalStrainRacePctSensitive}} percent.
+- Elf and Halfling: {{balance:MentalStrainRacePctSensitive}} percent.
 - Half-Elf and Gnome: {{balance:MentalStrainRacePctUneasy}} percent.
 - Human and Dwarf: 100 percent.
 
@@ -78,7 +78,7 @@ Your class scales it again. The [Mental guide](/wiki/en/characters/mental/) show
 
 ## Race passives: Troll and Gnoll
 
-Two races have a passive of their own in a fight: the Troll regenerates and the Gnoll has a poisonous bite. The other eight races differ in their creation bonuses, their class limits and their Mental strain. Hobbits and Gnomes also cannot wear Heavy armor: see [equipment by class](/wiki/en/characters/classes/#equipment-by-class-armor-weight-weapons-and-shields).
+Two races have a passive of their own in a fight: the Troll regenerates and the Gnoll has a poisonous bite. The other eight races differ in their creation bonuses, their class limits and their Mental strain. Halflings and Gnomes also cannot wear Heavy armor: see [equipment by class](/wiki/en/characters/classes/#equipment-by-class-armor-weight-weapons-and-shields).
 
 Out of a fight, a Troll also pays 10 percent less for a weapon at the Weapon Shop.
 

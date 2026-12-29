@@ -130,7 +130,7 @@ internal static class NPCEditor
         while (page * pageSize < shown.Count)
         {
             foreach (var n in shown.Skip(page * pageSize).Take(pageSize))
-                EditorIO.Info($"  {n.Name,-28} L{n.StartLevel,-3} {n.Race,-10} {n.Class,-13} {n.Alignment,-7} {n.Personality}");
+                EditorIO.Info($"  {n.Name,-28} L{n.StartLevel,-3} {GameConfig.RaceWord(n.Race),-10} {n.Class,-13} {n.Alignment,-7} {n.Personality}");
             page++;
             if (page * pageSize >= shown.Count) break;
             if (!EditorIO.Confirm($"Shown {page * pageSize}/{shown.Count}. More?")) break;
@@ -157,7 +157,7 @@ internal static class NPCEditor
     {
         if (npcs.Count == 0) { EditorIO.Warn("No NPCs."); EditorIO.Pause(); return false; }
         // Pick from a scrollable list so the user doesn't have to type exact names.
-        var labels = npcs.Select(x => $"{x.Name,-28} L{x.StartLevel,-3} {x.Race,-10} {x.Class,-13} {x.Alignment}").ToList();
+        var labels = npcs.Select(x => $"{x.Name,-28} L{x.StartLevel,-3} {GameConfig.RaceWord(x.Race),-10} {x.Class,-13} {x.Alignment}").ToList();
         int pick = EditorIO.Menu("NPC to edit", labels);
         if (pick == 0) return false;
         EditFields(npcs[pick - 1]);
@@ -169,7 +169,7 @@ internal static class NPCEditor
     private static bool DeleteNpc(List<NPCTemplate> npcs)
     {
         if (npcs.Count == 0) { EditorIO.Warn("No NPCs."); EditorIO.Pause(); return false; }
-        var labels = npcs.Select(x => $"{x.Name,-28} L{x.StartLevel,-3} {x.Race,-10} {x.Class,-13} {x.Alignment}").ToList();
+        var labels = npcs.Select(x => $"{x.Name,-28} L{x.StartLevel,-3} {GameConfig.RaceWord(x.Race),-10} {x.Class,-13} {x.Alignment}").ToList();
         int pick = EditorIO.Menu("NPC to delete", labels);
         if (pick == 0) return false;
         var n = npcs[pick - 1];
@@ -185,7 +185,7 @@ internal static class NPCEditor
         EditorIO.Info("Press Enter to keep current value.");
         n.Name = EditorIO.PromptString("Name", n.Name);
         n.Class = EditorIO.PromptEnum("Class", n.Class);
-        n.Race = EditorIO.PromptEnum("Race", n.Race);
+        n.Race = EditorIO.PromptEnum("Race", n.Race, GameConfig.RaceWord);
         n.Personality = EditorIO.PromptChoice("Personality", EditorVocab.NpcPersonalities, n.Personality);
         n.Alignment = EditorIO.PromptChoice("Alignment", EditorVocab.Alignments, n.Alignment, allowCustom: false);
         n.StartLevel = EditorIO.PromptInt("StartLevel", n.StartLevel, min: 1, max: 100);

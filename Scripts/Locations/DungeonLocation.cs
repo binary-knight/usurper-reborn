@@ -11884,7 +11884,7 @@ public class DungeonLocation : BaseLocation
 
             // Show target's stats
             terminal.SetColor("white");
-            terminal.WriteLine($"  {Loc.Get("dungeon.level_label")}: {target.Level}  {Loc.Get("dungeon.class_label")}: {target.ClassName}  {Loc.Get("dungeon.race_label")}: {target.Race}");
+            terminal.WriteLine($"  {Loc.Get("dungeon.level_label")}: {target.Level}  {Loc.Get("dungeon.class_label")}: {target.ClassName}  {Loc.Get("dungeon.race_label")}: {GameConfig.GetLocalizedRaceName(target.Race)}");
             string hpColor = target.HP < target.MaxHP * 0.3 ? "red" : target.HP < target.MaxHP * 0.7 ? "yellow" : "bright_green";
             terminal.SetColor(hpColor);
             terminal.Write($"  {Loc.Get("dungeon.hp_label")}: {target.HP}/{target.MaxHP}");
@@ -19898,7 +19898,7 @@ public class DungeonLocation : BaseLocation
             case "stats":
             case "status":
                 term.SetColor("bright_cyan");
-                term.WriteLine($"  {player.DisplayName} -- {Loc.Get("dungeon.level_label")} {player.Level} {player.Race} {player.ClassName}");
+                term.WriteLine($"  {player.DisplayName} -- {Loc.Get("dungeon.level_label")} {player.Level} {GameConfig.GetLocalizedRaceName(player.Race)} {player.ClassName}");
                 term.SetColor("white");
                 term.WriteLine($"  {Loc.Get("dungeon.hp_label")}: {player.HP}/{player.MaxHP}  {Loc.Get("dungeon.mana_label")}: {player.Mana}/{player.MaxMana}  {Loc.Get("dungeon.sta_label")}: {player.CurrentCombatStamina}/{player.Stamina}");
                 term.SetColor("gray");
@@ -20287,7 +20287,7 @@ public class DungeonLocation : BaseLocation
         term.SetColor("white");
         term.WriteLine($"  {player.DisplayName}");
         term.SetColor("gray");
-        term.WriteLine($"  {Loc.Get("dungeon.level_label")} {player.Level} {player.Race} {player.ClassName}");
+        term.WriteLine($"  {Loc.Get("dungeon.level_label")} {player.Level} {GameConfig.GetLocalizedRaceName(player.Race)} {player.ClassName}");
         term.WriteLine("");
 
         // HP bar
