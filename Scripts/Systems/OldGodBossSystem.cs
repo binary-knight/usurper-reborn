@@ -1572,6 +1572,17 @@ namespace UsurperRemake.Systems
                     // Noctura escaped with power
                     story.SetStoryFlag("noctura_escaped_with_power", true);
                 }
+
+                // The hero is gone for good (single player): Manwe fell, but no ending follows; the caller goes back to the first menu.
+                if (GameEngine.HeroGoneForGood)
+                {
+                    return new BossEncounterResult
+                    {
+                        Success = false,
+                        Outcome = BossOutcome.PlayerDefeated,
+                        God = boss.Type
+                    };
+                }
             }
 
             return new BossEncounterResult
@@ -1683,6 +1694,8 @@ namespace UsurperRemake.Systems
             }
             else
             {
+                if (GameEngine.HeroGoneForGood) return false;      // she speaks to one who lives on
+
                 // Player lost — Noctura escapes with power
                 terminal.Clear();
                 terminal.WriteLine("");
