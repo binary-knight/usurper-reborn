@@ -1744,7 +1744,8 @@ namespace UsurperRemake.Systems
             // restoring HP directly contradicts the permadeath cinematic the player
             // just saw, and leaves them in a zombie state in the dungeon until logout.
             // Short-circuit straight to the result struct instead.
-            if (UsurperRemake.Server.SessionContext.Current?.IsIntentionalExit == true)
+            // In single player the death for good is the engine's own mark.
+            if (UsurperRemake.Server.SessionContext.Current?.IsIntentionalExit == true || GameEngine.HeroGoneForGood)
             {
                 return new BossEncounterResult
                 {

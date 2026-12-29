@@ -148,6 +148,15 @@ public partial class GameEngine
         if (SinglePlayer) _staticIsIntentionalExit = true;
     }
 
+    /// <summary>Single player: the hero in play has died for good. Nothing raises that hero again. Online the session tells it, not this.</summary>
+    internal static bool HeroGoneForGood => SinglePlayer && InstanceIfAny?.IsPermadeath == true;
+
+    /// <summary>Single player: another hero is loaded or made. The death for good belonged to the one before.</summary>
+    internal static void AnotherHeroBegins()
+    {
+        if (SinglePlayer && InstanceIfAny is { } engine) engine.IsPermadeath = false;
+    }
+
     private static bool SinglePlayer => UsurperRemake.Server.SessionContext.Current == null && !UsurperRemake.BBS.DoorMode.IsOnlineMode;
 
     /// <summary>
@@ -4991,6 +5000,7 @@ public partial class GameEngine
     internal static bool ResetStoryForSinglePlayerLoad()
     {
         if (UsurperRemake.Server.SessionContext.Current != null) return false;
+        AnotherHeroBegins();
         UsurperRemake.Systems.StoryProgressionSystem.Instance.FullReset();
         ResetNarrativeSystemsForNewGame();
         UsurperRemake.Systems.CompanionSystem.Instance.RebuildForSinglePlayerLoad();
@@ -5078,6 +5088,8 @@ public partial class GameEngine
     /// </summary>
     private async Task CreateNewGame(string playerName)
     {
+        AnotherHeroBegins();
+
         // v0.60.0 beta-launch event: refuse to create a character during the Rage
         // window. The god of intolerance does not care that the mortal is brand
         // new -- he sees the intent to play, scoffs, and erases the attempt.

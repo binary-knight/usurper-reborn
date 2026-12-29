@@ -457,8 +457,8 @@ public class LocationManager
         {
             await currentLocation.EnterLocation(player, terminal);
 
-            // After location loop exits, check if player died
-            if (!player.IsAlive)
+            // After location loop exits, check if player died (a hero who died for good stays dead)
+            if (!player.IsAlive && !GameEngine.HeroGoneForGood)
             {
                 await HandlePlayerDeath(player);
                 // After resurrection, continue playing at the Inn
