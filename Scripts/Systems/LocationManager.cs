@@ -357,6 +357,7 @@ public class LocationManager
     /// </summary>
     public async Task EnterLocation(GameLocation locationId, Character player)
     {
+        GameEngine.HeroInPlay();
         currentPlayer = player;
 
         // Immortal location lock: gods can only access the Pantheon

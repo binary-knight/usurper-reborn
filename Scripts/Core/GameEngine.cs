@@ -133,6 +133,24 @@ public partial class GameEngine
     }
 
     /// <summary>
+    /// Single player: a hero is in play, so a close of the game has something to save again. The mark of an earlier Quit Game
+    /// belongs to the hero who left. It stays after a death for good. Online the mark belongs to the session and is left alone.
+    /// </summary>
+    internal static void HeroInPlay()
+    {
+        if (!SinglePlayer || InstanceIfAny?.IsPermadeath == true) return;
+        _staticIsIntentionalExit = false;
+    }
+
+    /// <summary>Single player: the hero's life is over and the saves are deleted. A close of the game must not write them again.</summary>
+    internal static void HeroIsGone()
+    {
+        if (SinglePlayer) _staticIsIntentionalExit = true;
+    }
+
+    private static bool SinglePlayer => UsurperRemake.Server.SessionContext.Current == null && !UsurperRemake.BBS.DoorMode.IsOnlineMode;
+
+    /// <summary>
     /// Flag indicating the player accepted NG+ and needs a fresh character
     /// </summary>
     public bool PendingNewGamePlus { get; set; }

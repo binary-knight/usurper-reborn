@@ -24609,6 +24609,7 @@ public partial class CombatEngine
             string playerName = !string.IsNullOrEmpty(result.Player.Name1) ? result.Player.Name1 : result.Player.Name2;
             SaveSystem.Instance.DeleteSave(playerName);
             SaveSystem.Instance.DeleteEmergencySavesOf(result.Player);
+            GameEngine.HeroIsGone();
 
             terminal.WriteLine(Loc.Get("death.save_erased"), "dark_red");
             terminal.WriteLine("");
