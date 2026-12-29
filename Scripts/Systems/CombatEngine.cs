@@ -24605,9 +24605,11 @@ public partial class CombatEngine
             terminal.WriteLine("");
             await Pacing.Wait(GetCombatDelay(2000));
 
-            // Delete the save
+            // Delete the save; in single player every save of the hero, by the name the saves are written under. Not on a door:
+            // there the hero's name can be another player's account
             string playerName = !string.IsNullOrEmpty(result.Player.Name1) ? result.Player.Name1 : result.Player.Name2;
-            SaveSystem.Instance.DeleteSave(playerName);
+            if (UsurperRemake.BBS.DoorMode.IsOnlineMode || UsurperRemake.BBS.DoorMode.IsInDoorMode) SaveSystem.Instance.DeleteSave(playerName);
+            else SaveSystem.Instance.DeleteEverySave(SaveSystem.AutoSaveKey(result.Player));
             SaveSystem.Instance.DeleteEmergencySavesOf(result.Player);
             GameEngine.HeroIsGone();
 
