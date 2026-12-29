@@ -1492,7 +1492,7 @@ internal static class PlayerSaveEditor
 
     private static void ShowSummary(PlayerData p)
     {
-        EditorIO.Section($"{p.Name2}  —  L{p.Level} {GameConfig.RaceWord(p.Race)} {p.Class}");
+        EditorIO.Section($"{p.Name2}  -  L{p.Level} {GameConfig.RaceWord(p.Race)} {p.Class}");
         EditorIO.Info($"  HP:   {p.HP} / {p.MaxHP}   Mana: {p.Mana} / {p.MaxMana}");
         EditorIO.Info($"  XP:   {p.Experience}   Fame: {p.Fame}{(p.IsKnighted ? " (knighted)" : "")}{(p.King ? " — CURRENT KING" : "")}");
         EditorIO.Info($"  Gold: {p.Gold} (bank: {p.BankGold}, loan: {p.BankLoan})");
