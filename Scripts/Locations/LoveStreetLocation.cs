@@ -650,6 +650,14 @@ public class LoveStreetLocation : BaseLocation
 
     private async Task GenerateIntimateScene(string partnerName, string race, long price)
     {
+        if (currentPlayer.SkipIntimateScenes)
+        {
+            terminal.SetColor("gray");
+            terminal.WriteLine(Loc.Get("intimacy.skip_paid", partnerName));
+            await Pacing.Wait(1500);
+            return;
+        }
+
         terminal.SetColor("white");
 
         var openings = new[]

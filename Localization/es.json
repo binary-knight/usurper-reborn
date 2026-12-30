@@ -11497,6 +11497,8 @@
   "intimacy.fade_later": "Más tarde, yacen juntos en cómodo silencio.",
   "intimacy.fade_later2": "{0} apoya {1} cabeza contra ti, satisfecho/a.",
   "intimacy.fade_bond_stronger": "Su vínculo mutuo se ha fortalecido.",
+  "intimacy.skip_paid": "La puerta se cierra detrás de ti y {0}, y la noche pasa.",
+  "intimacy.skip_third_person": "Lo que ocurre esa noche queda entre tú, {0} y {1}.",
   "intimacy.mood_tender": "Un ambiente tierno y amoroso llena el aire...",
   "intimacy.mood_passionate": "La pasión crepita entre ustedes como un rayo...",
   "intimacy.mood_rough": "El deseo crudo los impulsa a ambos con urgente necesidad...",

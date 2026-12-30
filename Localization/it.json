@@ -11497,6 +11497,8 @@
   "intimacy.fade_later": "Più tardi, giacete insieme in un silenzio confortevole.",
   "intimacy.fade_later2": "{0} appoggia la {1} testa contro di te, appagato.",
   "intimacy.fade_bond_stronger": "Il vostro legame è diventato più forte.",
+  "intimacy.skip_paid": "La porta si chiude alle spalle tue e di {0}, e la notte passa.",
+  "intimacy.skip_third_person": "Ciò che accade quella notte resta tra te, {0} e {1}.",
   "intimacy.mood_tender": "Un'atmosfera tenera e amorevole riempie l'aria...",
   "intimacy.mood_passionate": "La passione crepita tra voi come un fulmine...",
   "intimacy.mood_rough": "Il desiderio puro vi guida entrambi con urgenza...",

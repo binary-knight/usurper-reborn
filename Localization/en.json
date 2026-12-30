@@ -11737,6 +11737,8 @@
   "intimacy.fade_later": "Later, you lie together in comfortable silence.",
   "intimacy.fade_later2": "{0} rests {1} head against you, content.",
   "intimacy.fade_bond_stronger": "Your bond with each other has grown stronger.",
+  "intimacy.skip_paid": "The door closes behind you and {0}, and the night passes.",
+  "intimacy.skip_third_person": "What happens that night stays between you, {0} and {1}.",
   "intimacy.mood_tender": "A tender, loving atmosphere fills the air...",
   "intimacy.mood_passionate": "Passion crackles between you like lightning...",
   "intimacy.mood_rough": "Raw desire drives you both with urgent need...",

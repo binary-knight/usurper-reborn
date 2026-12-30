@@ -11497,6 +11497,8 @@
   "intimacy.fade_later": "Plus tard, vous restez allongés dans un silence confortable.",
   "intimacy.fade_later2": "{0} pose {1} tête contre toi, satisfait.",
   "intimacy.fade_bond_stronger": "Le lien entre vous s'est renforcé.",
+  "intimacy.skip_paid": "La porte se referme derrière vous et {0}, et la nuit passe.",
+  "intimacy.skip_third_person": "Ce qui se passe cette nuit-là reste entre vous, {0} et {1}.",
   "intimacy.mood_tender": "Une atmosphère tendre et aimante emplit l'air...",
   "intimacy.mood_passionate": "La passion crépite entre vous comme la foudre...",
   "intimacy.mood_rough": "Un désir brut vous pousse tous les deux avec une urgence féroce...",

@@ -3206,6 +3206,35 @@ public class HomeLocation : BaseLocation
         // Select a random one
         var random = Random.Shared;
         var thirdParty = potentialDates[random.Next(potentialDates.Count)];
+
+        if (currentPlayer?.SkipIntimateScenes == true)
+        {
+            terminal.SetColor("gray");
+            terminal.WriteLine(Loc.Get("intimacy.skip_third_person", spouse.Name, thirdParty.Name));
+            terminal.WriteLine();
+            await Pacing.Wait(1500);
+        }
+        else
+        {
+            await TellDateNight(spouse, thirdParty);
+        }
+
+        // Record the encounter and set up arrangement
+        RomanceTracker.Instance.SetupCuckoldArrangement(spouse.ID, thirdParty.ID, true);
+
+        // Relationship boost
+        spouseData.LoveLevel = Math.Max(1, spouseData.LoveLevel - 3);
+
+        terminal.SetColor("bright_green");
+        terminal.WriteLine(Loc.Get("home.hw_bond_deepened"));
+        terminal.WriteLine();
+
+        await terminal.PressAnyKey();
+    }
+
+    /// <summary>The night in full. It only tells: what it changes stands in PlayHotwifingScene.</summary>
+    private async Task TellDateNight(NPC spouse, NPC thirdParty)
+    {
         string thirdName = thirdParty.Name;
         string spouseGender = spouse.Sex == CharacterSex.Female ? "she" : "he";
         string spousePossessive = spouse.Sex == CharacterSex.Female ? "her" : "his";
@@ -3295,18 +3324,6 @@ public class HomeLocation : BaseLocation
         terminal.WriteLine();
 
         await Pacing.Wait(1500);
-
-        // Record the encounter and set up arrangement
-        RomanceTracker.Instance.SetupCuckoldArrangement(spouse.ID, thirdParty.ID, true);
-
-        // Relationship boost
-        spouseData.LoveLevel = Math.Max(1, spouseData.LoveLevel - 3);
-
-        terminal.SetColor("bright_green");
-        terminal.WriteLine(Loc.Get("home.hw_bond_deepened"));
-        terminal.WriteLine();
-
-        await terminal.PressAnyKey();
     }
 
     private async Task DiscussCuckolding(NPC spouse, Spouse spouseData)
@@ -3420,6 +3437,35 @@ public class HomeLocation : BaseLocation
         // Select a random one
         var random = Random.Shared;
         var thirdParty = potentialLovers[random.Next(potentialLovers.Count)];
+
+        if (currentPlayer?.SkipIntimateScenes == true)
+        {
+            terminal.SetColor("gray");
+            terminal.WriteLine(Loc.Get("intimacy.skip_third_person", spouse.Name, thirdParty.Name));
+            terminal.WriteLine();
+            await Pacing.Wait(1500);
+        }
+        else
+        {
+            await TellArrangementNight(spouse, thirdParty);
+        }
+
+        // Record the encounter
+        RomanceTracker.Instance.SetupCuckoldArrangement(spouse.ID, thirdParty.ID, true);
+
+        // This is a complex dynamic - relationship may strengthen or become more complicated
+        spouseData.LoveLevel = Math.Max(1, spouseData.LoveLevel - 1);
+
+        terminal.SetColor("bright_green");
+        terminal.WriteLine(Loc.Get("home.cuck_new_chapter"));
+        terminal.WriteLine();
+
+        await terminal.PressAnyKey();
+    }
+
+    /// <summary>The night in full. It only tells: what it changes stands in PlayCuckoldingScene.</summary>
+    private async Task TellArrangementNight(NPC spouse, NPC thirdParty)
+    {
         string thirdName = thirdParty.Name;
         string spouseGender = spouse.Sex == CharacterSex.Female ? "she" : "he";
         string spousePossessive = spouse.Sex == CharacterSex.Female ? "her" : "his";
@@ -3521,18 +3567,6 @@ public class HomeLocation : BaseLocation
         terminal.WriteLine();
 
         await Pacing.Wait(1500);
-
-        // Record the encounter
-        RomanceTracker.Instance.SetupCuckoldArrangement(spouse.ID, thirdParty.ID, true);
-
-        // This is a complex dynamic - relationship may strengthen or become more complicated
-        spouseData.LoveLevel = Math.Max(1, spouseData.LoveLevel - 1);
-
-        terminal.SetColor("bright_green");
-        terminal.WriteLine(Loc.Get("home.cuck_new_chapter"));
-        terminal.WriteLine();
-
-        await terminal.PressAnyKey();
     }
 
     private async Task DiscussStagVixen(NPC spouse, Spouse spouseData)

@@ -11505,6 +11505,8 @@
   "intimacy.fade_later": "Később kényelmes csendben fekszetek egymás mellett.",
   "intimacy.fade_later2": "{0} elégedetten hajtja {1} fejét a válladra.",
   "intimacy.fade_bond_stronger": "A köteléketek még szorosabbá vált.",
+  "intimacy.skip_paid": "Az ajtó becsukódik mögötted és {0} mögött, és eltelik az éjszaka.",
+  "intimacy.skip_third_person": "Ami azon az éjszakán történik, köztetek marad: te, {0} és {1}.",
   "intimacy.mood_tender": "Gyengéd, szerető légkör tölti be a teret...",
   "intimacy.mood_passionate": "A szenvedély úgy cikázik köztetek, mint a villám...",
   "intimacy.mood_rough": "Nyers vágy hajt titeket, sürgető szükséggel...",
