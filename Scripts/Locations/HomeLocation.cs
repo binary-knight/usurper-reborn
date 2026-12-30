@@ -3170,19 +3170,30 @@ public class HomeLocation : BaseLocation
         }
     }
 
+    /// <summary>
+    /// 1.3.25: who can join for a night: the five highest in level of the living who are of age and no relative of the
+    /// player or of the spouse.
+    /// </summary>
+    private List<NPC> ThirdPersonCandidates(NPC spouse)
+    {
+        var family = FamilySystem.Instance;
+        return NPCSpawnSystem.Instance?.ActiveNPCs?
+            .Where(n => n.IsAlive && !n.IsDead && n.ID != spouse.ID)
+            .Where(n => spouse.Sex == CharacterSex.Female ? n.Sex == CharacterSex.Male : n.Sex == CharacterSex.Female)
+            .Where(n => family.MayBeCourted(n, currentPlayer))
+            .Where(n => !family.AreBloodRelated(spouse, n))
+            .OrderByDescending(n => n.Level)
+            .Take(5)
+            .ToList() ?? new List<NPC>();
+    }
+
     private async Task PlayHotwifingScene(NPC spouse, Spouse spouseData)
     {
         terminal.ClearScreen();
         WriteSectionHeader(Loc.Get("home.night_to_remember"), "bright_magenta");
         terminal.WriteLine();
 
-        // Find a suitable third party NPC (exclude dead NPCs)
-        var potentialDates = NPCSpawnSystem.Instance?.ActiveNPCs?
-            .Where(n => n.IsAlive && !n.IsDead && n.ID != spouse.ID)
-            .Where(n => spouse.Sex == CharacterSex.Female ? n.Sex == CharacterSex.Male : n.Sex == CharacterSex.Female)
-            .OrderByDescending(n => n.Level)
-            .Take(5)
-            .ToList() ?? new List<NPC>();
+        var potentialDates = ThirdPersonCandidates(spouse);
 
         if (potentialDates.Count == 0)
         {
@@ -3396,13 +3407,7 @@ public class HomeLocation : BaseLocation
         WriteSectionHeader(Loc.Get("home.the_arrangement"), "bright_magenta");
         terminal.WriteLine();
 
-        // Find a suitable third party NPC (exclude dead NPCs)
-        var potentialLovers = NPCSpawnSystem.Instance?.ActiveNPCs?
-            .Where(n => n.IsAlive && !n.IsDead && n.ID != spouse.ID)
-            .Where(n => spouse.Sex == CharacterSex.Female ? n.Sex == CharacterSex.Male : n.Sex == CharacterSex.Female)
-            .OrderByDescending(n => n.Level)
-            .Take(5)
-            .ToList() ?? new List<NPC>();
+        var potentialLovers = ThirdPersonCandidates(spouse);
 
         if (potentialLovers.Count == 0)
         {
