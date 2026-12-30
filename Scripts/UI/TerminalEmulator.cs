@@ -2341,6 +2341,31 @@ public partial class TerminalEmulator
         catch { /* swallow */ }
     }
 
+    /// <summary>
+    /// Drops what was pressed on the local console until nothing has come for <paramref name="ms"/> milliseconds.
+    /// There is no upper limit on purpose: a limit that ends by taking keys would let a key pressed before the
+    /// question was read answer it again. Input that is redirected has no key queue to look at and does not wait.
+    /// </summary>
+    internal async Task DropKeysUntilQuiet(int ms)
+    {
+        FlushPendingInput();
+        if (_streamReader != null || Console.IsInputRedirected) return;
+        for (int calm = 0; calm < ms; calm += 50)
+        {
+            await Pacing.Wait(50);
+            try
+            {
+                if (!Console.KeyAvailable) continue;
+                while (Console.KeyAvailable) Console.ReadKey(intercept: true);
+            }
+            catch
+            {
+                return;   // no key queue here: ask at once
+            }
+            calm = -50;
+        }
+    }
+
     // The pause writes its own prompt. A line-based client needs Enter,
     // while the local console still accepts a single key.
     internal Task WaitForPage(bool lastPage) => PressAnyKey(IsLineBasedPause

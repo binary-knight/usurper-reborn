@@ -24527,6 +24527,8 @@ public partial class CombatEngine
         }
 
         // Death Story — paste-able narrative for sharing (v0.52.0)
+        // 1.3.25: a key left from the last round is no answer to the story's pause
+        if (!terminal.PauseNeedsEnter) terminal.FlushPendingInput();
         await ShowDeathSummary(result);
 
         result.Player.HP = 0;
@@ -24869,6 +24871,9 @@ public partial class CombatEngine
 
         terminal.SetColor("yellow");
         terminal.Write($"{Loc.Get("death.your_choice")} ");
+
+        // 1.3.25: nor is a key meant for that pause an answer here, where it can cost levels, gold and gear
+        if (!terminal.PauseNeedsEnter) await terminal.DropKeysUntilQuiet(700);
 
         // Get player choice
         int selectedIndex = -1;
