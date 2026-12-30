@@ -1,8 +1,9 @@
 ---
 title: The online world
 path: /wiki/en/online/
-checked: 1.3.24
+checked: 1.3.25
 sources: DOCS/MULTIPLAYER_ARCHITECTURE.md, Scripts/Systems/DailySystemManager.cs, Scripts/Systems/WorldEventSystem.cs, Scripts/Systems/WorldBossSystem.cs
+history: 1.3.25 | none
 history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none

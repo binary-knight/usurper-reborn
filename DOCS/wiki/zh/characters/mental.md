@@ -1,8 +1,9 @@
 ---
 title: 精神健康
 path: /wiki/zh/characters/mental/
-checked: 1.3.16
+checked: 1.3.25
 sources: Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md, Scripts/Systems/GriefSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs
+history: 1.3.25 | 霍比特人种族改称半身人。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none

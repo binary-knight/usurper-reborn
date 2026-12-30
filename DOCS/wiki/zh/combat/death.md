@@ -1,8 +1,9 @@
 ---
 title: 死亡与复活
 path: /wiki/zh/combat/death/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+history: 1.3.25 | 在噩梦难度下死亡会删除该英雄的所有存档，包括自动存档和备份。
 history: 1.3.24 | 从死亡中归来会结束中毒、流血和燃烧；在与地牢房间怪物的战斗后于倒下的地方回来，会让你身在来时的房间。
 history: 1.3.16 | 首次死亡后，死亡菜单显示“本局已死亡 1 次”，而不是“1 deaths”。
 history: 1.3.15 | 死亡菜单会显示本局已经死亡的次数，没有上限：该菜单上的任何选项都不会抹除角色。
@@ -64,7 +65,7 @@ history: 1.3.2 | none
 
 ### 噩梦
 
-在噩梦难度下，死亡是永久的：存档会被删除。没有菜单。噩梦是单人游戏难度；联机角色在普通难度进行游戏。
+在噩梦难度下，死亡是永久的：该英雄的所有存档都会被删除，包括自动存档和备份。没有菜单。噩梦是单人游戏难度；联机角色在普通难度进行游戏。
 
 ## 联机中的复活：复活次数
 

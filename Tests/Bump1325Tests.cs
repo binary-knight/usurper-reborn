@@ -10,21 +10,21 @@ using Xunit;
 namespace UsurperReborn.Tests;
 
 /// <summary>
-/// 1.3.24: the version, its release notes in the Changelist form (one line per change, Fixed, Adjusted, Improved or Added, under
+/// 1.3.25: the version, its release notes in the Changelist form (one line per change, Fixed, Adjusted, Improved or Added, under
 /// group headings, no Known issues section), the Steam text, the README lines and bullet, the README without the line on NPC
-/// prison sentences, and the roadmap site after 1.3.24 (the NOW lines change, a 1.3.23 shipped card is added and the 1.3.17 card leaves,
+/// prison sentences, and the roadmap site after 1.3.25 (the NOW lines change, a 1.3.24 shipped card is added and the 1.3.18 card leaves,
 /// in six languages).
 /// Nothing here touches the network.
 /// </summary>
-public class Bump1324Tests
+public class Bump1325Tests
 {
     private static readonly string[] Languages = { "en", "es", "fr", "hu", "it", "zh" };
-    private const string NotesPath = "DOCS/release-notes/RELEASE_NOTES_1.3.24.md";
-    private const string SteamPath = "DOCS/release-notes/steam/STEAM_RELEASE_NOTES_1.3.24.txt";
+    private const string NotesPath = "DOCS/release-notes/RELEASE_NOTES_1.3.25.md";
+    private const string SteamPath = "DOCS/release-notes/steam/STEAM_RELEASE_NOTES_1.3.25.txt";
     private static readonly Regex DashOrEmoji = new(@"[\u2013\u2014]|[\u2600-\u27BF]|\uFE0F|[\uD83C-\uD83E][\uDC00-\uDFFF]");
     private static readonly Regex ChangeLine = new(@"^\u2022 (Fixed|Adjusted|Improved|Added) [^:\n]+[^.\n]$");
 
-    private static readonly string[] Groups = { "Dungeon", "Fights and effects", "Town", "Home, romance and gangs", "Shops, taxes and rewards", "Saves", "Languages" };
+    private static readonly string[] Groups = { "Death and saves", "Town and home", "Races" };
 
     private static string Repo(string relative) => Bump130Tests.Repo(relative);
 
@@ -36,37 +36,37 @@ public class Bump1324Tests
 
 
     [Fact]
-    public void Version_Is1324_NamedReckoning_AndTheTelemetryBodySays1324()
+    public void Version_Is1325_NamedReckoning_AndTheTelemetryBodySays1325()
     {
-        GameConfig.Version.Should().Be("1.3.24");
+        GameConfig.Version.Should().Be("1.3.25");
         GameConfig.VersionName.Should().Be("Reckoning");
         byte[] body = TelemetryUploader.BuildBody(new List<string> { TelemetryBody127Tests.MaxLine() },
             TelemetryBody127Tests.FixtureInstallId, TelemetrySource.Single);
         using var doc = JsonDocument.Parse(body);
-        doc.RootElement.GetProperty("version").EnumerateArray().Select(v => v.GetInt64()).Should().Equal(1L, 3L, 24L);
+        doc.RootElement.GetProperty("version").EnumerateArray().Select(v => v.GetInt64()).Should().Equal(1L, 3L, 25L);
     }
     [Fact]
     public void Notes_AreOneChangelist_OfShortLines_InGroups_WithNoKnownIssues()
     {
         string notes = Repo(NotesPath);
-        notes.Split('\n').Where(l => l.Length > 0).Take(2).Should().Equal("# Usurper Reborn v1.3.24", "## Changelist");
+        notes.Split('\n').Where(l => l.Length > 0).Take(2).Should().Equal("# Usurper Reborn v1.3.25", "## Changelist");
         Regex.Matches(notes, "(?m)^#{1,2} ").Count.Should().Be(2, "the title and the Changelist heading only");
         Regex.Matches(notes, "(?m)^### (.+)$").Select(m => m.Groups[1].Value).Should().Equal(Groups);
         notes.Should().NotContain("Known issues").And.NotContain("Known Issues");
         string[] bullets = Bullets(notes);
-        bullets.Length.Should().Be(68);
+        bullets.Length.Should().Be(10);
         foreach (string b in bullets) ChangeLine.IsMatch(b).Should().BeTrue(b);
         bullets.Distinct().Count().Should().Be(bullets.Length);
         notes.Split('\n').Where(l => l.Length > 0).Skip(2).Should().OnlyContain(l =>
             l.StartsWith("\u2022 ", StringComparison.Ordinal) || l.StartsWith("### ", StringComparison.Ordinal));
-        Repo("DOCS/release-notes/README.md").Should().Contain("\n- [v1.3.24](RELEASE_NOTES_1.3.24.md)\n- [v1.3.23](RELEASE_NOTES_1.3.23.md)\n");
+        Repo("DOCS/release-notes/README.md").Should().Contain("\n- [v1.3.25](RELEASE_NOTES_1.3.25.md)\n- [v1.3.24](RELEASE_NOTES_1.3.24.md)\n");
     }
 
     [Fact]
     public void SteamText_CarriesTheSameChangelist_WithTheKeysInParentheses()
     {
         string steam = Repo(SteamPath);
-        steam.Should().StartWith("[h1]Usurper Reborn 1.3.24[/h1]\n").And.Contain("\n[h2]Changelist[/h2]\n")
+        steam.Should().StartWith("[h1]Usurper Reborn 1.3.25[/h1]\n").And.Contain("\n[h2]Changelist[/h2]\n")
             .And.Contain("\nFull notes: " + NotesPath + "\n");
         Regex.Matches(steam, @"\[h3\](.+)\[/h3\]\n\[list\]\n").Select(m => m.Groups[1].Value).Should().Equal(Groups);
         Regex.Matches(steam, @"\[/list\]").Count.Should().Be(Groups.Length);
@@ -85,48 +85,48 @@ public class Bump1324Tests
     public void Readme_NamesThisRelease_InItsHeaderBulletKnownIssuesAndStatus()
     {
         string readme = Repo("README.md");
-        readme.Should().Contain("\n**v1.3.24 \"Reckoning\"** | ").And.Contain("\n## Known Issues (v1.3.24)\n")
-            .And.Contain("\n**Status:** v1.3.24 \"Reckoning\". ");
-        readme.Split("\n## Known Issues (v1.3.24)\n")[1].Should().NotContain("NPC prison sentences", "a prisoner's term is taken from the king's record after a load");
+        readme.Should().Contain("\n**v1.3.25 \"Reckoning\"** | ").And.Contain("\n## Known Issues (v1.3.25)\n")
+            .And.Contain("\n**Status:** v1.3.25 \"Reckoning\". ");
+        readme.Split("\n## Known Issues (v1.3.25)\n")[1].Should().NotContain("NPC prison sentences", "a prisoner's term is taken from the king's record after a load");
         string[] lines = readme.Split('\n');
-        int bullet = Array.FindIndex(lines, l => l.StartsWith("- **v1.3.24:**", StringComparison.Ordinal));
+        int bullet = Array.FindIndex(lines, l => l.StartsWith("- **v1.3.25:**", StringComparison.Ordinal));
         bullet.Should().BeGreaterThan(0);
-        lines[bullet].Should().Be("- **v1.3.24:** 68 changes; the Changelist is in " + NotesPath);
-        lines[bullet + 1].Should().StartWith("- **v1.3.23:** 8 changes;", "the newest bullet comes first");
+        lines[bullet].Should().Be("- **v1.3.25:** 10 changes; the Changelist is in " + NotesPath);
+        lines[bullet + 1].Should().StartWith("- **v1.3.24:** 68 changes;", "the newest bullet comes first");
     }
 
     [Fact]
-    public void Roadmap_1324Site_NowThenNextThenRecentlyShipped_InEveryLanguage()
+    public void Roadmap_1325Site_NowThenNextThenRecentlyShipped_InEveryLanguage()
     {
         string html = Bump130Tests.RoadmapHtml();
         var keys = Regex.Matches(html, "data-i18n=\"(r1\\.road_[a-z0-9_]+)\"").Select(m => m.Groups[1].Value).ToList();
         var numbered = keys.Where(k => k.EndsWith("_t", StringComparison.Ordinal) && k != "r1.road_now_t" && k != "r1.road_title").ToList();
         string[] next = { "maint" };
-        string[] shipped = { "1323", "1322", "1321", "1320", "1319", "1318" };
+        string[] shipped = { "1324", "1323", "1322", "1321", "1320", "1319" };
         numbered.Should().Equal(next.Concat(shipped).Select(n => "r1.road_" + n + "_t"));
         foreach (string t in numbered) keys.Should().Contain(t.Substring(0, t.Length - 1) + "d");
         int At(string k) { int i = keys.IndexOf(k); i.Should().BeGreaterThan(-1, k); return i; }
         At("r1.road_now_t").Should().BeLessThan(At("r1.road_next_h"), "NOW comes first");
         At("r1.road_next_h").Should().BeLessThan(At("r1.road_maint_t"));
         At("r1.road_maint_when").Should().BeLessThan(At("r1.road_shipped_h"));
-        At("r1.road_shipped_h").Should().BeLessThan(At("r1.road_1323_t"));
+        At("r1.road_shipped_h").Should().BeLessThan(At("r1.road_1324_t"));
         foreach (string n in next) At("r1.road_" + n + "_when").Should().Be(At("r1.road_" + n + "_d") + 1, n + " has its place in the order");
         foreach (string n in shipped) keys.Should().NotContain("r1.road_" + n + "_when", n + " is shipped");
         var en = WebLang("en");
-        string[] changed = { "r1.road_now_t", "r1.road_now_d", "r1.road_maint_t", "r1.road_maint_d", "r1.road_maint_when", "r1.road_1323_t", "r1.road_1323_d" };
+        string[] changed = { "r1.road_now_t", "r1.road_now_d", "r1.road_maint_t", "r1.road_maint_d", "r1.road_maint_when", "r1.road_1324_t", "r1.road_1324_d" };
         foreach (string lang in Languages)
         {
             var dict = WebLang(lang);
             foreach (string key in keys) dict[key].Should().NotBeNullOrWhiteSpace($"{lang} {key}");
             dict.Keys.Where(k => k.StartsWith("r1.road_", StringComparison.Ordinal)).Should().BeSubsetOf(keys, lang);
             foreach (string gone in new[] { "r1.road_134_t", "r1.road_134_d", "r1.road_133_t", "r1.road_133_d", "r1.road_14_t", "r1.road_14_d", "r1.road_14_when", "r1.road_132_t", "r1.road_132_d", "r1.road_135_t", "r1.road_135_d",
-                "r1.road_20_t", "r1.road_20_d", "r1.road_20_when", "r1.road_beyond_t", "r1.road_beyond_d", "r1.road_beyond_when", "r1.road_136_t", "r1.road_136_d", "r1.road_137_t", "r1.road_137_d", "r1.road_138_t", "r1.road_138_d", "r1.road_139_t", "r1.road_139_d", "r1.road_1310_t", "r1.road_1310_d", "r1.road_1311_t", "r1.road_1311_d", "r1.road_1312_t", "r1.road_1312_d", "r1.road_1313_t", "r1.road_1313_d", "r1.road_1314_t", "r1.road_1314_d", "r1.road_1315_t", "r1.road_1315_d", "r1.road_1316_t", "r1.road_1316_d", "r1.road_1317_t", "r1.road_1317_d" })
+                "r1.road_20_t", "r1.road_20_d", "r1.road_20_when", "r1.road_beyond_t", "r1.road_beyond_d", "r1.road_beyond_when", "r1.road_136_t", "r1.road_136_d", "r1.road_137_t", "r1.road_137_d", "r1.road_138_t", "r1.road_138_d", "r1.road_139_t", "r1.road_139_d", "r1.road_1310_t", "r1.road_1310_d", "r1.road_1311_t", "r1.road_1311_d", "r1.road_1312_t", "r1.road_1312_d", "r1.road_1313_t", "r1.road_1313_d", "r1.road_1314_t", "r1.road_1314_d", "r1.road_1315_t", "r1.road_1315_d", "r1.road_1316_t", "r1.road_1316_d", "r1.road_1317_t", "r1.road_1317_d", "r1.road_1318_t", "r1.road_1318_d" })
                 dict.ContainsKey(gone).Should().BeFalse($"{lang} {gone}");
-            dict["r1.road_now_t"].Should().Contain("1.3.24", lang);
-            dict["r1.road_now_d"].Should().Contain("1.3.24", lang).And.NotContain("TODO", lang);
+            dict["r1.road_now_t"].Should().Contain("1.3.25", lang);
+            dict["r1.road_now_d"].Should().Contain("1.3.25", lang).And.NotContain("TODO", lang);
             // Chinese writes the full-width colon with no space after it.
-            dict["r1.road_1323_t"].Should().MatchRegex(lang == "zh" ? @"^1\.3\.23\uFF1A\S" : @"^1\.3\.23 ?: \S", lang);
-            dict["r1.road_1323_d"].Should().Contain("8", lang);
+            dict["r1.road_1324_t"].Should().MatchRegex(lang == "zh" ? @"^1\.3\.24\uFF1A\S" : @"^1\.3\.24 ?: \S", lang);
+            dict["r1.road_1324_d"].Should().Contain("68", lang);
             dict["r1.road_maint_d"].Should().Contain("Discord", lang).And.Contain("!", lang);
             foreach (var pair in dict.Where(p => p.Key.StartsWith("r1.road_", StringComparison.Ordinal)))
                 DashOrEmoji.IsMatch(pair.Value).Should().BeFalse($"{lang} {pair.Key}");
@@ -135,8 +135,8 @@ public class Bump1324Tests
         }
         foreach (string key in keys)
             html.Should().Contain($"data-i18n=\"{key}\">{en[key]}<", "the page's own English matches en.json");
-        en["r1.road_now_d"].Should().Be("1.3.24 is out: dungeon rooms whose monsters come before everything else, townspeople who stay in prison until their term ends, shop lists that show the price with tax and a save menu that shows the emergency save. The roadmap below says what comes next.");
-        en["r1.road_1323_d"].Should().Be("Shipped: new single-player games that start with the classic townspeople, a save list that holds only that hero's saves, a pack that stays within 50 items and a server that saves the players online when it is stopped, with 8 changes in all.");
+        en["r1.road_now_d"].Should().Be("1.3.25 is out: a death for good in Nightmare mode that removes every save of the hero, an emergency save in single player for a hero loaded after Quit Game, a Skip Intimate Scenes setting that covers more scenes and a race that is now called Halfling. The roadmap below says what comes next.");
+        en["r1.road_1324_d"].Should().Be("Shipped: dungeon rooms whose monsters come before everything else, townspeople who stay in prison until their term ends, shop lists that show the price with tax and a save menu that shows the emergency save, with 68 changes in all.");
         en["r1.road_maint_t"].Should().Be("Fixes as they come");
         en["r1.road_maint_d"].Should().Be("Usurper Reborn is in maintenance: reported bugs are fixed in occasional releases. Report them on Discord or press ! in the game.");
         en["r1.road_maint_when"].Should().Be("Ongoing");

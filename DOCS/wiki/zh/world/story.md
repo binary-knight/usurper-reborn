@@ -1,8 +1,9 @@
 ---
 title: 剧情、旧神与结局
 path: /wiki/zh/world/story/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.25 | 在噩梦难度下，死于背叛的诺克图拉之后不会出现结局。
 history: 1.3.24 | 从第二枚封印起，故事日志会显示阵营章节。
 history: 1.3.16 | none
 history: 1.3.15 | none
@@ -78,7 +79,7 @@ history: 1.2.4 | 在团队战斗中，旧神的开场白会以每位玩家自己
 
 **曼威的提议。** 有一次，当他的 HP 只剩十分之一时，曼威可能停下并提出和平。Y 会饶恕他，并以拯救结束战斗；N 则继续，第二次抽到该提议时会改为发动攻击。诺克图拉在自己战斗中的提议只会让她跳过那次攻击；她的结盟只来自此前的对话。
 
-**诺克图拉的背叛战。** 你会先恢复已失去 HP 的一半。她以 300,000 基础 HP 战斗，每回合攻击一次。胜利会给予 300,000 经验、100,000 金币和 100 声望；失败则让她带着力量逃走。
+**诺克图拉的背叛战。** 你会先恢复已失去 HP 的一半。她以 300,000 基础 HP 战斗，每回合攻击一次。胜利会给予 300,000 经验、100,000 金币和 100 声望；失败则让她带着力量逃走。在噩梦难度下，失败就是永久死亡，之后不会出现结局。
 
 **你的神与旧神。** 神殿某位神的狂信徒或选民，会对该神所映照的旧神造成 {{balance:GodEchoDamagePct}}% 更多法术和普通挥击伤害：索拉里乌斯对应奥雷利安，瓦洛里安对应梅尔凯斯，阿玛拉对应薇洛拉，朱迪卡对应索尔格里姆，乌姆布拉思对应诺克图拉，泰兰对应泰拉沃克，阿卡努斯对应曼威。玩家之神会通过其领域对应的神殿之神产生映照。
 :::

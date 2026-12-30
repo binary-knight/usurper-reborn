@@ -1,8 +1,9 @@
 ---
 title: Daily Miracles
 path: /wiki/en/gods/miracles/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Systems/MiracleSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Data/BeastData.cs, Scripts/Core/GameConfig.cs
+history: 1.3.25 | none
 history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none
