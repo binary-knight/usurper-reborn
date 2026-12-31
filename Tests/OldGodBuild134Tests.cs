@@ -41,6 +41,8 @@ public class OldGodBuild134Tests
         return OldGodBuild134Support.Describe(fight.Monster, fight.Context, hero);
     }
 
+    private static bool NotCanSave(string line) => !line.StartsWith("context.CanSave=");
+
     private static string[] FightOnly(string[] lines) => lines.Where(l => !l.StartsWith("hero.")).ToArray();
 
     // ---------- OG2: the entry equals the fixture ----------
@@ -186,7 +188,8 @@ public class OldGodBuild134Tests
         {
             var viaGame = await OldGodBuild134Support.RecordThroughRunBossCombat(data, 4, DialogueFields("all"));
             var before = OldGodBuild134Support.SetArtifacts(4);
-            try { Build(data, 4, "all", out _).Should().Equal(viaGame, row); }
+            // 1.3.26: CanSave is the caller's; GodSaveOffer1326Tests holds it for every row
+            try { Build(data, 4, "all", out _).Where(NotCanSave).Should().Equal(viaGame.Where(NotCanSave), row); }
             finally { OldGodBuild134Support.RestoreArtifacts(before); }
         }
         var body = RunBossCombatSource();

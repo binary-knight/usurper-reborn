@@ -900,8 +900,9 @@ namespace UsurperRemake.Systems
 
             var combatEngine = new CombatEngine(terminal);
             combatEngine.BossContext = fight.Context;
-            // the one input the build leaves to the caller: whether the god's save artifact is held
-            combatEngine.BossContext.CanSave = boss.CanBeSaved && (GetArtifactForSave(boss.Type) == null || ArtifactSystem.Instance.HasArtifact(GetArtifactForSave(boss.Type)!.Value));
+            // the one input the build leaves to the caller: whether the god's save artifact is held. 1.3.26: and the
+            // Soulweaver's Loom, which the save asks of every god; without it the menu offered a save that only cost the turn
+            combatEngine.BossContext.CanSave = boss.CanBeSaved && ArtifactSystem.Instance.HasArtifact(ArtifactType.SoulweaversLoom) && (GetArtifactForSave(boss.Type) == null || ArtifactSystem.Instance.HasArtifact(GetArtifactForSave(boss.Type)!.Value));
 
             // Set session-scoped flag for Manwe battle
             CombatEngine.IsManweBattle = boss.Type == OldGodType.Manwe;
