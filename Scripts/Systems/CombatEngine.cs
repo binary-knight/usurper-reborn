@@ -16263,69 +16263,75 @@ public partial class CombatEngine
         // Off-hand follow-up for melee attack abilities when dual-wielding
         // Power Strike etc. empower the main hand — the off-hand still gets its normal swing
         // 1.3.6: no off-hand swing after an area ability (Q19), a spread, a mind ability or a thrown or spoken hit (Q9)
-        bool isNonMeleeAbility = !AbilityGivesOffHandSwing(abilityKinds);
-        if (ability.Type == ClassAbilitySystem.AbilityType.Attack && abilityResult.Damage > 0 && player.IsDualWielding
-            && !isNonMeleeAbility)
+        // 1.3.26: it follows the ability. One that deals its damage in its own handler (OwnDamage) gets the swing after
+        // that handler: before it, a swing that felled the foe left the ability with nothing to hit.
+        async Task OffHandFollowUp()
         {
-            var offHandTarget = (target != null && target.IsAlive) ? target : GetRandomLivingMonster(monsters);
-            if (offHandTarget != null && offHandTarget.IsAlive)
+            bool isNonMeleeAbility = !AbilityGivesOffHandSwing(abilityKinds);
+            if (ability.Type == ClassAbilitySystem.AbilityType.Attack && abilityResult.Damage > 0 && player.IsDualWielding
+                && !isNonMeleeAbility)
             {
-                terminal.WriteLine("");
-                terminal.SetColor("bright_green");
-                // v0.60.10 (druidah Lv.9 Cleric report): Holy Shite + dual-wield printed
-                // "Off-hand strike at You!" instead of "...at the spider!". `combat.off_hand_strike_at`
-                // is a {0}-only template -- passing (actorName, offHandTarget.Name) made
-                // actorName ("You") fill {0} and dropped the target name. NPC variant has
-                // a {0}=actor / {1}=target shape and was already correct. Branch cleanly so
-                // each key gets the args its template expects.
-                if (isPlayer)
-                    terminal.WriteLine(Loc.Get("combat.off_hand_strike_at", MonsterNames.Display(offHandTarget)));
-                else
-                    UIHelper.WriteRow(terminal, Loc.Get("combat.off_hand_strike_npc", actorName, MonsterNames.Display(offHandTarget)));
-                await Pacing.Wait(GetCombatDelay(500));
+                var offHandTarget = (target != null && target.IsAlive) ? target : GetRandomLivingMonster(monsters);
+                if (offHandTarget != null && offHandTarget.IsAlive)
+                {
+                    terminal.WriteLine("");
+                    terminal.SetColor("bright_green");
+                    // v0.60.10 (druidah Lv.9 Cleric report): Holy Shite + dual-wield printed
+                    // "Off-hand strike at You!" instead of "...at the spider!". `combat.off_hand_strike_at`
+                    // is a {0}-only template -- passing (actorName, offHandTarget.Name) made
+                    // actorName ("You") fill {0} and dropped the target name. NPC variant has
+                    // a {0}=actor / {1}=target shape and was already correct. Branch cleanly so
+                    // each key gets the args its template expects.
+                    if (isPlayer)
+                        terminal.WriteLine(Loc.Get("combat.off_hand_strike_at", MonsterNames.Display(offHandTarget)));
+                    else
+                        UIHelper.WriteRow(terminal, Loc.Get("combat.off_hand_strike_npc", actorName, MonsterNames.Display(offHandTarget)));
+                    await Pacing.Wait(GetCombatDelay(500));
 
-                // Off-hand follow-up does a FULL off-hand swing. For the PLAYER, use the same
-                // formula as a normal off-hand basic attack (ComputePlayerSwingDamage) so a skill's
-                // off-hand strike no longer deals different damage than a normal off-hand attack
-                // (player report). ApplyAbilityEffectsMultiMonster ALSO runs for AI teammates, so a
-                // dual-wielding NPC keeps the lightweight off-hand formula: ComputePlayerSwingDamage
-                // emits player-perspective ("You") crit/proc lines and folds in player-only buffs,
-                // which must not fire for a teammate's swing (player/teammate attribution).
-                // 1.2.8: the off-hand follow-up rolls to hit on its own (evasion first, then the roll)
-                int ohNatural = 0;
-                bool ohLands = true;
-                if (hitRolled)
-                {
-                    var ohCheck = ResolvePlayerHit(player, offHandTarget, result,
-                        certain: isPlayer && (player.MiracleCritPending || player.HasStatus(StatusEffect.Hidden)));
-                    ohLands = ohCheck.Lands;
-                    ohNatural = ohCheck.Natural;
-                }
+                    // Off-hand follow-up does a FULL off-hand swing. For the PLAYER, use the same
+                    // formula as a normal off-hand basic attack (ComputePlayerSwingDamage) so a skill's
+                    // off-hand strike no longer deals different damage than a normal off-hand attack
+                    // (player report). ApplyAbilityEffectsMultiMonster ALSO runs for AI teammates, so a
+                    // dual-wielding NPC keeps the lightweight off-hand formula: ComputePlayerSwingDamage
+                    // emits player-perspective ("You") crit/proc lines and folds in player-only buffs,
+                    // which must not fire for a teammate's swing (player/teammate attribution).
+                    // 1.2.8: the off-hand follow-up rolls to hit on its own (evasion first, then the roll)
+                    int ohNatural = 0;
+                    bool ohLands = true;
+                    if (hitRolled)
+                    {
+                        var ohCheck = ResolvePlayerHit(player, offHandTarget, result,
+                            certain: isPlayer && (player.MiracleCritPending || player.HasStatus(StatusEffect.Hidden)));
+                        ohLands = ohCheck.Lands;
+                        ohNatural = ohCheck.Natural;
+                    }
 
-                long ohDamage = 0;
-                if (!ohLands)
-                {
-                    // missed or evaded: no damage is worked out and nothing is drawn for it
-                }
-                else if (isPlayer)
-                {
-                    ohDamage = ComputePlayerSwingDamageRolled(player, offHandTarget, isOffHandAttack: true, 1, 1, ohNatural);
-                }
-                else
-                {
-                    ohDamage = player.Strength + GetEffectiveWeapPow(player.SwingWeapPow(offHand: true)) + random.Next(1, 15);
-                    double ohMod = GetWeaponConfigDamageModifier(player, isOffHandAttack: true);
-                    ohDamage = (long)(ohDamage * ohMod);
-                    ohDamage = DifficultySystem.ApplyPlayerDamageMultiplier(ohDamage, OwnDamage(player));
-                }
+                    long ohDamage = 0;
+                    if (!ohLands)
+                    {
+                        // missed or evaded: no damage is worked out and nothing is drawn for it
+                    }
+                    else if (isPlayer)
+                    {
+                        ohDamage = ComputePlayerSwingDamageRolled(player, offHandTarget, isOffHandAttack: true, 1, 1, ohNatural);
+                    }
+                    else
+                    {
+                        ohDamage = player.Strength + GetEffectiveWeapPow(player.SwingWeapPow(offHand: true)) + random.Next(1, 15);
+                        double ohMod = GetWeaponConfigDamageModifier(player, isOffHandAttack: true);
+                        ohDamage = (long)(ohDamage * ohMod);
+                        ohDamage = DifficultySystem.ApplyPlayerDamageMultiplier(ohDamage, OwnDamage(player));
+                    }
 
-                // Off-hand follow-up only procs its enchants if it actually connected; an evaded
-                // swing (Incorporeal/Phase) passes through for 0 damage and must not lifesteal.
-                long ohDealt = ohLands ? await ApplySingleMonsterDamageDealt(offHandTarget, ohDamage, result, "off-hand strike", player, isSpellDamage: false, evasionChecked: hitRolled) : 0;
-                if (ohDealt > 0)
-                    ApplyPostHitEnchantments(player, offHandTarget, ohDealt, result, weaponSlot: EquipmentSlot.OffHand);   // 1.3.5: from the HP removed (v1.1.11 Armory inside), as at every other caller
+                    // Off-hand follow-up only procs its enchants if it actually connected; an evaded
+                    // swing (Incorporeal/Phase) passes through for 0 damage and must not lifesteal.
+                    long ohDealt = ohLands ? await ApplySingleMonsterDamageDealt(offHandTarget, ohDamage, result, "off-hand strike", player, isSpellDamage: false, evasionChecked: hitRolled) : 0;
+                    if (ohDealt > 0)
+                        ApplyPostHitEnchantments(player, offHandTarget, ohDealt, result, weaponSlot: EquipmentSlot.OffHand);   // 1.3.5: from the HP removed (v1.1.11 Armory inside), as at every other caller
+                }
             }
         }
+        if (!isAoEAbility) await OffHandFollowUp();
 
         // 1.3.6 G3: the parts this ability's own handler gives the caster; the generic block below skips them (one cast,
         // one apply).
@@ -18627,6 +18633,8 @@ public partial class CombatEngine
                 terminal.WriteLine(Loc.Get("combat.shaman_ancestral_summon", 4), "bright_magenta");
                 break;
         }
+
+        if (isAoEAbility) await OffHandFollowUp();
 
         // Sweep all monsters for deaths caused by special-effect cases that bypass the generic
         // damage handler (e.g. abilities that apply their own bonus damage after the base hit).
