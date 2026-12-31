@@ -19106,8 +19106,8 @@ public partial class CombatEngine
                     dealt = _lastHitOnHitDamage;   // after armour, immunity, divine armour and the Armory, never more than the HP it had; 0 when evaded
                 }
 
-                // Apply self-healing from attack spells (e.g. Prison Siphon, Devour Essence)
-                if (spellResult.Healing > 0)
+                // Apply self-healing from attack spells (e.g. Prison Siphon, Devour Essence). 1.3.26: none when it passed through
+                if (spellResult.Healing > 0 && !evaded)
                 {
                     // v0.56.0 healer spec bonus
                     spellResult.Healing = ApplyHealerSpecBonus(player, spellResult.Healing, monsters);
@@ -19122,8 +19122,8 @@ public partial class CombatEngine
                     }
                 }
 
-                // Handle debuff special effects
-                if (!string.IsNullOrEmpty(spellResult.SpecialEffect) && spellResult.SpecialEffect != "fizzle" && spellResult.SpecialEffect != "fail")
+                // Handle the spell's special effects. 1.3.26: none from a spell that passed harmlessly through its target
+                if (!evaded && !string.IsNullOrEmpty(spellResult.SpecialEffect) && spellResult.SpecialEffect != "fizzle" && spellResult.SpecialEffect != "fail")
                 {
                     HandleSpecialSpellEffectOnMonsterDealt(target, spellResult.SpecialEffect, spellResult.Duration, player, spellResult.Damage, dealt, result);
                 }
