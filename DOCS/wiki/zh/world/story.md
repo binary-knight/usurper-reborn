@@ -1,8 +1,9 @@
 ---
 title: 剧情、旧神与结局
 path: /wiki/zh/world/story/
-checked: 1.3.25
+checked: 1.3.26
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.26 | 组队时只有队长能在战斗中拯救旧神。
 history: 1.3.25 | 在噩梦难度下，死于背叛的诺克图拉之后不会出现结局。
 history: 1.3.24 | 从第二枚封印起，故事日志会显示阵营章节。
 history: 1.3.16 | none
@@ -65,7 +66,7 @@ history: 1.2.4 | 在团队战斗中，旧神的开场白会以每位玩家自己
 :::spoiler 剧透：每个回答和结果会带来什么
 **结果。** 击杀会使你朝黑暗方向移动 100 点，并给予该神等级 x {{balance:OldGodDefeatXPPerLevel}} 经验、等级 x {{balance:OldGodDefeatGoldPerLevel}} 金币和 50 声望，此外还有战斗本身的胜利奖励 等级 x 2,000 经验和 等级 x 500 金币；第 50 层或更深的神还会留下一颗海洋之心。28 级的梅尔凯斯给予 112,000 经验和 28,000 金币，外加战斗的 56,000 经验和 14,000 金币。拯救会给予 等级 x 1,000 经验，并使你朝侠义方向先移动 100 点、再移动 150 点，没有金币或声望；在对话中拯救没有战斗胜利奖励。结盟会使你朝侠义方向移动 50 点，并给予 2 点感知。如果你在旧神战斗中死亡，复活的方式和代价与任何怪物战斗相同：见[死亡与复活](/wiki/zh/combat/death/)。旧神不会另外扣除经验。
 
-**在战斗中拯救。** 在战斗中按 V 可以拯救一位可被拯救的神：你需要织魂之机、该神的 HP 降至一半或以下，且侠义至少比你的黑暗高 200。只有当你持有薇洛拉和奥雷利安各自的神器时，才能用这种方式拯救他们；诺克图拉和泰拉沃克只能在初次见面时如此。
+**在战斗中拯救。** 在战斗中按 V 可以拯救一位可被拯救的神：你需要织魂之机、该神的 HP 降至一半或以下，且侠义至少比你的黑暗高 200。只有当你持有薇洛拉和奥雷利安各自的神器时，才能用这种方式拯救他们；诺克图拉和泰拉沃克只能在初次见面时如此。组队时只有队长能这样做。
 
 **回答如何改变战斗。** 一个回答可以改变你的伤害、神的伤害和神的防御。在逃亡或失败后，下一次尝试会使用该次尝试中给出的回答。你的伤害改为改变神的 HP：伤害提高 25% 意味着神的 HP 变为 1 / 1.25，因此梅尔凯斯单独或与五名以上战士一起时的 49,500 HP 会变成 39,600。神的伤害是其自身系数除以你的防御系数，最多不超过 {{balance:OldGodDialogueBossDamageCap}} 倍，它还会缩放神的范围攻击、引导和腐化。
 

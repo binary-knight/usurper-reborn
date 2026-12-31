@@ -1,8 +1,9 @@
 ---
 title: Teams and guilds
 path: /wiki/en/online/teams/
-checked: 1.3.25
+checked: 1.3.26
 sources: Scripts/Systems/TeamSystem.cs, Scripts/Systems/GuildSystem.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/TeamHQBonus.cs, Scripts/Server/GroupSystem.cs, Scripts/Core/GameConfig.cs, Scripts/Server/MudChatSystem.cs, Scripts/Systems/WorldSimulator.cs
+history: 1.3.26 | none
 history: 1.3.25 | none
 history: 1.3.24 | In single-player a team has no password and you may join any NPC team that has room.
 history: 1.3.23 | Taking an item from the guild bank needs a free backpack space.
