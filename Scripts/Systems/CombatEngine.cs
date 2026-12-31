@@ -28627,8 +28627,10 @@ public partial class CombatEngine
 
         if (spellResult.Success)
         {
-            // Apply damage to defender
-            if (spellResult.Damage > 0)
+            // Apply damage to defender. Turn Undead spares the living, and everybody in a duel is alive.
+            if (spellResult.SpecialEffect == "turn_undead")
+                UIHelper.WriteRow(terminal, Loc.Get("combat.spell_turn_undead_unaffected", defender.DisplayName), "gray");
+            else if (spellResult.Damage > 0)
             {
                 // v1.1.11: Team HQ Armory, then the defender's Barracks, last.
                 long spellDamage = TeamHQBonus.ApplyDefense(defender, TeamHQBonus.ApplyAttack(attacker, spellResult.Damage));
@@ -28972,7 +28974,8 @@ public partial class CombatEngine
         if ((computer.Class == CharacterClass.Magician || computer.Class == CharacterClass.Sage || computer.Class == CharacterClass.Cleric) && computer.Mana > 0)
         {
             var spells = SpellSystem.GetAvailableSpells(computer)
-                        .Where(s => SpellSystem.CanCastSpell(computer, s.Level) && s.SpellType == "Attack")
+                        .Where(s => SpellSystem.CanCastSpell(computer, s.Level) && s.SpellType == "Attack"
+                            && s.Name != "Turn Undead")   // it spares the living, as in GetBestOffensiveSpell
                         .ToList();
             if (spells.Count > 0 && random.Next(100) < 40)
             {
