@@ -267,6 +267,17 @@ namespace UsurperRemake.Tests
         }
 
         [Fact]
+        public void Texts_NeverEndInABackslash()
+        {
+            // A text cut at its first quotation mark ends in the backslash that stood before the mark.
+            var cut = CheckedLangs.Prepend("en")
+                .SelectMany(lang => Load(lang).Where(kv => IsRealKey(kv.Key) && kv.Value.TrimEnd().EndsWith('\\'))
+                    .Select(kv => $"{lang}: {kv.Key} = {kv.Value}"))
+                .ToList();
+            Assert.True(cut.Count == 0, "Texts that end in a backslash:\n" + string.Join("\n", cut));
+        }
+
+        [Fact]
         public void BannedPunctuation_NoneInAnyValue()
         {
             char[] banned = { '\u2014', '\u2013', '\u2026' };
