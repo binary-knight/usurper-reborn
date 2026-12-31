@@ -1,8 +1,9 @@
 ---
 title: Death and resurrection
 path: /wiki/en/combat/death/
-checked: 1.3.25
+checked: 1.3.26
 sources: Scripts/Systems/CombatEngine.cs, Scripts/Server/GroupFollowerDeath.cs, Scripts/Systems/PermadeathHelper.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Core/Character.cs, Scripts/Core/GameConfig.cs, Scripts/Systems/FactionSystem.cs, Scripts/Systems/MentalSystem.cs, Scripts/Systems/GodBoonSystem.cs, Scripts/Systems/DifficultySystem.cs, Scripts/Systems/CharacterCreationSystem.cs, Scripts/Locations/TempleLocation.cs
+history: 1.3.26 | none
 history: 1.3.25 | A death on Nightmare difficulty deletes every save of the hero, autosaves and the backup too.
 history: 1.3.24 | Coming back from death ends poison, bleeding and burning, and coming back where you fell after a fight with a dungeon room's monsters puts you in the room you came from.
 history: 1.3.23 | none

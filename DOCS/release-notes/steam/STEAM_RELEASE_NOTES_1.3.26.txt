@@ -1,0 +1,27 @@
+[h1]Usurper Reborn 1.3.26[/h1]
+
+[h2]Changelist[/h2]
+[h3]Old Gods[/h3]
+[list]
+[*]Fixed followers in a group being able to save an Old God in the leader's place
+[*]Fixed the fight menu offering to save an Old God without the Soulweaver's Loom
+[/list]
+
+[h3]Duels[/h3]
+[list]
+[*]Fixed Turn Undead hurting living opponents in duels, which leaves a Cleric of level 20 to 31 without an attack spell there
+[*]Fixed Charming Performance doing nothing in duels
+[/list]
+
+[h3]Skills and spells[/h3]
+[list]
+[*]Fixed spells burning, slowing or hurting a target that dodged them, or healing their caster
+[*]Fixed ten skills doing nothing when the off-hand swing before them killed the target
+[/list]
+
+[h3]Texts[/h3]
+[list]
+[*]Fixed four texts that were cut off before the spoken words, one of them Seth Able's answer when you turn down his fight
+[/list]
+
+Full notes: DOCS/release-notes/RELEASE_NOTES_1.3.26.md

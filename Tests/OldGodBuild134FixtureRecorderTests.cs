@@ -37,6 +37,9 @@ public class OldGodBuild134FixtureRecorderTests
         var cases = await OldGodBuild134Support.RecordAll();
         fixture.Keys.Should().BeEquivalentTo(cases.Select(c => c.Key));
         foreach (var (key, lines) in cases)
-            lines.Should().Equal(fixture[key], $"{key}: RunBossCombat sets up the fight the fixture recorded");
+            // 1.3.26: all but CanSave, which now asks for the Loom too; GodSaveOffer1326Tests holds it for every case here
+            lines.Where(NotCanSave).Should().Equal(fixture[key].Where(NotCanSave), $"{key}: RunBossCombat sets up the fight the fixture recorded");
     }
+
+    private static bool NotCanSave(string line) => !line.StartsWith("context.CanSave=");
 }

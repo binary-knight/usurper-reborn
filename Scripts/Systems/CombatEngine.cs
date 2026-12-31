@@ -3255,8 +3255,8 @@ public partial class CombatEngine
             row.Item(Loc.Get("combat.bbs_speed_key"), "bright_yellow", Loc.Get("combat.bbs_speed"), "darkgray");
         }
 
-        // Boss save option
-        if (BossContext?.CanSave == true)
+        // Boss save option: the leader alone decides it
+        if (!isFollower && BossContext?.CanSave == true)
             row.Item(" [V]", "bright_yellow", Loc.Get("combat.save_label"), "magenta");
         row.End();
 
@@ -3502,7 +3502,7 @@ public partial class CombatEngine
             terminal.WriteLine($"  Z - {Loc.Get("combat.smite_label", player.SmiteChargesRemaining)}");
 
         // Boss Save option (only when fighting saveable Old God with artifact)
-        if (BossContext?.CanSave == true)
+        if (!isFollower && BossContext?.CanSave == true)
             terminal.WriteLine(Loc.Get("combat.menu_save_boss"));
 
         // 1.2.0 Temple gods piece 5: the day's Miracle, only while it can be called
@@ -3628,7 +3628,7 @@ public partial class CombatEngine
         }
 
         // Boss Save option (only when fighting saveable Old God with artifact)
-        if (BossContext?.CanSave == true)
+        if (!isFollower && BossContext?.CanSave == true)
         {
             WriteBoxRow("[V] ", "magenta", Loc.Get("combat.save_boss_short"));
         }
@@ -16263,69 +16263,75 @@ public partial class CombatEngine
         // Off-hand follow-up for melee attack abilities when dual-wielding
         // Power Strike etc. empower the main hand — the off-hand still gets its normal swing
         // 1.3.6: no off-hand swing after an area ability (Q19), a spread, a mind ability or a thrown or spoken hit (Q9)
-        bool isNonMeleeAbility = !AbilityGivesOffHandSwing(abilityKinds);
-        if (ability.Type == ClassAbilitySystem.AbilityType.Attack && abilityResult.Damage > 0 && player.IsDualWielding
-            && !isNonMeleeAbility)
+        // 1.3.26: it follows the ability. One that deals its damage in its own handler (OwnDamage) gets the swing after
+        // that handler: before it, a swing that felled the foe left the ability with nothing to hit.
+        async Task OffHandFollowUp()
         {
-            var offHandTarget = (target != null && target.IsAlive) ? target : GetRandomLivingMonster(monsters);
-            if (offHandTarget != null && offHandTarget.IsAlive)
+            bool isNonMeleeAbility = !AbilityGivesOffHandSwing(abilityKinds);
+            if (ability.Type == ClassAbilitySystem.AbilityType.Attack && abilityResult.Damage > 0 && player.IsDualWielding
+                && !isNonMeleeAbility)
             {
-                terminal.WriteLine("");
-                terminal.SetColor("bright_green");
-                // v0.60.10 (druidah Lv.9 Cleric report): Holy Shite + dual-wield printed
-                // "Off-hand strike at You!" instead of "...at the spider!". `combat.off_hand_strike_at`
-                // is a {0}-only template -- passing (actorName, offHandTarget.Name) made
-                // actorName ("You") fill {0} and dropped the target name. NPC variant has
-                // a {0}=actor / {1}=target shape and was already correct. Branch cleanly so
-                // each key gets the args its template expects.
-                if (isPlayer)
-                    terminal.WriteLine(Loc.Get("combat.off_hand_strike_at", MonsterNames.Display(offHandTarget)));
-                else
-                    UIHelper.WriteRow(terminal, Loc.Get("combat.off_hand_strike_npc", actorName, MonsterNames.Display(offHandTarget)));
-                await Pacing.Wait(GetCombatDelay(500));
+                var offHandTarget = (target != null && target.IsAlive) ? target : GetRandomLivingMonster(monsters);
+                if (offHandTarget != null && offHandTarget.IsAlive)
+                {
+                    terminal.WriteLine("");
+                    terminal.SetColor("bright_green");
+                    // v0.60.10 (druidah Lv.9 Cleric report): Holy Shite + dual-wield printed
+                    // "Off-hand strike at You!" instead of "...at the spider!". `combat.off_hand_strike_at`
+                    // is a {0}-only template -- passing (actorName, offHandTarget.Name) made
+                    // actorName ("You") fill {0} and dropped the target name. NPC variant has
+                    // a {0}=actor / {1}=target shape and was already correct. Branch cleanly so
+                    // each key gets the args its template expects.
+                    if (isPlayer)
+                        terminal.WriteLine(Loc.Get("combat.off_hand_strike_at", MonsterNames.Display(offHandTarget)));
+                    else
+                        UIHelper.WriteRow(terminal, Loc.Get("combat.off_hand_strike_npc", actorName, MonsterNames.Display(offHandTarget)));
+                    await Pacing.Wait(GetCombatDelay(500));
 
-                // Off-hand follow-up does a FULL off-hand swing. For the PLAYER, use the same
-                // formula as a normal off-hand basic attack (ComputePlayerSwingDamage) so a skill's
-                // off-hand strike no longer deals different damage than a normal off-hand attack
-                // (player report). ApplyAbilityEffectsMultiMonster ALSO runs for AI teammates, so a
-                // dual-wielding NPC keeps the lightweight off-hand formula: ComputePlayerSwingDamage
-                // emits player-perspective ("You") crit/proc lines and folds in player-only buffs,
-                // which must not fire for a teammate's swing (player/teammate attribution).
-                // 1.2.8: the off-hand follow-up rolls to hit on its own (evasion first, then the roll)
-                int ohNatural = 0;
-                bool ohLands = true;
-                if (hitRolled)
-                {
-                    var ohCheck = ResolvePlayerHit(player, offHandTarget, result,
-                        certain: isPlayer && (player.MiracleCritPending || player.HasStatus(StatusEffect.Hidden)));
-                    ohLands = ohCheck.Lands;
-                    ohNatural = ohCheck.Natural;
-                }
+                    // Off-hand follow-up does a FULL off-hand swing. For the PLAYER, use the same
+                    // formula as a normal off-hand basic attack (ComputePlayerSwingDamage) so a skill's
+                    // off-hand strike no longer deals different damage than a normal off-hand attack
+                    // (player report). ApplyAbilityEffectsMultiMonster ALSO runs for AI teammates, so a
+                    // dual-wielding NPC keeps the lightweight off-hand formula: ComputePlayerSwingDamage
+                    // emits player-perspective ("You") crit/proc lines and folds in player-only buffs,
+                    // which must not fire for a teammate's swing (player/teammate attribution).
+                    // 1.2.8: the off-hand follow-up rolls to hit on its own (evasion first, then the roll)
+                    int ohNatural = 0;
+                    bool ohLands = true;
+                    if (hitRolled)
+                    {
+                        var ohCheck = ResolvePlayerHit(player, offHandTarget, result,
+                            certain: isPlayer && (player.MiracleCritPending || player.HasStatus(StatusEffect.Hidden)));
+                        ohLands = ohCheck.Lands;
+                        ohNatural = ohCheck.Natural;
+                    }
 
-                long ohDamage = 0;
-                if (!ohLands)
-                {
-                    // missed or evaded: no damage is worked out and nothing is drawn for it
-                }
-                else if (isPlayer)
-                {
-                    ohDamage = ComputePlayerSwingDamageRolled(player, offHandTarget, isOffHandAttack: true, 1, 1, ohNatural);
-                }
-                else
-                {
-                    ohDamage = player.Strength + GetEffectiveWeapPow(player.SwingWeapPow(offHand: true)) + random.Next(1, 15);
-                    double ohMod = GetWeaponConfigDamageModifier(player, isOffHandAttack: true);
-                    ohDamage = (long)(ohDamage * ohMod);
-                    ohDamage = DifficultySystem.ApplyPlayerDamageMultiplier(ohDamage, OwnDamage(player));
-                }
+                    long ohDamage = 0;
+                    if (!ohLands)
+                    {
+                        // missed or evaded: no damage is worked out and nothing is drawn for it
+                    }
+                    else if (isPlayer)
+                    {
+                        ohDamage = ComputePlayerSwingDamageRolled(player, offHandTarget, isOffHandAttack: true, 1, 1, ohNatural);
+                    }
+                    else
+                    {
+                        ohDamage = player.Strength + GetEffectiveWeapPow(player.SwingWeapPow(offHand: true)) + random.Next(1, 15);
+                        double ohMod = GetWeaponConfigDamageModifier(player, isOffHandAttack: true);
+                        ohDamage = (long)(ohDamage * ohMod);
+                        ohDamage = DifficultySystem.ApplyPlayerDamageMultiplier(ohDamage, OwnDamage(player));
+                    }
 
-                // Off-hand follow-up only procs its enchants if it actually connected; an evaded
-                // swing (Incorporeal/Phase) passes through for 0 damage and must not lifesteal.
-                long ohDealt = ohLands ? await ApplySingleMonsterDamageDealt(offHandTarget, ohDamage, result, "off-hand strike", player, isSpellDamage: false, evasionChecked: hitRolled) : 0;
-                if (ohDealt > 0)
-                    ApplyPostHitEnchantments(player, offHandTarget, ohDealt, result, weaponSlot: EquipmentSlot.OffHand);   // 1.3.5: from the HP removed (v1.1.11 Armory inside), as at every other caller
+                    // Off-hand follow-up only procs its enchants if it actually connected; an evaded
+                    // swing (Incorporeal/Phase) passes through for 0 damage and must not lifesteal.
+                    long ohDealt = ohLands ? await ApplySingleMonsterDamageDealt(offHandTarget, ohDamage, result, "off-hand strike", player, isSpellDamage: false, evasionChecked: hitRolled) : 0;
+                    if (ohDealt > 0)
+                        ApplyPostHitEnchantments(player, offHandTarget, ohDealt, result, weaponSlot: EquipmentSlot.OffHand);   // 1.3.5: from the HP removed (v1.1.11 Armory inside), as at every other caller
+                }
             }
         }
+        if (!isAoEAbility) await OffHandFollowUp();
 
         // 1.3.6 G3: the parts this ability's own handler gives the caster; the generic block below skips them (one cast,
         // one apply).
@@ -18628,6 +18634,8 @@ public partial class CombatEngine
                 break;
         }
 
+        if (isAoEAbility) await OffHandFollowUp();
+
         // Sweep all monsters for deaths caused by special-effect cases that bypass the generic
         // damage handler (e.g. abilities that apply their own bonus damage after the base hit).
         // This is a defense-in-depth guard — individual cases above may have their own checks too.
@@ -19098,8 +19106,8 @@ public partial class CombatEngine
                     dealt = _lastHitOnHitDamage;   // after armour, immunity, divine armour and the Armory, never more than the HP it had; 0 when evaded
                 }
 
-                // Apply self-healing from attack spells (e.g. Prison Siphon, Devour Essence)
-                if (spellResult.Healing > 0)
+                // Apply self-healing from attack spells (e.g. Prison Siphon, Devour Essence). 1.3.26: none when it passed through
+                if (spellResult.Healing > 0 && !evaded)
                 {
                     // v0.56.0 healer spec bonus
                     spellResult.Healing = ApplyHealerSpecBonus(player, spellResult.Healing, monsters);
@@ -19114,8 +19122,8 @@ public partial class CombatEngine
                     }
                 }
 
-                // Handle debuff special effects
-                if (!string.IsNullOrEmpty(spellResult.SpecialEffect) && spellResult.SpecialEffect != "fizzle" && spellResult.SpecialEffect != "fail")
+                // Handle the spell's special effects. 1.3.26: none from a spell that passed harmlessly through its target
+                if (!evaded && !string.IsNullOrEmpty(spellResult.SpecialEffect) && spellResult.SpecialEffect != "fizzle" && spellResult.SpecialEffect != "fail")
                 {
                     HandleSpecialSpellEffectOnMonsterDealt(target, spellResult.SpecialEffect, spellResult.Duration, player, spellResult.Damage, dealt, result);
                 }
@@ -28627,8 +28635,10 @@ public partial class CombatEngine
 
         if (spellResult.Success)
         {
-            // Apply damage to defender
-            if (spellResult.Damage > 0)
+            // Apply damage to defender. Turn Undead spares the living, and everybody in a duel is alive.
+            if (spellResult.SpecialEffect == "turn_undead")
+                UIHelper.WriteRow(terminal, Loc.Get("combat.spell_turn_undead_unaffected", defender.DisplayName), "gray");
+            else if (spellResult.Damage > 0)
             {
                 // v1.1.11: Team HQ Armory, then the defender's Barracks, last.
                 long spellDamage = TeamHQBonus.ApplyDefense(defender, TeamHQBonus.ApplyAttack(attacker, spellResult.Damage));
@@ -28838,25 +28848,6 @@ public partial class CombatEngine
                 actualDamage = (long)(actualDamage * 1.75);
                 terminal.WriteLine(Loc.Get("combat.critical_from_shadows"), "bright_yellow");
             }
-            else if (abilityResult.SpecialEffect == "charm")
-            {
-                // v1.0.2: PvP charm existed on paper only. ExecutePvPAbility had no
-                // case for it, and charm deals no damage and grants no bonus, so in
-                // the arena the ability burned 35 stamina and a 4-round cooldown to
-                // do literally nothing while the menu printed its description. This
-                // is purely additive: nothing else in the codebase ever applies
-                // StatusEffect.Charmed to a Character.
-                if (random.Next(100) < GameConfig.CharmApplyChance)
-                {
-                    defender.ApplyStatus(StatusEffect.Charmed,
-                        abilityResult.Duration > 0 ? abilityResult.Duration : GameConfig.CharmDurationRounds);
-                    terminal.WriteLine($"  {Loc.Get("combat.ability_charmed", defender.DisplayName)}", ColorRole.Success);
-                }
-                else
-                {
-                    terminal.WriteLine($"  {Loc.Get("combat.resists_charm", defender.DisplayName)}", ColorRole.Notice);
-                }
-            }
             else if (abilityResult.SpecialEffect == "biaxin")
             {
                 // Poison the PvP target
@@ -28884,6 +28875,22 @@ public partial class CombatEngine
 
             terminal.SetColor("bright_red");
             terminal.WriteLine(Loc.Get("combat.deal_damage_to", actualDamage, defender.DisplayName));
+        }
+
+        // Charming Performance deals no damage, so it stands outside the block above (1.3.26: inside it, it was
+        // never reached and a duel took the stamina for nothing)
+        if (abilityResult.SpecialEffect == "charm")
+        {
+            if (random.Next(100) < GameConfig.CharmApplyChance)
+            {
+                defender.ApplyStatus(StatusEffect.Charmed,
+                    abilityResult.Duration > 0 ? abilityResult.Duration : GameConfig.CharmDurationRounds);
+                terminal.WriteLine($"  {Loc.Get("combat.ability_charmed", defender.DisplayName)}", ColorRole.Success);
+            }
+            else
+            {
+                terminal.WriteLine($"  {Loc.Get("combat.resists_charm", defender.DisplayName)}", ColorRole.Notice);
+            }
         }
 
         // Apply healing effects (self-heals)
@@ -28972,7 +28979,8 @@ public partial class CombatEngine
         if ((computer.Class == CharacterClass.Magician || computer.Class == CharacterClass.Sage || computer.Class == CharacterClass.Cleric) && computer.Mana > 0)
         {
             var spells = SpellSystem.GetAvailableSpells(computer)
-                        .Where(s => SpellSystem.CanCastSpell(computer, s.Level) && s.SpellType == "Attack")
+                        .Where(s => SpellSystem.CanCastSpell(computer, s.Level) && s.SpellType == "Attack"
+                            && s.Name != "Turn Undead")   // it spares the living, as in GetBestOffensiveSpell
                         .ToList();
             if (spells.Count > 0 && random.Next(100) < 40)
             {
@@ -33330,6 +33338,9 @@ public partial class CombatEngine
                         else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
                                  && BossPotionWait(teammate) is string wait)
                             terminal.WriteLine(wait, "yellow");
+                        // Saving a god is the leader's to decide: no attack in its place, the turn stays open
+                        else if (BossContext?.CanSave == true && input.Trim().Equals("V", StringComparison.OrdinalIgnoreCase))
+                            terminal.WriteLine(Loc.Get("combat.invalid_action"), "yellow");
                         else if (input.TrimStart().StartsWith("C", StringComparison.OrdinalIgnoreCase))
                         {
                             var choice = ParseGroupCombatInput(input, teammate, leader, monsters, result);
@@ -33844,13 +33855,6 @@ public partial class CombatEngine
                 return action;
             }
             action.Type = CombatActionType.Attack;
-            return action;
-        }
-
-        // Boss Save (Old God encounters)
-        if (trimmed == "V" && BossContext?.CanSave == true)
-        {
-            action.Type = CombatActionType.BossSave;
             return action;
         }
 
