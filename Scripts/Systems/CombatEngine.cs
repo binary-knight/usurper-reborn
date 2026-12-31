@@ -28848,25 +28848,6 @@ public partial class CombatEngine
                 actualDamage = (long)(actualDamage * 1.75);
                 terminal.WriteLine(Loc.Get("combat.critical_from_shadows"), "bright_yellow");
             }
-            else if (abilityResult.SpecialEffect == "charm")
-            {
-                // v1.0.2: PvP charm existed on paper only. ExecutePvPAbility had no
-                // case for it, and charm deals no damage and grants no bonus, so in
-                // the arena the ability burned 35 stamina and a 4-round cooldown to
-                // do literally nothing while the menu printed its description. This
-                // is purely additive: nothing else in the codebase ever applies
-                // StatusEffect.Charmed to a Character.
-                if (random.Next(100) < GameConfig.CharmApplyChance)
-                {
-                    defender.ApplyStatus(StatusEffect.Charmed,
-                        abilityResult.Duration > 0 ? abilityResult.Duration : GameConfig.CharmDurationRounds);
-                    terminal.WriteLine($"  {Loc.Get("combat.ability_charmed", defender.DisplayName)}", ColorRole.Success);
-                }
-                else
-                {
-                    terminal.WriteLine($"  {Loc.Get("combat.resists_charm", defender.DisplayName)}", ColorRole.Notice);
-                }
-            }
             else if (abilityResult.SpecialEffect == "biaxin")
             {
                 // Poison the PvP target
@@ -28894,6 +28875,22 @@ public partial class CombatEngine
 
             terminal.SetColor("bright_red");
             terminal.WriteLine(Loc.Get("combat.deal_damage_to", actualDamage, defender.DisplayName));
+        }
+
+        // Charming Performance deals no damage, so it stands outside the block above (1.3.26: inside it, it was
+        // never reached and a duel took the stamina for nothing)
+        if (abilityResult.SpecialEffect == "charm")
+        {
+            if (random.Next(100) < GameConfig.CharmApplyChance)
+            {
+                defender.ApplyStatus(StatusEffect.Charmed,
+                    abilityResult.Duration > 0 ? abilityResult.Duration : GameConfig.CharmDurationRounds);
+                terminal.WriteLine($"  {Loc.Get("combat.ability_charmed", defender.DisplayName)}", ColorRole.Success);
+            }
+            else
+            {
+                terminal.WriteLine($"  {Loc.Get("combat.resists_charm", defender.DisplayName)}", ColorRole.Notice);
+            }
         }
 
         // Apply healing effects (self-heals)
