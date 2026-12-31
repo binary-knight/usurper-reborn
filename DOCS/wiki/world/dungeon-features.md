@@ -1,8 +1,9 @@
 ---
 title: Dungeon features and random events
 path: /wiki/en/world/dungeon-features/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Systems/DungeonGenerator.cs, Scripts/Systems/FeatureInteractionSystem.cs, Scripts/Systems/DiscoverySystem.cs, Scripts/Data/DiscoveryData.cs, Scripts/Systems/PuzzleSystem.cs, Scripts/Data/RiddleDatabase.cs, Scripts/Core/GameConfig.cs
+history: 1.3.25 | none
 history: 1.3.24 | Until a guarded room is cleared you can only fight, use your own things or go back, and a lost or fled fight with its monsters leads back to the room you came from.
 history: 1.3.23 | none
 history: 1.3.22 | none

@@ -24527,6 +24527,8 @@ public partial class CombatEngine
         }
 
         // Death Story — paste-able narrative for sharing (v0.52.0)
+        // 1.3.25: a key left from the last round is no answer to the story's pause
+        if (!terminal.PauseNeedsEnter) terminal.FlushPendingInput();
         await ShowDeathSummary(result);
 
         result.Player.HP = 0;
@@ -24605,10 +24607,13 @@ public partial class CombatEngine
             terminal.WriteLine("");
             await Pacing.Wait(GetCombatDelay(2000));
 
-            // Delete the save
+            // Delete the save; in single player every save of the hero, by the name the saves are written under. Not on a door:
+            // there the hero's name can be another player's account
             string playerName = !string.IsNullOrEmpty(result.Player.Name1) ? result.Player.Name1 : result.Player.Name2;
-            SaveSystem.Instance.DeleteSave(playerName);
+            if (UsurperRemake.BBS.DoorMode.IsOnlineMode || UsurperRemake.BBS.DoorMode.IsInDoorMode) SaveSystem.Instance.DeleteSave(playerName);
+            else SaveSystem.Instance.DeleteEverySave(SaveSystem.AutoSaveKey(result.Player));
             SaveSystem.Instance.DeleteEmergencySavesOf(result.Player);
+            GameEngine.HeroIsGone();
 
             terminal.WriteLine(Loc.Get("death.save_erased"), "dark_red");
             terminal.WriteLine("");
@@ -24866,6 +24871,9 @@ public partial class CombatEngine
 
         terminal.SetColor("yellow");
         terminal.Write($"{Loc.Get("death.your_choice")} ");
+
+        // 1.3.25: nor is a key meant for that pause an answer here, where it can cost levels, gold and gear
+        if (!terminal.PauseNeedsEnter) await terminal.DropKeysUntilQuiet(700);
 
         // Get player choice
         int selectedIndex = -1;

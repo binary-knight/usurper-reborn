@@ -1,8 +1,9 @@
 ---
 title: Characters
 path: /wiki/en/characters/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Core/GameConfig.cs
+history: 1.3.25 | none
 history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none

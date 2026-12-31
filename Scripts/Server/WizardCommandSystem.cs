@@ -664,7 +664,7 @@ public static class WizardCommandSystem
         var name = player?.Name2 ?? player?.Name1 ?? offlineData?.Name2 ?? offlineData?.Name1 ?? targetName;
         var level = player?.Level ?? offlineData?.Level ?? 0;
         var cls = player?.Class.ToString() ?? offlineData?.Class.ToString() ?? "Unknown";
-        var race = player?.Race.ToString() ?? offlineData?.Race.ToString() ?? "Unknown";
+        var race = (player?.Race ?? offlineData?.Race) is { } r ? GameConfig.RaceWord(r) : "Unknown";
         var hp = player?.HP ?? offlineData?.HP ?? 0;
         var maxHp = player?.MaxHP ?? offlineData?.MaxHP ?? 0;
         var mana = player?.Mana ?? offlineData?.Mana ?? 0;

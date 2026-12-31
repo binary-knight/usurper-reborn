@@ -198,7 +198,7 @@ public static class GmcpBridge
             name     = player.Name2 ?? player.Name1,
             @class   = player.Class.ToString(),
             level,
-            race     = player.Race.ToString(),
+            race     = GameConfig.RaceWord(player.Race),
             gold,
             bank,
             xp,

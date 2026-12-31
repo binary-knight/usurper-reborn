@@ -1,8 +1,9 @@
 ---
 title: Armor and accessories
 path: /wiki/en/items/armor/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Data/EquipmentData.cs, Scripts/Core/Items.cs, Scripts/Systems/GearSetSystem.cs, Scripts/Core/Character.cs, Scripts/Locations/BaseLocation.cs, Scripts/Systems/InventorySystem.cs
+history: 1.3.25 | none
 history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none

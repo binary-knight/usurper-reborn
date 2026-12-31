@@ -10,7 +10,7 @@ using System.Collections.Generic;
 public static partial class GameConfig
 {
     // Version information
-    public const string Version = "1.3.24";
+    public const string Version = "1.3.25";
     public const string VersionName = "Reckoning"; // 1.3 line: the dungeon difficulty rework and betrayal
 
     // v0.57.12: Alignment scale cap. Character.Chivalry and Character.Darkness setters clamp to [0, AlignmentCap]
@@ -2840,7 +2840,7 @@ public static partial class GameConfig
 
     // Race and Class Names (Pascal constants)
     public static readonly string[] RaceNames = {
-        "Human", "Hobbit", "Elf", "Half-Elf", "Dwarf", "Troll", "Orc", "Gnome", "Gnoll", "Mutant"
+        "Human", "Halfling", "Elf", "Half-Elf", "Dwarf", "Troll", "Orc", "Gnome", "Gnoll", "Mutant"
     };
 
     // Indexed by CharacterClass enum value (alphabetical: Alchemist=0 ... Warrior=10, then prestige, then Shaman)
@@ -2883,6 +2883,10 @@ public static partial class GameConfig
     public static string GetLocalizedClassName(CharacterClass cls) => GetLocalizedClassName((int)cls);
 
     /// <summary>v1.1.12: the race name in the session language (the race.* keys); the enum name if unknown.</summary>
+    /// <summary>The race as an English word outside the texts (a player's own client, the sysop's tools): the code's name, but Halfling for
+    /// Hobbit, whose name stays in the code and in the saves.</summary>
+    public static string RaceWord(CharacterRace race) => race == CharacterRace.Hobbit ? "Halfling" : race.ToString();
+
     public static string GetLocalizedRaceName(CharacterRace race) => race switch
     {
         CharacterRace.Human => Loc.Get("race.human"),
@@ -3254,7 +3258,7 @@ public static partial class GameConfig
     public static readonly Dictionary<CharacterRace, string> RaceDescriptions = new()
     {
         [CharacterRace.Human] = "a humble Human",
-        [CharacterRace.Hobbit] = "a loyal Hobbit", 
+        [CharacterRace.Hobbit] = "a loyal Halfling", 
         [CharacterRace.Elf] = "a graceful Elf",
         [CharacterRace.HalfElf] = "an allround Half-Elf",
         [CharacterRace.Dwarf] = "a stubborn Dwarf",
@@ -3335,7 +3339,7 @@ public static partial class GameConfig
     public static readonly Dictionary<CharacterRace, string> RaceRestrictionReasons = new()
     {
         [CharacterRace.Human] = "Humans lack the primal connection to the spirit world needed for tribal shamanism.",
-        [CharacterRace.Hobbit] = "Hobbits are too small for the berserker's brutal raging combat style, and lack the primal connection for shamanism.",
+        [CharacterRace.Hobbit] = "Halflings are too small for the berserker's brutal raging combat style, and lack the primal connection for shamanism.",
         [CharacterRace.Elf] = "Elves find brute-force fighting distasteful, and their refined magic traditions are incompatible with primal shamanism.",
         [CharacterRace.HalfElf] = "Half-Elves lack the primal connection to the spirit world needed for tribal shamanism.",
         [CharacterRace.Dwarf] = "Dwarves distrust arcane magic, preferring steel to spells, and lack the primal connection for shamanism.",

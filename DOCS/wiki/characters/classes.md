@@ -1,8 +1,9 @@
 ---
 title: Classes
 path: /wiki/en/characters/classes/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.25 | The Hobbit race is called Halfling.
 history: 1.3.24 | none
 history: 1.3.23 | none
 history: 1.3.22 | none
@@ -162,9 +163,9 @@ An item can be limited by level, Strength, alignment, a class list and, for armo
 
 Each class has a heaviest armor weight it can wear: Light, Medium or Heavy. The table below shows it class by class, with the weight of each armor type above it.
 
-### Can a Hobbit or Gnome wear heavy armor
+### Can a Halfling or Gnome wear heavy armor
 
-Hobbits and Gnomes cannot wear Heavy armor, whatever their class. A prestige class is the exception.
+Halflings and Gnomes cannot wear Heavy armor, whatever their class. A prestige class is the exception.
 
 ### Strength for heavy armor
 

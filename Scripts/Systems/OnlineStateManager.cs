@@ -164,6 +164,9 @@ namespace UsurperRemake.Systems
                 // the emotional state drifts with time on every read, so it is no sign of a change
                 var node = JsonSerializer.SerializeToNode(d, jsonOptions) as System.Text.Json.Nodes.JsonObject;
                 node?.Remove("emotionalState");
+                // nor is the order of the goals: it follows their urgency, which grows with time alone
+                if (node?["currentGoals"] is System.Text.Json.Nodes.JsonArray goals)
+                    node["currentGoals"] = string.Join("\n", goals.Select(g => g?.ToJsonString() ?? "").OrderBy(t => t, StringComparer.Ordinal));
                 map[NpcKey(d)] = Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(node?.ToJsonString() ?? "")));
             }
             return map;

@@ -1842,7 +1842,7 @@ namespace UsurperRemake.Systems
                                     IsActive = goalData.IsActive,
                                     TargetValue = goalData.TargetValue,
                                     CurrentValue = goalData.CurrentValue,
-                                    CreatedTime = goalData.CreatedTime,
+                                    CreatedTime = memoryLoadTime,   // no save carries the time of a goal; read as year 1, it made every personal goal outweigh the others
                                     TargetCharacter = goalData.TargetCharacter ?? "" // v0.64.1: round-trip
                                 };
                                 npc.Brain.Goals?.AddGoal(goal);

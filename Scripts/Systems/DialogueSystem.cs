@@ -746,7 +746,7 @@ namespace UsurperRemake.Systems
                 .Replace("{RealName}", currentPlayer.Name1)
                 .Replace("{Level}", currentPlayer.Level.ToString())
                 .Replace("{Class}", currentPlayer.Class.ToString())
-                .Replace("{Race}", currentPlayer.Race.ToString())
+                .Replace("{Race}", GameConfig.GetLocalizedRaceName(currentPlayer.Race))
                 .Replace("{Gold}", currentPlayer.Gold.ToString())
                 .Replace("{Chivalry}", currentPlayer.Chivalry.ToString())
                 .Replace("{Darkness}", currentPlayer.Darkness.ToString())

@@ -133,6 +133,33 @@ public partial class GameEngine
     }
 
     /// <summary>
+    /// Single player: a hero is in play, so a close of the game has something to save again. The mark of an earlier Quit Game
+    /// belongs to the hero who left. It stays after a death for good. Online the mark belongs to the session and is left alone.
+    /// </summary>
+    internal static void HeroInPlay()
+    {
+        if (!SinglePlayer || InstanceIfAny?.IsPermadeath == true) return;
+        _staticIsIntentionalExit = false;
+    }
+
+    /// <summary>Single player: the hero's life is over and the saves are deleted. A close of the game must not write them again.</summary>
+    internal static void HeroIsGone()
+    {
+        if (SinglePlayer) _staticIsIntentionalExit = true;
+    }
+
+    /// <summary>Single player: the hero in play has died for good. Nothing raises that hero again. Online the session tells it, not this.</summary>
+    internal static bool HeroGoneForGood => SinglePlayer && InstanceIfAny?.IsPermadeath == true;
+
+    /// <summary>Single player: another hero is loaded or made. The death for good belonged to the one before.</summary>
+    internal static void AnotherHeroBegins()
+    {
+        if (SinglePlayer && InstanceIfAny is { } engine) engine.IsPermadeath = false;
+    }
+
+    private static bool SinglePlayer => UsurperRemake.Server.SessionContext.Current == null && !UsurperRemake.BBS.DoorMode.IsOnlineMode;
+
+    /// <summary>
     /// Flag indicating the player accepted NG+ and needs a fresh character
     /// </summary>
     public bool PendingNewGamePlus { get; set; }
@@ -4973,6 +5000,7 @@ public partial class GameEngine
     internal static bool ResetStoryForSinglePlayerLoad()
     {
         if (UsurperRemake.Server.SessionContext.Current != null) return false;
+        AnotherHeroBegins();
         UsurperRemake.Systems.StoryProgressionSystem.Instance.FullReset();
         ResetNarrativeSystemsForNewGame();
         UsurperRemake.Systems.CompanionSystem.Instance.RebuildForSinglePlayerLoad();
@@ -5060,6 +5088,8 @@ public partial class GameEngine
     /// </summary>
     private async Task CreateNewGame(string playerName)
     {
+        AnotherHeroBegins();
+
         // v0.60.0 beta-launch event: refuse to create a character during the Rage
         // window. The god of intolerance does not care that the mortal is brand
         // new -- he sees the intent to play, scoffs, and erases the attempt.
@@ -7256,7 +7286,7 @@ public partial class GameEngine
                                 IsActive = goalData.IsActive,
                                 TargetValue = goalData.TargetValue,
                                 CurrentValue = goalData.CurrentValue,
-                                CreatedTime = goalData.CreatedTime,
+                                CreatedTime = memoryLoadTime,   // no save carries the time of a goal; read as year 1, it made every personal goal outweigh the others
                                 TargetCharacter = goalData.TargetCharacter ?? "" // v0.64.1: round-trip
                             };
                             npc.Brain.Goals?.AddGoal(goal);

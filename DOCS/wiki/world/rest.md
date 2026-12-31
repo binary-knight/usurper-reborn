@@ -1,8 +1,9 @@
 ---
 title: Home, the Inn and rest
 path: /wiki/en/world/rest/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Locations/HomeLocation.cs, Scripts/Locations/InnLocation.cs, Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs
+history: 1.3.25 | none
 history: 1.3.24 | Seth Able can be fought again the next day.
 history: 1.3.23 | none
 history: 1.3.22 | none

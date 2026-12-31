@@ -1539,7 +1539,7 @@ public class WorldSimulator
             // Birthday announcement when age increments
             if (currentAge > previousAge && previousAge > 0)
             {
-                NewsSystem.Instance?.WriteBirthdayNews(npc.Name2, currentAge, npc.Race.ToString());
+                NewsSystem.Instance?.WriteBirthdayNews(npc.Name2, currentAge, GameConfig.GetLocalizedRaceName(npc.Race));
             }
 
             // Check for natural death
@@ -5508,7 +5508,7 @@ public class WorldSimulator
             npc.HP = npc.MaxHP;
 
             // This is always newsworthy!
-            NewsSystem.Instance?.WriteNPCLevelUpNews(npc.Name, npc.Level, npc.Class.ToString(), npc.Race.ToString());
+            NewsSystem.Instance?.WriteNPCLevelUpNews(npc.Name, npc.Level, npc.Class.ToString(), GameConfig.GetLocalizedRaceName(npc.Race));
 
             // v0.63.0 slice 3b D2: family reflection. If this NPC was raised by a
             // player AND has just crossed a public-milestone level (10 / 20 / 30 /

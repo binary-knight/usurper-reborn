@@ -119,7 +119,7 @@ internal static class PlayerSaveEditor
         while (true)
         {
             var p = data.Player;
-            EditorIO.Section($"Editing: {p.Name2} (L{p.Level} {p.Class}, {p.Race}){(dirty ? "  [UNSAVED CHANGES]" : "")}");
+            EditorIO.Section($"Editing: {p.Name2} (L{p.Level} {p.Class}, {GameConfig.RaceWord(p.Race)}){(dirty ? "  [UNSAVED CHANGES]" : "")}");
             int choice = EditorIO.Menu("Choose category:", new[]
             {
                 "Character Info           — name, class, race, alignment, fame, knighthood",
@@ -250,7 +250,7 @@ internal static class PlayerSaveEditor
         if (EditorIO.Confirm("Change class?"))
             p.Class = EditorIO.PromptEnum("Class", p.Class);
         if (EditorIO.Confirm("Change race?"))
-            p.Race = EditorIO.PromptEnum("Race", p.Race);
+            p.Race = EditorIO.PromptEnum("Race", p.Race, GameConfig.RaceWord);
 
         var sexChoice = EditorIO.PromptChoice("Sex", new[] { "M", "F" }, p.Sex.ToString(), allowCustom: false);
         if (!string.IsNullOrEmpty(sexChoice)) p.Sex = sexChoice[0];
@@ -1492,7 +1492,7 @@ internal static class PlayerSaveEditor
 
     private static void ShowSummary(PlayerData p)
     {
-        EditorIO.Section($"{p.Name2}  —  L{p.Level} {p.Race} {p.Class}");
+        EditorIO.Section($"{p.Name2}  -  L{p.Level} {GameConfig.RaceWord(p.Race)} {p.Class}");
         EditorIO.Info($"  HP:   {p.HP} / {p.MaxHP}   Mana: {p.Mana} / {p.MaxMana}");
         EditorIO.Info($"  XP:   {p.Experience}   Fame: {p.Fame}{(p.IsKnighted ? " (knighted)" : "")}{(p.King ? " — CURRENT KING" : "")}");
         EditorIO.Info($"  Gold: {p.Gold} (bank: {p.BankGold}, loan: {p.BankLoan})");

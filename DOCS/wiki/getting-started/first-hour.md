@@ -1,8 +1,9 @@
 ---
 title: Your first expedition
 path: /wiki/en/getting-started/first-hour/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Locations/DungeonLocation.cs, Scripts/Locations/HealerLocation.cs, Scripts/Locations/LevelMasterLocation.cs
+history: 1.3.25 | none
 history: 1.3.24 | While monsters live in a room you can only fight them, use your own things or go back.
 history: 1.3.23 | none
 history: 1.3.22 | none

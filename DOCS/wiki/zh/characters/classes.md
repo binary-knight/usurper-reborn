@@ -1,8 +1,9 @@
 ---
 title: 职业
 path: /wiki/zh/characters/classes/
-checked: 1.3.16
+checked: 1.3.25
 sources: Scripts/Core/GameConfig.cs, Scripts/Locations/LevelMasterLocation.cs, Scripts/Core/Character.cs, Scripts/Core/Items.cs, Scripts/Core/EquipmentEnums.cs, Scripts/Data/SpecializationData.cs, Scripts/Data/EquipmentData.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/ClassAbilitySystem.cs, Scripts/Systems/SpellSystem.cs, Scripts/Systems/PotionBonus.cs, Scripts/Systems/LootGenerator.cs, Scripts/Systems/ShopItemGenerator.cs, Scripts/Systems/TrainingSystem.cs, Scripts/Locations/HomeLocation.cs, Scripts/Locations/TeamCornerLocation.cs, Scripts/Systems/DungeonBalance.cs, Scripts/Systems/CombatEngine.Dungeon.cs
+history: 1.3.25 | 霍比特人种族改称半身人。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -154,9 +155,9 @@ history: 1.2.3 | none
 
 每个职业都有自己能穿的最重护甲重量：轻型、中型或重型。下表逐职业列出该限制，并在其上标出每种护甲类型的重量。
 
-### 霍比特人或侏儒能穿重型护甲吗
+### 半身人或侏儒能穿重型护甲吗
 
-霍比特人和侏儒无论是什么职业，都不能穿重型护甲。进阶职业是例外。
+半身人和侏儒无论是什么职业，都不能穿重型护甲。进阶职业是例外。
 
 ### 穿重型护甲所需的力量
 

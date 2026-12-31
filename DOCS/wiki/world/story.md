@@ -1,8 +1,9 @@
 ---
 title: The story, Old Gods and endings
 path: /wiki/en/world/story/
-checked: 1.3.24
+checked: 1.3.25
 sources: Scripts/Systems/OpeningStorySystem.cs, Scripts/Systems/OpeningSequence.cs, Scripts/Systems/SevenSealsSystem.cs, Scripts/Systems/ArtifactSystem.cs, Scripts/Systems/OceanPhilosophySystem.cs, Scripts/Systems/AwakeningScreens.cs, Scripts/Systems/OldGodBossSystem.cs, Scripts/Data/OldGodsData.cs, Scripts/Systems/EndingsSystem.cs, Scripts/Locations/TempleLocation.cs, Scripts/Systems/AmnesiaSystem.cs, Scripts/Systems/StoryProgressionSystem.cs, Scripts/Systems/MoralParadoxSystem.cs, Scripts/Locations/DungeonLocation.cs, Scripts/Systems/CombatEngine.cs, Scripts/Systems/OldGodEchoSystem.cs, Scripts/Systems/BetrayalSystem.cs, Scripts/Core/GameEngine.cs, Scripts/Core/GameConfig.cs, Scripts/Locations/MainStreetDistricts.cs, Scripts/Locations/MainStreetClassic.cs
+history: 1.3.25 | On Nightmare no ending follows a death to Noctura after she turns on you.
 history: 1.3.24 | From the second seal the Story Journal shows the faction chapters.
 history: 1.3.23 | none
 history: 1.3.22 | none
@@ -85,7 +86,7 @@ A god killed or saved leaves 2 of its crafting material, and each of the first s
 
 **Manwe's offer.** Once, at a tenth of his HP, Manwe may stop and offer peace. Y spares him and ends the fight as a save; N goes on, and a second draw of the offer strikes instead. Noctura's own offer in her fight only makes her skip that attack; her alliance comes only from the conversation before it.
 
-**Noctura's betrayal fight.** You first regain half your missing HP. She fights from 300,000 base HP with one attack a round. A win pays 300,000 experience, 100,000 gold and 100 Fame; a loss lets her escape with her power.
+**Noctura's betrayal fight.** You first regain half your missing HP. She fights from 300,000 base HP with one attack a round. A win pays 300,000 experience, 100,000 gold and 100 Fame; a loss lets her escape with her power. On Nightmare a loss is a death for good, and no ending follows.
 
 **Your god and the Old Gods.** A Zealot or Chosen of a Temple god deals {{balance:GodEchoDamagePct}} percent more spell and basic swing damage to the Old God that god echoes: Solarius Aurelion, Valorian Maelketh, Amara Veloura, Judicar Thorgrim, Umbrath Noctura, Terran Terravok and Arcanus Manwe. A player-god echoes through the Temple god of its domain.
 :::

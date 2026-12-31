@@ -1269,7 +1269,7 @@ namespace UsurperRemake.UI
             string name = npc.Name2 ?? npc.Name1 ?? "Unknown";
             if (name.Length > 32) name = name.Substring(0, 32);
 
-            string raceClass = $"{npc.Race} {npc.Class}";
+            string raceClass = $"{GameConfig.RaceWord(npc.Race)} {npc.Class}";
             if (raceClass.Length > 32) raceClass = raceClass.Substring(0, 32);
 
             lines.Add($"[{bc}]   ╠══════════════════════════════════╣");

@@ -413,7 +413,7 @@ const CLASS_NAMES = {
 };
 
 const RACE_NAMES = {
-  0: 'Human', 1: 'Hobbit', 2: 'Elf', 3: 'Half-Elf', 4: 'Dwarf',
+  0: 'Human', 1: 'Halfling', 2: 'Elf', 3: 'Half-Elf', 4: 'Dwarf',
   5: 'Troll', 6: 'Orc', 7: 'Gnome', 8: 'Gnoll', 9: 'Mutant'
 };
 

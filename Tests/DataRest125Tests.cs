@@ -177,14 +177,14 @@ public class DataRest125Tests : IDisposable
             "You lookin' at me funny?!", "*hiccup* Want to fight?", "I can take anyone in this place!", "*burp* You think you're tough?", "Another pretty boy... pfft!");
         InLang("en", () => Loc.Get("creation.race_restricted", GameConfig.GetLocalizedRaceName(CharacterRace.Hobbit),
             GameConfig.ArticulateForLanguage(GameConfig.GetLocalizedClassName(CharacterClass.Assassin), capitalize: false)))
-            .Should().Be("Sorry, Hobbit cannot be an Assassin!", "the English line is as before");
+            .Should().Be("Sorry, Halfling cannot be an Assassin!", "the English line");
     }
 
     private const string OldRaceHelp = @"
 Race determines your basic physical and mental characteristics:
 
 Human     - Balanced in all areas. Can be any class.
-Hobbit    - Small but agile. Good rangers, rogues, bards. Too small for heavy combat.
+Halfling  - Small but agile. Good rangers, rogues, bards. Too small for heavy combat.
 Elf       - Graceful and magical. Excellent mages and clerics. Dislike brute force.
 Half-Elf  - Versatile like humans. Can be any class.
 Dwarf     - Strong and tough. Great warriors. Distrust arcane magic.
@@ -309,9 +309,9 @@ Mystic Shaman - Tribal caster who summons totems and enchants weapons. Troll/Orc
         hu.Should().Contain(L("hu", "creation.race_restricted", L("hu", "race.hobbit"), L("hu", "class.barbarian")));
         hu.Should().Contain(L("hu", "creation.race_restriction.hobbit").Substring(0, 30));
         hu.Should().Contain(L("hu", "class.tidesworn"), "the prestige rows show the class name, not the enum");
-        hu.Should().NotContain("Hobbits are too small").And.NotContain("Tidesworn ").And.NotContain("cannot be");
+        hu.Should().NotContain("Halflings are too small").And.NotContain("Tidesworn ").And.NotContain("cannot be");
         string en = await ClassSelection("en", CharacterRace.Hobbit, "10", "A", "Y");
-        en.Should().Contain("Sorry, Hobbit cannot be a Barbarian!").And.Contain("Hobbits are too small for the berserker's");
+        en.Should().Contain("Sorry, Halfling cannot be a Barbarian!").And.Contain("Halflings are too small for the berserker's");
     }
 
     [Theory]

@@ -2008,8 +2008,11 @@ public class CastleLocation : BaseLocation
             }
             else
             {
-                SaveSystem.Instance.DeleteSave(currentPlayer.Name2 ?? currentPlayer.Name1 ?? "");
+                // every save of the hero, as at a Nightmare death; on a door the main save alone
+                if (DoorMode.IsInDoorMode) SaveSystem.Instance.DeleteSave(currentPlayer.Name2 ?? currentPlayer.Name1 ?? "");
+                else SaveSystem.Instance.DeleteEverySave(SaveSystem.AutoSaveKey(currentPlayer));
                 SaveSystem.Instance.DeleteEmergencySavesOf(currentPlayer);
+                GameEngine.HeroIsGone();
             }
 
             // v1.1.13: the vacant throne was written before the verdict

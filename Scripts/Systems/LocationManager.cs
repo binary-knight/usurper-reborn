@@ -357,6 +357,7 @@ public class LocationManager
     /// </summary>
     public async Task EnterLocation(GameLocation locationId, Character player)
     {
+        GameEngine.HeroInPlay();
         currentPlayer = player;
 
         // Immortal location lock: gods can only access the Pantheon
@@ -423,7 +424,7 @@ public class LocationManager
                 name = player.Name2 ?? player.Name1,
                 @class = player.Class.ToString(),
                 level = player.Level,
-                race = player.Race.ToString(),
+                race = GameConfig.RaceWord(player.Race),
                 gold = player.Gold,
                 bank = player.BankGold,
                 xp = player.Experience,
@@ -456,8 +457,8 @@ public class LocationManager
         {
             await currentLocation.EnterLocation(player, terminal);
 
-            // After location loop exits, check if player died
-            if (!player.IsAlive)
+            // After location loop exits, check if player died (a hero who died for good stays dead)
+            if (!player.IsAlive && !GameEngine.HeroGoneForGood)
             {
                 await HandlePlayerDeath(player);
                 // After resurrection, continue playing at the Inn

@@ -1,8 +1,9 @@
 ---
 title: 精神健康
 path: /wiki/zh/characters/mental/
-checked: 1.3.16
+checked: 1.3.25
 sources: Scripts/Systems/MentalSystem.cs, Scripts/Core/GameConfig.cs, DOCS/release-notes/RELEASE_NOTES_1.2.0.md, Scripts/Systems/GriefSystem.cs, Scripts/Systems/CombatEngine.cs, Scripts/Core/Character.cs
+history: 1.3.25 | 霍比特人种族改称半身人。
 history: 1.3.16 | none
 history: 1.3.15 | none
 history: 1.3.14 | none
@@ -49,7 +50,7 @@ history: 1.3.0 | none
 
 你的种族与职业各自缩放地牢劳损，以正常数值的百分比表示：
 
-- 种族：巨魔、兽人、豺狼人与变异人 {{balance:MentalStrainRacePctHardy}}；精灵与霍比特人 {{balance:MentalStrainRacePctSensitive}}；半精灵与侏儒 {{balance:MentalStrainRacePctUneasy}}；人类与矮人 100。
+- 种族：巨魔、兽人、豺狼人与变异人 {{balance:MentalStrainRacePctHardy}}；精灵与半身人 {{balance:MentalStrainRacePctSensitive}}；半精灵与侏儒 {{balance:MentalStrainRacePctUneasy}}；人类与矮人 100。
 - 职业：刺客、深渊守望者与虚空掠夺者 {{balance:MentalStrainClassPctDark}}；贤者 {{balance:MentalStrainClassPctSage}}；野蛮人 {{balance:MentalStrainClassPctBarbarian}}；牧师、圣骑士与潮誓者 {{balance:MentalStrainClassPctDevout}}；吟游诗人与小丑 {{balance:MentalStrainClassPctPerformer}}；其他所有职业 100。
 
 你的速率是种族百分比乘以职业百分比，再除以 100，并四舍五入到最接近的整数百分比，遇到 .5 时向上取整。变异人贤者、兽人刺客、豺狼人刺客与变异人刺客都按 68% 计算；精灵吟游诗人按 132% 计算。随后，队伍中每位存活的剧情同伴会使劳损降低 {{balance:MentalStrainCompanionCutPct}}%，最多降低 {{balance:MentalStrainCompanionCutMaxPct}}%。这些百分比只适用于地牢劳损，不适用于上方那些单独的损失。[种族](/wiki/zh/characters/races/)列出了各种族不能选择的职业。
