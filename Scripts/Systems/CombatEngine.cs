@@ -3255,8 +3255,8 @@ public partial class CombatEngine
             row.Item(Loc.Get("combat.bbs_speed_key"), "bright_yellow", Loc.Get("combat.bbs_speed"), "darkgray");
         }
 
-        // Boss save option
-        if (BossContext?.CanSave == true)
+        // Boss save option: the leader alone decides it
+        if (!isFollower && BossContext?.CanSave == true)
             row.Item(" [V]", "bright_yellow", Loc.Get("combat.save_label"), "magenta");
         row.End();
 
@@ -3502,7 +3502,7 @@ public partial class CombatEngine
             terminal.WriteLine($"  Z - {Loc.Get("combat.smite_label", player.SmiteChargesRemaining)}");
 
         // Boss Save option (only when fighting saveable Old God with artifact)
-        if (BossContext?.CanSave == true)
+        if (!isFollower && BossContext?.CanSave == true)
             terminal.WriteLine(Loc.Get("combat.menu_save_boss"));
 
         // 1.2.0 Temple gods piece 5: the day's Miracle, only while it can be called
@@ -3628,7 +3628,7 @@ public partial class CombatEngine
         }
 
         // Boss Save option (only when fighting saveable Old God with artifact)
-        if (BossContext?.CanSave == true)
+        if (!isFollower && BossContext?.CanSave == true)
         {
             WriteBoxRow("[V] ", "magenta", Loc.Get("combat.save_boss_short"));
         }
@@ -33330,6 +33330,9 @@ public partial class CombatEngine
                         else if (input.Trim().Equals("I", StringComparison.OrdinalIgnoreCase)
                                  && BossPotionWait(teammate) is string wait)
                             terminal.WriteLine(wait, "yellow");
+                        // Saving a god is the leader's to decide: no attack in its place, the turn stays open
+                        else if (BossContext?.CanSave == true && input.Trim().Equals("V", StringComparison.OrdinalIgnoreCase))
+                            terminal.WriteLine(Loc.Get("combat.invalid_action"), "yellow");
                         else if (input.TrimStart().StartsWith("C", StringComparison.OrdinalIgnoreCase))
                         {
                             var choice = ParseGroupCombatInput(input, teammate, leader, monsters, result);
@@ -33844,13 +33847,6 @@ public partial class CombatEngine
                 return action;
             }
             action.Type = CombatActionType.Attack;
-            return action;
-        }
-
-        // Boss Save (Old God encounters)
-        if (trimmed == "V" && BossContext?.CanSave == true)
-        {
-            action.Type = CombatActionType.BossSave;
             return action;
         }
 
